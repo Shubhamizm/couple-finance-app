@@ -393,7 +393,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
   font-size: 0.65rem;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform: none !important;
   border: 1px solid var(--border-color);
   background: transparent;
   color: var(--text-secondary);
@@ -537,7 +537,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .tag-pill {
   font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
-  text-transform: uppercase;
+  text-transform: none !important;
   letter-spacing: 0.04em;
   border: 1px solid var(--border-color);
   background: transparent;
