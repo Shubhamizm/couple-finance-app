@@ -459,7 +459,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 opacity: 0,
                 cursor: 'pointer',
                 width: '100%',
-                height: '100%'
+                height: '100%',
+                zIndex: 10
               }}
             />
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
