@@ -292,7 +292,7 @@ const App: React.FC = () => {
   });
 
   const [accentColor, setAccentColor] = useState<string>(() => {
-    return localStorage.getItem('us_finance_accent_color') || '#8b5cf6';
+    return localStorage.getItem('us_finance_accent_color') || '#c8843c';
   });
 
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>(() => {
@@ -452,8 +452,7 @@ const App: React.FC = () => {
   useEffect(() => {
     const doc = document.documentElement;
 
-    // Force Light Mode & Notebook Theme classes
-    doc.classList.add('light-mode');
+    // Force Notebook Theme class
     doc.classList.add('notebook-theme');
 
     // Handle Reduced Motion settings
@@ -470,12 +469,44 @@ const App: React.FC = () => {
       doc.style.setProperty('--primary-hover', accentColor);
     }
 
+    // Handle light, dark, or system preferences dynamically
+    const applyThemeClasses = (isDark: boolean) => {
+      if (isDark) {
+        doc.classList.add('dark-mode');
+        doc.classList.remove('light-mode');
+      } else {
+        doc.classList.add('light-mode');
+        doc.classList.remove('dark-mode');
+      }
+    };
+
+    let cleanupListener: (() => void) | undefined;
+
+    if (themeMode === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      applyThemeClasses(mediaQuery.matches);
+
+      const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+        applyThemeClasses(e.matches);
+      };
+      mediaQuery.addEventListener('change', handleSystemThemeChange);
+      cleanupListener = () => {
+        mediaQuery.removeEventListener('change', handleSystemThemeChange);
+      };
+    } else {
+      applyThemeClasses(themeMode === 'dark');
+    }
+
     localStorage.setItem('us_finance_accent_color', accentColor);
     localStorage.setItem('us_finance_theme_mode', themeMode);
     localStorage.setItem('us_finance_material_you', String(materialYou));
     localStorage.setItem('us_finance_net_total_style', netTotalStyle);
     localStorage.setItem('us_finance_progress_bar_style', progressBarStyle);
     localStorage.setItem('us_finance_animations_mode', animationsMode);
+
+    return () => {
+      if (cleanupListener) cleanupListener();
+    };
   }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle]);
 
   const [showSettings, setShowSettings] = useState(false);
@@ -2746,7 +2777,7 @@ const App: React.FC = () => {
       setIncomeB(household.incomeB.toString());
       setMode(household.mode);
       setCurrency(household.currency);
-      setAccentColor('#8b5cf6');
+      setAccentColor('#c8843c');
       setDateFormat('MM/DD/YYYY');
       setShowSettings(false);
       setActiveTab('dashboard');
@@ -3091,15 +3122,15 @@ const App: React.FC = () => {
                   <label className="form-label" style={{ fontSize: '0.75rem' }}>Accent Color</label>
                   <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '0.25rem', alignItems: 'center' }}>
                     {[
-                      { name: 'Soft Green', color: '#62c46e' },
-                      { name: 'Soft Blue', color: '#4ba3e3' },
-                      { name: 'Indigo', color: '#4f68d6' },
-                      { name: 'Lavender', color: '#9c7af2' },
-                      { name: 'Magenta', color: '#d957cc' },
-                      { name: 'Coral', color: '#f0645c' },
-                      { name: 'Orange', color: '#f79c24' },
-                      { name: 'Yellow', color: '#fce458' },
-                      { name: 'Slate Gray', color: '#a0abbd' }
+                      { name: 'Warm Amber', color: '#c8843c' },
+                      { name: 'Olive Ink', color: '#6b7c5a' },
+                      { name: 'Terracotta', color: '#b96a59' },
+                      { name: 'Deep Teal', color: '#497b80' },
+                      { name: 'Rose Ink', color: '#b2748a' },
+                      { name: 'Ochre Ink', color: '#d39e3f' },
+                      { name: 'Navy Blue', color: '#3f5a8c' },
+                      { name: 'Plum Ink', color: '#7c5375' },
+                      { name: 'Slate Charcoal', color: '#4a433d' }
                     ].map(swatch => {
                       const isSelected = accentColor === swatch.color;
                       return (
@@ -3145,12 +3176,12 @@ const App: React.FC = () => {
                         borderRadius: '50%',
                         background: 'linear-gradient(135deg, red, orange, yellow, green, blue, purple)',
                         border: ![
-                          '#62c46e', '#4ba3e3', '#4f68d6', '#9c7af2', '#d957cc',
-                          '#f0645c', '#f79c24', '#fce458', '#a0abbd'
+                          '#c8843c', '#6b7c5a', '#b96a59', '#497b80', '#b2748a',
+                          '#d39e3f', '#3f5a8c', '#7c5375', '#4a433d'
                         ].includes(accentColor) ? '2px solid var(--text-primary)' : '1px solid var(--border-color)',
                         boxShadow: ![
-                          '#62c46e', '#4ba3e3', '#4f68d6', '#9c7af2', '#d957cc',
-                          '#f0645c', '#f79c24', '#fce458', '#a0abbd'
+                          '#c8843c', '#6b7c5a', '#b96a59', '#497b80', '#b2748a',
+                          '#d39e3f', '#3f5a8c', '#7c5375', '#4a433d'
                         ].includes(accentColor) ? '0 0 10px var(--accent-border), 0 4px 6px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)',
                         display: 'flex',
                         alignItems: 'center',
@@ -3160,8 +3191,8 @@ const App: React.FC = () => {
                         fontWeight: 'bold',
                         transition: 'all 0.2s ease',
                         transform: ![
-                          '#62c46e', '#4ba3e3', '#4f68d6', '#9c7af2', '#d957cc',
-                          '#f0645c', '#f79c24', '#fce458', '#a0abbd'
+                          '#c8843c', '#6b7c5a', '#b96a59', '#497b80', '#b2748a',
+                          '#d39e3f', '#3f5a8c', '#7c5375', '#4a433d'
                         ].includes(accentColor) ? 'scale(1.15)' : 'scale(1)'
                       }}>
                         ✒️

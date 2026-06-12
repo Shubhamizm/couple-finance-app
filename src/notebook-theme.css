@@ -9,8 +9,12 @@
    §1  FORCE LIGHT MODE
    ──────────────────────────────────────────────────────────── */
 
-html.notebook-theme {
+html.notebook-theme.light-mode {
   color-scheme: light !important;
+}
+
+html.notebook-theme.dark-mode {
+  color-scheme: dark !important;
 }
 
 
@@ -19,18 +23,40 @@ html.notebook-theme {
    ──────────────────────────────────────────────────────────── */
 
 :root.notebook-theme {
-  /* ── Core palette ── */
-  color-scheme: light;
-  --bg-app: #f4efe6;
-  --bg-card: #faf7f2;
-  --bg-card-hover: #f0ebe2;
-  --border-color: #3d3630;
-
+  /* ── Core accents ── */
   --primary: #c8843c;
   --primary-hover: #b5742f;
   --accent: #c8843c;
   --coral: var(--semantic-negative);
   --amber: #c8843c;
+
+  /* ── Typography ── */
+  --font-sans: 'Source Serif 4', Georgia, serif;
+  --font-title: 'Playfair Display', Georgia, serif;
+
+  /* ── Radii ── */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* ── Accent dynamic scaling ── */
+  --accent-light: color-mix(in srgb, var(--accent) 6%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-badge: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 30%, transparent);
+  --primary-glow: none;
+  --primary-light: color-mix(in srgb, var(--primary) 4%, transparent);
+  --primary-badge-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+/* Light Notebook Palette overrides */
+:root.notebook-theme.light-mode {
+  color-scheme: light;
+  --bg-app: #f4efe6;
+  --bg-card: #faf7f2;
+  --bg-card-hover: #f0ebe2;
+  --border-color: #3d3630;
 
   /* ── Semantic colors ── */
   --semantic-positive: #6b7c5a;
@@ -55,36 +81,21 @@ html.notebook-theme {
   --bg-sheet: #faf7f2;
   --bg-nav: #faf7f2;
 
-  /* ── Typography ── */
-  --font-sans: 'Source Serif 4', Georgia, serif;
-  --font-title: 'Playfair Display', Georgia, serif;
-
-  /* ── Radii (less rounded = notebook) ── */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-full: 9999px;
-
-  /* ── Shadows (minimal) ── */
+  /* ── Shadows ── */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03);
   --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 3px 8px rgba(0, 0, 0, 0.06);
   --shadow-glow: none;
 
-  /* ── Accent derived ── */
-  --accent-light: color-mix(in srgb, var(--accent) 6%, transparent);
-  --accent-glow: color-mix(in srgb, var(--accent) 8%, transparent);
-  --accent-badge: color-mix(in srgb, var(--accent) 10%, transparent);
-  --accent-border: color-mix(in srgb, var(--accent) 30%, transparent);
-  --primary-glow: none;
-  --primary-light: color-mix(in srgb, var(--primary) 4%, transparent);
-
+  /* ── Badges ── */
   --badge-accent-text: #9a6830;
   --badge-primary-text: #9a6830;
-  --primary-badge-bg: color-mix(in srgb, var(--primary) 10%, transparent);
   --badge-accent-text-color: var(--accent);
 
-  /* ── Opacity levels (dark ink base #2a2520 / rgb(42, 37, 32)) ── */
+  /* ── Graph paper grid ── */
+  --grid-line-color: rgba(180, 170, 158, 0.12);
+
+  /* ── Opacity levels (dark ink base #2a2520) ── */
   --bg-opacity-01: rgba(42, 37, 32, 0.01);
   --bg-opacity-02: rgba(42, 37, 32, 0.02);
   --bg-opacity-03: rgba(42, 37, 32, 0.03);
@@ -99,44 +110,64 @@ html.notebook-theme {
   --bg-opacity-20: rgba(42, 37, 32, 0.20);
 }
 
-/* Also override .light-mode to match (in case toggled) */
-.light-mode {
-  color-scheme: light;
-  --bg-app: #f4efe6;
-  --bg-card: #faf7f2;
-  --bg-card-hover: #f0ebe2;
-  --border-color: #3d3630;
-  --text-primary: #2a2520;
-  --text-secondary: #7a7068;
-  --text-muted: #a09890;
-  --bg-well: rgba(42, 37, 32, 0.04);
-  --bg-sheet: #faf7f2;
-  --bg-nav: #faf7f2;
-  --bg-opacity-01: rgba(42, 37, 32, 0.01);
-  --bg-opacity-02: rgba(42, 37, 32, 0.02);
-  --bg-opacity-03: rgba(42, 37, 32, 0.035);
-  --bg-opacity-04: rgba(42, 37, 32, 0.05);
-  --bg-opacity-05: rgba(42, 37, 32, 0.06);
-  --bg-opacity-06: rgba(42, 37, 32, 0.07);
-  --bg-opacity-07: rgba(42, 37, 32, 0.09);
-  --bg-opacity-08: rgba(42, 37, 32, 0.11);
-  --bg-opacity-10: rgba(42, 37, 32, 0.14);
-  --bg-opacity-12: rgba(42, 37, 32, 0.17);
-  --bg-opacity-15: rgba(42, 37, 32, 0.22);
-  --bg-opacity-20: rgba(42, 37, 32, 0.28);
+/* Dark Notebook Palette overrides (Black paper Moleskin/chalk style) */
+:root.notebook-theme.dark-mode {
+  color-scheme: dark;
+  --bg-app: #1c1a17;
+  --bg-card: #252320;
+  --bg-card-hover: #2e2b27;
+  --border-color: #4a423b;
+
+  /* ── Semantic colors ── */
+  --semantic-positive: #7e946a;
+  --semantic-positive-bg: color-mix(in srgb, var(--semantic-positive) 6%, transparent);
+  --semantic-positive-icon: color-mix(in srgb, var(--semantic-positive) 12%, transparent);
+  --semantic-positive-border: color-mix(in srgb, var(--semantic-positive) 25%, transparent);
+  --semantic-positive-muted: color-mix(in srgb, var(--semantic-positive) 85%, transparent);
+
+  --semantic-negative: #b57b52;
+  --semantic-negative-bg: color-mix(in srgb, var(--semantic-negative) 6%, transparent);
+  --semantic-negative-icon: color-mix(in srgb, var(--semantic-negative) 12%, transparent);
+  --semantic-negative-border: color-mix(in srgb, var(--semantic-negative) 25%, transparent);
+  --semantic-negative-muted: color-mix(in srgb, var(--semantic-negative) 85%, transparent);
+
+  /* ── Text ── */
+  --text-primary: #e5dec9;
+  --text-secondary: #aba392;
+  --text-muted: #7e786b;
+
+  /* ── Surface / chrome ── */
+  --bg-well: rgba(229, 222, 201, 0.03);
+  --bg-sheet: #252320;
+  --bg-nav: #252320;
+
+  /* ── Shadows ── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.15);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 3px 8px rgba(0, 0, 0, 0.35);
+  --shadow-glow: none;
+
+  /* ── Badges ── */
+  --badge-accent-text: var(--accent);
+  --badge-primary-text: var(--semantic-positive);
   --badge-accent-text-color: var(--accent);
-  --accent-badge: rgba(200, 132, 60, 0.1);
-  --amber: #c8843c;
-  --semantic-positive: #6b7c5a;
-  --semantic-positive-bg: rgba(107, 124, 90, 0.06);
-  --semantic-positive-icon: rgba(107, 124, 90, 0.12);
-  --semantic-positive-border: rgba(107, 124, 90, 0.25);
-  --semantic-positive-muted: rgba(107, 124, 90, 0.85);
-  --semantic-negative: #96613a;
-  --semantic-negative-bg: rgba(150, 97, 58, 0.06);
-  --semantic-negative-icon: rgba(150, 97, 58, 0.12);
-  --semantic-negative-border: rgba(150, 97, 58, 0.25);
-  --semantic-negative-muted: rgba(150, 97, 58, 0.85);
+
+  /* ── Graph paper grid ── */
+  --grid-line-color: rgba(229, 222, 201, 0.04);
+
+  /* ── Opacity levels (cream ink base #e5dec9) ── */
+  --bg-opacity-01: rgba(229, 222, 201, 0.01);
+  --bg-opacity-02: rgba(229, 222, 201, 0.02);
+  --bg-opacity-03: rgba(229, 222, 201, 0.03);
+  --bg-opacity-04: rgba(229, 222, 201, 0.04);
+  --bg-opacity-05: rgba(229, 222, 201, 0.05);
+  --bg-opacity-06: rgba(229, 222, 201, 0.06);
+  --bg-opacity-07: rgba(229, 222, 201, 0.07);
+  --bg-opacity-08: rgba(229, 222, 201, 0.08);
+  --bg-opacity-10: rgba(229, 222, 201, 0.10);
+  --bg-opacity-12: rgba(229, 222, 201, 0.12);
+  --bg-opacity-15: rgba(229, 222, 201, 0.15);
+  --bg-opacity-20: rgba(229, 222, 201, 0.20);
 }
 
 
@@ -215,15 +246,15 @@ h1, h2, h3, h4, h5, h6 {
   background-image:
     repeating-linear-gradient(
       0deg,
-      rgba(180, 170, 158, 0.12) 0px,
-      rgba(180, 170, 158, 0.12) 1px,
+      var(--grid-line-color) 0px,
+      var(--grid-line-color) 1px,
       transparent 1px,
       transparent 20px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(180, 170, 158, 0.12) 0px,
-      rgba(180, 170, 158, 0.12) 1px,
+      var(--grid-line-color) 0px,
+      var(--grid-line-color) 1px,
       transparent 1px,
       transparent 20px
     );
