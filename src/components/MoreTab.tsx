@@ -246,7 +246,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
         <div>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800 }}>More</h2>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700 }}>More</h2>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Additional features & customize navigation</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', color: 'var(--text-muted)', position: 'relative' }}>
@@ -349,14 +349,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {isRearranging && (
         <div className="rearrange-banner animate-fade-in" style={{ marginBottom: '0.25rem' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--accent)' }}>Tile Rearranging Mode</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)' }}>Tile Rearranging Mode</span>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Drag and drop any card to reorder them in the menu.</span>
           </div>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => setIsRearranging(false)}
-            style={{ padding: '0.4rem 1.15rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+            style={{ padding: '0.4rem 1.15rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
           >
             Done
           </button>
@@ -377,7 +377,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <h4 style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 800, margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <h4 style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 700, margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Simulate Partner View
           </h4>
           <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', margin: 0 }}>
@@ -399,7 +399,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             transition: 'all 0.2s ease',
             color: 'var(--text-primary)',
             fontSize: '0.72rem',
-            fontWeight: 800
+            fontWeight: 700
           }}
         >
           <div style={{
@@ -424,7 +424,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {showModeGuide && (
         <div className="glass-panel animate-fade-in" style={{ background: 'var(--bg-card)', padding: '1rem', border: '1px solid var(--accent)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+            <h4 style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <Info size={14} /> money modes guide
             </h4>
             <button type="button" onClick={() => setShowModeGuide(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -504,7 +504,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               className="btn btn-primary"
               onClick={handleSaveCustomizer}
               disabled={selectedTabs.length < 1 || selectedTabs.length > 4}
-              style={{ padding: '0.55rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 800, marginTop: '0.35rem' }}
+              style={{ padding: '0.55rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700, marginTop: '0.35rem' }}
             >
               Apply Pinned Tabs
             </button>

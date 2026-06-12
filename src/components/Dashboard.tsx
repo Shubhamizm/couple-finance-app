@@ -2,19 +2,17 @@ import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { 
   TrendingUp, 
-  PiggyBank, 
   ChevronRight, 
   AlertTriangle,
   Calendar,
   ArrowRightLeft,
   ArrowLeft,
-  Info,
-  X,
   MoreVertical,
   Wallet,
   History,
   Smile,
-  Heart
+  Heart,
+  Info
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
 
@@ -34,9 +32,8 @@ interface DashboardProps {
 export const Dashboard: React.FC<DashboardProps> = ({ 
   onNavigate, 
   onNavigateToGoal, 
-  onAddExpense,
+  onAddExpense: _onAddExpense,
   visibleWidgets = [
-    'quickActions',
     'spendingSplit',
     'circularRingBudget',
     'donutBreakdown',
@@ -50,7 +47,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenCustomizer,
   netTotalStyle = 'colorful',
   progressBarStyle = 'detailed',
-  onAddRecurring
+  onAddRecurring: _onAddRecurring
 }) => {
   const { 
     currentUser, 
@@ -62,8 +59,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     recurringExpenses,
     categories
   } = useApp();
-
-  const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_dashboard_info_toggle') !== 'true');
 
   const getCategoryColor = (catId: string) => {
     return categories.find(c => c.id === catId)?.color || '#6b7280';
@@ -77,7 +72,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
-  const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
   const cSign = household.currency || '₹';
 
   // 1. FILTER FOR PRIVACY AND GIFTS
@@ -293,97 +287,45 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   return (
-    <div className="dashboard-container animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="dashboard-container animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.65rem' }}>
       
-      {/* Welcome Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            {onBack && (
-              <button 
-                type="button"
-                onClick={onBack}
-                style={{ 
-                  background: 'none', 
-                  border: 'none', 
-                  color: 'var(--text-primary)', 
-                  cursor: 'pointer', 
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '50%'
-                }}
-              >
-                <ArrowLeft size={20} />
-              </button>
-            )}
-            <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Overview</h2>
-          </div>
-          {onOpenCustomizer && (
-            <button
-              onClick={onOpenCustomizer}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
-            >
-              <MoreVertical size={20} />
-            </button>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: onBack ? '2.5rem' : '0' }}>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, margin: 0 }}>Hey {currentUserName}, our budget is tracking</p>
-          <button
-            type="button"
-            onClick={() => {
-              const nextVal = !showInfo;
-              setShowInfo(nextVal);
-              localStorage.setItem('hide_dashboard_info_toggle', nextVal ? 'false' : 'true');
-            }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: '2px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '4px',
-              transition: 'all 0.2s'
-            }}
-            title="Toggle help information"
-          >
-            <Info size={14} />
-          </button>
-        </div>
-      </div>
-
-      {showInfo && (
-        <div className="info-banner-card animate-fade-in" style={{ marginBottom: '0.5rem' }}>
-          <div className="info-banner-header">
-            <div className="info-banner-title">
-              <Info size={16} style={{ color: 'var(--accent)' }} />
-              <span>Overview</span>
-            </div>
+      {/* Page Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          {onBack && (
             <button 
-              type="button" 
-              className="info-banner-close"
-              onClick={() => {
-                localStorage.setItem('hide_dashboard_info_toggle', 'true');
-                setShowInfo(false);
+              type="button"
+              onClick={onBack}
+              style={{ 
+                background: 'none', 
+                border: 'none', 
+                color: 'var(--text-primary)', 
+                cursor: 'pointer', 
+                padding: '0.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '50%'
               }}
             >
-              <X size={14} />
+              <ArrowLeft size={20} />
             </button>
-          </div>
-          <p className="info-banner-body">
-            Overview cockpit displays net couple balances, cashflow widgets, and category breakdown. Switch months to inspect historical records.
-          </p>
+          )}
+          <h2 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, letterSpacing: '-0.02em' }}>Overview</h2>
         </div>
-      )}
+        {onOpenCustomizer && (
+          <button
+            onClick={onOpenCustomizer}
+            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+          >
+            <MoreVertical size={20} />
+          </button>
+        )}
+      </div>
 
       {/* Month Selector Switcher */}
       <div 
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-opacity-02)', padding: '0.5rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', margin: '-0.25rem 0' }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-opacity-02)', padding: '0.5rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}
       >
         <button 
           type="button" 
@@ -393,7 +335,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         >
           &larr; Prev
         </button>
-        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           {formatMonth(selectedMonth)}
         </span>
         <button 
@@ -406,124 +348,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </button>
       </div>
 
-      {/* QUICK ACTIONS ROW */}
-      {visibleWidgets.includes('quickActions') && (
-        <div style={{
-          display: 'flex',
-          gap: '0.5rem',
-          overflowX: 'auto',
-          paddingBottom: '0.35rem',
-          margin: '-0.25rem 0',
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none'
-        }}
-        className="no-scrollbar"
-        >
-          <button
-            type="button"
-            onClick={onAddExpense}
-            className="glass-panel-hover"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.85rem',
-              background: 'var(--accent-light)',
-              border: '1px solid var(--accent-border)',
-              borderRadius: 'var(--radius-full)',
-              color: 'var(--accent)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
-          >
-            <Wallet size={13} />
-            <span>+ Add Expense</span>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('ledger')}
-            className="glass-panel-hover"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-full)',
-              color: 'var(--text-primary)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
-          >
-            <ArrowRightLeft size={13} style={{ color: 'var(--text-secondary)' }} />
-            <span>Settle Ledger</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('savings')}
-            className="glass-panel-hover"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.85rem',
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-full)',
-              color: 'var(--text-primary)',
-              fontSize: '0.75rem',
-              fontWeight: 800,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0
-            }}
-          >
-            <PiggyBank size={13} style={{ color: 'var(--text-secondary)' }} />
-            <span>Goal Deposit</span>
-          </button>
-
-          {onAddRecurring && (
-            <button
-              type="button"
-              onClick={onAddRecurring}
-              className="glass-panel-hover"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.5rem 0.85rem',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-full)',
-                color: 'var(--text-primary)',
-                fontSize: '0.75rem',
-                fontWeight: 800,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              <Calendar size={13} style={{ color: 'var(--text-secondary)' }} />
-              <span>Add Recurring</span>
-            </button>
-          )}
-        </div>
-      )}
 
       {/* SPENDING CONTRIBUTIONS SPLIT GAUGE */}
       {visibleWidgets.includes('spendingSplit') && (
         <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               Shared Spending Split
             </span>
             <span className="badge badge-shared" style={{ fontSize: '0.58rem' }}>Contributions</span>
@@ -547,7 +378,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.15rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)' }} />
                   {household.nameA}
                 </span>
@@ -557,7 +388,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                   {household.nameB}
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
                 </span>
@@ -596,7 +427,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
                 {remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
               </span>
-              <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: gaugeColor }}>
+              <span style={{ fontSize: '1.5rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: gaugeColor }}>
                 {remainingBudget >= 0 ? `${cSign}${Math.round(remainingBudget).toLocaleString()}` : `${cSign}${Math.round(Math.abs(remainingBudget)).toLocaleString()}`}
               </span>
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
@@ -608,13 +439,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--border-color)', paddingTop: '1rem', textAlign: 'center' }}>
             <div style={{ borderRight: '1px solid var(--border-color)' }}>
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Shared Spent</span>
-              <p style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {cSign}{Math.round(totalSharedSpent).toLocaleString()}
               </p>
             </div>
             <div style={{ borderRight: 'none' }}>
               <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Usage Rate</span>
-              <p style={{ fontSize: '1.05rem', fontWeight: 800, color: gaugeColor }}>
+              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: gaugeColor }}>
                 {Math.round(budgetPercentage)}%
               </p>
             </div>
@@ -826,7 +657,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <span style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎉</span>
 
                     {/* Title & Subtitle */}
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
                       You're all settled!
                     </h3>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 0.85rem 0' }}>
@@ -948,7 +779,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isOwed ? 'var(--semantic-positive-muted)' : 'var(--semantic-negative-muted)' }}>
                           Total Outstanding
                         </span>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 800, color: cardThemeColor }}>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: cardThemeColor }}>
                           {cSign}{totalAmt.toLocaleString()}
                         </span>
                       </div>
@@ -965,7 +796,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                         <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Spent this month</span>
-                        <strong style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                           {cSign}{Math.round(myTotalSpending).toLocaleString()}
                         </strong>
                         <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
@@ -975,7 +806,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: '1px solid var(--border-color)', paddingLeft: '0.75rem' }}>
                         <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Saved this month</span>
-                        <strong style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--primary)' }}>
+                        <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--primary)' }}>
                           {cSign}{Math.round(totalSavingsThisMonth).toLocaleString()}
                         </strong>
                         <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
@@ -1082,7 +913,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     }}
                   >
                     <div>
-                      <p style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{expense.title}</p>
+                      <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{expense.title}</p>
                       <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
                         {whoPaid} paid
                       </p>
@@ -1120,7 +951,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       Due {getFormattedDueDateText(re.dueDateDay)} • {re.type} • {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
                     </p>
                   </div>
-                  <span style={{ fontWeight: 800 }}>{cSign}{re.amount.toLocaleString()}</span>
+                  <span style={{ fontWeight: 700 }}>{cSign}{re.amount.toLocaleString()}</span>
                 </div>
               );
             })}

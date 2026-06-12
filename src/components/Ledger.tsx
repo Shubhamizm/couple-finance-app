@@ -460,7 +460,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               <ArrowLeft size={20} />
             </button>
           )}
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Summary</h2>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Summary</h2>
         </div>
         
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -555,7 +555,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   border: '1px solid var(--semantic-negative-border)',
                   color: 'var(--semantic-negative)',
                   fontSize: '0.68rem',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   padding: '0.35rem 0.65rem',
                   borderRadius: 'var(--radius-full)',
                   cursor: 'pointer'
@@ -643,7 +643,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               >
                 &larr;
               </button>
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center' }}>
                 {formatMonth(selectedMonth).split(' ')[0]} '{formatMonth(selectedMonth).split(' ')[1].substring(2)}
               </span>
               <button 
@@ -719,20 +719,20 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', textAlign: 'center' }}>
                           {/* Column A */}
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderRight: '1px solid rgba(255,255,255,0.05)', paddingRight: '0.75rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.05em' }}>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
                               {household.nameA}
                             </span>
                             
                             <div>
                               <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Actual Paid</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 {cSign}{paidByA.toLocaleString()}
                               </span>
                             </div>
                             
                             <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.5rem' }}>
                               <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Expected Share</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 {cSign}{Math.round(monthlyBalances.shares.A).toLocaleString()}
                               </span>
                               <span style={{ 
@@ -749,20 +749,20 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
 
                           {/* Column B */}
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingLeft: '0.75rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.05em' }}>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
                               {household.nameB}
                             </span>
                             
                             <div>
                               <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Actual Paid</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 {cSign}{paidByB.toLocaleString()}
                               </span>
                             </div>
                             
                             <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.5rem' }}>
                               <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Expected Share</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                                 {cSign}{Math.round(monthlyBalances.shares.B).toLocaleString()}
                               </span>
                               <span style={{ 
@@ -881,7 +881,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                </div>
                                <div>
                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                   <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>{re.title}</span>
+                                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</span>
                                    <span className="badge badge-ours" style={{ fontSize: '0.55rem', padding: '0.05rem 0.25rem' }}>Day {re.dueDateDay}</span>
                                  </div>
                                  <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
@@ -935,7 +935,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                 padding: '0.25rem 0.65rem', 
                                 fontSize: '0.68rem', 
                                 borderRadius: 'var(--radius-md)', 
-                                fontWeight: 800,
+                                fontWeight: 700,
                                 display: 'flex', 
                                 alignItems: 'center', 
                                 gap: '0.25rem' 
@@ -1040,7 +1040,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                           <span style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎉</span>
 
                           {/* Title & Subtitle */}
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
+                          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
                             You're all settled!
                           </h3>
                           <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 0.85rem 0' }}>
@@ -1217,7 +1217,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isOwed ? 'var(--semantic-positive-muted)' : 'var(--semantic-negative-muted)' }}>
                                 Total Outstanding
                               </span>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: cardThemeColor }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: cardThemeColor }}>
                                 {cSign}{totalAmt.toLocaleString()}
                               </span>
                             </div>
@@ -1232,7 +1232,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                             padding: '0.65rem 1rem', 
                             fontSize: '0.8rem', 
                             borderRadius: 'var(--radius-md)', 
-                            fontWeight: 800,
+                            fontWeight: 700,
                             background: 'var(--accent)',
                             color: 'white',
                             border: 'none',
@@ -1386,7 +1386,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                             <div 
                               style={{ 
                                 fontSize: '0.95rem', 
-                                fontWeight: 800, 
+                                fontWeight: 700, 
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'flex-end',
@@ -1688,7 +1688,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 >
                   &larr;
                 </button>
-                <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center', letterSpacing: '0.05em' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center', letterSpacing: '0.05em' }}>
                   {selectedYear}
                 </span>
                 <button 
@@ -1717,13 +1717,13 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               <div style={{ display: 'flex', justifyContent: 'center', gap: '2.5rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.75rem', marginTop: '0.35rem' }}>
                 <div>
                   <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--primary)' }}>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}>
                     {cSign}{yearlyPaidByA.toLocaleString()}
                   </span>
                 </div>
                 <div>
                   <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent)' }}>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)' }}>
                     {cSign}{yearlyPaidByB.toLocaleString()}
                   </span>
                 </div>
@@ -1766,7 +1766,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                             </span>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                               {cSign}{amount.toLocaleString()}
                             </span>
                             <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -1838,13 +1838,13 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Select range</h3>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Select range</h3>
                   <Calendar size={16} style={{ color: 'var(--accent)' }} />
                 </div>
 
                 <div className="date-range-display" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', margin: '0.5rem 0' }}>
                   <div className="date-input-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1, position: 'relative' }}>
-                    <span style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>Start Date</span>
+                    <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>Start Date</span>
                     <input
                       type="date"
                       value={tempStartDate}
@@ -1872,7 +1872,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   <ArrowRight size={16} style={{ color: 'var(--text-muted)', marginTop: '1.1rem', flexShrink: 0 }} />
 
                   <div className="date-input-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1, position: 'relative' }}>
-                    <span style={{ fontSize: '0.6rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>End Date</span>
+                    <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>End Date</span>
                     <input
                       type="date"
                       value={tempEndDate}
@@ -1974,7 +1974,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.65rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                     <Info size={18} style={{ color: 'var(--accent)' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>Calculation Details</h3>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>Calculation Details</h3>
                   </div>
                   <button 
                     type="button"
@@ -2058,7 +2058,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
 
                       {/* Section 3: Total Outstanding */}
                       {carryForward !== 0 && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', background: allTimeOwed >= 0 ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)', padding: '0.75rem 0.8rem', borderRadius: '8px', border: `1px solid ${allTimeOwed >= 0 ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`, fontWeight: 800, color: allTimeOwed >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)', fontSize: '0.85rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', background: allTimeOwed >= 0 ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)', padding: '0.75rem 0.8rem', borderRadius: '8px', border: `1px solid ${allTimeOwed >= 0 ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`, fontWeight: 700, color: allTimeOwed >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)', fontSize: '0.85rem' }}>
                           <span>💼 Total Outstanding:</span>
                           <span>{allTimeOwed >= 0 ? 'Owed' : 'Owes'} {cSign}{Math.abs(allTimeOwed).toLocaleString()}</span>
                         </div>
@@ -2092,7 +2092,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                 <div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>Advanced Filters</h3>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Advanced Filters</h3>
                   <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Combine multiple dimensions</p>
                 </div>
                 <button
@@ -2262,7 +2262,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 >
                   <ChevronLeft size={24} />
                 </button>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Search</h3>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Search</h3>
                 <button
                   type="button"
                   style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center' }}
@@ -2478,7 +2478,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                 <div 
                                   style={{ 
                                     fontSize: '0.95rem', 
-                                    fontWeight: 800, 
+                                    fontWeight: 700, 
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'flex-end',

@@ -92,7 +92,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                     <ArrowLeft size={20} />
                   </button>
                 )}
-                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Finance Buckets</h2>
+                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Finance Buckets</h2>
                 <span className="badge badge-ours" style={{ fontSize: '0.62rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                   {filteredBuckets.length}
                 </span>
@@ -126,7 +126,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                 type="button"
                 className="btn btn-primary"
                 onClick={() => setIsAdding(true)}
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 800 }}
+                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700 }}
               >
                 <Plus size={13} /><span>New Bucket</span>
               </button>
@@ -191,7 +191,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                     WebkitAppearance: 'none',
                     padding: '0.3rem 1.6rem 0.3rem 0.75rem',
                     fontSize: '0.7rem',
-                    fontWeight: 800,
+                    fontWeight: 700,
                     borderRadius: 'var(--radius-full)',
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid var(--border-color)',
@@ -287,7 +287,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                            <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{b.name}</h3>
+                            <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{b.name}</h3>
                             {b.savingsGoalId && (
                               <span className="badge badge-ours" style={{ fontSize: '0.58rem', padding: '0.1rem 0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
                                 <Heart size={8} fill="currentColor" /> Linked Goal
@@ -308,7 +308,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                         <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.02em', marginBottom: '0.15rem' }}>
                           Spent ({selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)})
                         </span>
-                        <strong style={{ fontSize: '1.02rem', fontWeight: 850, color: 'var(--text-primary)' }}>{cSign}{totalSpent.toLocaleString()}</strong>
+                        <strong style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{totalSpent.toLocaleString()}</strong>
                       </div>
                       
                       <div style={{ textAlign: 'right' }}>
@@ -316,11 +316,11 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                           Balance Status
                         </span>
                         {bal.totalOwed > 0 ? (
-                          <span style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '0.95rem' }}>
+                          <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '0.95rem' }}>
                             Owed {cSign}{Math.round(bal.totalOwed).toLocaleString()}
                           </span>
                         ) : bal.totalOwed < 0 ? (
-                          <span style={{ color: 'var(--coral)', fontWeight: 800, fontSize: '0.95rem' }}>
+                          <span style={{ color: 'var(--coral)', fontWeight: 700, fontSize: '0.95rem' }}>
                             Owe {cSign}{Math.round(Math.abs(bal.totalOwed)).toLocaleString()}
                           </span>
                         ) : (

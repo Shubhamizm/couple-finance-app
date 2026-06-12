@@ -232,7 +232,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                       backgroundColor: 'rgba(0,0,0,0.9)',
                       color: '#ffffff',
                       fontSize: '0.6rem',
-                      fontWeight: 800,
+                      fontWeight: 700,
                       padding: '2px 6px',
                       borderRadius: 'var(--radius-sm)',
                       border: '1px solid rgba(255,255,255,0.12)',
@@ -305,7 +305,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
 
               {/* Text metadata */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', flex: 1, minWidth: 0 }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {selectedDetails.category}
                 </h4>
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>
@@ -315,7 +315,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
 
               {/* Amount and transaction count */}
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <p style={{ fontSize: '0.85rem', fontWeight: 850, color: amountColor }}>
+                <p style={{ fontSize: '0.85rem', fontWeight: 700, color: amountColor }}>
                   {amountPrefix}{cSign}{Math.round(selectedDetails.amount).toLocaleString()}
                 </p>
                 <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginTop: '0.05rem' }}>
@@ -349,7 +349,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
 
               {/* Text metadata */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', flex: 1, minWidth: 0 }}>
-                <h4 style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   All Categories
                 </h4>
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>
@@ -359,7 +359,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
 
               {/* Amount and transaction count */}
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                <p style={{ fontSize: '0.85rem', fontWeight: 850, color: amountColor }}>
+                <p style={{ fontSize: '0.85rem', fontWeight: 700, color: amountColor }}>
                   {amountPrefix}{cSign}{Math.round(totalAmount).toLocaleString()}
                 </p>
                 <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginTop: '0.05rem' }}>

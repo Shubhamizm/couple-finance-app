@@ -95,7 +95,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
               <ArrowLeft size={20} />
             </button>
           )}
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Journey Map</h2>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Journey Map</h2>
         </div>
         
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -240,7 +240,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}>
+          <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
             <Check size={16} />
             <span>Add Event</span>
           </button>
@@ -300,7 +300,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                   gap: '0.25rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                       {m.title}
                     </h3>
                     

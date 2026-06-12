@@ -169,7 +169,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                 <span style={{ fontSize: '2rem' }}>{detailBucket.icon}</span>
                 <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>{detailBucket.name}</h3>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>{detailBucket.name}</h3>
                   <span className={`badge ${detailBucket.status === 'active' ? 'badge-ours' : 'badge-mine'}`} style={{ fontSize: '0.65rem', marginTop: '0.2rem' }}>
                     {detailBucket.status === 'active' ? 'Active Bucket' : 'Closed / Past'}
                   </span>
@@ -261,20 +261,20 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
             {/* Total Spent & Contributions Card */}
             <div className="net-total-card" style={{ padding: '1.25rem 1rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Spent ({formatMonth(selectedMonth)})</span>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: 850, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', margin: '0.1rem 0' }}>
+              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', margin: '0.1rem 0' }}>
                 {cSign}{totalDetailSpent.toLocaleString()}
               </h3>
 
               <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem', marginTop: '0.2rem' }}>
                 <div>
                   <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--primary)' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>
                     {cSign}{detailPaidByA.toLocaleString()}
                   </span>
                 </div>
                 <div>
                   <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--accent)' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent)' }}>
                     {cSign}{detailPaidByB.toLocaleString()}
                   </span>
                 </div>
@@ -296,7 +296,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                 <div>
                   {detailBalances.totalOwed > 0 ? (
                     <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--primary)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                      <h4 style={{ fontSize: '1.2rem', color: 'var(--primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
                         <ArrowUp size={16} />
                         <span>Owed {cSign}{Math.round(detailBalances.totalOwed).toLocaleString()}</span>
                       </h4>
@@ -306,7 +306,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                     </div>
                   ) : detailBalances.totalOwed < 0 ? (
                     <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--coral)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                      <h4 style={{ fontSize: '1.2rem', color: 'var(--coral)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
                         <ArrowDown size={16} />
                         <span>You owe {cSign}{Math.round(Math.abs(detailBalances.totalOwed)).toLocaleString()}</span>
                       </h4>
@@ -316,7 +316,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                     </div>
                   ) : (
                     <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: 800 }}>{cSign}0.00</h4>
+                      <h4 style={{ fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: 700 }}>{cSign}0.00</h4>
                       <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>Settled or no shared records</p>
                     </div>
                   )}
@@ -351,7 +351,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                     🎯 Vacation Budget: {linkedGoal.name}
                   </span>
-                  <span style={{ fontWeight: 800, color: 'var(--primary)' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
                     {Math.round((linkedGoal.currentAmount / linkedGoal.targetAmount) * 100)}% Saved
                   </span>
                 </div>
@@ -415,7 +415,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                           </p>
                         </div>
                         <div style={{ textTransform: 'capitalize', textAlign: 'right' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
                             {cSign}{exp.amount.toLocaleString()}
                           </span>
                           <span style={{ display: 'block', fontSize: '0.55rem', color: 'var(--text-muted)' }}>

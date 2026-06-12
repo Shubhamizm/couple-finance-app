@@ -267,10 +267,7 @@ const App: React.FC = () => {
         parsed = parsed.filter(id => id !== 'spentSavedStats' && id !== 'budgetAlerts');
         needsMigration = true;
       }
-      if (!parsed.includes('quickActions')) {
-        parsed.unshift('quickActions');
-        needsMigration = true;
-      }
+
       if (!parsed.includes('spendingSplit')) {
         parsed.splice(1, 0, 'spendingSplit');
         needsMigration = true;
@@ -281,7 +278,6 @@ const App: React.FC = () => {
       return parsed;
     }
     return [
-      'quickActions',
       'spendingSplit',
       'circularRingBudget',
       'donutBreakdown',
@@ -430,7 +426,7 @@ const App: React.FC = () => {
             padding: '0.3rem 0.65rem',
             borderRadius: 'var(--radius-sm)',
             fontSize: '0.72rem',
-            fontWeight: 800,
+            fontWeight: 700,
             transition: 'all 0.2s ease'
           }}
         >
@@ -849,12 +845,12 @@ const App: React.FC = () => {
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div style={{ textAlign: 'center', fontWeight: 800, fontSize: '0.95rem', color: 'var(--accent)', fontFamily: 'var(--font-title)' }}>
+        <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '0.95rem', color: 'var(--accent)', fontFamily: 'var(--font-title)' }}>
           {monthName} {currentYear}
         </div>
 
         {/* Days of the week header */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center', fontSize: '0.65rem', fontWeight: 800, color: 'var(--text-muted)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-muted)' }}>
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
             <div key={d} style={{ padding: '0.25rem' }}>{d}</div>
           ))}
@@ -951,7 +947,7 @@ const App: React.FC = () => {
                   border: 'none',
                   color: 'var(--accent)',
                   fontSize: '0.7rem',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   cursor: 'pointer',
                   padding: 0
                 }}
@@ -1008,13 +1004,13 @@ const App: React.FC = () => {
                         {getCategoryIcon(re.category)}
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-primary)' }}>{re.title}</div>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</div>
                         <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
                           Due on {getFormattedDueDateOnly(re.dueDateDay)} • {re.paidBy === 'A' ? household.nameA : household.nameB} pays
                         </div>
                       </div>
                     </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 850, color: re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
                       {currency}{re.amount.toLocaleString()}
                     </span>
                   </div>
@@ -1199,7 +1195,7 @@ const App: React.FC = () => {
                     padding: '0.3rem 0.65rem',
                     borderRadius: 'var(--radius-sm)',
                     fontSize: '0.68rem',
-                    fontWeight: 800,
+                    fontWeight: 700,
                     textTransform: 'capitalize',
                     background: recPeriod === p ? 'var(--accent)' : 'transparent',
                     color: recPeriod === p ? '#fff' : 'var(--text-muted)',
@@ -1227,7 +1223,7 @@ const App: React.FC = () => {
                   background: 'var(--coral)',
                   boxShadow: '0 0 8px var(--coral)'
                 }} />
-                <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+                <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                   Unpaid Obligations
                 </h4>
               </div>
@@ -1236,7 +1232,7 @@ const App: React.FC = () => {
                 style={{
                   fontSize: '0.7rem',
                   color: 'var(--accent)',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.25rem',
@@ -1288,13 +1284,13 @@ const App: React.FC = () => {
                         </div>
 
                         <div style={{ minWidth: 0 }}>
-                          <p style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, wordBreak: 'break-word' }}>
+                          <p style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, wordBreak: 'break-word' }}>
                             {re.title}
                           </p>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
                             <span style={{
                               fontSize: '0.58rem',
-                              fontWeight: 800,
+                              fontWeight: 700,
                               padding: '0.1rem 0.4rem',
                               background: isOverdue ? 'var(--semantic-negative-icon)' : 'var(--primary-light)',
                               color: isOverdue ? 'var(--semantic-negative)' : 'var(--primary)',
@@ -1332,7 +1328,7 @@ const App: React.FC = () => {
                   borderRadius: '50%', 
                   background: 'var(--text-muted)' 
                 }} />
-                <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+                <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                   Active Commitments
                 </h4>
               </div>
@@ -1353,7 +1349,7 @@ const App: React.FC = () => {
                       background: 'var(--primary)',
                       boxShadow: '0 0 8px var(--primary)'
                     }} />
-                    <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+                    <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                       Recurring Bills
                     </h4>
                   </div>
@@ -1429,7 +1425,7 @@ const App: React.FC = () => {
                               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                                 <p style={{
                                   fontSize: '0.92rem',
-                                  fontWeight: 800,
+                                  fontWeight: 700,
                                   color: 'var(--text-primary)',
                                   margin: 0,
                                   whiteSpace: 'nowrap',
@@ -1506,7 +1502,7 @@ const App: React.FC = () => {
                       background: 'var(--accent)',
                       boxShadow: '0 0 8px var(--accent)'
                     }} />
-                    <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+                    <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                       Subscriptions
                     </h4>
                   </div>
@@ -1582,7 +1578,7 @@ const App: React.FC = () => {
                               <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                                 <p style={{
                                   fontSize: '0.92rem',
-                                  fontWeight: 800,
+                                  fontWeight: 700,
                                   color: 'var(--text-primary)',
                                   margin: 0,
                                   whiteSpace: 'nowrap',
@@ -1663,7 +1659,7 @@ const App: React.FC = () => {
                 borderRadius: '50%', 
                 background: 'var(--text-muted)' 
               }} />
-              <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+              <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                 Paused Items
               </h4>
             </div>
@@ -1736,7 +1732,7 @@ const App: React.FC = () => {
                           <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                             <p style={{
                               fontSize: '0.92rem',
-                              fontWeight: 800,
+                              fontWeight: 700,
                               color: 'var(--text-muted)',
                               margin: 0,
                               whiteSpace: 'nowrap',
@@ -1961,7 +1957,7 @@ const App: React.FC = () => {
           >
             <ArrowLeft size={20} />
           </button>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
             {isEditMode ? 'Edit Category' : 'Create Category'}
           </h2>
         </div>
@@ -2314,7 +2310,7 @@ const App: React.FC = () => {
               padding: '0.85rem',
               width: '100%',
               borderRadius: 'var(--radius-full)',
-              fontWeight: 850,
+              fontWeight: 700,
               fontSize: '1rem',
               background: editColor,
               color: '#fff',
@@ -2336,7 +2332,7 @@ const App: React.FC = () => {
                 padding: '0.85rem',
                 width: '100%',
                 borderRadius: 'var(--radius-full)',
-                fontWeight: 850,
+                fontWeight: 700,
                 fontSize: '1rem',
                 background: 'rgba(245, 158, 11, 0.1)',
                 border: '1px solid rgba(245, 158, 11, 0.3)',
@@ -2392,7 +2388,7 @@ const App: React.FC = () => {
             border: 'none',
             borderRadius: '20px',
             color: '#fff',
-            fontWeight: 800,
+            fontWeight: 700,
             fontSize: '1rem',
             cursor: 'pointer',
             boxShadow: '0 8px 16px -4px var(--accent-glow)',
@@ -2634,14 +2630,14 @@ const App: React.FC = () => {
         </div>
 
         <div style={{ padding: '0.75rem', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase' }}>Mode Guide</span>
+          <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>Mode Guide</span>
           <p style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: '1.4', margin: 0 }}>
             <strong>Fully Shared:</strong> Splits all shared expenses 50/50.<br />
             <strong>Income-Based:</strong> Splits shared expenses based on the income ratio (currently: {nameA || 'Partner A'} {Math.round(parseFloat(incomeA) / (parseFloat(incomeA) + parseFloat(incomeB) || 1) * 100)}% vs {nameB || 'Partner B'} {Math.round(parseFloat(incomeB) / (parseFloat(incomeA) + parseFloat(incomeB) || 1) * 100)}%).
           </p>
         </div>
 
-        <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', fontWeight: 800, marginTop: '0.25rem' }}>
+        <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', fontWeight: 700, marginTop: '0.25rem' }}>
           Save Profiles & Incomes
         </button>
       </form>
@@ -2682,7 +2678,7 @@ const App: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.5rem' }}>💖</span>
               <div>
-                <h4 style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--primary)' }}>Linked with Partner</h4>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary)' }}>Linked with Partner</h4>
                 <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>Timeline, budget, and ledger are fully synced in real-time.</p>
               </div>
             </div>
@@ -2700,7 +2696,7 @@ const App: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span style={{ fontSize: '1.5rem' }}>🔌</span>
               <div>
-                <h4 style={{ fontSize: '0.85rem', fontWeight: 800 }}>Not Connected</h4>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700 }}>Not Connected</h4>
                 <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>Timeline, budget, and ledger are stored locally.</p>
               </div>
             </div>
@@ -2718,7 +2714,7 @@ const App: React.FC = () => {
               padding: '0.6rem 0.85rem',
               fontFamily: 'monospace',
               fontSize: '0.9rem',
-              fontWeight: 800,
+              fontWeight: 700,
               color: 'var(--accent)',
               textAlign: 'center'
             }}>
@@ -2754,7 +2750,7 @@ const App: React.FC = () => {
               <button
                 type="submit"
                 className="btn btn-primary"
-                style={{ padding: '0.5rem 1rem', fontSize: '0.75rem', fontWeight: 800 }}
+                style={{ padding: '0.5rem 1rem', fontSize: '0.75rem', fontWeight: 700 }}
               >
                 Connect
               </button>
@@ -2858,7 +2854,7 @@ const App: React.FC = () => {
         )}
 
         {/* Centered Page Title */}
-        <span style={{ fontSize: '0.92rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>
+        <span style={{ fontSize: '0.92rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>
           {getActiveTitle()}
         </span>
 
@@ -2909,7 +2905,7 @@ const App: React.FC = () => {
                     >
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>
+                    <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
                       {editingRecId ? 'Configure Recurring' : 'New Recurring'}
                     </h2>
                   </div>
@@ -3099,7 +3095,7 @@ const App: React.FC = () => {
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    style={{ padding: '0.5rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 800, marginTop: '0.4rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
+                    style={{ padding: '0.5rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 700, marginTop: '0.4rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
                   >
                     <Check size={14} />
                     <span>{editingRecId ? 'Save Changes' : 'Save Recurring'}</span>
@@ -3123,13 +3119,13 @@ const App: React.FC = () => {
             </div>
 
             <form onSubmit={handleSaveSettings} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-              <h4 style={{ fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.4rem', marginBottom: '0.2rem' }}>
+              <h4 style={{ fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.4rem', marginBottom: '0.2rem' }}>
                 Theme & Style Settings
               </h4>
 
               {/* SECTION: THEME */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Theme</h5>
+                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Theme</h5>
                 
                 {/* Accent Color Selection */}
                 <div className="form-group" style={{ marginBottom: '0.25rem' }}>
@@ -3271,7 +3267,7 @@ const App: React.FC = () => {
 
               {/* SECTION: STYLE */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Style</h5>
+                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Style</h5>
                 
                 {/* Net Total Style Selector */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.2rem 0' }}>
@@ -3324,7 +3320,7 @@ const App: React.FC = () => {
 
               {/* SECTION: ANIMATIONS */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Animations</h5>
+                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Animations</h5>
                 
                 {/* Animations Mode Selection */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.2rem 0' }}>
@@ -3345,7 +3341,7 @@ const App: React.FC = () => {
 
               {/* OTHER SYSTEM PREFERENCES */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Preferences</h5>
+                <h5 style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Preferences</h5>
                 
                 {/* Currency Selector */}
                 <div className="form-group" style={{ marginBottom: 0 }}>
@@ -3383,7 +3379,7 @@ const App: React.FC = () => {
               <button
                 type="submit"
                 className="btn btn-primary"
-                style={{ padding: '0.65rem', marginTop: '0.5rem', fontWeight: 800 }}
+                style={{ padding: '0.65rem', marginTop: '0.5rem', fontWeight: 700 }}
               >
                 Save Preferences
               </button>
@@ -3413,7 +3409,7 @@ const App: React.FC = () => {
                   background: 'var(--accent)',
                   boxShadow: '0 4px 12px rgba(139, 92, 246, 0.2)',
                   color: 'white',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   fontSize: '0.8rem',
                   padding: '0.6rem',
                   borderRadius: 'var(--radius-full)'
@@ -3458,7 +3454,7 @@ const App: React.FC = () => {
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                    <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Recurring</h2>
+                    <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Recurring</h2>
                     <button
                       type="button"
                       onClick={() => {
@@ -3482,7 +3478,7 @@ const App: React.FC = () => {
                         padding: '0.3rem 0.65rem',
                         borderRadius: 'var(--radius-sm)',
                         fontSize: '0.72rem',
-                        fontWeight: 800,
+                        fontWeight: 700,
                         transition: 'all 0.2s ease'
                       }}
                     >
@@ -3541,7 +3537,7 @@ const App: React.FC = () => {
             {activeTab === 'categories' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Categories</h2>
+                  <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Categories</h2>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
                     <button
@@ -3679,7 +3675,7 @@ const App: React.FC = () => {
                               >
                                 <ArrowLeft size={20} />
                               </button>
-                              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Recurring</h2>
+                              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Recurring</h2>
                             </div>
                             <button
                               type="button"
@@ -3704,7 +3700,7 @@ const App: React.FC = () => {
                                 padding: '0.3rem 0.65rem',
                                 borderRadius: 'var(--radius-sm)',
                                 fontSize: '0.72rem',
-                                fontWeight: 800,
+                                fontWeight: 700,
                                 transition: 'all 0.2s ease'
                               }}
                             >
@@ -3782,7 +3778,7 @@ const App: React.FC = () => {
                               >
                                 <ArrowLeft size={20} />
                               </button>
-                              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Categories</h2>
+                              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Categories</h2>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
                               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
@@ -3884,7 +3880,7 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Partner Incomes</h2>
+                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Partner Incomes</h2>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
                             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Profiles, incomes, and money sharing modes</p>
@@ -3953,7 +3949,7 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Link Partner</h2>
+                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Link Partner</h2>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
                             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Generate invite code or sync timelines</p>
@@ -4119,7 +4115,7 @@ const App: React.FC = () => {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--text-primary)' }}>{selectedGoal.name}</h3>
+                <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)' }}>{selectedGoal.name}</h3>
                 <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{selectedGoal.description}</p>
               </div>
               <button
@@ -4144,13 +4140,13 @@ const App: React.FC = () => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'rgba(255, 255, 255, 0.02)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
               <div>
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block' }}>Saved So Far</span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 850, color: 'var(--primary)' }}>
+                <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--primary)' }}>
                   {cSign}{selectedGoal.currentAmount.toLocaleString()}
                 </span>
               </div>
               <div>
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block' }}>Target Goal</span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 850, color: 'var(--text-primary)' }}>
+                <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {cSign}{selectedGoal.targetAmount.toLocaleString()}
                 </span>
               </div>
@@ -4188,11 +4184,11 @@ const App: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div style={{ background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                   <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--primary)' }}>{cSign}{selectedGoalTotalA.toLocaleString()}</span>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}>{cSign}{selectedGoalTotalA.toLocaleString()}</span>
                 </div>
                 <div style={{ background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                   <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent)' }}>{cSign}{selectedGoalTotalB.toLocaleString()}</span>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)' }}>{cSign}{selectedGoalTotalB.toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -4247,7 +4243,7 @@ const App: React.FC = () => {
                     </select>
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button type="submit" className="btn btn-primary" style={{ flex: 1.5, padding: '0.55rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}>
+                    <button type="submit" className="btn btn-primary" style={{ flex: 1.5, padding: '0.55rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                       Save
                     </button>
                     <button type="button" className="btn btn-secondary" onClick={() => setIsGoalDetailContributing(false)} style={{ flex: 1, padding: '0.55rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)' }}>
@@ -4279,7 +4275,7 @@ const App: React.FC = () => {
                     >
                       <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{c.contributor === 'A' ? household.nameA : household.nameB}</span>
                       <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>{c.date}</span>
-                      <span style={{ fontWeight: 800, color: 'var(--primary)' }}>+{cSign}{c.amount.toLocaleString()}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--primary)' }}>+{cSign}{c.amount.toLocaleString()}</span>
                     </div>
                   ))}
                 </div>
@@ -4305,7 +4301,7 @@ const App: React.FC = () => {
                 </h3>
                 <span style={{
                   fontSize: '0.68rem',
-                  fontWeight: 800,
+                  fontWeight: 700,
                   padding: '0.15rem 0.45rem',
                   borderRadius: 'var(--radius-sm)',
                   background: selectedDetailRec.isActive ? 'var(--primary-light)' : 'var(--semantic-negative-bg)',
@@ -4364,7 +4360,7 @@ const App: React.FC = () => {
               {/* Amount & Frequency */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Commitment Amount</span>
-                <span style={{ fontWeight: 800, color: selectedDetailRec.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
+                <span style={{ fontWeight: 700, color: selectedDetailRec.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
                   {currency}{selectedDetailRec.amount.toLocaleString()}
                 </span>
               </div>
@@ -4516,7 +4512,7 @@ const App: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>Repeating Bills Calendar</h3>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Repeating Bills Calendar</h3>
               <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Due dates for active subscriptions</p>
             </div>
             <button
@@ -4544,7 +4540,7 @@ const App: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>Customize Home</h3>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Customize Home</h3>
               <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Toggle widgets to show on the dashboard</p>
             </div>
             <button
@@ -4684,7 +4680,7 @@ const App: React.FC = () => {
             }} 
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.65rem', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <CircleAlert size={18} style={{ color: 'var(--amber)' }} /> Archive Category?
             </h3>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.45', margin: '0.50rem 0' }}>
@@ -4719,7 +4715,7 @@ const App: React.FC = () => {
                   }
                   setArchiveWarningCategoryId(null);
                 }}
-                style={{ flex: 1, padding: '0.55rem', borderRadius: 'var(--radius-full)', fontSize: '0.8rem', fontWeight: 800, background: 'var(--coral)', border: 'none' }}
+                style={{ flex: 1, padding: '0.55rem', borderRadius: 'var(--radius-full)', fontSize: '0.8rem', fontWeight: 700, background: 'var(--coral)', border: 'none' }}
               >
                 Archive
               </button>

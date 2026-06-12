@@ -77,7 +77,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               >
                 <ArrowLeft size={20} />
               </button>
-              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Create Savings Target</h2>
+              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Create Savings Target</h2>
             </div>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '2.5rem' }}>Build shared savings goals for the future</p>
           </div>
@@ -133,7 +133,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}>
+            <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
               <Check size={16} />
               <span>Create Goal</span>
             </button>
@@ -166,7 +166,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     <ArrowLeft size={20} />
                   </button>
                 )}
-                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Savings</h2>
+                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Savings</h2>
                 <span className="badge badge-ours" style={{ fontSize: '0.62rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                   {savingsGoals.length} Goals
                 </span>
@@ -196,7 +196,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               </div>
               <button 
                 className="btn btn-primary"
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
                 onClick={() => {
                   setIsAddingGoal(true);
                 }}
@@ -208,10 +208,10 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
             {/* Row 2: Dynamic Savings Summary Stats Bar */}
             {savingsGoals.length > 0 && (
               <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="badge badge-ours" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}>
+                <span className="badge badge-ours" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                   Total Saved: {cSign}{Math.round(savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0)).toLocaleString()}
                 </span>
-                <span className="badge badge-shared" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}>
+                <span className="badge badge-shared" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                   Target: {cSign}{Math.round(savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0)).toLocaleString()} ({Math.round(savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0) > 0 ? (savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0) / savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0)) * 100 : 0)}%)
                 </span>
               </div>
@@ -271,13 +271,13 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
-                        <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.name}</h3>
+                        <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.name}</h3>
                         {goal.description && (
                           <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', margin: 0 }}>{goal.description}</p>
                         )}
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.02rem', fontWeight: 850, color: isComplete ? 'var(--primary)' : 'var(--text-primary)' }}>
+                        <span style={{ fontSize: '1.02rem', fontWeight: 700, color: isComplete ? 'var(--primary)' : 'var(--text-primary)' }}>
                           {cSign}{goal.currentAmount.toLocaleString()}
                         </span>
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.1rem' }}>
@@ -304,7 +304,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 700 }}>
                           <Calendar size={12} style={{ color: 'var(--accent)' }} /> Target: {goal.targetDate}
                         </span>
-                        <span style={{ color: accentColor, fontWeight: 800, fontSize: '0.72rem' }}>
+                        <span style={{ color: accentColor, fontWeight: 700, fontSize: '0.72rem' }}>
                           {Math.round(percent)}% Complete
                         </span>
                       </div>

@@ -266,7 +266,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           >
             <ArrowLeft size={20} />
           </button>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
             {isEditing ? 'Edit Transaction' : 'New Transaction'}
           </h2>
         </div>
@@ -612,7 +612,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               type="button" 
               className="btn btn-danger" 
               onClick={handleDelete}
-              style={{ flex: 1, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 800, fontSize: '0.8rem' }}
+              style={{ flex: 1, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '0.8rem' }}
             >
               Delete
             </button>
@@ -620,7 +620,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           <button 
             type="submit" 
             className="btn btn-primary" 
-            style={{ flex: 2, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 800, fontSize: '0.8rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
+            style={{ flex: 2, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '0.8rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
           >
             <Save size={13} />
             <span>{isEditing ? 'Save Changes' : 'Log Expense'}</span>

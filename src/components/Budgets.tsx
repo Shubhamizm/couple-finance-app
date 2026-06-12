@@ -124,7 +124,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
               >
                 <ArrowLeft size={20} />
               </button>
-              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Configure Budget</h2>
+              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Configure Budget</h2>
             </div>
             <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '2.5rem' }}>Set or modify category spending limits</p>
           </div>
@@ -226,7 +226,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
               <button 
                 type="submit" 
                 className="btn btn-primary" 
-                style={{ flex: isEditing ? 2 : 1, padding: '0.5rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
+                style={{ flex: isEditing ? 2 : 1, padding: '0.5rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
               >
                 <Check size={14} />
                 <span>Apply Budget</span>
@@ -241,7 +241,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     padding: '0.5rem', 
                     fontSize: '0.8rem', 
                     borderRadius: 'var(--radius-full)', 
-                    fontWeight: 800, 
+                    fontWeight: 700, 
                     color: 'var(--coral)',
                     border: '1px solid rgba(244,63,94,0.15)',
                     background: 'rgba(244,63,94,0.03)',
@@ -285,7 +285,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     <ArrowLeft size={20} />
                   </button>
                 )}
-                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>Budgets</h2>
+                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Budgets</h2>
                 <span className="badge badge-ours" style={{ fontSize: '0.62rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
                   {budgetedCategories.length} Active
                 </span>
@@ -315,7 +315,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
               </div>
               <button 
                 className="btn btn-primary"
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
                 onClick={() => {
                   setIsAdding(true);
                   if (unbudgetedCategories.length > 0) {
@@ -339,7 +339,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     WebkitAppearance: 'none',
                     padding: '0.3rem 1.6rem 0.3rem 0.75rem',
                     fontSize: '0.7rem',
-                    fontWeight: 800,
+                    fontWeight: 700,
                     borderRadius: 'var(--radius-full)',
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid var(--border-color)',
@@ -444,7 +444,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     } as React.CSSProperties}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h3 style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', wordBreak: 'break-word', flex: 1, margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-word', flex: 1, margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                         <span style={{ fontSize: '1.15rem' }}>{b.categoryIcon}</span>
                         <span>{b.categoryName}</span>
                       </h3>
@@ -461,7 +461,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                       marginTop: '0.15rem'
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                        <strong style={{ fontSize: '0.98rem', fontWeight: 850, color: 'var(--text-primary)' }}>
+                        <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                           {cSign}{Math.round(b.actualSpent).toLocaleString()}
                         </strong>
                         <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>

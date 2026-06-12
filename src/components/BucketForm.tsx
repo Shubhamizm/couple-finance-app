@@ -104,7 +104,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
           >
             <ArrowLeft size={20} />
           </button>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0 }}>
+          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
             {isEditing ? 'Edit Bucket' : 'Configure Bucket'}
           </h2>
         </div>
@@ -359,7 +359,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
           <button 
             type="submit" 
             className="btn btn-primary" 
-            style={{ flex: 1.5, padding: '0.5rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+            style={{ flex: 1.5, padding: '0.5rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
           >
             Save
           </button>
