@@ -1076,8 +1076,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
       )}
 
       {/* Switcher Tabs & Date Capsule Container */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'wrap' }}>
-        <div className="segment-tabs" style={{ marginBottom: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'nowrap' }}>
+        <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
           <button
             type="button"
             className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
