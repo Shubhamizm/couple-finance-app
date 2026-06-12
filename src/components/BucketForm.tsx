@@ -10,7 +10,6 @@ interface BucketFormProps {
 export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => {
   const { 
     buckets, 
-    savingsGoals, 
     household, 
     addBucket, 
     editBucket, 
@@ -26,7 +25,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
   const [bucketOwnership, setBucketOwnership] = useState<'mine' | 'ours' | 'partner'>('ours');
   const [bucketSplitMethod, setBucketSplitMethod] = useState<'equal' | 'income' | 'percentage' | 'exact'>('equal');
   const [bucketIcon, setBucketIcon] = useState('🏠');
-  const [bucketSavingsGoalId, setBucketSavingsGoalId] = useState('');
   const [bucketStatus, setBucketStatus] = useState<'active' | 'closed'>('active');
 
   // Load existing bucket details if editing
@@ -46,7 +44,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
         setBucketSplitMethod(method);
         
         setBucketIcon(bucket.icon || '🏠');
-        setBucketSavingsGoalId(bucket.savingsGoalId || '');
         setBucketStatus(bucket.status || 'active');
       }
     }
@@ -63,7 +60,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
       defaultOwnership: bucketOwnership,
       defaultSplitMethod: bucketSplitMethod,
       icon: bucketIcon,
-      savingsGoalId: bucketSavingsGoalId || undefined,
       status: bucketStatus
     };
 
@@ -234,51 +230,32 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
           />
         </div>
 
-        {/* Link Goal and Ownership Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.1fr', gap: '0.75rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Link Savings Goal (Optional)</label>
-            <select
-              value={bucketSavingsGoalId}
-              onChange={(e) => setBucketSavingsGoalId(e.target.value)}
-              className="form-select"
-              style={{ padding: '0.42rem', fontSize: '0.8rem' }}
-            >
-              <option value="">None</option>
-              {savingsGoals.map(goal => (
-                <option key={goal.id} value={goal.id}>
-                  🎯 {goal.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Ownership</label>
-            <div style={{ display: 'flex', gap: '0.25rem' }}>
-              {(['mine', 'ours', 'partner'] as const).map(o => (
-                <button
-                  key={o}
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    setBucketOwnership(o);
-                    if (o !== 'ours') setBucketSplitMethod('exact');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '0.42rem 0.2rem',
-                    fontSize: '0.72rem',
-                    borderRadius: 'var(--radius-full)',
-                    backgroundColor: bucketOwnership === o ? 'var(--bg-opacity-08)' : 'transparent',
-                    border: bucketOwnership === o ? '1px solid var(--text-secondary)' : '1px solid var(--bg-opacity-05)',
-                    color: bucketOwnership === o ? 'var(--text-primary)' : 'var(--text-secondary)'
-                  }}
-                >
-                  {o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}
-                </button>
-              ))}
-            </div>
+        {/* Ownership */}
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="form-label" style={{ fontSize: '0.62rem' }}>Ownership</label>
+          <div style={{ display: 'flex', gap: '0.25rem' }}>
+            {(['mine', 'ours', 'partner'] as const).map(o => (
+              <button
+                key={o}
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setBucketOwnership(o);
+                  if (o !== 'ours') setBucketSplitMethod('exact');
+                }}
+                style={{
+                  flex: 1,
+                  padding: '0.42rem 0.2rem',
+                  fontSize: '0.72rem',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: bucketOwnership === o ? 'var(--bg-opacity-08)' : 'transparent',
+                  border: bucketOwnership === o ? '1px solid var(--text-secondary)' : '1px solid var(--bg-opacity-05)',
+                  color: bucketOwnership === o ? 'var(--text-primary)' : 'var(--text-secondary)'
+                }}
+              >
+                {o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}
+              </button>
+            ))}
           </div>
         </div>
 

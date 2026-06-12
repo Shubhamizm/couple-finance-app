@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
-  Heart, 
   Clock, 
   CheckCircle,
   Plus,
@@ -238,7 +237,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                 </button>
               </div>
               <p className="info-banner-body">
-                A finance bucket helps you group and track expenses for specific events or lifecycles (e.g. Wedding Prep, Goa Trip, Balcony Renovation). You can link it to a savings goal and define custom ownership and split rules.
+                A finance bucket helps you group and track expenses for specific events or lifecycles (e.g. Wedding Prep, Goa Trip, Balcony Renovation). You can define custom ownership and split rules for each bucket.
               </p>
             </div>
           )}
@@ -288,11 +287,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({ onSelectBucket, isAdding
                         <div style={{ minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                             <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{b.name}</h3>
-                            {b.savingsGoalId && (
-                              <span className="badge badge-ours" style={{ fontSize: '0.58rem', padding: '0.1rem 0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                                <Heart size={8} fill="currentColor" /> Linked Goal
-                              </span>
-                            )}
                           </div>
                           {b.description && (
                             <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.25rem', margin: 0, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>

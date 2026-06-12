@@ -131,7 +131,6 @@ const INITIAL_BUCKETS: Bucket[] = [
     defaultSplitMethod: 'equal',
     color: '#8b5cf6',
     icon: '✈️',
-    savingsGoalId: 'g-1',
     status: 'active'
   },
   {

@@ -21,7 +21,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
     household, 
     expenses, 
     buckets, 
-    savingsGoals,
     addExpense,
     getBalances, 
     toggleBucketStatus,
@@ -54,9 +53,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
 
   const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
   const detailBalances = bucketId ? getBalances(bucketId) : null;
-  const linkedGoal = (detailBucket && detailBucket.savingsGoalId)
-    ? savingsGoals.find(g => g.id === detailBucket.savingsGoalId)
-    : null;
 
   // Extract all unique months from expenses scoped to this bucket
   const uniqueMonths = Array.from(
@@ -335,42 +331,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
               </div>
             </div>
 
-            {/* Linked Savings Goal Progress Card */}
-            {linkedGoal && (
-              <div className="glass-panel" style={{ 
-                background: 'rgba(255, 255, 255, 0.02)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: '1rem',
-                borderRadius: 'var(--radius-md)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.5rem',
-                marginTop: '-0.25rem'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    🎯 Vacation Budget: {linkedGoal.name}
-                  </span>
-                  <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                    {Math.round((linkedGoal.currentAmount / linkedGoal.targetAmount) * 100)}% Saved
-                  </span>
-                </div>
-                
-                <div style={{ width: '100%', height: '6px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: 'var(--radius-full)', overflow: 'hidden' }}>
-                  <div style={{ 
-                    width: `${Math.min(100, (linkedGoal.currentAmount / linkedGoal.targetAmount) * 100)}%`, 
-                    height: '100%', 
-                    background: 'var(--primary)',
-                    borderRadius: 'var(--radius-full)'
-                  }}></div>
-                </div>
-                
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                  <span>{cSign}{linkedGoal.currentAmount.toLocaleString()} saved</span>
-                  <span>Target: {cSign}{linkedGoal.targetAmount.toLocaleString()}</span>
-                </div>
-              </div>
-            )}
+
 
             {/* Category Breakdown (Donut Chart) */}
             {totalDetailSpent > 0 && (

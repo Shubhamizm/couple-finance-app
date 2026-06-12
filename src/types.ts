@@ -98,7 +98,6 @@ export interface Bucket {
   defaultSplitDetails?: SplitDetails;
   color: string; // Hex color for label matching
   icon: string; // Emoji character, e.g. "✈️"
-  savingsGoalId?: string; // Optional linked savings goal ID
   status: 'active' | 'closed'; // Status of the bucket (open/past)
 }
 
