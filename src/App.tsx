@@ -321,6 +321,10 @@ const App: React.FC = () => {
     return (localStorage.getItem('us_finance_border_radius_style') as 'sharp' | 'default' | 'round' | 'playful') || 'default';
   });
 
+  const [borderWeightStyle, setBorderWeightStyle] = useState<'thin' | 'default' | 'medium' | 'thick'>(() => {
+    return (localStorage.getItem('us_finance_border_weight_style') as 'thin' | 'default' | 'medium' | 'thick') || 'default';
+  });
+
   const [dateFormat, setDateFormat] = useState<string>(() => {
     return localStorage.getItem('us_finance_date_format') || 'MM/DD/YYYY';
   });
@@ -494,6 +498,17 @@ const App: React.FC = () => {
       doc.style.setProperty('--radius-lg', '12px');
     }
 
+    // Border Weight style overrides
+    if (borderWeightStyle === 'thin') {
+      doc.style.setProperty('--border-weight', '1px');
+    } else if (borderWeightStyle === 'medium') {
+      doc.style.setProperty('--border-weight', '2.2px');
+    } else if (borderWeightStyle === 'thick') {
+      doc.style.setProperty('--border-weight', '3.2px');
+    } else { // default
+      doc.style.setProperty('--border-weight', '1.5px');
+    }
+
     // Handle light, dark, or system preferences dynamically
     const applyThemeClasses = (isDark: boolean) => {
       if (isDark) {
@@ -529,11 +544,12 @@ const App: React.FC = () => {
     localStorage.setItem('us_finance_progress_bar_style', progressBarStyle);
     localStorage.setItem('us_finance_animations_mode', animationsMode);
     localStorage.setItem('us_finance_border_radius_style', borderRadiusStyle);
+    localStorage.setItem('us_finance_border_weight_style', borderWeightStyle);
 
     return () => {
       if (cleanupListener) cleanupListener();
     };
-  }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle, borderRadiusStyle]);
+  }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle, borderRadiusStyle, borderWeightStyle]);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -3344,6 +3360,22 @@ const App: React.FC = () => {
                     <option value="sharp">Sharp</option>
                     <option value="round">Round</option>
                     <option value="playful">Playful</option>
+                  </select>
+                </div>
+
+                {/* Border Weight Style Selector */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.2rem 0' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Border Thickness</span>
+                  <select
+                    value={borderWeightStyle}
+                    onChange={(e) => setBorderWeightStyle(e.target.value as any)}
+                    className="form-select"
+                    style={{ width: '110px', padding: '0.4rem 0.6rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)' }}
+                  >
+                    <option value="thin">Thin (1px)</option>
+                    <option value="default">Default (1.5px)</option>
+                    <option value="medium">Medium (2.2px)</option>
+                    <option value="thick">Thick (3.2px)</option>
                   </select>
                 </div>
               </div>

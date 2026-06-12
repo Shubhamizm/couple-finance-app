@@ -40,6 +40,9 @@ html.notebook-theme.dark-mode {
   --radius-lg: 12px;
   --radius-full: 9999px;
 
+  /* ── Borders ── */
+  --border-weight: 1.5px;
+
   /* ── Accent dynamic scaling ── */
   --accent-light: color-mix(in srgb, var(--accent) 6%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -926,4 +929,34 @@ h1, h2, h3, h4, h5, h6 {
 .info-banner-link:active,
 .info-banner-close:active {
   transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §39  DYNAMIC BORDER WEIGHT OVERRIDES
+   ──────────────────────────────────────────────────────────── */
+
+.glass-panel,
+.net-total-card,
+.bucket-card,
+.flow-breakdown-card,
+.history-chart-card,
+.list-row,
+.more-card,
+.history-list-row,
+.info-banner-card,
+.bottom-nav,
+.segment-tabs {
+  border-width: var(--border-weight, 1.5px) !important;
+}
+
+.net-total-card.clickable:hover,
+.glass-panel.clickable:hover,
+.net-total-card.clickable:active,
+.glass-panel.clickable:active,
+.bucket-card.active,
+.premium-card:hover,
+.more-card:active,
+.history-list-row:active {
+  border-width: var(--border-weight, 1.5px) !important;
 }
