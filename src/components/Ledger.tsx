@@ -1324,9 +1324,9 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '0.35rem',
-                            background: youAreOwed ? 'var(--semantic-positive-bg)' : 'var(--accent)',
-                            border: youAreOwed ? '1px solid var(--semantic-positive-border)' : '1px solid var(--accent)',
-                            color: youAreOwed ? 'var(--semantic-positive)' : '#ffffff'
+                            background: youAreOwed ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
+                            border: youAreOwed ? '1px solid var(--semantic-positive-border)' : '1px solid var(--semantic-negative-border)',
+                            color: youAreOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)'
                           }}
                         >
                           <ArrowRightLeft size={13} />

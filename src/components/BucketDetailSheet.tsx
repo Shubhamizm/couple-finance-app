@@ -320,10 +320,22 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                 
                 <button
                   type="button"
-                  className="btn btn-primary"
                   onClick={handleSettleBucket}
                   disabled={Math.round(Math.abs(detailBalances.totalOwed)) <= 0}
-                  style={{ padding: '0.45rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
+                  style={{ 
+                    padding: '0.45rem 0.85rem', 
+                    fontSize: '0.75rem', 
+                    borderRadius: 'var(--radius-full)',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                    background: detailBalances.totalOwed > 0 ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
+                    border: detailBalances.totalOwed > 0 ? '1px solid var(--semantic-positive-border)' : '1px solid var(--semantic-negative-border)',
+                    color: detailBalances.totalOwed > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
+                    opacity: Math.round(Math.abs(detailBalances.totalOwed)) <= 0 ? 0.4 : 1
+                  }}
                 >
                   <ArrowRightLeft size={12} />
                   <span>Settle Up</span>

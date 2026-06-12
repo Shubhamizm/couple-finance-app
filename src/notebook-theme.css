@@ -69,7 +69,7 @@ html.notebook-theme.dark-mode {
   --semantic-positive-border: color-mix(in srgb, var(--semantic-positive) 25%, transparent);
   --semantic-positive-muted: color-mix(in srgb, var(--semantic-positive) 85%, transparent);
 
-  --semantic-negative: #96613a;
+  --semantic-negative: #a56055;
   --semantic-negative-bg: color-mix(in srgb, var(--semantic-negative) 6%, transparent);
   --semantic-negative-icon: color-mix(in srgb, var(--semantic-negative) 12%, transparent);
   --semantic-negative-border: color-mix(in srgb, var(--semantic-negative) 25%, transparent);
@@ -130,7 +130,7 @@ html.notebook-theme.dark-mode {
   --semantic-positive-border: color-mix(in srgb, var(--semantic-positive) 25%, transparent);
   --semantic-positive-muted: color-mix(in srgb, var(--semantic-positive) 85%, transparent);
 
-  --semantic-negative: #b57b52;
+  --semantic-negative: #b27168;
   --semantic-negative-bg: color-mix(in srgb, var(--semantic-negative) 6%, transparent);
   --semantic-negative-icon: color-mix(in srgb, var(--semantic-negative) 12%, transparent);
   --semantic-negative-border: color-mix(in srgb, var(--semantic-negative) 25%, transparent);
