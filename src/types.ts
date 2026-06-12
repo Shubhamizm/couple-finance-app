@@ -53,6 +53,7 @@ export interface Budget {
   category: string; // references Category.id
   limit: number;
   endMonth?: string; // YYYY-MM representing the last month this budget was active
+  type: 'shared' | 'personal';
 }
 
 export interface Milestone {

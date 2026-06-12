@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
+import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
-import type { CategorySegmentItem } from './CategorySegmentedBar';
-import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Clock, Settings, CalendarX, ChevronLeft, ArrowLeft, LineChart, Info, Wallet, History, ChevronRight, Smile, Heart } from 'lucide-react';
+import { CategoryProgressList } from './CategoryProgressList';
 
 interface LedgerProps {
   onEditExpense: (id: string) => void;
-  onLogUpcomingPrefilled: (data: any) => void;
+  onLogUpcomingPrefilled: (data: any) => void;  // eslint-disable-line @typescript-eslint/no-unused-vars
   onBack?: () => void;
 }
 
-export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPrefilled, onBack }) => {
+export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
   const { 
     currentUser, 
     household, 
@@ -68,7 +68,12 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   const [isAllTime, setIsAllTime] = useState<boolean>(false);
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [showFilterSheet, setShowFilterSheet] = useState<boolean>(false);
-  const [showOutstandingInfo, setShowOutstandingInfo] = useState<boolean>(false);
+
+  const [showSettlementLedger, setShowSettlementLedger] = useState<boolean>(false);
+  const [showSpendingDetail, setShowSpendingDetail] = useState<boolean>(false);
+  const [detailTab, setDetailTab] = useState<'all' | 'shared' | 'personal'>('all');
+  const [expandedUpcomingBills, setExpandedUpcomingBills] = useState<boolean>(false);
+  const [expandedLedgerMonths, setExpandedLedgerMonths] = useState<Set<string>>(new Set());
 
   // Redesigned Switcher and History states
   const [activeMode, setActiveMode] = useState<'current' | 'history' | 'yearly'>('current');
@@ -101,7 +106,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   }, [selectedMonth]);
 
   const allTimeBalances = getBalances(selectedBucketId || undefined);
-  const monthlyLedgerBalances = getBalances(selectedBucketId || undefined, selectedMonth);
+
+
   const monthlyBalances = getBalances(
     selectedBucketId || undefined,
     isAllTime ? undefined : selectedMonth,
@@ -134,25 +140,36 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     const debtorName = debtor === 'A' ? currentUserName : partnerName;
     const creditorName = creditor === 'A' ? currentUserName : partnerName;
 
-    if (window.confirm(`Log a settlement of ${cSign}${amountOwed.toLocaleString()} paid by ${debtorName} to ${creditorName}?`)) {
-      addExpense({
-        amount: amountOwed,
-        title: `Settlement: ${debtorName} ➔ ${creditorName}`,
-        category: 'cat-misc',
-        date: new Date().toISOString().split('T')[0],
-        paidBy: debtor,
-        ownership: 'ours',
-        visibility: 'shared',
-        splitMethod: 'exact',
-        splitDetails: {
-          A: debtor === 'A' ? 0 : amountOwed,
-          B: debtor === 'B' ? 0 : amountOwed
-        },
-        notes: `Ledger balance settlement on ${new Date().toLocaleDateString()}`,
-        isSettlement: true,
-        bucketId: selectedBucketId || 'b-1'
-      });
+    const userAmountInput = window.prompt(
+      `Log a settlement paid by ${debtorName} to ${creditorName}.\nEnter settlement amount (Outstanding: ${cSign}${amountOwed.toLocaleString()}):`,
+      amountOwed.toString()
+    );
+
+    if (userAmountInput === null) return; // User cancelled
+    
+    const parsedAmount = parseFloat(userAmountInput.replace(/,/g, '').trim());
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      alert('Please enter a valid positive number for the settlement amount.');
+      return;
     }
+
+    addExpense({
+      amount: parsedAmount,
+      title: `Settlement: ${debtorName} ➔ ${creditorName}`,
+      category: 'cat-misc',
+      date: new Date().toISOString().split('T')[0],
+      paidBy: debtor,
+      ownership: 'ours',
+      visibility: 'shared',
+      splitMethod: 'exact',
+      splitDetails: {
+        A: debtor === 'A' ? 0 : parsedAmount,
+        B: debtor === 'B' ? 0 : parsedAmount
+      },
+      notes: `Ledger balance settlement on ${new Date().toLocaleDateString()}`,
+      isSettlement: true,
+      bucketId: selectedBucketId || 'b-1'
+    });
   };
 
   // 1. FILTER FOR PRIVACY AND GIFTS
@@ -286,60 +303,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     return e.date >= startDate && e.date <= endDate;
   });
 
-  // Display expenses for stats card (filters applied, excluding search query)
-  const displayExpenses = visibleExpenses.filter(e => {
-    const matchesDate = isAllTime ? true : (e.date >= startDate && e.date <= endDate);
-    if (!matchesDate) return false;
 
-    let matchesTab = true;
-    if (activeTab === 'ours') matchesTab = e.ownership === 'ours';
-    else if (activeTab === 'mine') matchesTab = e.ownership === 'mine';
-    else if (activeTab === 'partner') matchesTab = e.ownership === 'partner';
-    if (!matchesTab) return false;
 
-    const matchesCategory = selectedCategory === 'All' || e.category === selectedCategory;
-    if (!matchesCategory) return false;
-
-    const matchesBucket = selectedBucketId === null || e.bucketId === selectedBucketId;
-    if (!matchesBucket) return false;
-
-    const matchesPaidBy = filterPaidBy === 'all' || e.paidBy === filterPaidBy;
-    if (!matchesPaidBy) return false;
-
-    return true;
-  });
-  
-  // For the Spent Card and partner columns, only include shared expenses
-  const sharedDisplayExpenses = displayExpenses.filter(e => e.visibility === 'shared');
-
-  const currentMonthOutflows = sharedDisplayExpenses
-    .filter(e => !e.isSettlement)
-    .reduce((sum, e) => sum + e.amount, 0);
-  
-  const paidByA = sharedDisplayExpenses
-    .filter(e => !e.isSettlement && e.paidBy === 'A')
-    .reduce((sum, e) => sum + e.amount, 0);
-
-  const paidByB = sharedDisplayExpenses
-    .filter(e => !e.isSettlement && e.paidBy === 'B')
-    .reduce((sum, e) => sum + e.amount, 0);
-
-  const ledgerCategorySpentMap: Record<string, number> = {};
-  sharedDisplayExpenses
-    .filter(e => !e.isSettlement)
-    .forEach((e) => {
-      ledgerCategorySpentMap[e.category] = (ledgerCategorySpentMap[e.category] || 0) + e.amount;
-    });
-
-  const ledgerCategoryData: CategorySegmentItem[] = Object.entries(ledgerCategorySpentMap)
-    .map(([category, amount]) => ({
-      category: getCategoryName(category),
-      amount,
-      percentage: currentMonthOutflows > 0 ? (amount / currentMonthOutflows) * 100 : 0,
-      color: getCategoryColor(category),
-      emoji: getCategoryIcon(category)
-    }))
-    .sort((a, b) => b.amount - a.amount);
 
   // Dynamic Upcoming Bills from recurringExpenses templates
   const upcomingBills = recurringExpenses.filter(re => {
@@ -394,28 +359,24 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   const chartData = monthsList.map(mStr => {
     const monthExpenses = visibleExpenses.filter(e => e.date && e.date.startsWith(mStr) && !e.isSettlement);
     const outflow = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
-    const inflow = household.incomeA + household.incomeB;
-    const net = inflow - outflow;
     return {
       month: mStr,
-      inflow,
-      outflow,
-      net
+      outflow
     };
   });
 
-  const netValues = chartData.map(d => d.net);
-  const maxNet = Math.max(...netValues);
-  const minNet = Math.min(...netValues);
-  const diffVal = maxNet - minNet;
+  const outflowValues = chartData.map(d => d.outflow);
+  const maxOutflow = Math.max(...outflowValues);
+  const minOutflow = Math.min(...outflowValues);
+  const diffVal = maxOutflow - minOutflow;
   const paddingVal = diffVal * 0.15 || 5000;
-  const yMax = maxNet + paddingVal;
-  const yMin = minNet - paddingVal;
+  const yMax = maxOutflow + paddingVal;
+  const yMin = Math.max(0, minOutflow - paddingVal);
 
   const points = chartData.map((d, i) => {
     const x = 45 + (i * (240 / (historyPeriod - 1)));
-    const y = 15 + 85 * (1 - (d.net - yMin) / (yMax - yMin));
-    return { x, y, month: d.month, val: d.net };
+    const y = 15 + 85 * (1 - (d.outflow - yMin) / (yMax - yMin));
+    return { x, y, month: d.month, val: d.outflow };
   });
 
   // Smooth bezier curve generator
@@ -445,10 +406,513 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
 
   const shellElement = isMounted ? document.querySelector('.mobile-shell') : null;
 
+  // Settlement Ledger: compute month-by-month data
+  const settlementLedgerData = (() => {
+    if (!showSettlementLedger) return [];
+    
+    // Get all unique months from shared expenses, sorted chronologically (oldest first)
+    const allMonths = Array.from(
+      new Set(
+        expenses
+          .filter(e => e.date && e.visibility === 'shared')
+          .map(e => e.date.substring(0, 7))
+      )
+    ).sort();
+
+    let runningBalance = 0;
+    return allMonths.map(month => {
+      const bal = getBalances(selectedBucketId || undefined, month);
+      // Net for this month: how much the current user overpaid vs their share
+      const netA = bal.paid.A - bal.shares.A;
+      const finalNetA = netA + bal.settlements.A - bal.settlements.B;
+      const monthNet = currentUser === 'A' ? finalNetA : -finalNetA;
+      runningBalance += monthNet;
+
+      const settlementsPaid = bal.settlements[currentUser];
+      const settlementsReceived = bal.settlements[currentUser === 'A' ? 'B' : 'A'];
+
+      return {
+        month,
+        totalShared: bal.totalSharedExpenses,
+        yourShare: bal.shares[currentUser],
+        youPaid: bal.paid[currentUser],
+        monthNet,
+        settlementsPaid,
+        settlementsReceived,
+        runningBalance
+      };
+    });
+  })();
+
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
-      
-      {/* Header title area */}
+
+      {/* Spending Detail Full Page */}
+      {showSpendingDetail ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button 
+              type="button"
+              onClick={() => setShowSpendingDetail(false)}
+              style={{ 
+                background: 'none', border: 'none', color: 'var(--text-primary)', 
+                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
+              }}
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Spending Details</h2>
+          </div>
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.5rem 0 0 0', paddingLeft: '2.45rem' }}>
+            {formatMonth(selectedMonth)}
+          </p>
+
+          {/* Segment Tab Selector */}
+          <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
+            <button
+              type="button"
+              className={`segment-tab ${detailTab === 'all' ? 'active' : ''}`}
+              onClick={() => setDetailTab('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`segment-tab ${detailTab === 'shared' ? 'active' : ''}`}
+              onClick={() => setDetailTab('shared')}
+            >
+              Shared
+            </button>
+            <button
+              type="button"
+              className={`segment-tab ${detailTab === 'personal' ? 'active' : ''}`}
+              onClick={() => setDetailTab('personal')}
+            >
+              Personal
+            </button>
+          </div>
+
+          {/* Render detail view content based on active tab */}
+          {(() => {
+            // Filter expenses for this selected month and active bucket ID
+            const detailExpenses = expenses.filter(e => {
+              if (e.date && !e.date.startsWith(selectedMonth)) return false;
+              if (selectedBucketId && e.bucketId !== selectedBucketId) return false;
+              return true;
+            });
+
+            // Filter based on selected detailTab
+            const filteredDetailExpenses = detailExpenses.filter(e => {
+              // Ignore settlements in standard spending chart/breakdown
+              if (e.isSettlement) return false;
+
+              if (detailTab === 'shared') {
+                return e.visibility === 'shared';
+              } else if (detailTab === 'personal') {
+                // Personal means private or gift visibility paid by current user
+                return (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser;
+              } else {
+                // 'all' includes shared and current user's personal
+                if (e.visibility === 'shared') return true;
+                return (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser;
+              }
+            });
+
+            const totalAmount = filteredDetailExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+            // Group by category for chart
+            const categorySpentMap: Record<string, number> = {};
+            filteredDetailExpenses.forEach((e) => {
+              categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
+            });
+
+            const categoryData = Object.entries(categorySpentMap)
+              .map(([catId, amount]) => {
+                const percentage = totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
+                return {
+                  category: getCategoryName(catId),
+                  amount,
+                  percentage,
+                  color: getCategoryColor(catId),
+                  emoji: getCategoryIcon(catId)
+                };
+              })
+              .sort((a, b) => b.amount - a.amount);
+
+            // Fetch balances for shared expected vs paid cards
+            const detailBalances = getBalances(selectedBucketId || undefined, selectedMonth);
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                {/* Total Stats Card */}
+                <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                    {detailTab === 'all' ? 'Total Spent' : detailTab === 'shared' ? 'Total Shared Spent' : 'Your Personal Spent'}
+                  </span>
+                  <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {cSign}{Math.round(totalAmount).toLocaleString()}
+                  </span>
+                  {detailTab === 'all' && (
+                    <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)' }}>
+                      <div>
+                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Shared Part</span>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {cSign}{Math.round(detailBalances.totalSharedExpenses).toLocaleString()}
+                        </span>
+                      </div>
+                      <div>
+                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Personal Part</span>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {cSign}{Math.round(detailBalances.totalPersonalExpenses).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Category spending chart */}
+                <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h3 style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 700, margin: 0 }}>Category Spending</h3>
+                  {categoryData.length === 0 ? (
+                    <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.75rem', padding: '1.5rem 0' }}>
+                      No transactions found for this selection.
+                    </p>
+                  ) : (
+                    <>
+                      <CategorySegmentedBar
+                        data={categoryData}
+                        totalAmount={totalAmount}
+                        cSign={cSign}
+                      />
+                      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.85rem', marginTop: '0.25rem' }}>
+                        <CategoryProgressList
+                          data={categoryData}
+                          cSign={cSign}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Expected contribution vs paid (Shared only) */}
+                {detailTab === 'shared' && (
+                  <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <h3 style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 700, margin: 0 }}>Partner Breakdown</h3>
+                    
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      {/* Shubham Card */}
+                      {(() => {
+                        const paidA = detailBalances.paid.A;
+                        const shareA = detailBalances.shares.A;
+                        const diffA = paidA - shareA;
+                        const pctA = shareA > 0 ? Math.min(100, Math.round((paidA / shareA) * 100)) : 0;
+                        const statusBadge = () => {
+                          if (diffA > 0.5) {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--semantic-positive-bg)', border: '1px solid var(--semantic-positive-border)', color: 'var(--semantic-positive)', fontWeight: 700 }}>
+                                Paid {cSign}{Math.round(diffA).toLocaleString()} extra
+                              </span>
+                            );
+                          } else if (diffA < -0.5) {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--semantic-negative-bg)', border: '1px solid var(--semantic-negative-border)', color: 'var(--semantic-negative)', fontWeight: 700 }}>
+                                Underpaid {cSign}{Math.round(-diffA).toLocaleString()}
+                              </span>
+                            );
+                          } else {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-opacity-03)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontWeight: 700 }}>
+                                Settled
+                              </span>
+                            );
+                          }
+                        };
+                        return (
+                          <div style={{ background: 'var(--bg-well)', padding: '0.75rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>{household.nameA}</span>
+                              {statusBadge()}
+                            </div>
+                            
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                              <div>
+                                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Expected Share</span>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(shareA).toLocaleString()}</span>
+                              </div>
+                              <div>
+                                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Actually Paid</span>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(paidA).toLocaleString()}</span>
+                              </div>
+                            </div>
+                            
+                            {/* Visual indicator bar */}
+                            <div style={{ width: '100%', height: '5px', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-full)', overflow: 'hidden', marginTop: '0.2rem' }}>
+                              <div style={{ width: `${pctA}%`, height: '100%', background: diffA >= 0 ? 'var(--primary)' : 'var(--accent)', borderRadius: 'var(--radius-full)' }} />
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Partner B Card */}
+                      {(() => {
+                        const paidB = detailBalances.paid.B;
+                        const shareB = detailBalances.shares.B;
+                        const diffB = paidB - shareB;
+                        const pctB = shareB > 0 ? Math.min(100, Math.round((paidB / shareB) * 100)) : 0;
+                        const statusBadge = () => {
+                          if (diffB > 0.5) {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--semantic-positive-bg)', border: '1px solid var(--semantic-positive-border)', color: 'var(--semantic-positive)', fontWeight: 700 }}>
+                                Paid {cSign}{Math.round(diffB).toLocaleString()} extra
+                              </span>
+                            );
+                          } else if (diffB < -0.5) {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--semantic-negative-bg)', border: '1px solid var(--semantic-negative-border)', color: 'var(--semantic-negative)', fontWeight: 700 }}>
+                                Underpaid {cSign}{Math.round(-diffB).toLocaleString()}
+                              </span>
+                            );
+                          } else {
+                            return (
+                              <span style={{ fontSize: '0.65rem', padding: '0.15rem 0.45rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-opacity-03)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontWeight: 700 }}>
+                                Settled
+                              </span>
+                            );
+                          }
+                        };
+                        return (
+                          <div style={{ background: 'var(--bg-well)', padding: '0.75rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>{household.nameB}</span>
+                              {statusBadge()}
+                            </div>
+                            
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                              <div>
+                                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Expected Share</span>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(shareB).toLocaleString()}</span>
+                              </div>
+                              <div>
+                                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Actually Paid</span>
+                                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(paidB).toLocaleString()}</span>
+                              </div>
+                            </div>
+                            
+                            {/* Visual indicator bar */}
+                            <div style={{ width: '100%', height: '5px', background: 'rgba(255, 255, 255, 0.04)', borderRadius: 'var(--radius-full)', overflow: 'hidden', marginTop: '0.2rem' }}>
+                              <div style={{ width: `${pctB}%`, height: '100%', background: diffB >= 0 ? 'var(--primary)' : 'var(--accent)', borderRadius: 'var(--radius-full)' }} />
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      ) : showSettlementLedger ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button 
+              type="button"
+              onClick={() => setShowSettlementLedger(false)}
+              style={{ 
+                background: 'none', border: 'none', color: 'var(--text-primary)', 
+                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
+              }}
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Settlement Ledger</h2>
+          </div>
+
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.5rem 0 0 0' }}>
+            Month-by-month balance history
+          </p>
+
+          {/* Opening Balance */}
+          <div style={{ 
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            padding: '0.6rem 0.85rem', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-color)'
+          }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Opening Balance</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}0</span>
+          </div>
+
+          {/* Month Rows */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            {settlementLedgerData.map((entry) => {
+              const monthLabel = (() => {
+                const [y, m] = entry.month.split('-');
+                const d = new Date(parseInt(y), parseInt(m) - 1, 1);
+                return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+              })();
+              const isExpanded = expandedLedgerMonths.has(entry.month);
+              const isCurrent = entry.month === selectedMonth;
+              const isPositive = entry.runningBalance > 0;
+              const isNegative = entry.runningBalance < 0;
+
+              return (
+                <div key={entry.month} style={{ 
+                  borderRadius: 'var(--radius-md)', 
+                  border: `1px solid ${isCurrent ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                  background: isCurrent ? 'var(--accent-light)' : 'var(--bg-card)',
+                  overflow: 'hidden'
+                }}>
+                  {/* Collapsed Row */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpandedLedgerMonths(prev => {
+                        const next = new Set(prev);
+                        if (next.has(entry.month)) next.delete(entry.month);
+                        else next.add(entry.month);
+                        return next;
+                      });
+                    }}
+                    style={{
+                      width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      padding: '0.65rem 0.85rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem' }}>📅</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{monthLabel}</span>
+                      {isCurrent && <span style={{ fontSize: '0.55rem', background: 'var(--accent)', color: 'white', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>NOW</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.05rem' }}>
+                        <span style={{ 
+                          fontSize: '0.72rem', fontWeight: 700,
+                          color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)'
+                        }}>
+                          {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
+                        </span>
+                        <span style={{ 
+                          fontSize: '0.62rem', fontWeight: 600,
+                          color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-muted)'
+                        }}>
+                          Bal: {cSign}{Math.round(entry.runningBalance).toLocaleString()}
+                        </span>
+                      </div>
+                      <ChevronRight size={13} style={{ 
+                        color: 'var(--text-muted)', 
+                        transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease' 
+                      }} />
+                    </div>
+                  </button>
+
+                  {/* Expanded Details */}
+                  {isExpanded && (
+                    <div style={{ 
+                      padding: '0 0.85rem 0.75rem 0.85rem', 
+                      borderTop: '1px solid var(--border-color)',
+                      display: 'flex', flexDirection: 'column', gap: '0.35rem', paddingTop: '0.6rem'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Shared Expenses</span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(entry.totalShared).toLocaleString()}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Your Share</span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(entry.yourShare).toLocaleString()}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>You Paid</span>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>{cSign}{Math.round(entry.youPaid).toLocaleString()}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0', borderTop: '1px dashed rgba(255,255,255,0.06)', marginTop: '0.15rem', paddingTop: '0.4rem' }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Net Movement</span>
+                        <span style={{ 
+                          fontSize: '0.78rem', fontWeight: 700,
+                          color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-primary)'
+                        }}>
+                          {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
+                        </span>
+                      </div>
+                      {(entry.settlementsPaid > 0 || entry.settlementsReceived > 0) && (
+                        <>
+                          {entry.settlementsPaid > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0' }}>
+                              <span style={{ fontSize: '0.78rem', color: 'var(--semantic-negative)' }}>Settlement Paid</span>
+                              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--semantic-negative)' }}>-{cSign}{Math.round(entry.settlementsPaid).toLocaleString()}</span>
+                            </div>
+                          )}
+                          {entry.settlementsReceived > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0' }}>
+                              <span style={{ fontSize: '0.78rem', color: 'var(--semantic-positive)' }}>Settlement Received</span>
+                              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--semantic-positive)' }}>+{cSign}{Math.round(entry.settlementsReceived).toLocaleString()}</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      <div style={{ 
+                        display: 'flex', justifyContent: 'space-between', 
+                        padding: '0.5rem 0.65rem', marginTop: '0.25rem',
+                        background: isPositive ? 'var(--semantic-positive-bg)' : isNegative ? 'var(--semantic-negative-bg)' : 'var(--bg-opacity-03)',
+                        borderRadius: 'var(--radius-sm)',
+                        border: `1px solid ${isPositive ? 'var(--semantic-positive-border)' : isNegative ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
+                      }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Running Balance</span>
+                        <span style={{ 
+                          fontSize: '0.85rem', fontWeight: 800,
+                          color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-primary)'
+                        }}>
+                          {cSign}{Math.round(entry.runningBalance).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Final Outstanding Balance */}
+          <div style={{ 
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            padding: '0.85rem', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)',
+            border: `2px solid ${allTimeBalances.totalOwed > 0 ? 'var(--semantic-positive-border)' : allTimeBalances.totalOwed < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
+          }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Outstanding Balance</span>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                {Math.abs(allTimeBalances.totalOwed) < 1 ? 'Fully settled' : allTimeBalances.totalOwed > 0 ? `${partnerName} owes you` : `You owe ${partnerName}`}
+              </span>
+            </div>
+            <span style={{ 
+              fontSize: '1.2rem', fontWeight: 800,
+              color: allTimeBalances.totalOwed > 0 ? 'var(--semantic-positive)' : allTimeBalances.totalOwed < 0 ? 'var(--semantic-negative)' : 'var(--text-primary)'
+            }}>
+              {cSign}{Math.round(Math.abs(allTimeBalances.totalOwed)).toLocaleString()}
+            </span>
+          </div>
+
+          {/* Record Settlement Button */}
+          {Math.abs(allTimeBalances.totalOwed) >= 1 && (
+            <button
+              type="button"
+              onClick={handleSettleUp}
+              className="btn btn-primary"
+              style={{
+                width: '100%', padding: '0.75rem', fontSize: '0.85rem', borderRadius: 'var(--radius-md)',
+                fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
+              }}
+            >
+              <ArrowRightLeft size={15} />
+              Record Settlement
+            </button>
+          )}
+        </div>
+      ) : (
+      <>
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {onBack && (
@@ -666,608 +1130,278 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               </button>
             </div>
 
-            <div 
-              className="date-range-capsule" 
-              onClick={() => setShowDatePicker(true)}
-              style={{ display: 'flex', margin: 0 }}
-            >
-              <Clock size={13} style={{ color: 'var(--accent)' }} />
-              <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>
-                {isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} - ${formatDateCapsule(endDate)}`}
-              </span>
-            </div>
           </div>
 
-          {/* Partner Payer Filter chips row */}
-          <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.2rem', marginTop: '-0.35rem', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
-            <button
-              type="button"
-              onClick={() => setFilterPaidBy('all')}
-              className={`filter-chip-item ${filterPaidBy === 'all' ? 'active' : ''}`}
-              style={{ padding: '0.3rem 0.65rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
-            >
-              All Transactions
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterPaidBy('A')}
-              className={`filter-chip-item ${filterPaidBy === 'A' ? 'active' : ''}`}
-              style={{ padding: '0.3rem 0.65rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
-            >
-              Paid by {household.nameA}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterPaidBy('B')}
-              className={`filter-chip-item ${filterPaidBy === 'B' ? 'active' : ''}`}
-              style={{ padding: '0.3rem 0.65rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap' }}
-            >
-              Paid by {household.nameB}
-            </button>
-          </div>
+
 
           {/* Cards (Hides during searching/filtering to show clean search result rows) */}
           {search === '' && (
             <>
-              {/* Total Spent & Contributions Card */}
-              <div className="net-total-card">
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {filterPaidBy === 'all' 
-                    ? 'Total Spent' 
-                    : `Spent by ${filterPaidBy === 'A' ? household.nameA : household.nameB}`}
+              {/* Card 1: Spending Summary (always visible) */}
+              <div 
+                className="net-total-card clickable"
+                onClick={() => setShowSpendingDetail(true)}
+              >
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', display: 'block', width: '100%', textAlign: 'center' }}>
+                  Spent this month
                 </span>
-                <h3 style={{ fontSize: '1.85rem', fontWeight: 850, color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>
-                  {cSign}{Math.round(currentMonthOutflows).toLocaleString()}
-                </h3>
-
-                {filterPaidBy === 'all' ? (
-                  (() => {
-                    const diffA = paidByA - Math.round(monthlyBalances.shares.A);
-                    const diffB = paidByB - Math.round(monthlyBalances.shares.B);
-                    return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.85rem', marginTop: '0.25rem' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', textAlign: 'center' }}>
-                          {/* Column A */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderRight: '1px solid rgba(255,255,255,0.05)', paddingRight: '0.75rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                              {household.nameA}
-                            </span>
-                            
-                            <div>
-                              <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Actual Paid</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                {cSign}{paidByA.toLocaleString()}
-                              </span>
-                            </div>
-                            
-                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.5rem' }}>
-                              <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Expected Share</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                {cSign}{Math.round(monthlyBalances.shares.A).toLocaleString()}
-                              </span>
-                              <span style={{ 
-                                fontSize: '0.65rem', 
-                                display: 'block', 
-                                marginTop: '0.15rem', 
-                                fontWeight: 700, 
-                                color: diffA > 0 ? 'var(--semantic-positive)' : diffA < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)' 
-                              }}>
-                                {diffA > 0 ? 'Owed +' : diffA < 0 ? 'Owes -' : ''}{cSign}{Math.abs(diffA).toLocaleString()}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Column B */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingLeft: '0.75rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--accent)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                              {household.nameB}
-                            </span>
-                            
-                            <div>
-                              <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Actual Paid</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                {cSign}{paidByB.toLocaleString()}
-                              </span>
-                            </div>
-                            
-                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.5rem' }}>
-                              <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.1rem' }}>Expected Share</span>
-                              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                {cSign}{Math.round(monthlyBalances.shares.B).toLocaleString()}
-                              </span>
-                              <span style={{ 
-                                fontSize: '0.65rem', 
-                                display: 'block', 
-                                marginTop: '0.15rem', 
-                                fontWeight: 700, 
-                                color: diffB > 0 ? 'var(--semantic-positive)' : diffB < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)' 
-                              }}>
-                                {diffB > 0 ? 'Owed +' : diffB < 0 ? 'Owes -' : ''}{cSign}{Math.abs(diffB).toLocaleString()}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()
-                ) : (
-                  <div style={{ display: 'flex', justifyContent: 'center', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.6rem', marginTop: '0.25rem' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                      Showing expenses paid exclusively by <strong>{filterPaidBy === 'A' ? household.nameA : household.nameB}</strong>
-                    </span>
+                <ChevronRight size={14} style={{ position: 'absolute', right: '1.25rem', top: '1.5rem', color: 'var(--text-muted)', opacity: 0.6 }} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
+                  <div>
+                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Shared</span>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalSharedExpenses).toLocaleString()}</span>
                   </div>
-                )}
-
-                {currentMonthOutflows > 0 && (
-                  <div style={{ width: '100%', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.6rem', marginTop: '0.6rem' }}>
-                    <CategorySegmentedBar data={ledgerCategoryData} totalAmount={currentMonthOutflows} cSign={cSign} />
+                  <div>
+                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Your Personal</span>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalPersonalExpenses).toLocaleString()}</span>
                   </div>
-                )}
-
-                {filterPaidBy === 'all' ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontSize: '0.72rem', marginTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.65rem', width: '100%', justifyContent: 'center' }}>
-                    <LineChart size={13} style={{ color: 'var(--primary)' }} />
-                    <span>
-                      {paidByA > paidByB ? (
-                        <><strong>{household.nameA}</strong> contributes more this month</>
-                      ) : paidByB > paidByA ? (
-                        <><strong>{household.nameB}</strong> contributes more this month</>
-                      ) : (
-                        <>Contributions are split equally</>
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--primary)', fontSize: '0.72rem', marginTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.65rem', width: '100%', justifyContent: 'center', cursor: 'pointer' }} onClick={() => setFilterPaidBy('all')}>
-                    <CalendarX size={13} />
-                    <span>Show All Partner Transactions</span>
-                  </div>
-                )}
+                </div>
               </div>
-
-              {/* Upcoming Bills List (Dynamic) */}
-              {upcomingCount > 0 && (
-                <div className="glass-panel animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.85rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h4 style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-                      Upcoming Bills
-                    </h4>
-                    <span className="badge badge-private" style={{ fontSize: '0.65rem', background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }}>
-                      Unpaid Obligations
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    {upcomingBills.map((re, index) => {
-                      const catColor = getCategoryColor(re.category);
-                      const iconBg = `${catColor}15`;
-                      const iconColor = catColor;
-                      return (
-                        <div key={re.id} style={{ 
-                          display: 'flex', 
-                          flexDirection: 'column', 
-                          gap: '0.65rem', 
-                          padding: '0.65rem 0', 
-                          borderBottom: index === upcomingBills.length - 1 ? 'none' : '1px solid var(--border-color)'
-                        }}>
-                          <div 
-                             onClick={() => {
-                               let logDate = new Date().toISOString().split('T')[0];
-                               if (selectedMonth && selectedMonth !== 'all') {
-                                 logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
-                               }
-                               onLogUpcomingPrefilled({
-                                 title: re.title,
-                                 amount: re.amount,
-                                 category: re.category,
-                                 date: logDate,
-                                 paidBy: re.paidBy,
-                                 ownership: re.ownership,
-                                 splitMethod: re.splitMethod,
-                                 splitDetails: re.splitDetails,
-                                 bucketId: re.bucketId || 'b-1'
-                               });
-                             }}
-                             style={{ 
-                               display: 'flex', 
-                               justifyContent: 'space-between', 
-                               alignItems: 'center',
-                               cursor: 'pointer'
-                             }}
-                           >
-                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                               <div style={{ 
-                                 width: '32px', 
-                                 height: '32px', 
-                                 borderRadius: 'var(--radius-full)', 
-                                 background: iconBg,
-                                 color: iconColor,
-                                 display: 'flex',
-                                 alignItems: 'center',
-                                 justifyContent: 'center',
-                                 fontSize: '1rem'
-                               }}>
-                                 {getCategoryIcon(re.category)}
-                               </div>
-                               <div>
-                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                                   <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</span>
-                                   <span className="badge badge-ours" style={{ fontSize: '0.55rem', padding: '0.05rem 0.25rem' }}>Day {re.dueDateDay}</span>
-                                 </div>
-                                 <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                                   {getCategoryName(re.category)} • {re.paidBy === 'A' ? household.nameA : household.nameB} pays
-                                 </div>
-                               </div>
-                             </div>
-                             
-                             <span style={{ fontSize: '0.95rem', fontWeight: 850, color: 'var(--text-primary)' }}>
-                               {cSign}{re.amount.toLocaleString()}
-                             </span>
-                           </div>
-
-                          {/* Actions Row */}
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.5rem' }}>
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              onClick={() => {
-                                if (window.confirm(`Are you sure you want to skip ${re.title} for ${formatMonth(selectedMonth)}?`)) {
-                                  skipRecurringExpenseForMonth(re.id, selectedMonth);
-                                }
-                              }}
-                              style={{ 
-                                padding: '0.25rem 0.55rem', 
-                                fontSize: '0.68rem', 
-                                borderRadius: 'var(--radius-md)', 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                gap: '0.25rem',
-                                color: 'var(--semantic-negative)',
-                                background: 'var(--semantic-negative-bg)',
-                                border: '1px solid var(--semantic-negative-border)'
-                              }}
-                            >
-                              <CalendarX size={11} />
-                              <span>Skip</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => {
-                                let logDate = new Date().toISOString().split('T')[0];
-                                if (selectedMonth && selectedMonth !== 'all') {
-                                  logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
-                                }
-                                logRecurringExpense(re.id, logDate);
-                              }}
-                              style={{ 
-                                padding: '0.25rem 0.65rem', 
-                                fontSize: '0.68rem', 
-                                borderRadius: 'var(--radius-md)', 
-                                fontWeight: 700,
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                gap: '0.25rem' 
-                              }}
-                            >
-                              <span>⚡ Log</span>
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Settle Up Balance Cockpit */}
-              <div className="glass-panel" style={{ 
-                background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-hover) 100%)',
-                border: '1px solid var(--border-color)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-                    {selectedBucketId ? (buckets.find(b => b.id === selectedBucketId)?.name || 'Bucket Ledger') : 'Household Ledger'}
-                  </h4>
-                  <span className="badge badge-shared" style={{ fontSize: '0.65rem' }}>Net Balances</span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  {(() => {
-                    const isOwed = allTimeBalances.totalOwed > 0;
-                    const totalAmt = Math.round(Math.abs(allTimeBalances.totalOwed));
-                    const currentMonthName = formatMonth(selectedMonth).split(' ')[0];
+ 
+              {/* Card 2: Settlement Card (hidden when filtering personal only) */}
+              {activeTab !== 'mine' && (() => {
+                const totalOwed = allTimeBalances.totalOwed;
+                const isSettled = Math.abs(totalOwed) < 1;
+                const youAreOwed = totalOwed > 0;
+                
+                const cardBorderColor = isSettled 
+                  ? 'var(--border-color)' 
+                  : youAreOwed 
+                    ? 'var(--semantic-positive-border)' 
+                    : 'var(--semantic-negative-border)';
                     
-                    // Helper for previous month
-                    const getPrevMonthLabel = (mStr: string) => {
-                      const [year, month] = mStr.split('-');
-                      const date = new Date(parseInt(year), parseInt(month) - 2, 1);
-                      return date.toLocaleDateString('en-US', { month: 'long' });
-                    };
-                    const prevMonthName = getPrevMonthLabel(selectedMonth);
+                const cardBg = isSettled 
+                  ? 'var(--bg-card)' 
+                  : youAreOwed 
+                    ? 'linear-gradient(135deg, var(--bg-card) 0%, var(--semantic-positive-bg) 100%)' 
+                    : 'linear-gradient(135deg, var(--bg-card) 0%, var(--semantic-negative-bg) 100%)';
+                
+                return (
+                  <div 
+                    className="glass-panel clickable" 
+                    onClick={() => setShowSettlementLedger(true)}
+                    style={{ 
+                      padding: '1.15rem 1.25rem',
+                      border: `1px solid ${cardBorderColor}`,
+                      background: cardBg,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.85rem',
+                      position: 'relative',
+                      overflow: 'hidden'
+                    }}
+                  >
+                    {/* Left vertical status line indicator */}
+                    {!isSettled && (
+                      <div style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: '4px',
+                        background: youAreOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)'
+                      }} />
+                    )}
 
-                    let thisMonthAmt = 0;
-                    let carryForwardAmt = 0;
-
-                    if (isOwed) {
-                      thisMonthAmt = Math.round(monthlyLedgerBalances.totalOwed);
-                      carryForwardAmt = Math.round(allTimeBalances.totalOwed - monthlyLedgerBalances.totalOwed);
-                    } else {
-                      thisMonthAmt = Math.round(-monthlyLedgerBalances.totalOwed);
-                      carryForwardAmt = Math.round(-allTimeBalances.totalOwed - (-monthlyLedgerBalances.totalOwed));
-                    }
-
-                    const cardThemeColor = isOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)';
-                    const cardBgColor = isOwed ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)';
-                    const iconBgColor = isOwed ? 'var(--semantic-positive-icon)' : 'var(--semantic-negative-icon)';
-
-                    const formatBreakdownValue = (amount: number, isOwedTheme: boolean) => {
-                      const displayAmt = Math.round(Math.abs(amount)).toLocaleString();
-                      if (amount < 0) {
-                        return (
-                          <span style={{ color: 'var(--coral)', fontWeight: 700 }}>
-                            -{cSign}{displayAmt}
-                          </span>
-                        );
-                      }
-                      return (
-                        <span style={{ color: isOwedTheme ? 'var(--semantic-positive)' : 'var(--semantic-negative)', fontWeight: 700 }}>
-                          {cSign}{displayAmt}
+                    <ChevronRight size={14} style={{ position: 'absolute', right: '1.25rem', top: '1.5rem', color: 'var(--text-muted)', opacity: 0.6 }} />
+ 
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      {/* Icon Indicator */}
+                      <div 
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '50%',
+                          background: isSettled 
+                            ? 'var(--bg-well)' 
+                            : youAreOwed 
+                              ? 'var(--semantic-positive-bg)' 
+                              : 'var(--semantic-negative-bg)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: isSettled 
+                            ? 'var(--text-muted)' 
+                            : youAreOwed 
+                              ? 'var(--semantic-positive)' 
+                              : 'var(--semantic-negative)',
+                          flexShrink: 0,
+                          border: `1px solid ${isSettled ? 'var(--border-color)' : youAreOwed ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`
+                        }}
+                      >
+                        {isSettled ? (
+                          <span style={{ fontSize: '1rem' }}>✨</span>
+                        ) : youAreOwed ? (
+                          <ArrowDown size={18} />
+                        ) : (
+                          <ArrowUp size={18} />
+                        )}
+                      </div>
+ 
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', flex: 1, minWidth: 0 }}>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                          Outstanding Balance
                         </span>
-                      );
-                    };
-
-                    if (totalAmt === 0) {
-                      // Settled Zero-Balance Card
-                      return (
-                        <div style={{ 
-                          display: 'flex', 
-                          flexDirection: 'column', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          padding: '1.25rem 1rem 0.75rem 1rem', 
-                          position: 'relative'
-                        }}>
-                          {/* Top left smile icon */}
-                          <div style={{ 
-                            position: 'absolute', 
-                            top: '0rem', 
-                            left: '0rem', 
-                            width: '1.8rem', 
-                            height: '1.8rem', 
-                            borderRadius: '50%', 
-                            background: 'var(--accent-light)', 
-                            color: 'var(--accent)', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center' 
-                          }}>
-                            <Smile size={14} />
-                          </div>
-
-                          {/* Party Popper */}
-                          <span style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎉</span>
-
-                          {/* Title & Subtitle */}
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
-                            You're all settled!
-                          </h3>
-                          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 0.85rem 0' }}>
-                            No outstanding balance
-                          </p>
-
-                          {/* Heart Icon */}
-                          <div style={{ color: 'var(--accent-border)' }}>
-                            <Heart size={14} fill="var(--accent-glow)" />
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    // Outstanding Balance Card (Always shown if totalAmt !== 0)
-                    return (
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        {/* Title and Top Header */}
-                        <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'flex-start', position: 'relative' }}>
-                          <div style={{ 
-                            width: '2.5rem', 
-                            height: '2.5rem', 
-                            borderRadius: 'var(--radius-md)', 
-                            background: iconBgColor, 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center',
-                            color: cardThemeColor
-                          }}>
-                            <Wallet size={20} />
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1 }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                              Outstanding Balance
-                            </span>
-                            <span style={{ fontSize: '1.8rem', color: cardThemeColor, fontWeight: 900, letterSpacing: '-0.02em', lineHeight: '2.2rem' }}>
-                              {cSign}{totalAmt.toLocaleString()}
-                            </span>
-                            <span style={{ fontSize: '0.7rem', color: cardThemeColor, fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.15rem' }}>
-                              {isOwed ? 'You are owed' : 'You owe'} <Heart size={10} fill={cardThemeColor} style={{ marginTop: '1px' }} />
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowOutstandingInfo(true)}
-                            style={{ 
-                              background: 'none', 
-                              border: 'none', 
-                              color: 'var(--text-muted)', 
-                              cursor: 'pointer', 
-                              padding: '0.25rem',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              borderRadius: '4px'
-                            }}
-                            title="Ledger balance detail"
-                          >
-                            <Info size={14} />
-                          </button>
-                        </div>
-
-                        {/* Dotted Divider */}
-                        <div style={{ borderTop: '2px dashed rgba(255, 255, 255, 0.08)', margin: '0.85rem 0' }} />
-
-                        {/* List Rows */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          {/* Row 1: This Month */}
-                          <div 
-                            className="dropdown-item"
-                            onClick={() => {
-                              setIsAllTime(false);
-                              const range = getMonthRange(selectedMonth);
-                              setStartDate(range.start);
-                              setEndDate(range.end);
-                            }}
-                            style={{ 
-                              display: 'flex', 
-                              justifyContent: 'space-between', 
-                              alignItems: 'center', 
-                              padding: '0.45rem 0.5rem',
-                              borderRadius: '8px',
-                              cursor: 'pointer',
-                              transition: 'background 0.2s',
-                              userSelect: 'none'
-                            }}
-                            title="Filter list to this month"
-                          >
-                            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                              <div style={{ 
-                                width: '1.8rem', 
-                                height: '1.8rem', 
-                                borderRadius: '50%', 
-                                background: 'rgba(255,255,255,0.03)', 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                justifyContent: 'center',
-                                color: 'var(--text-muted)'
-                              }}>
-                                <Calendar size={12} />
-                              </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>This Month</span>
-                                <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>({currentMonthName})</span>
-                              </div>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                              <span style={{ fontSize: '0.85rem' }}>{formatBreakdownValue(thisMonthAmt, isOwed)}</span>
-                              <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />
-                            </div>
-                          </div>
-
-                          {/* Row 2: Carry Forward */}
-                          {carryForwardAmt !== 0 && (
-                            <div 
-                              className="dropdown-item"
-                              onClick={() => {
-                                setIsAllTime(false);
-                                setStartDate('2000-01-01');
-                                const range = getMonthRange(selectedMonth);
-                                const prevDate = new Date(new Date(range.start).getTime() - 24 * 60 * 60 * 1000);
-                                const prevDateStr = prevDate.toISOString().split('T')[0];
-                                setEndDate(prevDateStr);
-                              }}
-                              style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between', 
-                                alignItems: 'center', 
-                                padding: '0.45rem 0.5rem',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                                transition: 'background 0.2s',
-                                userSelect: 'none'
-                              }}
-                              title="Filter list to previous carry-forward months"
-                            >
-                              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                                <div style={{ 
-                                  width: '1.8rem', 
-                                  height: '1.8rem', 
-                                  borderRadius: '50%', 
-                                  background: 'rgba(255,255,255,0.03)', 
-                                  display: 'flex', 
-                                  alignItems: 'center', 
-                                  justifyContent: 'center',
-                                  color: 'var(--text-muted)'
-                                }}>
-                                  <History size={12} />
-                                </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>Carry Forward</span>
-                                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>(From {prevMonthName} and before)</span>
-                                </div>
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                                <span style={{ fontSize: '0.85rem' }}>{formatBreakdownValue(carryForwardAmt, isOwed)}</span>
-                                <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Row 3: Total Outstanding */}
-                          {carryForwardAmt !== 0 && (
-                            <div style={{ 
-                              display: 'flex', 
-                              justifyContent: 'space-between', 
-                              alignItems: 'center', 
-                              background: cardBgColor, 
-                              padding: '0.65rem 0.85rem', 
-                              borderRadius: 'var(--radius-md)', 
-                              marginTop: '0.45rem',
-                              border: `1px solid ${isOwed ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`
-                            }}>
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isOwed ? 'var(--semantic-positive-muted)' : 'var(--semantic-negative-muted)' }}>
-                                Total Outstanding
-                              </span>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: cardThemeColor }}>
-                                {cSign}{totalAmt.toLocaleString()}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Record Settlement Button */}
-                        <button 
-                          className="btn"
+                        <span 
                           style={{ 
-                            width: '100%', 
-                            padding: '0.65rem 1rem', 
-                            fontSize: '0.8rem', 
-                            borderRadius: 'var(--radius-md)', 
+                            fontSize: '1.1rem', 
+                            fontWeight: 800, 
+                            color: isSettled ? 'var(--text-primary)' : youAreOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                          title={isSettled ? 'All settled!' : youAreOwed ? `Owes you ${cSign}${Math.round(totalOwed).toLocaleString()}` : `You owe ${cSign}${Math.round(-totalOwed).toLocaleString()}`}
+                        >
+                          {isSettled 
+                            ? 'All settled! ✨' 
+                            : youAreOwed 
+                              ? `Owes you ${cSign}${Math.round(totalOwed).toLocaleString()}`
+                              : `You owe ${cSign}${Math.round(-totalOwed).toLocaleString()}`
+                          }
+                        </span>
+                      </div>
+                    </div>
+ 
+                    {/* Action buttons */}
+                    {!isSettled && (
+                      <div style={{ width: '100%', display: 'flex', marginTop: '0.2rem' }}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSettleUp();
+                          }}
+                          className="btn btn-primary"
+                          style={{
+                            width: '100%',
+                            padding: '0.5rem 0.75rem',
+                            fontSize: '0.75rem',
+                            borderRadius: 'var(--radius-md)',
                             fontWeight: 700,
-                            background: 'var(--accent)',
-                            color: 'white',
-                            border: 'none',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '0.45rem',
-                            marginTop: '0.85rem',
-                            transition: 'all 0.2s ease',
-                            cursor: 'pointer',
-                            boxShadow: '0 4px 12px var(--accent-glow)'
+                            gap: '0.35rem',
+                            background: youAreOwed ? 'var(--semantic-positive-bg)' : 'var(--accent)',
+                            border: youAreOwed ? '1px solid var(--semantic-positive-border)' : '1px solid var(--accent)',
+                            color: youAreOwed ? 'var(--semantic-positive)' : '#ffffff'
                           }}
-                          onClick={handleSettleUp}
                         >
-                          <ArrowRightLeft size={14} />
-                          <span>Record Settlement</span>
+                          <ArrowRightLeft size={13} />
+                          Settle Up
                         </button>
                       </div>
-                    );
-                  })()}
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Upcoming Bills Accordion Banner */}
+              {upcomingCount > 0 && (
+                <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
+                  {/* Collapsed banner */}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedUpcomingBills(!expandedUpcomingBills)}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.65rem 0.85rem',
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span style={{ fontSize: '0.85rem' }}>⚡</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{upcomingCount} upcoming bill{upcomingCount > 1 ? 's' : ''}</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        — {cSign}{upcomingBills.reduce((s, b) => s + b.amount, 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <ChevronRight size={14} style={{ 
+                      color: 'var(--text-muted)', 
+                      transform: expandedUpcomingBills ? 'rotate(90deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.2s ease' 
+                    }} />
+                  </button>
+
+                  {/* Expanded bill rows */}
+                  {expandedUpcomingBills && (
+                    <div style={{ padding: '0 0.85rem 0.65rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid var(--border-color)' }}>
+                      {upcomingBills.map((re, index) => {
+                        const catColor = getCategoryColor(re.category);
+                        return (
+                          <div key={re.id} style={{ 
+                            display: 'flex', 
+                            justifyContent: 'space-between', 
+                            alignItems: 'center', 
+                            padding: '0.55rem 0', 
+                            borderBottom: index === upcomingBills.length - 1 ? 'none' : '1px solid var(--border-color)'
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flex: 1 }}>
+                              <div style={{ 
+                                width: '28px', height: '28px', borderRadius: 'var(--radius-full)', 
+                                background: `${catColor}15`, color: catColor,
+                                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem'
+                              }}>
+                                {getCategoryIcon(re.category)}
+                              </div>
+                              <div>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</span>
+                                <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>Day {re.dueDateDay} • {re.paidBy === 'A' ? household.nameA : household.nameB}</div>
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginRight: '0.2rem' }}>{cSign}{re.amount.toLocaleString()}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Skip this upcoming bill for ${formatMonth(selectedMonth)}?`)) {
+                                    skipRecurringExpenseForMonth(re.id, selectedMonth);
+                                  }
+                                }}
+                                className="btn btn-secondary"
+                                style={{ 
+                                  padding: '0.2rem 0.5rem', 
+                                  fontSize: '0.62rem', 
+                                  borderRadius: 'var(--radius-md)', 
+                                  fontWeight: 700, 
+                                  background: 'rgba(255,255,255,0.03)',
+                                  border: '1px solid var(--border-color)',
+                                  color: 'var(--text-secondary)'
+                                }}
+                              >
+                                Skip
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  let logDate = new Date().toISOString().split('T')[0];
+                                  if (selectedMonth && selectedMonth !== 'all') {
+                                    logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
+                                  }
+                                  logRecurringExpense(re.id, logDate);
+                                }}
+                                className="btn btn-primary"
+                                style={{ padding: '0.2rem 0.5rem', fontSize: '0.62rem', borderRadius: 'var(--radius-md)', fontWeight: 700 }}
+                              >
+                                Log
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </>
           )}
-
           {/* Grouped Transaction List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {dateKeys.length === 0 ? (
@@ -1405,11 +1539,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                 letterSpacing: '-0.02em'
                               }}
                             >
-                              {!isSettlement && (
-                                <span style={{ color: 'var(--coral)', fontSize: '0.55rem', marginRight: '0.05rem' }}>▼</span>
-                              )}
-                              
-                              <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--coral)' }}>
+                              <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
                                 {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
                               </span>
                             </div>
@@ -1481,7 +1611,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
 
           {/* SVG Chart Card */}
           <div className="history-chart-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Net cash flow trend</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Monthly spending trend</span>
             <div style={{ position: 'relative', width: '100%', marginTop: '0.25rem' }}>
               <svg viewBox="0 0 300 120" width="100%" height="auto" style={{ overflow: 'visible' }}>
                 <defs>
@@ -1603,24 +1733,19 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                     setSelectedMonth(d.month);
                     setActiveMode('current');
                   }}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.85rem 1rem' }}
                 >
-                  <div className="history-month-info">
-                    <span className="history-month-name">{monthName}</span>
-                    <span className="history-month-total" style={{ color: d.net >= 0 ? 'var(--primary)' : 'var(--coral)' }}>
-                      {d.net >= 0 ? '+' : '-'}{cSign}{Math.round(Math.abs(d.net)).toLocaleString()}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {monthName}
+                    </span>
+                    <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                      Click to view details
                     </span>
                   </div>
-
-                  <div className="history-split-details">
-                    <div className="history-split-row" style={{ color: 'var(--primary)' }}>
-                      <ArrowUp size={12} />
-                      <span>Inflow: {cSign}{d.inflow.toLocaleString()}</span>
-                    </div>
-                    <div className="history-split-row" style={{ color: 'var(--coral)' }}>
-                      <ArrowDown size={12} />
-                      <span>Outflow: {cSign}{d.outflow.toLocaleString()}</span>
-                    </div>
-                  </div>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>
+                    {cSign}{Math.round(d.outflow).toLocaleString()}
+                  </span>
                 </div>
               );
             })}
@@ -1957,171 +2082,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               </div>
             </div>
 
-            {/* Outstanding Balance Info Modal */}
-            <div 
-              className={`date-picker-overlay ${showOutstandingInfo ? 'show' : ''}`}
-              onClick={() => setShowOutstandingInfo(false)}
-              style={{ zIndex: 130 }}
-            >
-              <div 
-                className="date-picker-modal"
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 'var(--radius-lg)',
-                  boxShadow: 'var(--shadow-lg)',
-                  padding: '1.5rem',
-                  width: '95%',
-                  maxWidth: '350px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.65rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Info size={18} style={{ color: 'var(--accent)' }} />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>Calculation Details</h3>
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => setShowOutstandingInfo(false)}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', padding: 0 }}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-
-                {(() => {
-                  const monthlyOwed = Math.round(monthlyLedgerBalances.totalOwed);
-                  const absMonthlyOwed = Math.abs(monthlyOwed);
-
-                  const allTimeOwed = Math.round(allTimeBalances.totalOwed);
-                  const carryForward = Math.round(allTimeBalances.totalOwed - monthlyLedgerBalances.totalOwed);
-                  const absCarryForward = Math.abs(carryForward);
-
-                  const diffA = paidByA - Math.round(monthlyBalances.shares.A);
-                  const diffB = paidByB - Math.round(monthlyBalances.shares.B);
-
-                  const monthlySettlementsA = displayExpenses
-                    .filter(e => e.isSettlement && e.paidBy === 'A')
-                    .reduce((sum, e) => sum + e.amount, 0);
-
-                  const monthlySettlementsB = displayExpenses
-                    .filter(e => e.isSettlement && e.paidBy === 'B')
-                    .reduce((sum, e) => sum + e.amount, 0);
-
-                  const finalNetA = diffA + monthlySettlementsA - monthlySettlementsB;
-                  const finalNetB = diffB + monthlySettlementsB - monthlySettlementsA;
-
-                  return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
-                      <p style={{ margin: 0 }}>
-                        Here is the calculation breakdown for your outstanding balances:
-                      </p>
-
-                      {/* Section 1: This Month */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          <span>📅 This Month ({selectedMonth})</span>
-                          <span style={{ color: monthlyOwed >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
-                            {monthlyOwed >= 0 ? 'Owed' : 'Owes'} {cSign}{absMonthlyOwed.toLocaleString()}
-                          </span>
-                        </div>
-                        <div style={{ borderTop: '1px dashed rgba(255,255,255,0.05)', margin: '0.15rem 0' }} />
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                          <div>
-                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{household.nameA}</span>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Paid (Expenses):</span>
-                              <span>{cSign}{paidByA.toLocaleString()}</span>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Expected Share:</span>
-                              <span>{cSign}{Math.round(monthlyBalances.shares.A).toLocaleString()}</span>
-                            </div>
-                            {monthlySettlementsA > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                                <span>Settlements Paid:</span>
-                                <span style={{ color: 'var(--semantic-positive)' }}>+{cSign}{monthlySettlementsA.toLocaleString()}</span>
-                              </div>
-                            )}
-                            {monthlySettlementsB > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                                <span>Settlements Received:</span>
-                                <span style={{ color: 'var(--semantic-negative)' }}>-{cSign}{monthlySettlementsB.toLocaleString()}</span>
-                              </div>
-                            )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: finalNetA >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
-                              <span>Net Position:</span>
-                              <span>{finalNetA >= 0 ? '+' : ''}{cSign}{finalNetA.toLocaleString()}</span>
-                            </div>
-                          </div>
-                          <div style={{ borderTop: '1px dashed rgba(255,255,255,0.03)', margin: '0.15rem 0' }} />
-                          <div>
-                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{household.nameB}</span>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Paid (Expenses):</span>
-                              <span>{cSign}{paidByB.toLocaleString()}</span>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Expected Share:</span>
-                              <span>{cSign}{Math.round(monthlyBalances.shares.B).toLocaleString()}</span>
-                            </div>
-                            {monthlySettlementsB > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                                <span>Settlements Paid:</span>
-                                <span style={{ color: 'var(--semantic-positive)' }}>+{cSign}{monthlySettlementsB.toLocaleString()}</span>
-                              </div>
-                            )}
-                            {monthlySettlementsA > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                                <span>Settlements Received:</span>
-                                <span style={{ color: 'var(--semantic-negative)' }}>-{cSign}{monthlySettlementsA.toLocaleString()}</span>
-                              </div>
-                            )}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: finalNetB >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
-                              <span>Net Position:</span>
-                              <span>{finalNetB >= 0 ? '+' : ''}{cSign}{finalNetB.toLocaleString()}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Section 2: Carry Forward (if any) */}
-                      {carryForward !== 0 && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-color)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          <span>⏮️ Carry Forward:</span>
-                          <span style={{ color: carryForward >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
-                            {carryForward >= 0 ? 'Owed' : 'Owes'} {cSign}{absCarryForward.toLocaleString()}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Section 3: Total Outstanding */}
-                      {carryForward !== 0 && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', background: allTimeOwed >= 0 ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)', padding: '0.75rem 0.8rem', borderRadius: '8px', border: `1px solid ${allTimeOwed >= 0 ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`, fontWeight: 700, color: allTimeOwed >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)', fontSize: '0.85rem' }}>
-                          <span>💼 Total Outstanding:</span>
-                          <span>{allTimeOwed >= 0 ? 'Owed' : 'Owes'} {cSign}{Math.abs(allTimeOwed).toLocaleString()}</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                <button
-                  type="button"
-                  onClick={() => setShowOutstandingInfo(false)}
-                  className="btn btn-primary"
-                  style={{ width: '100%', padding: '0.65rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', marginTop: '0.5rem' }}
-                >
-                  Got it
-                </button>
-              </div>
-            </div>
 
             {/* Advanced Filters Bottom Sheet */}
             <div 
@@ -2532,11 +2492,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                     letterSpacing: '-0.02em'
                                   }}
                                 >
-                                  {!isSettlement && (
-                                    <span style={{ color: 'var(--coral)', fontSize: '0.55rem', marginRight: '0.05rem' }}>▼</span>
-                                  )}
-                                  
-                                  <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--coral)' }}>
+                                  <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
                                     {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
                                   </span>
                                 </div>
@@ -2594,6 +2550,9 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
           shellElement
         )
       ) : null}
+
+      </>
+      )}
 
     </div>
   );

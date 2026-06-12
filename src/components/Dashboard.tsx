@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   MoreVertical,
   Wallet,
-  History,
   Smile,
   Heart,
   Info
@@ -140,31 +139,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const currentMonthStr = selectedMonth;
   
   // Total shared spent this month
-  const totalSharedSpent = visibleExpenses
-    .filter(e => e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
-    .reduce((sum, e) => sum + e.amount, 0);
+  const totalSharedSpent = monthlyBalances.totalSharedExpenses;
 
   // My personal spent this month (including gifts)
-  const myPersonalSpentThisMonth = visibleExpenses
-    .filter(e => e.date.startsWith(currentMonthStr) && e.visibility !== 'shared' && e.paidBy === currentUser)
-    .reduce((sum, e) => sum + e.amount, 0);
+  const myPersonalSpentThisMonth = monthlyBalances.totalPersonalExpenses;
 
-  // Total spent this month overall (from current user perspective)
-  // Shared split (A's share or B's share depending on currentUser) + My Personal
-  const mySharedShare = visibleExpenses
-    .filter(e => e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
-    .reduce((sum, e) => {
-      const shareA = e.splitMethod === 'income' 
-        ? e.amount * (household.incomeA / (household.incomeA + household.incomeB))
-        : e.splitMethod === 'equal' ? e.amount * 0.5 : e.splitDetails.A;
-      
-      const shareB = e.splitMethod === 'income'
-        ? e.amount * (household.incomeB / (household.incomeA + household.incomeB))
-        : e.splitMethod === 'equal' ? e.amount * 0.5 : e.splitDetails.B;
-      
-      return sum + (currentUser === 'A' ? shareA : shareB);
-    }, 0);
-
+  // Total cashflow this month overall (from current user perspective)
+  const mySharedShare = monthlyBalances.shares[currentUser];
   const myTotalSpending = mySharedShare + myPersonalSpentThisMonth;
 
   // Monthly savings contributions (total from A and B this month)
@@ -189,8 +170,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Total budget limit sum
   const totalBudgetLimit = budgets.reduce((sum, b) => sum + b.limit, 0);
-  const remainingBudget = totalBudgetLimit - totalSharedSpent;
-  const budgetPercentage = totalBudgetLimit > 0 ? (totalSharedSpent / totalBudgetLimit) * 100 : 0;
+  const totalSpentAgainstBudgets = totalSharedSpent + myPersonalSpentThisMonth;
+
+  const remainingBudget = totalBudgetLimit - totalSpentAgainstBudgets;
+  const budgetPercentage = totalBudgetLimit > 0 ? (totalSpentAgainstBudgets / totalBudgetLimit) * 100 : 0;
   
   // Circle ring stroke parameters
   const radius = 15.915;
@@ -205,9 +188,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Budget warnings (categories close to or exceeding budget)
   const budgetStatus = budgets.map(b => {
-    const spent = visibleExpenses
-      .filter(e => e.category === b.category && e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
-      .reduce((sum, e) => sum + e.amount, 0);
+    let spent = 0;
+    if (b.type === 'shared') {
+      spent = visibleExpenses
+        .filter(e => e.category === b.category && e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
+        .reduce((sum, e) => sum + e.amount, 0);
+    } else {
+      spent = visibleExpenses
+        .filter(e => e.category === b.category && e.date.startsWith(currentMonthStr) && e.visibility !== 'shared' && e.paidBy === currentUser)
+        .reduce((sum, e) => sum + e.amount, 0);
+    }
     const percent = b.limit > 0 ? (spent / b.limit) * 100 : 0;
     return { 
       ...b, 
@@ -438,9 +428,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--border-color)', paddingTop: '1rem', textAlign: 'center' }}>
             <div style={{ borderRight: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Shared Spent</span>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Total Spent</span>
               <p style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                {cSign}{Math.round(totalSharedSpent).toLocaleString()}
+                {cSign}{Math.round(totalSpentAgainstBudgets).toLocaleString()}
               </p>
             </div>
             <div style={{ borderRight: 'none' }}>
@@ -587,43 +577,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
               const totalAmt = Math.round(Math.abs(allTimeBalances.totalOwed));
               
               // Helper for previous month
-              const getPrevMonthLabel = (mStr: string) => {
-                const [year, month] = mStr.split('-');
-                const date = new Date(parseInt(year), parseInt(month) - 2, 1);
-                return date.toLocaleDateString('en-US', { month: 'long' });
-              };
-              const prevMonthName = getPrevMonthLabel(selectedMonth);
-
-              let thisMonthAmt = 0;
-              let carryForwardAmt = 0;
-
-              if (isOwed) {
-                thisMonthAmt = Math.round(monthlyBalances.totalOwed);
-                carryForwardAmt = Math.round(allTimeBalances.totalOwed - monthlyBalances.totalOwed);
-              } else {
-                thisMonthAmt = Math.round(-monthlyBalances.totalOwed);
-                carryForwardAmt = Math.round(-allTimeBalances.totalOwed - (-monthlyBalances.totalOwed));
-              }
-
               const cardThemeColor = isOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)';
-              const cardBgColor = isOwed ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)';
               const iconBgColor = isOwed ? 'var(--semantic-positive-icon)' : 'var(--semantic-negative-icon)';
-
-              const formatBreakdownValue = (amount: number, isOwedTheme: boolean) => {
-                const displayAmt = Math.round(Math.abs(amount)).toLocaleString();
-                if (amount < 0) {
-                  return (
-                    <span style={{ color: 'var(--coral)', fontWeight: 700 }}>
-                      -{cSign}{displayAmt}
-                    </span>
-                  );
-                }
-                return (
-                  <span style={{ color: isOwedTheme ? 'var(--semantic-positive)' : 'var(--semantic-negative)', fontWeight: 700 }}>
-                    {cSign}{displayAmt}
-                  </span>
-                );
-              };
 
               if (totalAmt === 0) {
                 // Settled Zero-Balance Card
@@ -705,85 +660,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Dotted Divider */}
-                  <div style={{ borderTop: '2px dashed var(--border-color)', margin: '0.85rem 0' }} />
-
-                  {/* List Rows */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    {/* Row 1: This Month */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.35rem 0' }}>
-                      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                        <div style={{ 
-                          width: '1.8rem', 
-                          height: '1.8rem', 
-                          borderRadius: '50%', 
-                          background: 'var(--bg-opacity-03)', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center',
-                          color: 'var(--text-muted)'
-                        }}>
-                          <Calendar size={12} />
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>This Month</span>
-                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>({selectedMonthName})</span>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <span style={{ fontSize: '0.85rem' }}>{formatBreakdownValue(thisMonthAmt, isOwed)}</span>
-                        <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />
-                      </div>
-                    </div>
-
-                    {/* Row 2: Carry Forward */}
-                    {carryForwardAmt !== 0 && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.35rem 0' }}>
-                        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                          <div style={{ 
-                            width: '1.8rem', 
-                            height: '1.8rem', 
-                            borderRadius: '50%', 
-                            background: 'var(--bg-opacity-03)', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center',
-                            color: 'var(--text-muted)'
-                          }}>
-                            <History size={12} />
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)' }}>Carry Forward</span>
-                            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>(From {prevMonthName} and before)</span>
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                          <span style={{ fontSize: '0.85rem' }}>{formatBreakdownValue(carryForwardAmt, isOwed)}</span>
-                          <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Row 3: Total Outstanding */}
-                    {carryForwardAmt !== 0 && (
-                      <div style={{ 
-                        display: 'flex', 
-                        justifyContent: 'space-between', 
-                        alignItems: 'center', 
-                        background: cardBgColor, 
-                        padding: '0.65rem 0.85rem', 
-                        borderRadius: 'var(--radius-md)', 
-                        marginTop: '0.45rem',
-                        border: `1px solid ${isOwed ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)'}`
-                      }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isOwed ? 'var(--semantic-positive-muted)' : 'var(--semantic-negative-muted)' }}>
-                          Total Outstanding
-                        </span>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: cardThemeColor }}>
-                          {cSign}{totalAmt.toLocaleString()}
-                        </span>
-                      </div>
-                    )}
+                  {/* Simplified outstanding display, hiding complex carry forward math */}
+                  <div style={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center', 
+                    padding: '0.5rem 0',
+                    marginTop: '0.25rem'
+                  }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      View detailed settlement breakdown in the Ledger
+                    </span>
+                  </div>
 
                     {/* Consolidated Spent & Saved Summary Stats */}
                     <div style={{ 
@@ -814,7 +702,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         </span>
                       </div>
                     </div>
-                  </div>
                 </div>
               );
             })()}

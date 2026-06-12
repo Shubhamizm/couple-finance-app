@@ -41,8 +41,8 @@ interface AppContextType {
   
   // Budgets
   budgets: Budget[];
-  updateBudget: (category: string, limit: number) => void;
-  deleteBudget: (category: string, currentMonth: string) => void;
+  updateBudget: (category: string, limit: number, type: 'shared' | 'personal') => void;
+  deleteBudget: (category: string, currentMonth: string, type: 'shared' | 'personal') => void;
 
   // Savings Goals
   savingsGoals: SavingsGoal[];
@@ -65,6 +65,9 @@ interface AppContextType {
     partnerOwed: number; // How much the partner is owed (or owes)
     shares: { A: number; B: number };
     paid: { A: number; B: number };
+    totalSharedExpenses: number;
+    totalPersonalExpenses: number;
+    settlements: { A: number; B: number };
   };
 
   // Recurring Expenses
@@ -110,12 +113,12 @@ const INITIAL_HOUSEHOLD: Household = {
 };
 
 const INITIAL_BUDGETS: Budget[] = [
-  { category: 'cat-rent', limit: 40000 },
-  { category: 'cat-groceries', limit: 12000 },
-  { category: 'cat-dining', limit: 8000 },
-  { category: 'cat-travel', limit: 20000 },
-  { category: 'cat-utilities', limit: 6000 },
-  { category: 'cat-ent', limit: 5000 }
+  { category: 'cat-rent', limit: 40000, type: 'shared' },
+  { category: 'cat-groceries', limit: 12000, type: 'shared' },
+  { category: 'cat-dining', limit: 8000, type: 'shared' },
+  { category: 'cat-travel', limit: 20000, type: 'shared' },
+  { category: 'cat-utilities', limit: 6000, type: 'shared' },
+  { category: 'cat-ent', limit: 5000, type: 'shared' }
 ];
 
 const INITIAL_BUCKETS: Bucket[] = [
@@ -730,18 +733,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Budgets
-  const updateBudget = (category: string, limit: number) => {
+  const updateBudget = (category: string, limit: number, type: 'shared' | 'personal' = 'shared') => {
     setBudgets(prev => {
-      const exists = prev.some(b => b.category === category);
+      const exists = prev.some(b => b.category === category && b.type === type);
       if (exists) {
-        return prev.map(b => b.category === category ? { ...b, limit, endMonth: undefined } : b);
+        return prev.map(b => (b.category === category && b.type === type) ? { ...b, limit, endMonth: undefined } : b);
       } else {
-        return [...prev, { category, limit }];
+        return [...prev, { category, limit, type }];
       }
     });
   };
 
-  const deleteBudget = (category: string, currentMonth: string) => {
+  const deleteBudget = (category: string, currentMonth: string, type: 'shared' | 'personal' = 'shared') => {
     setBudgets(prev => {
       const [year, month] = currentMonth.split('-').map(Number);
       let prevYear = year;
@@ -752,7 +755,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const prevMonthStr = `${prevYear}-${prevMonth.toString().padStart(2, '0')}`;
       
-      return prev.map(b => b.category === category ? { ...b, endMonth: prevMonthStr } : b);
+      return prev.map(b => (b.category === category && b.type === type) ? { ...b, endMonth: prevMonthStr } : b);
     });
   };
 
@@ -832,13 +835,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let shareB = 0;
     let settlementsA = 0;
     let settlementsB = 0;
+    let totalSharedExpenses = 0;
+    let totalPersonalExpenses = 0;
 
     expenses.forEach((expense) => {
-      // Exclude private/gift items from the shared settlement engine
-      if (expense.visibility !== 'shared') {
-        return;
-      }
-
       // Filter by bucketId if provided
       if (bucketId && expense.bucketId !== bucketId) {
         return;
@@ -863,6 +863,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const amount = expense.amount;
+
+      // Track total personal expenses (Mine or Gifts paid by current user)
+      if (expense.visibility === 'private' || expense.visibility === 'gift') {
+        if (expense.paidBy === currentUser) {
+          totalPersonalExpenses += amount;
+        }
+        return; // Exclude from shared settlement engine
+      }
+
+      // Track total shared expenses
+      if (!expense.isSettlement) {
+        totalSharedExpenses += amount;
+      }
 
       // Handle settlements separately
       if (expense.isSettlement) {
@@ -905,9 +918,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         shareA += amount * (expense.splitDetails.A / 100);
         shareB += amount * (expense.splitDetails.B / 100);
       } else if (expense.splitMethod === 'exact') {
-        // Safe check to verify totals match amount, or fallback
-        shareA += expense.splitDetails.A;
-        shareB += expense.splitDetails.B;
+        // Safe check to verify totals match amount
+        const totalExact = expense.splitDetails.A + expense.splitDetails.B;
+        if (totalExact === amount || totalExact === 0) {
+          shareA += expense.splitDetails.A;
+          shareB += expense.splitDetails.B;
+        } else {
+          // Normalize to prevent leakage
+          shareA += amount * (expense.splitDetails.A / totalExact);
+          shareB += amount * (expense.splitDetails.B / totalExact);
+        }
       } else {
         // Fallback to default mode
         if (household.mode === 'fully-shared') {
@@ -936,7 +956,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       totalOwed,
       partnerOwed: -totalOwed,
       shares: { A: shareA, B: shareB },
-      paid: { A: paidA, B: paidB }
+      paid: { A: paidA, B: paidB },
+      totalSharedExpenses,
+      totalPersonalExpenses,
+      settlements: { A: settlementsA, B: settlementsB }
     };
   };
 

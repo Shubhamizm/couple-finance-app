@@ -1037,6 +1037,29 @@ button, input, select, textarea {
   overflow: hidden;
 }
 
+.net-total-card.clickable,
+.glass-panel.clickable {
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.net-total-card.clickable:hover,
+.glass-panel.clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-lg), 0 4px 20px var(--accent-glow);
+}
+
+.net-total-card.clickable:hover {
+  background: var(--bg-card-hover);
+}
+
+.net-total-card.clickable:active,
+.glass-panel.clickable:active {
+  transform: translateY(0) scale(0.98);
+}
+
+
 .flow-breakdown-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);

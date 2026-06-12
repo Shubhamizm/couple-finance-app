@@ -10,7 +10,7 @@ interface BudgetsProps {
 }
 
 export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack, progressBarStyle = 'detailed' }) => {
-  const { budgets, expenses, updateBudget, deleteBudget, categories, household } = useApp();
+  const { currentUser, budgets, expenses, updateBudget, deleteBudget, categories, household } = useApp();
 
   const [selectedMonth, setSelectedMonth] = useState('2026-06');
   const cSign = household.currency || '₹';
@@ -40,21 +40,29 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
 
   // Form states
   const [selectedCategory, setSelectedCategory] = useState(() => activeCategories[0]?.id || '');
+  const [budgetType, setBudgetType] = useState<'shared' | 'personal'>('shared');
   const [limit, setLimit] = useState('');
   const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_budget_info_toggle') !== 'true');
 
   // Categories not yet budgeted in the selected month
   const unbudgetedCategories = activeCategories.filter(
-    (cat) => !activeBudgets.some((b) => b.category === cat.id)
+    (cat) => !activeBudgets.some((b) => b.category === cat.id && b.type === budgetType)
   );
 
   // Calculate actual spending per budgeted category
   const budgetedCategories = activeBudgets.map((b) => {
     const catObj = categories.find(c => c.id === b.category);
-    // Shared expenses in this category for the selected month
-    const actualSpent = expenses
-      .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility === 'shared')
-      .reduce((sum, e) => sum + e.amount, 0);
+    // Expenses in this category for the selected month
+    let actualSpent = 0;
+    if (b.type === 'shared') {
+      actualSpent = expenses
+        .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility === 'shared')
+        .reduce((sum, e) => sum + e.amount, 0);
+    } else {
+      actualSpent = expenses
+        .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility !== 'shared' && e.paidBy === currentUser)
+        .reduce((sum, e) => sum + e.amount, 0);
+    }
 
     const remaining = b.limit - actualSpent;
     const percent = b.limit > 0 ? (actualSpent / b.limit) * 100 : 0;
@@ -72,7 +80,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
 
 
 
-  const isEditing = activeBudgets.some(b => b.category === selectedCategory);
+  const isEditing = activeBudgets.some(b => b.category === selectedCategory && b.type === budgetType);
 
   const handleSaveBudget = (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,14 +89,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
       alert('Please enter a valid budget limit');
       return;
     }
-    updateBudget(selectedCategory, lim);
+    updateBudget(selectedCategory, lim, budgetType);
     setLimit('');
     setIsAdding(false);
   };
 
   const handleDeleteBudget = () => {
     if (window.confirm('Are you sure you want to delete this budget? It will still be retained in history for past months.')) {
-      deleteBudget(selectedCategory, selectedMonth);
+      deleteBudget(selectedCategory, selectedMonth, budgetType);
       setLimit('');
       setIsAdding(false);
     }
@@ -134,6 +142,23 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
           {/* Budget Limit Setup Form */}
           {/* Budget Limit Setup Form */}
           <form onSubmit={handleSaveBudget} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {/* Type Switcher */}
+            <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
+              <button
+                type="button"
+                className={`segment-tab ${budgetType === 'shared' ? 'active' : ''}`}
+                onClick={() => setBudgetType('shared')}
+              >
+                Shared Budget
+              </button>
+              <button
+                type="button"
+                className={`segment-tab ${budgetType === 'personal' ? 'active' : ''}`}
+                onClick={() => setBudgetType('personal')}
+              >
+                Personal Budget
+              </button>
+            </div>
             
             {/* Hero Area: Category Icon & Limit Amount */}
             <div style={{ 
@@ -432,6 +457,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     className="premium-card" 
                     onClick={() => {
                       setSelectedCategory(b.category);
+                      setBudgetType(b.type || 'shared');
                       setLimit(b.limit.toString());
                       setIsAdding(true);
                     }}
@@ -447,6 +473,9 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                       <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-word', flex: 1, margin: 0, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                         <span style={{ fontSize: '1.15rem' }}>{b.categoryIcon}</span>
                         <span>{b.categoryName}</span>
+                        <span className={`badge badge-${b.type === 'shared' ? 'ours' : 'mine'}`} style={{ marginLeft: 'auto', fontSize: '0.55rem' }}>
+                          {b.type === 'shared' ? 'Shared' : 'Personal'}
+                        </span>
                       </h3>
                     </div>
 
