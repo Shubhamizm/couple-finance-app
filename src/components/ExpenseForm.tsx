@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, ArrowLeft } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2 } from 'lucide-react';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
@@ -244,387 +244,547 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   const selectedCategoryObj = categories.find(c => c.id === category);
 
-  return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-      {/* Back Arrow Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              padding: '0.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '50%'
-            }}
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
-            {isEditing ? 'Edit Transaction' : 'New Transaction'}
-          </h2>
-        </div>
-      </div>
+  // Format date for display
+  const formatDateLabel = (dateStr: string) => {
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    if (dateStr === today) return 'Today';
+    if (dateStr === yesterday) return 'Yesterday';
+    const d = new Date(dateStr + 'T00:00:00');
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  };
 
-      <form onSubmit={handleSave} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+  const catColor = selectedCategoryObj?.color || '#6b7280';
+
+  // Chip row style helper
+  const chipStyle = (isSelected: boolean, accentColor?: string) => ({
+    flexShrink: 0 as const,
+    padding: '0.4rem 0.75rem',
+    borderRadius: '20px',
+    border: isSelected 
+      ? `1.5px solid ${accentColor || 'var(--accent)'}` 
+      : '1px solid var(--border-color)',
+    background: isSelected 
+      ? `${accentColor || 'var(--accent)'}18` 
+      : 'var(--bg-card)',
+    color: isSelected 
+      ? (accentColor || 'var(--accent)') 
+      : 'var(--text-secondary)',
+    fontSize: '0.75rem',
+    fontWeight: isSelected ? 600 : 500,
+    cursor: 'pointer',
+    display: 'flex' as const,
+    alignItems: 'center' as const,
+    gap: '0.3rem',
+    transition: 'all 0.2s ease',
+    whiteSpace: 'nowrap' as const
+  });
+
+  // Scrollable chip row container style
+  const chipRowStyle: React.CSSProperties = {
+    display: 'flex',
+    gap: '0.4rem',
+    overflowX: 'auto',
+    paddingBottom: '0.15rem',
+    WebkitOverflowScrolling: 'touch',
+    scrollbarWidth: 'none',
+    msOverflowStyle: 'none'
+  };
+
+  return (
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+      <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
         
-        {/* Hero Area: Category Icon & Amount */}
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '1rem', 
-          padding: '0.75rem 1rem', 
-          background: 'var(--bg-opacity-02)', 
-          border: '1px solid var(--border-color)', 
-          borderRadius: 'var(--radius-lg)' 
+        {/* ═══ HERO SECTION — Category Color Gradient + Icon + Amount ═══ */}
+        <div style={{
+          background: `linear-gradient(145deg, ${catColor}30, ${catColor}08)`,
+          borderRadius: 'var(--radius-lg)',
+          padding: '1.75rem 1.25rem 1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          marginBottom: '1rem',
+          border: `1px solid ${catColor}20`,
+          position: 'relative',
+          overflow: 'hidden'
         }}>
+          {/* Decorative glow */}
           <div style={{
+            position: 'absolute',
+            top: '-40px',
+            right: '-40px',
+            width: '120px',
+            height: '120px',
+            borderRadius: '50%',
+            background: `${catColor}15`,
+            filter: 'blur(30px)',
+            pointerEvents: 'none'
+          }} />
+          
+          {/* Category Icon */}
+          <div style={{
+            width: '64px',
+            height: '64px',
+            borderRadius: '18px',
+            background: `${catColor}20`,
+            border: `1px solid ${catColor}30`,
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-opacity-03)',
-            border: '1px solid var(--border-color)',
-            fontSize: '1.75rem',
-            flexShrink: 0
+            fontSize: '2rem',
+            flexShrink: 0,
+            position: 'relative'
           }}>
             {selectedCategoryObj?.icon || '❓'}
           </div>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Amount ({cSign})</span>
-            <input 
-              type="number" 
-              step="any"
-              value={amount} 
-              onChange={(e) => setAmount(e.target.value)} 
-              placeholder="0.00" 
-              className="form-input" 
-              style={{ 
-                fontSize: '1.75rem', 
-                fontWeight: '800', 
-                padding: '0.15rem 0', 
-                color: 'var(--primary)',
-                borderBottom: '2px solid var(--bg-opacity-15)',
-                borderRadius: 0,
-                background: 'none',
-                width: '100%',
-                margin: 0
-              }}
-              required
-              autoFocus
-            />
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-              Category: <strong>{selectedCategoryObj?.name || 'Unassigned'}</strong>
+
+          {/* Amount + Category Name */}
+          <div style={{ 
+            flex: 1, 
+            display: 'flex', 
+            flexDirection: 'column', 
+            alignItems: 'flex-end',
+            position: 'relative'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.15rem' }}>
+              <span style={{ 
+                fontSize: '1rem', 
+                fontWeight: 700, 
+                color: 'var(--text-secondary)',
+                opacity: 0.7
+              }}>
+                {cSign}
+              </span>
+              <input 
+                type="number" 
+                step="any"
+                value={amount} 
+                onChange={(e) => setAmount(e.target.value)} 
+                placeholder="0" 
+                style={{ 
+                  fontSize: '2.25rem', 
+                  fontWeight: 700, 
+                  fontFamily: 'var(--font-title)',
+                  letterSpacing: '-0.03em',
+                  color: 'var(--text-primary)',
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  textAlign: 'right',
+                  width: '100%',
+                  padding: 0,
+                  margin: 0,
+                  lineHeight: 1.1
+                }}
+                required
+                autoFocus
+              />
+            </div>
+            <span style={{ 
+              fontSize: '0.78rem', 
+              color: catColor, 
+              fontWeight: 600,
+              marginTop: '0.2rem'
+            }}>
+              {selectedCategoryObj?.name || 'Select category'}
             </span>
           </div>
         </div>
 
-        {/* Category Chip Slider */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Select Category</label>
-          <div style={{ display: 'flex', gap: '0.35rem', overflowX: 'auto', paddingBottom: '0.35rem', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-            {categories.filter(c => !c.isArchived || c.id === category).map(cat => {
-              const isSelected = category === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  style={{
-                    flexShrink: 0,
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: 'var(--radius-full)',
-                    border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                    background: isSelected ? 'var(--primary-light)' : 'var(--bg-opacity-02)',
-                    color: isSelected ? 'var(--primary)' : 'var(--text-secondary)',
-                    fontSize: '0.7rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.2rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <span>{cat.icon}</span>
-                  <span>{cat.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* ═══ FORM BODY — Chip Rows + Inputs ═══ */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
 
-        {/* Bucket Chip Slider */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Select Bucket / Project</label>
-          <div style={{ display: 'flex', gap: '0.35rem', overflowX: 'auto', paddingBottom: '0.35rem', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-            {buckets.map(b => {
-              const isSelected = bucketId === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setBucketId(b.id)}
-                  style={{
-                    flexShrink: 0,
-                    padding: '0.3rem 0.6rem',
-                    borderRadius: 'var(--radius-full)',
-                    border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                    background: isSelected ? 'var(--primary-light)' : 'var(--bg-opacity-02)',
-                    color: isSelected ? 'var(--primary)' : 'var(--text-secondary)',
-                    fontSize: '0.7rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.2rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <span>{b.icon}</span>
-                  <span>{b.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Description</label>
-          <input 
-            type="text" 
-            value={title} 
-            onChange={(e) => setTitle(e.target.value)} 
-            placeholder="e.g. Groceries, Gas, Dinner" 
-            className="form-input" 
-            style={{ padding: '0.45rem', fontSize: '0.82rem' }}
-            required 
-          />
-        </div>
-
-        {/* Date and Paid By Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.1fr', gap: '0.75rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Date</label>
+          {/* ── Date Row ── */}
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            padding: '0.65rem 0.85rem',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            cursor: 'pointer',
+            position: 'relative'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {formatDateLabel(date)}
+              </span>
+            </div>
             <input 
               type="date" 
               value={date} 
               onChange={(e) => setDate(e.target.value)} 
-              className="form-input" 
-              style={{ padding: '0.42rem', fontSize: '0.8rem' }}
-              required 
+              required
+              style={{ 
+                position: 'absolute',
+                inset: 0,
+                opacity: 0,
+                cursor: 'pointer',
+                width: '100%',
+                height: '100%'
+              }}
             />
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </span>
           </div>
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Paid By</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem' }}>
-              <button 
-                type="button" 
-                className={`btn ${paidBy === 'A' ? 'btn-primary' : 'btn-secondary'}`}
+          {/* ── Paid By Row ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Paid by
+            </span>
+            <div style={chipRowStyle}>
+              <button
+                type="button"
                 onClick={() => setPaidBy('A')}
                 disabled={ownership !== 'ours'}
-                style={{ padding: '0.42rem 0.25rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)' }}
+                style={chipStyle(paidBy === 'A', 'var(--primary)')}
               >
                 {household.nameA}
               </button>
-              <button 
-                type="button" 
-                className={`btn ${paidBy === 'B' ? 'btn-primary' : 'btn-secondary'}`}
+              <button
+                type="button"
                 onClick={() => setPaidBy('B')}
                 disabled={ownership !== 'ours'}
-                style={{ padding: '0.42rem 0.25rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)' }}
+                style={chipStyle(paidBy === 'B', 'var(--accent)')}
               >
                 {household.nameB}
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Ownership and Split Method Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Ownership</label>
-            <div style={{ display: 'flex', gap: '0.25rem' }}>
-              {(['mine', 'ours', 'partner'] as const).map(o => (
-                <button 
-                  key={o}
-                  type="button" 
-                  className={`btn ${ownership === o ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setOwnership(o)}
-                  style={{ flex: 1, padding: '0.42rem 0.2rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)' }}
+          {/* ── Category Chip Row ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Category
+            </span>
+            <div style={chipRowStyle} className="no-scrollbar">
+              {categories.filter(c => !c.isArchived || c.id === category).map(cat => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategory(cat.id)}
+                  style={chipStyle(category === cat.id, cat.color)}
                 >
-                  {o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}
+                  <span>{cat.icon}</span>
+                  <span>{cat.name}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Split Method</label>
-            {ownership === 'ours' ? (
-              <select
-                value={splitMethod}
-                onChange={(e) => setSplitMethod(e.target.value as SplitMethod)}
-                className="form-select"
-                style={{ padding: '0.42rem', fontSize: '0.8rem' }}
-              >
-                <option value="equal">50/50</option>
-                <option value="income" disabled={household.incomeA === 0 || household.incomeB === 0}>Income</option>
-                <option value="percentage">% Custom</option>
-                <option value="exact">Exact</option>
-              </select>
-            ) : (
-              <div style={{ 
-                fontSize: '0.72rem', 
-                color: 'var(--text-muted)', 
-                padding: '0.42rem 0.25rem', 
-                background: 'var(--bg-opacity-02)', 
-                borderRadius: 'var(--radius-sm)', 
-                border: '1px solid var(--bg-opacity-05)', 
-                textAlign: 'center',
-                height: '29px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                100% {paidBy === 'A' ? household.nameA : household.nameB}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Custom Split Details (rendered below if active) */}
-        {ownership === 'ours' && (splitMethod === 'percentage' || splitMethod === 'exact') && (
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: '1fr 1fr', 
-            gap: '0.75rem', 
-            padding: '0.5rem 0.75rem', 
-            background: 'var(--bg-opacity-02)', 
-            borderRadius: 'var(--radius-sm)', 
-            border: '1px solid var(--bg-opacity-05)' 
-          }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" style={{ fontSize: '0.62rem' }}>{household.nameA} ({splitMethod === 'percentage' ? '%' : cSign})</label>
-              <input 
-                type="number" 
-                value={splitA} 
-                onChange={(e) => {
-                  setSplitA(e.target.value);
-                  if (splitMethod === 'percentage') {
-                    const val = 100 - parseFloat(e.target.value);
-                    setSplitB(isNaN(val) ? '' : val.toString());
-                  } else {
-                    const val = parseFloat(amount || '0') - parseFloat(e.target.value);
-                    setSplitB(isNaN(val) ? '' : val.toString());
-                  }
-                }} 
-                className="form-input" 
-                style={{ padding: '0.35rem', fontSize: '0.8rem' }}
-              />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label" style={{ fontSize: '0.62rem' }}>{household.nameB} ({splitMethod === 'percentage' ? '%' : cSign})</label>
-              <input 
-                type="number" 
-                value={splitB} 
-                onChange={(e) => {
-                  setSplitB(e.target.value);
-                  if (splitMethod === 'percentage') {
-                    const val = 100 - parseFloat(e.target.value);
-                    setSplitA(isNaN(val) ? '' : val.toString());
-                  } else {
-                    const val = parseFloat(amount || '0') - parseFloat(e.target.value);
-                    setSplitA(isNaN(val) ? '' : val.toString());
-                  }
-                }} 
-                className="form-input" 
-                style={{ padding: '0.35rem', fontSize: '0.8rem' }}
-              />
+          {/* ── Bucket Chip Row ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Bucket
+            </span>
+            <div style={chipRowStyle} className="no-scrollbar">
+              {buckets.map(b => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBucketId(b.id)}
+                  style={chipStyle(bucketId === b.id)}
+                >
+                  <span>{b.icon}</span>
+                  <span>{b.name}</span>
+                </button>
+              ))}
             </div>
           </div>
-        )}
 
-        {/* Notes and Receipt Row */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 50px', gap: '0.75rem', alignItems: 'center' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Notes (Optional)</label>
-            <input 
-              type="text" 
-              value={notes} 
-              onChange={(e) => setNotes(e.target.value)} 
-              placeholder="Location details, tags..." 
-              className="form-input"
-              style={{ padding: '0.45rem', fontSize: '0.82rem' }}
-            />
+          {/* ── Ownership Chip Row ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Type
+            </span>
+            <div style={chipRowStyle}>
+              {(['mine', 'ours', 'partner'] as const).map(o => (
+                <button 
+                  key={o}
+                  type="button" 
+                  onClick={() => setOwnership(o)}
+                  style={chipStyle(ownership === o)}
+                >
+                  {o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.15rem' }}>
-            <span className="form-label" style={{ fontSize: '0.62rem', textAlign: 'center' }}>Receipt</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <label style={{ 
-                width: '30px', 
-                height: '30px', 
-                borderRadius: '50%', 
-                background: receipt ? 'var(--primary-glow)' : 'var(--bg-opacity-04)', 
-                border: receipt ? '1px solid var(--primary)' : '1px solid var(--border-color)', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                cursor: 'pointer',
-                color: receipt ? 'var(--primary)' : 'var(--text-secondary)'
-              }}>
-                <Camera size={13} />
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleReceiptChange} 
-                  style={{ display: 'none' }} 
-                />
-              </label>
-              {receipt && (
+          {/* ── Split Method Row (only when Ours) ── */}
+          {ownership === 'ours' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                Split
+              </span>
+              <div style={chipRowStyle}>
+                <button type="button" onClick={() => setSplitMethod('equal')} style={chipStyle(splitMethod === 'equal')}>
+                  50/50
+                </button>
                 <button 
                   type="button" 
-                  onClick={() => setReceipt('')} 
-                  className="btn btn-danger btn-icon" 
-                  style={{ width: '14px', height: '14px', minHeight: 'unset', borderRadius: '50%', padding: 0 }}
+                  onClick={() => setSplitMethod('income')} 
+                  disabled={household.incomeA === 0 || household.incomeB === 0}
+                  style={{
+                    ...chipStyle(splitMethod === 'income'),
+                    opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : 1
+                  }}
                 >
-                  <X size={8} style={{ color: 'white' }} />
+                  Income
                 </button>
-              )}
+                <button type="button" onClick={() => setSplitMethod('percentage')} style={chipStyle(splitMethod === 'percentage')}>
+                  % Custom
+                </button>
+                <button type="button" onClick={() => setSplitMethod('exact')} style={chipStyle(splitMethod === 'exact')}>
+                  Exact
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem' }}>
-          {isEditing && (
-            <button 
-              type="button" 
-              className="btn btn-danger" 
-              onClick={handleDelete}
-              style={{ flex: 1, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '0.8rem' }}
-            >
-              Delete
-            </button>
           )}
-          <button 
-            type="submit" 
-            className="btn btn-primary" 
-            style={{ flex: 2, padding: '0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '0.8rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
-          >
-            <Save size={13} />
-            <span>{isEditing ? 'Save Changes' : 'Log Expense'}</span>
-          </button>
+
+          {/* ── Custom Split Detail (conditional) ── */}
+          {ownership === 'ours' && (splitMethod === 'percentage' || splitMethod === 'exact') && (
+            <div style={{ 
+              display: 'flex',
+              gap: '0.75rem', 
+              padding: '0.65rem 0.85rem',
+              background: 'var(--bg-card)',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-color)',
+              marginLeft: '0'
+            }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  {household.nameA} ({splitMethod === 'percentage' ? '%' : cSign})
+                </label>
+                <input 
+                  type="number" 
+                  value={splitA} 
+                  onChange={(e) => {
+                    setSplitA(e.target.value);
+                    if (splitMethod === 'percentage') {
+                      const val = 100 - parseFloat(e.target.value);
+                      setSplitB(isNaN(val) ? '' : val.toString());
+                    } else {
+                      const val = parseFloat(amount || '0') - parseFloat(e.target.value);
+                      setSplitB(isNaN(val) ? '' : val.toString());
+                    }
+                  }} 
+                  className="form-input" 
+                  style={{ padding: '0.4rem 0.5rem', fontSize: '0.85rem', borderRadius: '10px' }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  {household.nameB} ({splitMethod === 'percentage' ? '%' : cSign})
+                </label>
+                <input 
+                  type="number" 
+                  value={splitB} 
+                  onChange={(e) => {
+                    setSplitB(e.target.value);
+                    if (splitMethod === 'percentage') {
+                      const val = 100 - parseFloat(e.target.value);
+                      setSplitA(isNaN(val) ? '' : val.toString());
+                    } else {
+                      const val = parseFloat(amount || '0') - parseFloat(e.target.value);
+                      setSplitA(isNaN(val) ? '' : val.toString());
+                    }
+                  }} 
+                  className="form-input" 
+                  style={{ padding: '0.4rem 0.5rem', fontSize: '0.85rem', borderRadius: '10px' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ── Title Input Card ── */}
+          <div style={{
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.15rem 0.85rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem'
+          }}>
+            <input 
+              type="text" 
+              value={title} 
+              onChange={(e) => setTitle(e.target.value)} 
+              placeholder="Title" 
+              required
+              style={{
+                flex: 1,
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: 'var(--text-primary)',
+                fontSize: '0.88rem',
+                fontWeight: 500,
+                padding: '0.65rem 0',
+                fontFamily: 'var(--font-sans)'
+              }}
+            />
+            <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+          </div>
+
+          {/* ── Notes Input Card ── */}
+          <div style={{
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.15rem 0.85rem',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.5rem'
+          }}>
+            <textarea 
+              value={notes} 
+              onChange={(e) => setNotes(e.target.value)} 
+              placeholder="Notes"
+              rows={2}
+              style={{
+                flex: 1,
+                background: 'none',
+                border: 'none',
+                outline: 'none',
+                color: 'var(--text-primary)',
+                fontSize: '0.85rem',
+                fontWeight: 500,
+                padding: '0.65rem 0',
+                fontFamily: 'var(--font-sans)',
+                resize: 'none',
+                lineHeight: 1.5
+              }}
+            />
+            <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5, marginTop: '0.7rem' }} />
+          </div>
+
+          {/* ── Receipt / Attachment Row ── */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0.6rem 0.85rem',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            cursor: 'pointer',
+            position: 'relative'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <Paperclip size={16} style={{ color: receipt ? 'var(--primary)' : 'var(--text-muted)' }} />
+              <span style={{ 
+                fontSize: '0.85rem', 
+                color: receipt ? 'var(--primary)' : 'var(--text-secondary)',
+                fontWeight: receipt ? 600 : 500
+              }}>
+                {receipt ? 'Receipt attached' : 'Add attachment'}
+              </span>
+            </div>
+            {receipt ? (
+              <button 
+                type="button" 
+                onClick={(e) => { e.stopPropagation(); setReceipt(''); }} 
+                style={{
+                  background: 'var(--semantic-negative-bg)',
+                  border: '1px solid var(--semantic-negative-border)',
+                  borderRadius: '50%',
+                  width: '24px',
+                  height: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: 'var(--semantic-negative)'
+                }}
+              >
+                <X size={12} />
+              </button>
+            ) : (
+              <>
+                <label style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: 'var(--bg-opacity-04)',
+                  border: '1px solid var(--border-color)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: 'var(--text-muted)'
+                }}>
+                  <Camera size={13} />
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    onChange={handleReceiptChange} 
+                    style={{ display: 'none' }} 
+                  />
+                </label>
+              </>
+            )}
+          </div>
+
+          {/* ── Action Buttons ── */}
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem', paddingBottom: '0.5rem' }}>
+            {isEditing && (
+              <button 
+                type="button" 
+                onClick={handleDelete}
+                style={{
+                  flex: 1,
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-full)',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  background: 'var(--semantic-negative-bg)',
+                  border: '1px solid var(--semantic-negative-border)',
+                  color: 'var(--semantic-negative)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.35rem',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <Trash2 size={14} />
+                Delete
+              </button>
+            )}
+            <button 
+              type="submit" 
+              style={{
+                flex: 2,
+                padding: '0.75rem',
+                borderRadius: 'var(--radius-full)',
+                fontSize: '0.88rem',
+                fontWeight: 700,
+                background: 'var(--accent)',
+                border: 'none',
+                color: '#fff',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+                boxShadow: '0 4px 16px -4px var(--accent-glow)',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <Save size={15} />
+              {isEditing ? 'Save Changes' : 'Add Transaction'}
+            </button>
+          </div>
+
         </div>
       </form>
     </div>
