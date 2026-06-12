@@ -317,6 +317,10 @@ const App: React.FC = () => {
     return (localStorage.getItem('us_finance_animations_mode') as 'all' | 'none') || 'all';
   });
 
+  const [borderRadiusStyle, setBorderRadiusStyle] = useState<'sharp' | 'default' | 'round' | 'playful'>(() => {
+    return (localStorage.getItem('us_finance_border_radius_style') as 'sharp' | 'default' | 'round' | 'playful') || 'default';
+  });
+
   const [dateFormat, setDateFormat] = useState<string>(() => {
     return localStorage.getItem('us_finance_date_format') || 'MM/DD/YYYY';
   });
@@ -471,6 +475,25 @@ const App: React.FC = () => {
       doc.style.setProperty('--primary-hover', accentColor);
     }
 
+    // Border Radius style overrides
+    if (borderRadiusStyle === 'sharp') {
+      doc.style.setProperty('--radius-sm', '0px');
+      doc.style.setProperty('--radius-md', '0px');
+      doc.style.setProperty('--radius-lg', '0px');
+    } else if (borderRadiusStyle === 'round') {
+      doc.style.setProperty('--radius-sm', '8px');
+      doc.style.setProperty('--radius-md', '12px');
+      doc.style.setProperty('--radius-lg', '16px');
+    } else if (borderRadiusStyle === 'playful') {
+      doc.style.setProperty('--radius-sm', '12px');
+      doc.style.setProperty('--radius-md', '18px');
+      doc.style.setProperty('--radius-lg', '24px');
+    } else { // default
+      doc.style.setProperty('--radius-sm', '4px');
+      doc.style.setProperty('--radius-md', '8px');
+      doc.style.setProperty('--radius-lg', '12px');
+    }
+
     // Handle light, dark, or system preferences dynamically
     const applyThemeClasses = (isDark: boolean) => {
       if (isDark) {
@@ -505,11 +528,12 @@ const App: React.FC = () => {
     localStorage.setItem('us_finance_net_total_style', netTotalStyle);
     localStorage.setItem('us_finance_progress_bar_style', progressBarStyle);
     localStorage.setItem('us_finance_animations_mode', animationsMode);
+    localStorage.setItem('us_finance_border_radius_style', borderRadiusStyle);
 
     return () => {
       if (cleanupListener) cleanupListener();
     };
-  }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle]);
+  }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle, borderRadiusStyle]);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -3305,6 +3329,22 @@ const App: React.FC = () => {
                       Simple
                     </button>
                   </div>
+                </div>
+
+                {/* Border Radius Style Selector */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.2rem 0' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Border Corners</span>
+                  <select
+                    value={borderRadiusStyle}
+                    onChange={(e) => setBorderRadiusStyle(e.target.value as any)}
+                    className="form-select"
+                    style={{ width: '110px', padding: '0.4rem 0.6rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)' }}
+                  >
+                    <option value="default">Default</option>
+                    <option value="sharp">Sharp</option>
+                    <option value="round">Round</option>
+                    <option value="playful">Playful</option>
+                  </select>
                 </div>
               </div>
 

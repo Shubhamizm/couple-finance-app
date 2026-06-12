@@ -7,11 +7,7 @@ import {
   Calendar,
   ArrowRightLeft,
   ArrowLeft,
-  MoreVertical,
-  Wallet,
-  Smile,
-  Heart,
-  Info
+  MoreVertical
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
 
@@ -383,133 +379,100 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {(() => {
               const isOwed = allTimeBalances.totalOwed > 0;
               const totalAmt = Math.round(Math.abs(allTimeBalances.totalOwed));
-              
-              // Helper for previous month
-              const cardThemeColor = isOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)';
-              const iconBgColor = isOwed ? 'var(--semantic-positive-icon)' : 'var(--semantic-negative-icon)';
+              const isSettled = totalAmt === 0;
+              const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
 
-              if (totalAmt === 0) {
-                // Settled Zero-Balance Card
-                return (
-                  <div style={{ 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    padding: '1.25rem 1rem 0.75rem 1rem', 
-                    position: 'relative'
-                  }}>
-                    {/* Top left smile icon */}
-                    <div style={{ 
-                      position: 'absolute', 
-                      top: '0rem', 
-                      left: '0rem', 
-                      width: '1.8rem', 
-                      height: '1.8rem', 
-                      borderRadius: '50%', 
-                      background: 'var(--accent-light)', 
-                      color: 'var(--accent)', 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center' 
-                    }}>
-                      <Smile size={14} />
-                    </div>
+              const debtorText = isSettled 
+                ? "You're all settled!" 
+                : (isOwed 
+                    ? `${partnerName} owes ${currentUserName}` 
+                    : `${currentUserName} owes ${partnerName}`);
 
-                    {/* Party Popper */}
-                    <span style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎉</span>
-
-                    {/* Title & Subtitle */}
-                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 0.25rem 0' }}>
-                      You're all settled!
-                    </h3>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 0.85rem 0' }}>
-                      No outstanding balance
-                    </p>
-
-                    {/* Heart Icon */}
-                    <div style={{ color: 'var(--accent-border)' }}>
-                      <Heart size={14} fill="var(--accent-glow)" />
-                    </div>
-                  </div>
-                );
-              }
-
-              // Outstanding Balance Card (Always shown if totalAmt !== 0)
               return (
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  {/* Title and Top Header */}
-                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'flex-start', position: 'relative' }}>
-                    <div style={{ 
-                      width: '2.5rem', 
-                      height: '2.5rem', 
-                      borderRadius: 'var(--radius-md)', 
-                      background: iconBgColor, 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center',
-                      color: cardThemeColor
-                    }}>
-                      <Wallet size={20} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1 }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                        Outstanding Balance
+                  {/* Mockup Hero Layout */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', position: 'relative' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
+                        Net Balance
                       </span>
-                      <span style={{ fontSize: '1.8rem', color: cardThemeColor, fontWeight: 900, letterSpacing: '-0.02em', lineHeight: '2.2rem' }}>
+                      <span style={{ fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: 700 }}>
+                        {debtorText}
+                      </span>
+                      <span style={{ fontSize: '2.2rem', color: 'var(--text-primary)', fontWeight: 900, fontFamily: 'var(--font-mono)', letterSpacing: '-0.02em', lineHeight: '2.5rem', marginTop: '0.15rem' }}>
                         {cSign}{totalAmt.toLocaleString()}
                       </span>
-                      <span style={{ fontSize: '0.7rem', color: cardThemeColor, fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.15rem' }}>
-                        {isOwed ? 'You are owed' : 'You owe'} <Heart size={10} fill={cardThemeColor} style={{ marginTop: '1px' }} />
+                    </div>
+
+                    {/* Overlapping profile avatars */}
+                    <div style={{ display: 'flex', alignItems: 'center', paddingRight: '0.25rem' }}>
+                      <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '50%',
+                        background: 'var(--accent)',
+                        color: '#faf7f2', // light cream text
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        border: '2px solid var(--bg-card)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+                      }}>
+                        {household.nameA ? household.nameA[0] : 'A'}
+                      </div>
+                      <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '50%',
+                        background: 'var(--text-primary)',
+                        color: '#faf7f2', // light cream text
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        border: '2px solid var(--bg-card)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                        marginLeft: '-12px',
+                        position: 'relative',
+                        zIndex: 1
+                      }}>
+                        {household.nameB ? household.nameB[0] : 'B'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Consolidated Spent & Saved Summary Stats */}
+                  <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: '1fr 1fr', 
+                    borderTop: '1px solid var(--border-color)',
+                    paddingTop: '0.85rem',
+                    marginTop: '0.65rem',
+                    gap: '1rem' 
+                  }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Spent this month</span>
+                      <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {cSign}{Math.round(myTotalSpending).toLocaleString()}
+                      </strong>
+                      <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
+                        {cSign}{Math.round(mySharedShare).toLocaleString()} ours + {cSign}{Math.round(myPersonalSpentThisMonth).toLocaleString()} mine
                       </span>
                     </div>
-                    <div style={{ color: 'var(--text-muted)', cursor: 'pointer' }} title="Ledger balance detail">
-                      <Info size={14} />
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: '1px solid var(--border-color)', paddingLeft: '0.75rem' }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Saved this month</span>
+                      <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--primary)' }}>
+                        {cSign}{Math.round(totalSavingsThisMonth).toLocaleString()}
+                      </strong>
+                      <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
+                        You saved {cSign}{Math.round(mySavingsThisMonth).toLocaleString()}
+                      </span>
                     </div>
                   </div>
-
-                  {/* Simplified outstanding display, hiding complex carry forward math */}
-                  <div style={{ 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center', 
-                    padding: '0.5rem 0',
-                    marginTop: '0.25rem'
-                  }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      View detailed settlement breakdown in the Ledger
-                    </span>
-                  </div>
-
-                    {/* Consolidated Spent & Saved Summary Stats */}
-                    <div style={{ 
-                      display: 'grid', 
-                      gridTemplateColumns: '1fr 1fr', 
-                      borderTop: '1px solid var(--border-color)',
-                      paddingTop: '0.85rem',
-                      marginTop: '0.65rem',
-                      gap: '1rem' 
-                    }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Spent this month</span>
-                        <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {cSign}{Math.round(myTotalSpending).toLocaleString()}
-                        </strong>
-                        <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                          {cSign}{Math.round(mySharedShare).toLocaleString()} ours + {cSign}{Math.round(myPersonalSpentThisMonth).toLocaleString()} mine
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: '1px solid var(--border-color)', paddingLeft: '0.75rem' }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Saved this month</span>
-                        <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--primary)' }}>
-                          {cSign}{Math.round(totalSavingsThisMonth).toLocaleString()}
-                        </strong>
-                        <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                          You saved {cSign}{Math.round(mySavingsThisMonth).toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
                 </div>
               );
             })()}
