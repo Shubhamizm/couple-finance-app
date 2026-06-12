@@ -1,0 +1,122 @@
+export interface Category {
+  id: string;
+  name: string;
+  icon: string;       // Emoji character (e.g., '🏠')
+  color: string;      // Hex color (e.g., '#10b981')
+  isArchived: boolean;
+}
+
+export interface Contribution {
+  id: string;
+  amount: number;
+  date: string;
+  contributor: 'A' | 'B';
+}
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string;
+  description: string;
+  contributions: Contribution[];
+}
+
+export type OwnershipType = 'mine' | 'ours' | 'partner';
+export type VisibilityType = 'private' | 'shared' | 'gift';
+export type SplitMethod = 'equal' | 'percentage' | 'exact' | 'income';
+
+export interface SplitDetails {
+  A: number; // percentage or exact amount based on splitMethod
+  B: number;
+}
+
+export interface Expense {
+  id: string;
+  amount: number;
+  title: string;
+  category: string; // references Category.id
+  date: string;
+  notes?: string;
+  receipt?: string; // base64 data URL or mock path
+  paidBy: 'A' | 'B';
+  ownership: OwnershipType;
+  visibility: VisibilityType;
+  splitMethod: SplitMethod;
+  splitDetails: SplitDetails;
+  isSettlement?: boolean; // flag to distinguish settlement logs
+  bucketId: string; // references Bucket.id
+}
+
+export interface Budget {
+  category: string; // references Category.id
+  limit: number;
+  endMonth?: string; // YYYY-MM representing the last month this budget was active
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  date: string;
+  type: 'financial' | 'life';
+  description: string;
+  icon: string; // icon name from lucide
+}
+
+export type MoneyManagementMode =
+  | 'fully-shared'
+  | 'shared-only'
+  | 'income-based'
+  | 'fixed-contribution';
+
+export interface Household {
+  mode: MoneyManagementMode;
+  incomeA: number;
+  incomeB: number;
+  fixedA: number; // fixed monthly contribution for A
+  fixedB: number; // fixed monthly contribution for B
+  nameA: string;
+  nameB: string;
+  currency: string; // configurable currency symbol, e.g. '₹', '$', '€', '£'
+}
+
+export interface Settlement {
+  id: string;
+  date: string;
+  amount: number;
+  paidBy: 'A' | 'B';
+  receivedBy: 'A' | 'B';
+}
+
+export interface Bucket {
+  id: string;
+  name: string;
+  description?: string;
+  defaultOwnership: OwnershipType;
+  defaultSplitMethod: SplitMethod;
+  defaultSplitDetails?: SplitDetails;
+  color: string; // Hex color for label matching
+  icon: string; // Emoji character, e.g. "✈️"
+  savingsGoalId?: string; // Optional linked savings goal ID
+  status: 'active' | 'closed'; // Status of the bucket (open/past)
+}
+
+export interface RecurringExpense {
+  id: string;
+  title: string;
+  amount: number;
+  category: string; // references Category.id
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
+  dueDateDay: number; // 1-31
+  paidBy: 'A' | 'B';
+  ownership: OwnershipType;
+  splitMethod: SplitMethod;
+  splitDetails: SplitDetails;
+  bucketId: string; // references Bucket.id
+  isActive: boolean;
+  type: 'Recurring' | 'Subscription';
+  pausedAt?: string; // YYYY-MM-DD when paused
+  skippedMonths?: string[];
+  status?: 'active' | 'paused';
+}
