@@ -1472,11 +1472,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                       <span className="day-total">-{cSign}{dayTotal.toLocaleString()}</span>
                     )}
                   </div>
-
                   {groupedExpenses[dateKey].map((expense) => {
                     const isSettlement = expense.isSettlement;
-                    const isOurs = expense.ownership === 'ours';
-                    
                     const cardColor = getCategoryColor(expense.category);
                     const cardEmoji = getCategoryIcon(expense.category);
                     const bucketObj = buckets.find(b => b.id === expense.bucketId);
@@ -1521,36 +1518,35 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                 : expense.title}
                             </h4>
                             
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div style={{ marginTop: '0.25rem' }}>
                               {isSettlement ? (
-                                <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
+                                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
                               ) : (
-                                <span>
+                                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                   {bucketObj && (
-                                    <>
-                                      <span style={{ 
-                                        color: bucketObj.color || 'var(--accent)', 
-                                        fontWeight: 700,
-                                        fontSize: '0.72rem'
-                                      }}>
-                                        {bucketObj.icon} {bucketObj.name}
-                                      </span>
-                                      <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
-                                    </>
+                                    <span className="tag-pill" style={{ 
+                                      borderColor: bucketObj.color || 'var(--accent)', 
+                                      color: bucketObj.color || 'var(--accent)',
+                                      fontSize: '0.62rem',
+                                      fontWeight: 700
+                                    }}>
+                                      {bucketObj.icon} {bucketObj.name}
+                                    </span>
                                   )}
-                                  <span style={{ color: 'var(--text-secondary)' }}>
-                                    Paid by {expense.paidBy === currentUser ? 'You' : partnerName}
+                                  <span className="tag-pill" style={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                                    {expense.paidBy === currentUser ? 'You' : partnerName}
                                   </span>
-                                  <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
-                                  <span style={{ 
-                                    color: isOurs ? 'var(--accent)' : 'var(--text-secondary)',
-                                    fontWeight: isOurs ? 600 : 400
+                                  <span className="tag-pill" style={{ 
+                                    fontSize: '0.62rem', 
+                                    borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
+                                    color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
+                                    fontWeight: expense.ownership === 'mine' ? 400 : 700
                                   }}>
-                                    {isOurs 
-                                      ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
-                                      : (expense.ownership === 'mine' ? 'mine' : 'partner')}
+                                    {expense.ownership === 'mine' 
+                                      ? 'Personal' 
+                                      : (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')}
                                   </span>
-                                </span>
+                                </div>
                               )}
                             </div>
                           </div>
@@ -2379,7 +2375,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
 
                       {groupedExpenses[dateKey].map((expense) => {
                         const isSettlement = expense.isSettlement;
-                        const isOurs = expense.ownership === 'ours';
                         const cardColor = getCategoryColor(expense.category);
                         const cardEmoji = getCategoryIcon(expense.category);
                         const bucketObj = buckets.find(b => b.id === expense.bucketId);
@@ -2428,38 +2423,36 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                     ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
                                     : expense.title}
                                 </h4>
-                                
-                                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                   {isSettlement ? (
-                                     <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
-                                   ) : (
-                                     <span>
-                                       {bucketObj && (
-                                         <>
-                                           <span style={{ 
-                                             color: bucketObj.color || 'var(--accent)', 
-                                             fontWeight: 700,
-                                             fontSize: '0.72rem'
-                                           }}>
-                                             {bucketObj.icon} {bucketObj.name}
-                                           </span>
-                                           <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
-                                         </>
-                                       )}
-                                       <span style={{ color: 'var(--text-secondary)' }}>
-                                         Paid by {expense.paidBy === currentUser ? 'You' : partnerName}
-                                       </span>
-                                       <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
-                                       <span style={{ 
-                                         color: isOurs ? 'var(--accent)' : 'var(--text-secondary)',
-                                         fontWeight: isOurs ? 600 : 400
-                                       }}>
-                                         {isOurs 
-                                           ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
-                                           : (expense.ownership === 'mine' ? 'mine' : 'partner')}
-                                       </span>
-                                     </span>
-                                   )}
+                                <div style={{ marginTop: '0.25rem' }}>
+                                  {isSettlement ? (
+                                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
+                                  ) : (
+                                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                      {bucketObj && (
+                                        <span className="tag-pill" style={{ 
+                                          borderColor: bucketObj.color || 'var(--accent)', 
+                                          color: bucketObj.color || 'var(--accent)',
+                                          fontSize: '0.62rem',
+                                          fontWeight: 700
+                                        }}>
+                                          {bucketObj.icon} {bucketObj.name}
+                                        </span>
+                                      )}
+                                      <span className="tag-pill" style={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                                        {expense.paidBy === currentUser ? 'You' : partnerName}
+                                      </span>
+                                      <span className="tag-pill" style={{ 
+                                        fontSize: '0.62rem', 
+                                        borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
+                                        color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
+                                        fontWeight: expense.ownership === 'mine' ? 400 : 700
+                                      }}>
+                                        {expense.ownership === 'mine' 
+                                          ? 'Personal' 
+                                          : (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')}
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </div>
