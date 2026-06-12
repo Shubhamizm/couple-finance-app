@@ -192,6 +192,15 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
     ])
   ).sort((a, b) => b.localeCompare(a));
 
+  const uniqueYears = Array.from(
+    new Set([
+      '2026',
+      '2025',
+      '2024',
+      ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 4))
+    ])
+  ).sort((a, b) => b.localeCompare(a));
+
   const formatMonth = (mStr: string) => {
     const [year, month] = mStr.split('-');
     const date = new Date(parseInt(year), parseInt(month) - 1, 1);
@@ -1066,29 +1075,110 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
         </div>
       )}
 
-      {/* Switcher Tabs */}
-      <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
-        <button
-          type="button"
-          className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
-          onClick={() => setActiveMode('current')}
-        >
-          Current
-        </button>
-        <button
-          type="button"
-          className={`segment-tab ${activeMode === 'history' ? 'active' : ''}`}
-          onClick={() => setActiveMode('history')}
-        >
-          History
-        </button>
-        <button
-          type="button"
-          className={`segment-tab ${activeMode === 'yearly' ? 'active' : ''}`}
-          onClick={() => setActiveMode('yearly')}
-        >
-          Yearly
-        </button>
+      {/* Switcher Tabs & Date Capsule Container */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'wrap' }}>
+        <div className="segment-tabs" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
+            onClick={() => setActiveMode('current')}
+          >
+            Current
+          </button>
+          <button
+            type="button"
+            className={`segment-tab ${activeMode === 'history' ? 'active' : ''}`}
+            onClick={() => setActiveMode('history')}
+          >
+            History
+          </button>
+          <button
+            type="button"
+            className={`segment-tab ${activeMode === 'yearly' ? 'active' : ''}`}
+            onClick={() => setActiveMode('yearly')}
+          >
+            Yearly
+          </button>
+        </div>
+
+        {/* Date Selector Capsule next to tabs */}
+        {activeMode === 'current' && (
+          <div 
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '0.35rem', 
+              background: 'rgba(255,255,255,0.02)', 
+              padding: '0.35rem 0.65rem', 
+              borderRadius: 'var(--radius-full)', 
+              border: '1px solid var(--border-color)' 
+            }}
+          >
+            <button 
+              type="button" 
+              onClick={handlePrevMonth}
+              disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
+              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1 }}
+            >
+              &larr;
+            </button>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '65px', textAlign: 'center' }}>
+              {formatMonth(selectedMonth).split(' ')[0]} '{formatMonth(selectedMonth).split(' ')[1].substring(2)}
+            </span>
+            <button 
+              type="button" 
+              onClick={handleNextMonth}
+              disabled={uniqueMonths.indexOf(selectedMonth) === 0}
+              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1 }}
+            >
+              &rarr;
+            </button>
+          </div>
+        )}
+
+        {activeMode === 'yearly' && (
+          <div 
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '0.35rem', 
+              background: 'rgba(255,255,255,0.02)', 
+              padding: '0.35rem 0.65rem', 
+              borderRadius: 'var(--radius-full)', 
+              border: '1px solid var(--border-color)' 
+            }}
+          >
+            <button 
+              type="button" 
+              onClick={() => {
+                const idx = uniqueYears.indexOf(selectedYear);
+                if (idx < uniqueYears.length - 1) {
+                  setSelectedYear(uniqueYears[idx + 1]);
+                }
+              }}
+              disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
+              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1 ? 0.3 : 1 }}
+            >
+              &larr;
+            </button>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '65px', textAlign: 'center' }}>
+              {selectedYear}
+            </span>
+            <button 
+              type="button" 
+              onClick={() => {
+                const idx = uniqueYears.indexOf(selectedYear);
+                if (idx > 0) {
+                  setSelectedYear(uniqueYears[idx - 1]);
+                }
+              }}
+              disabled={uniqueYears.indexOf(selectedYear) === 0}
+              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueYears.indexOf(selectedYear) === 0 ? 0.3 : 1 }}
+            >
+              &rarr;
+            </button>
+          </div>
+        )}
       </div>
 
 
@@ -1096,41 +1186,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
       {/* Render Current View */}
       {activeMode === 'current' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Month Range selector capsule */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '0.5rem', marginBottom: '0.25rem' }}>
-            <div 
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.35rem', 
-                background: 'rgba(255,255,255,0.02)', 
-                padding: '0.35rem 0.65rem', 
-                borderRadius: 'var(--radius-full)', 
-                border: '1px solid var(--border-color)' 
-              }}
-            >
-              <button 
-                type="button" 
-                onClick={handlePrevMonth}
-                disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
-                style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1 }}
-              >
-                &larr;
-              </button>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center' }}>
-                {formatMonth(selectedMonth).split(' ')[0]} '{formatMonth(selectedMonth).split(' ')[1].substring(2)}
-              </span>
-              <button 
-                type="button" 
-                onClick={handleNextMonth}
-                disabled={uniqueMonths.indexOf(selectedMonth) === 0}
-                style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.2rem', fontWeight: 'bold', fontSize: '0.75rem', opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1 }}
-              >
-                &rarr;
-              </button>
-            </div>
-
-          </div>
 
 
 
@@ -1736,15 +1791,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
 
       {/* Render Yearly View */}
       {activeMode === 'yearly' && (() => {
-        const uniqueYears = Array.from(
-          new Set([
-            '2026',
-            '2025',
-            '2024',
-            ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 4))
-          ])
-        ).sort((a, b) => b.localeCompare(a));
-
         const yearlyExpenses = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
 
         const yearlyOutflows = yearlyExpenses
@@ -1777,52 +1823,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
 
         return (
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {/* Year selector capsule */}
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%', marginBottom: '0.25rem' }}>
-              <div 
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '0.5rem', 
-                  background: 'rgba(255,255,255,0.02)', 
-                  padding: '0.45rem 1rem', 
-                  borderRadius: 'var(--radius-full)', 
-                  border: '1px solid var(--border-color)',
-                  boxShadow: 'var(--shadow-sm)'
-                }}
-              >
-                <button 
-                  type="button" 
-                  onClick={() => {
-                    const idx = uniqueYears.indexOf(selectedYear);
-                    if (idx < uniqueYears.length - 1) {
-                      setSelectedYear(uniqueYears[idx + 1]);
-                    }
-                  }}
-                  disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.4rem', fontWeight: 'bold', fontSize: '0.85rem', opacity: uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1 ? 0.3 : 1 }}
-                >
-                  &larr;
-                </button>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '70px', textAlign: 'center', letterSpacing: '0.05em' }}>
-                  {selectedYear}
-                </span>
-                <button 
-                  type="button" 
-                  onClick={() => {
-                    const idx = uniqueYears.indexOf(selectedYear);
-                    if (idx > 0) {
-                      setSelectedYear(uniqueYears[idx - 1]);
-                    }
-                  }}
-                  disabled={uniqueYears.indexOf(selectedYear) === 0}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.1rem 0.4rem', fontWeight: 'bold', fontSize: '0.85rem', opacity: uniqueYears.indexOf(selectedYear) === 0 ? 0.3 : 1 }}
-                >
-                  &rarr;
-                </button>
-              </div>
-            </div>
-
             {/* Annual summary spent card */}
             <div className="net-total-card" style={{ background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-hover) 100%)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Annual Outflows</span>
