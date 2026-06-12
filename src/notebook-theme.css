@@ -54,6 +54,7 @@ html.notebook-theme.dark-mode {
 :root.notebook-theme.light-mode {
   color-scheme: light;
   --bg-app: #f4efe6;
+  --bg-desktop: #e2dcd0;
   --bg-card: #faf7f2;
   --bg-card-hover: #f0ebe2;
   --border-color: #3d3630;
@@ -114,6 +115,7 @@ html.notebook-theme.dark-mode {
 :root.notebook-theme.dark-mode {
   color-scheme: dark;
   --bg-app: #1c1a17;
+  --bg-desktop: #12100f;
   --bg-card: #252320;
   --bg-card-hover: #2e2b27;
   --border-color: #4a423b;
@@ -178,6 +180,13 @@ html.notebook-theme.dark-mode {
 body {
   font-family: 'Source Serif 4', Georgia, serif;
   background-color: var(--bg-app);
+  background-image: none !important;
+}
+
+@media (min-width: 481px) {
+  body {
+    background-color: var(--bg-desktop);
+  }
 }
 
 
@@ -259,6 +268,14 @@ h1, h2, h3, h4, h5, h6 {
       transparent 20px
     );
   background-size: 20px 20px;
+}
+
+@media (min-width: 481px) {
+  .mobile-shell {
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 2px 10px rgba(0, 0, 0, 0.06) !important;
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+  }
 }
 
 
