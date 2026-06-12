@@ -186,6 +186,7 @@ const getDaysRemainingOnly = (dueDateDay: number) => {
   return diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : `${diffDays} days remaining`;
 };
 
+// @ts-ignore — unused in notebook-theme POC; kept for original theme
 function getHslFromHex(hex: string) {
   let r = 0, g = 0, b = 0;
   if (hex.length === 4) {
@@ -447,20 +448,11 @@ const App: React.FC = () => {
   }, [visibleWidgets]);
 
   useEffect(() => {
-    let isLight = false;
-    if (themeMode === 'light') {
-      isLight = true;
-    } else if (themeMode === 'system') {
-      isLight = window.matchMedia('(prefers-color-scheme: light)').matches;
-    }
-
     const doc = document.documentElement;
 
-    if (isLight) {
-      doc.classList.add('light-mode');
-    } else {
-      doc.classList.remove('light-mode');
-    }
+    // --- NOTEBOOK THEME POC: Force notebook palette ---
+    doc.classList.add('light-mode');
+    doc.classList.add('notebook-theme');
 
     if (animationsMode === 'none') {
       doc.classList.add('reduced-motion');
@@ -468,64 +460,86 @@ const App: React.FC = () => {
       doc.classList.remove('reduced-motion');
     }
 
-    const { h, s, l } = getHslFromHex(accentColor);
-    
-    doc.style.setProperty('--accent', accentColor);
-    doc.style.setProperty('--primary', accentColor);
-    
-    const hoverLightness = l > 50 ? Math.max(l - 12, 20) : Math.min(l + 12, 85);
-    doc.style.setProperty('--primary-hover', `hsl(${h}, ${s}%, ${hoverLightness}%)`);
-    doc.style.setProperty('--shadow-glow', `0 0 24px hsla(${h}, ${s}%, ${l}%, 0.15)`);
+    // Notebook palette — warm amber accent on cream paper
+    const nbAccent = '#c8843c';
+    const nbAccentHsl = { h: 28, s: 55, l: 51 };
 
-    // Derived variables for accents, badges, glows and borders matching the custom color HSL
-    doc.style.setProperty('--accent-light', `hsla(${h}, ${s}%, ${l}%, 0.08)`);
-    doc.style.setProperty('--accent-glow', `hsla(${h}, ${s}%, ${l}%, 0.15)`);
-    doc.style.setProperty('--accent-badge', `hsla(${h}, ${s}%, ${l}%, 0.12)`);
-    doc.style.setProperty('--accent-border', `hsla(${h}, ${s}%, ${l}%, 0.25)`);
-    doc.style.setProperty('--primary-glow', `hsla(${h}, ${s}%, ${l}%, 0.2)`);
-    doc.style.setProperty('--primary-light', `hsla(${h}, ${s}%, ${l}%, 0.05)`);
-    
-    // Globally set the card backgrounds to the dynamic light accent / glow colors
-    doc.style.setProperty('--bg-card', `hsla(${h}, ${s}%, ${l}%, 0.08)`);
-    doc.style.setProperty('--bg-card-hover', `hsla(${h}, ${s}%, ${l}%, 0.15)`);
+    doc.style.setProperty('--accent', nbAccent);
+    doc.style.setProperty('--primary', nbAccent);
+    doc.style.setProperty('--primary-hover', '#b5733a');
+    doc.style.setProperty('--shadow-glow', 'none');
 
-    const badgeTextLightness = isLight ? Math.max(l - 18, 30) : Math.min(l + 18, 85);
-    doc.style.setProperty('--badge-accent-text', `hsl(${h}, ${s}%, ${badgeTextLightness}%)`);
-    doc.style.setProperty('--badge-primary-text', `hsl(${h}, ${s}%, ${badgeTextLightness}%)`);
-    doc.style.setProperty('--primary-badge-bg', `hsla(${h}, ${s}%, ${l}%, 0.12)`);
+    doc.style.setProperty('--accent-light', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.06)`);
+    doc.style.setProperty('--accent-glow', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.08)`);
+    doc.style.setProperty('--accent-badge', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.10)`);
+    doc.style.setProperty('--accent-border', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.30)`);
+    doc.style.setProperty('--primary-glow', 'none');
+    doc.style.setProperty('--primary-light', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.04)`);
 
-    // Fixed semantic colors (not accent-dependent) — for financial meaning
-    doc.style.setProperty('--semantic-positive', '#5eead4');
-    doc.style.setProperty('--semantic-positive-bg', 'rgba(94, 234, 212, 0.06)');
-    doc.style.setProperty('--semantic-positive-icon', 'rgba(94, 234, 212, 0.12)');
-    doc.style.setProperty('--semantic-positive-border', 'rgba(94, 234, 212, 0.1)');
-    doc.style.setProperty('--semantic-positive-muted', 'rgba(94, 234, 212, 0.85)');
-    doc.style.setProperty('--semantic-negative', '#fda4af');
-    doc.style.setProperty('--semantic-negative-bg', 'rgba(253, 164, 175, 0.06)');
-    doc.style.setProperty('--semantic-negative-icon', 'rgba(253, 164, 175, 0.12)');
-    doc.style.setProperty('--semantic-negative-border', 'rgba(253, 164, 175, 0.1)');
-    doc.style.setProperty('--semantic-negative-muted', 'rgba(253, 164, 175, 0.85)');
-    
+    // Paper card backgrounds
+    doc.style.setProperty('--bg-app', '#f4efe6');
+    doc.style.setProperty('--bg-card', '#faf7f2');
+    doc.style.setProperty('--bg-card-hover', '#f0ebe2');
+    doc.style.setProperty('--border-color', '#d4cfc6');
+
+    // Text
+    doc.style.setProperty('--text-primary', '#2a2520');
+    doc.style.setProperty('--text-secondary', '#7a7068');
+    doc.style.setProperty('--text-muted', '#a09890');
+
+    // Wells and sheets
+    doc.style.setProperty('--bg-well', 'rgba(42, 37, 32, 0.03)');
+    doc.style.setProperty('--bg-sheet', '#faf7f2');
+    doc.style.setProperty('--bg-nav', '#faf7f2');
+
+    // Badges
+    doc.style.setProperty('--badge-accent-text', '#9a6830');
+    doc.style.setProperty('--badge-primary-text', '#9a6830');
+    doc.style.setProperty('--primary-badge-bg', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.10)`);
+    doc.style.setProperty('--badge-accent-text-color', nbAccent);
+
+    // Semantic colors — muted earthy tones for notebook style
+    doc.style.setProperty('--semantic-positive', '#4a7c59');
+    doc.style.setProperty('--semantic-positive-bg', 'rgba(74, 124, 89, 0.06)');
+    doc.style.setProperty('--semantic-positive-icon', 'rgba(74, 124, 89, 0.12)');
+    doc.style.setProperty('--semantic-positive-border', 'rgba(74, 124, 89, 0.15)');
+    doc.style.setProperty('--semantic-positive-muted', 'rgba(74, 124, 89, 0.85)');
+    doc.style.setProperty('--semantic-negative', '#a0453a');
+    doc.style.setProperty('--semantic-negative-bg', 'rgba(160, 69, 58, 0.06)');
+    doc.style.setProperty('--semantic-negative-icon', 'rgba(160, 69, 58, 0.12)');
+    doc.style.setProperty('--semantic-negative-border', 'rgba(160, 69, 58, 0.15)');
+    doc.style.setProperty('--semantic-negative-muted', 'rgba(160, 69, 58, 0.85)');
+
+    // Shadows — very subtle
+    doc.style.setProperty('--shadow-sm', '0 1px 2px rgba(0,0,0,0.03)');
+    doc.style.setProperty('--shadow-md', '0 2px 4px rgba(0,0,0,0.04)');
+    doc.style.setProperty('--shadow-lg', '0 3px 8px rgba(0,0,0,0.06)');
+
+    // Opacity levels (dark ink bases)
+    doc.style.setProperty('--bg-opacity-01', 'rgba(42, 37, 32, 0.01)');
+    doc.style.setProperty('--bg-opacity-02', 'rgba(42, 37, 32, 0.02)');
+    doc.style.setProperty('--bg-opacity-03', 'rgba(42, 37, 32, 0.03)');
+    doc.style.setProperty('--bg-opacity-04', 'rgba(42, 37, 32, 0.04)');
+    doc.style.setProperty('--bg-opacity-05', 'rgba(42, 37, 32, 0.05)');
+    doc.style.setProperty('--bg-opacity-06', 'rgba(42, 37, 32, 0.06)');
+    doc.style.setProperty('--bg-opacity-07', 'rgba(42, 37, 32, 0.07)');
+    doc.style.setProperty('--bg-opacity-08', 'rgba(42, 37, 32, 0.08)');
+    doc.style.setProperty('--bg-opacity-10', 'rgba(42, 37, 32, 0.10)');
+    doc.style.setProperty('--bg-opacity-12', 'rgba(42, 37, 32, 0.12)');
+    doc.style.setProperty('--bg-opacity-15', 'rgba(42, 37, 32, 0.15)');
+    doc.style.setProperty('--bg-opacity-20', 'rgba(42, 37, 32, 0.20)');
+
+    // Radii — more angular for notebook feel
+    doc.style.setProperty('--radius-sm', '4px');
+    doc.style.setProperty('--radius-md', '8px');
+    doc.style.setProperty('--radius-lg', '12px');
+
     localStorage.setItem('us_finance_accent_color', accentColor);
     localStorage.setItem('us_finance_theme_mode', themeMode);
     localStorage.setItem('us_finance_material_you', String(materialYou));
     localStorage.setItem('us_finance_net_total_style', netTotalStyle);
     localStorage.setItem('us_finance_progress_bar_style', progressBarStyle);
     localStorage.setItem('us_finance_animations_mode', animationsMode);
-
-    if (materialYou) {
-      const { h } = getHslFromHex(accentColor);
-      if (isLight) {
-        doc.style.setProperty('--bg-app', `hsl(${h}, 25%, 95%)`);
-        doc.style.setProperty('--border-color', `hsla(${h}, 15%, 20%, 0.08)`);
-      } else {
-        doc.style.setProperty('--bg-app', `hsl(${h}, 15%, 6%)`);
-        doc.style.setProperty('--border-color', `hsla(${h}, 10%, 80%, 0.08)`);
-      }
-    } else {
-      doc.style.removeProperty('--bg-app');
-      doc.style.removeProperty('--border-color');
-    }
   }, [accentColor, materialYou, themeMode, animationsMode, netTotalStyle, progressBarStyle]);
 
   const [showSettings, setShowSettings] = useState(false);

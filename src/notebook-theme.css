@@ -1,0 +1,883 @@
+/* ============================================================
+   NOTEBOOK THEME — CSS Override
+   Transforms dark glassmorphism fintech UI → warm editorial notebook
+   Import AFTER index.css to override all styles.
+   ============================================================ */
+
+
+/* ────────────────────────────────────────────────────────────
+   §1  FORCE LIGHT MODE
+   ──────────────────────────────────────────────────────────── */
+
+html {
+  color-scheme: light !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §2  CSS VARIABLE OVERRIDES — :root
+   ──────────────────────────────────────────────────────────── */
+
+:root {
+  /* ── Core palette ── */
+  color-scheme: light;
+  --bg-app: #f4efe6;
+  --bg-card: #faf7f2;
+  --bg-card-hover: #f0ebe2;
+  --border-color: #d4cfc6;
+
+  --primary: #c8843c;
+  --primary-hover: #b5742f;
+  --accent: #c8843c;
+  --coral: var(--semantic-negative);
+  --amber: #c8843c;
+
+  /* ── Semantic colors ── */
+  --semantic-positive: #4a7c59;
+  --semantic-positive-bg: rgba(74, 124, 89, 0.06);
+  --semantic-positive-icon: rgba(74, 124, 89, 0.12);
+  --semantic-positive-border: rgba(74, 124, 89, 0.15);
+  --semantic-positive-muted: rgba(74, 124, 89, 0.85);
+  --semantic-negative: #a0453a;
+  --semantic-negative-bg: rgba(160, 69, 58, 0.06);
+  --semantic-negative-icon: rgba(160, 69, 58, 0.12);
+  --semantic-negative-border: rgba(160, 69, 58, 0.15);
+  --semantic-negative-muted: rgba(160, 69, 58, 0.85);
+
+  /* ── Text ── */
+  --text-primary: #2a2520;
+  --text-secondary: #7a7068;
+  --text-muted: #a09890;
+
+  /* ── Surface / chrome ── */
+  --bg-well: rgba(42, 37, 32, 0.04);
+  --bg-sheet: #faf7f2;
+  --bg-nav: #faf7f2;
+
+  /* ── Typography ── */
+  --font-sans: 'Source Serif 4', Georgia, serif;
+  --font-title: 'Playfair Display', Georgia, serif;
+
+  /* ── Radii (less rounded = notebook) ── */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* ── Shadows (minimal) ── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-glow: none;
+
+  /* ── Accent derived ── */
+  --accent-light: rgba(200, 132, 60, 0.06);
+  --accent-glow: rgba(200, 132, 60, 0.08);
+  --accent-badge: rgba(200, 132, 60, 0.08);
+  --accent-border: rgba(200, 132, 60, 0.3);
+  --primary-glow: none;
+  --primary-light: rgba(200, 132, 60, 0.05);
+
+  --badge-accent-text: #c8843c;
+  --badge-primary-text: #4a7c59;
+  --primary-badge-bg: rgba(74, 124, 89, 0.1);
+  --badge-accent-text-color: #c8843c;
+
+  /* ── Opacity levels (dark ink base) ── */
+  --bg-opacity-01: rgba(42, 37, 32, 0.01);
+  --bg-opacity-02: rgba(42, 37, 32, 0.02);
+  --bg-opacity-03: rgba(42, 37, 32, 0.03);
+  --bg-opacity-04: rgba(42, 37, 32, 0.04);
+  --bg-opacity-05: rgba(42, 37, 32, 0.05);
+  --bg-opacity-06: rgba(42, 37, 32, 0.06);
+  --bg-opacity-07: rgba(42, 37, 32, 0.07);
+  --bg-opacity-08: rgba(42, 37, 32, 0.08);
+  --bg-opacity-10: rgba(42, 37, 32, 0.10);
+  --bg-opacity-12: rgba(42, 37, 32, 0.12);
+  --bg-opacity-15: rgba(42, 37, 32, 0.15);
+  --bg-opacity-20: rgba(42, 37, 32, 0.20);
+}
+
+/* Also override .light-mode to match (in case toggled) */
+.light-mode {
+  color-scheme: light;
+  --bg-app: #f4efe6;
+  --bg-card: #faf7f2;
+  --bg-card-hover: #f0ebe2;
+  --border-color: #d4cfc6;
+  --text-primary: #2a2520;
+  --text-secondary: #7a7068;
+  --text-muted: #a09890;
+  --bg-well: rgba(42, 37, 32, 0.04);
+  --bg-sheet: #faf7f2;
+  --bg-nav: #faf7f2;
+  --bg-opacity-01: rgba(42, 37, 32, 0.01);
+  --bg-opacity-02: rgba(42, 37, 32, 0.02);
+  --bg-opacity-03: rgba(42, 37, 32, 0.035);
+  --bg-opacity-04: rgba(42, 37, 32, 0.05);
+  --bg-opacity-05: rgba(42, 37, 32, 0.06);
+  --bg-opacity-06: rgba(42, 37, 32, 0.07);
+  --bg-opacity-07: rgba(42, 37, 32, 0.09);
+  --bg-opacity-08: rgba(42, 37, 32, 0.11);
+  --bg-opacity-10: rgba(42, 37, 32, 0.14);
+  --bg-opacity-12: rgba(42, 37, 32, 0.17);
+  --bg-opacity-15: rgba(42, 37, 32, 0.22);
+  --bg-opacity-20: rgba(42, 37, 32, 0.28);
+  --badge-accent-text-color: var(--accent);
+  --accent-badge: rgba(200, 132, 60, 0.1);
+  --amber: #c8843c;
+  --semantic-positive: #4a7c59;
+  --semantic-positive-bg: rgba(74, 124, 89, 0.06);
+  --semantic-positive-icon: rgba(74, 124, 89, 0.12);
+  --semantic-positive-border: rgba(74, 124, 89, 0.15);
+  --semantic-positive-muted: rgba(74, 124, 89, 0.85);
+  --semantic-negative: #a0453a;
+  --semantic-negative-bg: rgba(160, 69, 58, 0.06);
+  --semantic-negative-icon: rgba(160, 69, 58, 0.12);
+  --semantic-negative-border: rgba(160, 69, 58, 0.15);
+  --semantic-negative-muted: rgba(160, 69, 58, 0.85);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §3  GRAPH PAPER BACKGROUND
+   ──────────────────────────────────────────────────────────── */
+
+body {
+  font-family: 'Source Serif 4', Georgia, serif;
+  background-color: var(--bg-app);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(180, 170, 158, 0.12) 0px,
+      rgba(180, 170, 158, 0.12) 1px,
+      transparent 1px,
+      transparent 20px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(180, 170, 158, 0.12) 0px,
+      rgba(180, 170, 158, 0.12) 1px,
+      transparent 1px,
+      transparent 20px
+    );
+  background-size: 20px 20px;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §4  TYPOGRAPHY
+   ──────────────────────────────────────────────────────────── */
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Playfair Display', Georgia, serif !important;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+/* Monospace: amounts, labels, dates, metadata */
+.badge,
+.tag-pill,
+.bucket-card-balance,
+.date-section-header,
+.date-section-header .day-total,
+.date-range-capsule,
+.summary-capsule-totals,
+.flow-breakdown-amount,
+.history-month-total,
+.history-split-row {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+/* Buttons: uppercase mono */
+.btn {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+}
+
+/* Serif body for description / form text */
+.form-input,
+.form-select,
+.form-textarea,
+.search-input-wrapper input {
+  font-family: 'Source Serif 4', Georgia, serif !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §5  GLOBAL RESETS — Kill glassmorphism everywhere
+   ──────────────────────────────────────────────────────────── */
+
+/* Remove ALL backdrop-filter */
+*,
+*::before,
+*::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §6  MOBILE SHELL
+   ──────────────────────────────────────────────────────────── */
+
+.mobile-shell {
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.06);
+  background-color: var(--bg-app);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §7  GLASS PANEL (Card base)
+   ──────────────────────────────────────────────────────────── */
+
+.glass-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.glass-panel-hover:active {
+  transform: scale(0.98);
+  background: var(--bg-card-hover);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §8  BOTTOM NAVIGATION
+   ──────────────────────────────────────────────────────────── */
+
+.bottom-nav {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.nav-item {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nav-item.active {
+  color: var(--accent);
+  background: rgba(200, 132, 60, 0.08);
+  border-bottom: 2px solid var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §9  BUTTONS
+   ──────────────────────────────────────────────────────────── */
+
+.btn-primary {
+  background: var(--accent);
+  color: #faf7f2;
+  box-shadow: none;
+  border: 1px solid var(--accent);
+}
+
+.btn-primary:active {
+  transform: scale(0.96);
+  opacity: 0.9;
+}
+
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.btn-secondary:active {
+  background: rgba(42, 37, 32, 0.04);
+}
+
+.btn-danger {
+  background: var(--semantic-negative);
+  color: #faf7f2;
+  border: 1px solid var(--semantic-negative);
+}
+
+.btn-icon {
+  box-shadow: var(--shadow-sm);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §10  SEGMENT TABS
+   ──────────────────────────────────────────────────────────── */
+
+.segment-tabs {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.segment-tab {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.segment-tab.active {
+  background: var(--accent);
+  color: #faf7f2;
+  box-shadow: none;
+  border: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §11  BADGES
+   ──────────────────────────────────────────────────────────── */
+
+.badge {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-size: 0.65rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.badge-mine,
+.badge-ours {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(200, 132, 60, 0.06);
+}
+
+.badge-partner {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.badge-private {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.badge-shared {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(200, 132, 60, 0.06);
+}
+
+.badge-gift {
+  background: rgba(200, 132, 60, 0.06);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §12  NET TOTAL CARD
+   ──────────────────────────────────────────────────────────── */
+
+.net-total-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+.net-total-card.clickable:hover,
+.glass-panel.clickable:hover {
+  transform: none;
+  border-color: var(--accent);
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.net-total-card.clickable:hover {
+  background: var(--bg-card-hover);
+}
+
+.net-total-card.clickable:active,
+.glass-panel.clickable:active {
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §13  BUCKET CARDS
+   ──────────────────────────────────────────────────────────── */
+
+.bucket-card {
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.bucket-card::before {
+  width: 3px;
+}
+
+.bucket-card.active {
+  border-color: var(--accent);
+  border-width: 2px;
+  box-shadow: none;
+  background: rgba(200, 132, 60, 0.04);
+}
+
+.bucket-card-balance {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §14  BOTTOM SHEET
+   ──────────────────────────────────────────────────────────── */
+
+.bottom-sheet-backdrop {
+  background: rgba(42, 37, 32, 0.4);
+}
+
+.bottom-sheet-panel {
+  background: #faf7f2;
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.bottom-sheet-grab {
+  background: var(--border-color);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §15  FORM INPUTS
+   ──────────────────────────────────────────────────────────── */
+
+.form-input,
+.form-select,
+.form-textarea,
+.search-input-wrapper input {
+  border-bottom: 2px solid var(--border-color);
+  background: transparent;
+  border-radius: 4px 4px 0 0;
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus,
+.search-input-wrapper input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Date input fields */
+.date-input-field input[type="date"] {
+  border-bottom: 2px solid var(--border-color);
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+}
+
+.date-input-field input[type="date"]:focus {
+  border-bottom-color: var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §16  TAG PILLS
+   ──────────────────────────────────────────────────────────── */
+
+.tag-pill {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border-color);
+  background: transparent;
+}
+
+.tag-pill-category {
+  border-color: var(--tag-color, var(--accent));
+  color: var(--tag-color, var(--accent));
+  background: transparent;
+}
+
+.tag-pill-bucket {
+  border-color: var(--bucket-color, var(--accent));
+  color: var(--bucket-color, var(--accent));
+  background: transparent;
+}
+
+.tag-pill-owner {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §17  FILTER CHIPS
+   ──────────────────────────────────────────────────────────── */
+
+.filter-chip-item {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.filter-chip-item.active {
+  border-color: var(--accent);
+  border-width: 2px;
+  background: rgba(200, 132, 60, 0.04);
+  color: var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §18  DATE RANGE CAPSULE
+   ──────────────────────────────────────────────────────────── */
+
+.date-range-capsule {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  box-shadow: none;
+}
+
+.date-range-capsule:active {
+  background: rgba(42, 37, 32, 0.04);
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §19  PROGRESS BAR
+   ──────────────────────────────────────────────────────────── */
+
+.progress-container {
+  background: rgba(180, 170, 158, 0.15);
+}
+
+.progress-bar {
+  background: var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §20  PREMIUM CARDS
+   ──────────────────────────────────────────────────────────── */
+
+.premium-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+/* Remove the radial gradient overlay */
+.premium-card::after {
+  display: none;
+}
+
+.premium-card:hover {
+  border-color: var(--accent);
+  border-width: 2px;
+  transform: none;
+  box-shadow: none;
+}
+
+.premium-card:active {
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §21  MORE SCREEN CARDS
+   ──────────────────────────────────────────────────────────── */
+
+.more-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.more-card:active {
+  border-color: var(--accent);
+  border-width: 2px;
+  background: var(--bg-card-hover);
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §22  ICON BUTTON PILLS
+   ──────────────────────────────────────────────────────────── */
+
+.icon-btn-pill {
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.icon-btn-pill:active {
+  background: rgba(42, 37, 32, 0.04);
+  transform: none;
+}
+
+.icon-btn-pill.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(200, 132, 60, 0.04);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §23  CIRCLE GAUGE
+   ──────────────────────────────────────────────────────────── */
+
+.circle-gauge-bg {
+  stroke: rgba(180, 170, 158, 0.15);
+}
+
+.circle-gauge-fill {
+  filter: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §24  AMOUNT DISPLAY (monospace override for inline styles)
+   ──────────────────────────────────────────────────────────── */
+
+/* Catch font-title usage in amounts */
+[style*="fontFamily"] {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+.flow-breakdown-amount {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+.history-month-total {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §25  DATE PICKER MODAL
+   ──────────────────────────────────────────────────────────── */
+
+.date-picker-overlay {
+  background: rgba(42, 37, 32, 0.3);
+}
+
+.date-picker-modal {
+  background: #faf7f2;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §26  DATE SECTION HEADERS
+   ──────────────────────────────────────────────────────────── */
+
+.date-section-header {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §27  LIST ROWS
+   ──────────────────────────────────────────────────────────── */
+
+.list-row {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.list-row:active {
+  background: rgba(42, 37, 32, 0.03);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §28  HISTORY / FLOW BREAKDOWN
+   ──────────────────────────────────────────────────────────── */
+
+.flow-breakdown-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+.flow-breakdown-track {
+  background: rgba(180, 170, 158, 0.15);
+}
+
+.history-chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+
+.history-list-row {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.history-list-row:active {
+  background: rgba(42, 37, 32, 0.03);
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §29  INFO BANNER
+   ──────────────────────────────────────────────────────────── */
+
+.info-banner-card {
+  background: rgba(200, 132, 60, 0.05);
+  border: 1px solid var(--accent);
+}
+
+.info-banner-close {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.info-banner-close:active {
+  background: rgba(42, 37, 32, 0.06);
+  transform: none;
+}
+
+.info-banner-link {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.info-banner-link:active {
+  background: rgba(42, 37, 32, 0.04);
+  transform: none;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §30  BUCKET INDICATOR
+   ──────────────────────────────────────────────────────────── */
+
+.bucket-indicator {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §31  CUSTOMIZER / REARRANGE
+   ──────────────────────────────────────────────────────────── */
+
+.customizer-item {
+  background: transparent;
+  border: 1px solid var(--border-color);
+}
+
+.customizer-item.selected {
+  border-color: var(--accent);
+  background: rgba(200, 132, 60, 0.04);
+}
+
+.rearrange-active {
+  border: 1.5px dashed var(--border-color) !important;
+  background: rgba(42, 37, 32, 0.02) !important;
+}
+
+.rearrange-dragging {
+  border-color: var(--accent) !important;
+  background: rgba(200, 132, 60, 0.04) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.rearrange-banner {
+  background: rgba(200, 132, 60, 0.04);
+  border: 1px dashed var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §32  DROPDOWN
+   ──────────────────────────────────────────────────────────── */
+
+.dropdown-item:hover {
+  background: rgba(42, 37, 32, 0.04) !important;
+}
+
+.dropdown-item:active {
+  background: rgba(42, 37, 32, 0.08) !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §33  PREMIUM CARD WELL
+   ──────────────────────────────────────────────────────────── */
+
+.premium-card-well {
+  background: rgba(42, 37, 32, 0.03);
+  border: 1px solid var(--border-color);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §34  SUMMARY CAPSULE
+   ──────────────────────────────────────────────────────────── */
+
+.summary-capsule-totals {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §35  FORM LABELS
+   ──────────────────────────────────────────────────────────── */
+
+.form-label {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §36  SEARCH ICON
+   ──────────────────────────────────────────────────────────── */
+
+.search-input-icon {
+  color: var(--text-muted);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §37  FAB (Floating Action Button)
+   ──────────────────────────────────────────────────────────── */
+
+.fab-container .btn-icon {
+  background: var(--accent);
+  color: #faf7f2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--accent);
+}
+
+
+/* ────────────────────────────────────────────────────────────
+   §38  ACTIVE / TAP STATE OVERRIDES
+   ──────────────────────────────────────────────────────────── */
+
+/* Replace scale transforms with border-color highlight on tap */
+.more-card:active,
+.history-list-row:active,
+.info-banner-link:active,
+.info-banner-close:active {
+  transform: none;
+}
