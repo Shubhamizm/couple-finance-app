@@ -166,7 +166,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
               alignItems: 'center', 
               gap: '1rem', 
               padding: '0.75rem 1rem', 
-              background: 'rgba(255, 255, 255, 0.02)', 
+              background: 'var(--bg-opacity-02)', 
               border: '1px solid var(--border-color)', 
               borderRadius: 'var(--radius-lg)' 
             }}>
@@ -178,7 +178,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                 width: '56px',
                 height: '56px',
                 borderRadius: 'var(--radius-md)',
-                background: 'rgba(255, 255, 255, 0.03)',
+                background: 'var(--bg-opacity-03)',
                 border: '1px solid var(--border-color)',
                 fontSize: '1.75rem',
                 flexShrink: 0
@@ -198,7 +198,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     fontWeight: '800', 
                     padding: '0.15rem 0', 
                     color: 'var(--primary)',
-                    borderBottom: '2px solid rgba(255,255,255,0.15)',
+                    borderBottom: '2px solid var(--border-color)',
                     borderRadius: 0,
                     background: 'none',
                     width: '100%',
@@ -229,7 +229,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                         padding: '0.3rem 0.6rem',
                         borderRadius: 'var(--radius-full)',
                         border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                        background: isSelected ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                        background: isSelected ? 'var(--primary-light)' : 'var(--bg-opacity-02)',
                         color: isSelected ? 'var(--primary)' : 'var(--text-secondary)',
                         fontSize: '0.7rem',
                         cursor: 'pointer',
@@ -267,9 +267,9 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     fontSize: '0.8rem', 
                     borderRadius: 'var(--radius-full)', 
                     fontWeight: 700, 
-                    color: 'var(--coral)',
-                    border: '1px solid rgba(244,63,94,0.15)',
-                    background: 'rgba(244,63,94,0.03)',
+                    color: 'var(--semantic-negative)',
+                    border: '1px solid var(--semantic-negative-border)',
+                    background: 'var(--semantic-negative-bg)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -366,7 +366,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     fontSize: '0.7rem',
                     fontWeight: 700,
                     borderRadius: 'var(--radius-full)',
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'var(--bg-opacity-03)',
                     border: '1px solid var(--border-color)',
                     color: 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -428,27 +428,27 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
 
                 // Color tint settings for the premium-card CSS variables
                 const tintColor = isOver 
-                  ? 'rgba(244,63,94,0.08)' 
+                  ? 'var(--semantic-negative-bg)' 
                   : isWarning 
-                    ? 'rgba(245,158,11,0.08)' 
+                    ? 'var(--accent-light)' 
                     : `${b.categoryColor}12`;
 
                 const hoverBorder = isOver 
-                  ? 'rgba(244,63,94,0.6)' 
+                  ? 'var(--semantic-negative-border)' 
                   : isWarning 
-                    ? 'rgba(245,158,11,0.6)' 
+                    ? 'var(--accent-border)' 
                     : `${b.categoryColor}60`;
 
                 const hoverShadow = isOver 
-                  ? 'rgba(244,63,94,0.15)' 
+                  ? 'var(--bg-opacity-15)' 
                   : isWarning 
-                    ? 'rgba(245,158,11,0.15)' 
+                    ? 'var(--bg-opacity-15)' 
                     : `${b.categoryColor}15`;
 
                 const borderColor = isOver 
-                  ? 'rgba(244,63,94,0.22)' 
+                  ? 'var(--semantic-negative-border)' 
                   : isWarning 
-                    ? 'rgba(245,158,11,0.22)' 
+                    ? 'var(--accent-border)' 
                     : `${b.categoryColor}25`;
 
                 return (
@@ -480,10 +480,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ isAdding, setIsAdding, onBack,
                     </div>
 
                     <div style={{
-                      background: 'rgba(0, 0, 0, 0.2)',
+                      background: 'var(--bg-well)',
                       padding: '0.55rem 0.65rem',
                       borderRadius: 'var(--radius-md)',
-                      border: '1px solid rgba(255,255,255,0.02)',
+                      border: '1px solid var(--border-color)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.35rem',

@@ -214,8 +214,8 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                     className="btn"
                     style={{
                       padding: '0.4rem',
-                      background: selectedIcon === ic ? 'var(--primary-glow)' : 'rgba(255,255,255,0.02)',
-                      border: selectedIcon === ic ? '1px solid var(--primary)' : '1px solid rgba(255,255,255,0.08)',
+                      background: selectedIcon === ic ? 'var(--primary-light)' : 'var(--bg-opacity-02)',
+                      border: selectedIcon === ic ? '1px solid var(--primary)' : '1px solid var(--border-color)',
                       borderRadius: 'var(--radius-full)',
                       width: '32px',
                       height: '32px'
@@ -257,7 +257,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
           top: '10px', 
           bottom: '10px', 
           width: '2px', 
-          backgroundColor: 'rgba(255,255,255,0.06)'
+          backgroundColor: 'var(--border-color)'
         }} />
 
         {milestones.length === 0 ? (
@@ -280,7 +280,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                   width: '22px',
                   height: '22px',
                   borderRadius: 'var(--radius-full)',
-                  backgroundColor: isFinancial ? 'var(--primary-glow)' : 'var(--accent-glow)',
+                  backgroundColor: isFinancial ? 'var(--primary-light)' : 'var(--accent-light)',
                   border: `1.5px solid ${isFinancial ? 'var(--primary)' : 'var(--accent)'}`,
                   display: 'flex',
                   alignItems: 'center',
@@ -294,7 +294,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                 {/* Content Panel */}
                 <div style={{ 
                   padding: '0.65rem 0 0.85rem 0',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
+                  borderBottom: '1px solid var(--border-color)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '0.25rem'

@@ -753,8 +753,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <div 
                       className="progress-bar" 
                       style={{ 
-                        width: `${pct}%`, 
-                        background: 'linear-gradient(90deg, var(--accent) 0%, var(--primary) 100%)' 
+                        width: `${pct}%`
                       }} 
                     />
                   </div>

@@ -134,7 +134,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       desc: 'Profiles, incomes, sharing modes, and currencies',
       icon: Settings,
       color: 'var(--text-secondary)',
-      bg: 'linear-gradient(135deg, rgba(255,255,255,0.02) 0%, rgba(255,255,255,0.005) 100%)',
+      bg: 'linear-gradient(135deg, var(--bg-opacity-02) 0%, var(--bg-opacity-01) 100%)',
       fullWidth: true,
       onClick: onOpenSettings
     },
@@ -367,7 +367,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       <div 
         className="glass-panel animate-fade-in" 
         style={{ 
-          background: 'rgba(255, 255, 255, 0.01)', 
+          background: 'var(--bg-opacity-01)', 
           border: '1px solid var(--border-color)', 
           padding: '0.85rem 1rem', 
           display: 'flex', 
@@ -391,7 +391,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '0.45rem',
-            background: 'rgba(255, 255, 255, 0.04)',
+            background: 'var(--bg-opacity-04)',
             padding: '0.4rem 0.75rem',
             borderRadius: 'var(--radius-full)',
             cursor: 'pointer',
@@ -407,7 +407,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             height: '18px',
             borderRadius: 'var(--radius-full)',
             background: currentUser === 'A' ? 'var(--primary)' : 'var(--accent)',
-            color: '#0c0d12',
+            color: 'var(--bg-card)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -440,7 +440,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       )}
 
       {/* Navigation Customizer Card */}
-      <div className="glass-panel" style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
+      <div className="glass-panel" style={{ background: 'var(--bg-opacity-01)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h4 style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
             <Sliders size={14} /> Configure Bottom Bar
@@ -493,7 +493,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center'
                     }}>
-                      {isSelected && <Check size={10} style={{ color: '#0c0d12', strokeWidth: 4 }} />}
+                      {isSelected && <Check size={10} style={{ color: 'var(--bg-card)', strokeWidth: 4 }} />}
                     </div>
                   </div>
                 );
@@ -550,7 +550,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 onClick={isRearranging ? undefined : tile.onClick}
                 style={{ 
                   gridColumn: tile.fullWidth ? 'span 2' : 'auto',
-                  background: tile.bg || 'rgba(255, 255, 255, 0.015)',
+                  background: tile.bg || 'var(--bg-opacity-02)',
                   touchAction: isRearranging ? 'none' : 'auto',
                   cursor: isRearranging ? (isDraggingThis ? 'grabbing' : 'grab') : 'pointer',
                   userSelect: 'none',

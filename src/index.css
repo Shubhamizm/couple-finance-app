@@ -1267,6 +1267,7 @@ button, input, select, textarea {
 .progress-bar {
   height: 100%;
   border-radius: var(--radius-full);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--primary) 100%);
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

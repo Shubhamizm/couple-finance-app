@@ -452,91 +452,23 @@ const App: React.FC = () => {
   useEffect(() => {
     const doc = document.documentElement;
 
-    // --- NOTEBOOK THEME POC: Force notebook palette ---
+    // Force Light Mode & Notebook Theme classes
     doc.classList.add('light-mode');
     doc.classList.add('notebook-theme');
 
+    // Handle Reduced Motion settings
     if (animationsMode === 'none') {
       doc.classList.add('reduced-motion');
     } else {
       doc.classList.remove('reduced-motion');
     }
 
-    // Notebook palette — warm amber accent on cream paper
-    const nbAccent = '#c8843c';
-    const nbAccentHsl = { h: 28, s: 55, l: 51 };
-
-    doc.style.setProperty('--accent', nbAccent);
-    doc.style.setProperty('--primary', nbAccent);
-    doc.style.setProperty('--primary-hover', '#b5733a');
-    doc.style.setProperty('--shadow-glow', 'none');
-
-    doc.style.setProperty('--accent-light', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.06)`);
-    doc.style.setProperty('--accent-glow', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.08)`);
-    doc.style.setProperty('--accent-badge', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.10)`);
-    doc.style.setProperty('--accent-border', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.30)`);
-    doc.style.setProperty('--primary-glow', 'none');
-    doc.style.setProperty('--primary-light', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.04)`);
-
-    // Paper card backgrounds
-    doc.style.setProperty('--bg-app', '#f4efe6');
-    doc.style.setProperty('--bg-card', '#faf7f2');
-    doc.style.setProperty('--bg-card-hover', '#f0ebe2');
-    doc.style.setProperty('--border-color', '#3d3630');
-
-    // Text
-    doc.style.setProperty('--text-primary', '#2a2520');
-    doc.style.setProperty('--text-secondary', '#7a7068');
-    doc.style.setProperty('--text-muted', '#a09890');
-
-    // Wells and sheets
-    doc.style.setProperty('--bg-well', 'rgba(42, 37, 32, 0.03)');
-    doc.style.setProperty('--bg-sheet', '#faf7f2');
-    doc.style.setProperty('--bg-nav', '#faf7f2');
-
-    // Badges
-    doc.style.setProperty('--badge-accent-text', '#9a6830');
-    doc.style.setProperty('--badge-primary-text', '#9a6830');
-    doc.style.setProperty('--primary-badge-bg', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.10)`);
-    doc.style.setProperty('--badge-accent-text-color', nbAccent);
-
-    // Semantic colors — earthy notebook tones (no red/green)
-    // Positive (owed to you): warm olive ink
-    doc.style.setProperty('--semantic-positive', '#6b7c5a');
-    doc.style.setProperty('--semantic-positive-bg', 'rgba(107, 124, 90, 0.06)');
-    doc.style.setProperty('--semantic-positive-icon', 'rgba(107, 124, 90, 0.12)');
-    doc.style.setProperty('--semantic-positive-border', 'rgba(107, 124, 90, 0.25)');
-    doc.style.setProperty('--semantic-positive-muted', 'rgba(107, 124, 90, 0.85)');
-    // Negative (you owe): warm sienna/brown
-    doc.style.setProperty('--semantic-negative', '#96613a');
-    doc.style.setProperty('--semantic-negative-bg', 'rgba(150, 97, 58, 0.06)');
-    doc.style.setProperty('--semantic-negative-icon', 'rgba(150, 97, 58, 0.12)');
-    doc.style.setProperty('--semantic-negative-border', 'rgba(150, 97, 58, 0.25)');
-    doc.style.setProperty('--semantic-negative-muted', 'rgba(150, 97, 58, 0.85)');
-
-    // Shadows — very subtle
-    doc.style.setProperty('--shadow-sm', '0 1px 2px rgba(0,0,0,0.03)');
-    doc.style.setProperty('--shadow-md', '0 2px 4px rgba(0,0,0,0.04)');
-    doc.style.setProperty('--shadow-lg', '0 3px 8px rgba(0,0,0,0.06)');
-
-    // Opacity levels (dark ink bases)
-    doc.style.setProperty('--bg-opacity-01', 'rgba(42, 37, 32, 0.01)');
-    doc.style.setProperty('--bg-opacity-02', 'rgba(42, 37, 32, 0.02)');
-    doc.style.setProperty('--bg-opacity-03', 'rgba(42, 37, 32, 0.03)');
-    doc.style.setProperty('--bg-opacity-04', 'rgba(42, 37, 32, 0.04)');
-    doc.style.setProperty('--bg-opacity-05', 'rgba(42, 37, 32, 0.05)');
-    doc.style.setProperty('--bg-opacity-06', 'rgba(42, 37, 32, 0.06)');
-    doc.style.setProperty('--bg-opacity-07', 'rgba(42, 37, 32, 0.07)');
-    doc.style.setProperty('--bg-opacity-08', 'rgba(42, 37, 32, 0.08)');
-    doc.style.setProperty('--bg-opacity-10', 'rgba(42, 37, 32, 0.10)');
-    doc.style.setProperty('--bg-opacity-12', 'rgba(42, 37, 32, 0.12)');
-    doc.style.setProperty('--bg-opacity-15', 'rgba(42, 37, 32, 0.15)');
-    doc.style.setProperty('--bg-opacity-20', 'rgba(42, 37, 32, 0.20)');
-
-    // Radii — more angular for notebook feel
-    doc.style.setProperty('--radius-sm', '4px');
-    doc.style.setProperty('--radius-md', '8px');
-    doc.style.setProperty('--radius-lg', '12px');
+    // Dynamic accent color picker customizer overrides
+    if (accentColor) {
+      doc.style.setProperty('--accent', accentColor);
+      doc.style.setProperty('--primary', accentColor);
+      doc.style.setProperty('--primary-hover', accentColor);
+    }
 
     localStorage.setItem('us_finance_accent_color', accentColor);
     localStorage.setItem('us_finance_theme_mode', themeMode);
@@ -1223,7 +1155,7 @@ const App: React.FC = () => {
                     fontWeight: 700,
                     textTransform: 'capitalize',
                     background: recPeriod === p ? 'var(--accent)' : 'transparent',
-                    color: recPeriod === p ? '#fff' : 'var(--text-muted)',
+                    color: recPeriod === p ? 'var(--bg-card)' : 'var(--text-muted)',
                     border: 'none',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease'
@@ -2060,8 +1992,8 @@ const App: React.FC = () => {
                   width: '38px',
                   height: '38px',
                   borderRadius: '50%',
-                  background: showFullColorGrid ? `${editColor}30` : 'rgba(255,255,255,0.03)',
-                  border: `2px solid ${showFullColorGrid ? editColor : 'rgba(255,255,255,0.08)'}`,
+                  background: showFullColorGrid ? `${editColor}30` : 'var(--bg-opacity-03)',
+                  border: `2px solid ${showFullColorGrid ? editColor : 'var(--bg-opacity-08)'}`,
                   color: showFullColorGrid ? editColor : 'var(--text-secondary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2113,7 +2045,7 @@ const App: React.FC = () => {
                   gridTemplateColumns: 'repeat(10, 1fr)', 
                   gap: '0.5rem', 
                   padding: '0.85rem', 
-                  background: 'rgba(255,255,255,0.02)', 
+                  background: 'var(--bg-well)', 
                   border: '1px solid var(--border-color)', 
                   borderRadius: 'var(--radius-sm)',
                   marginTop: '0.25rem'
@@ -2150,14 +2082,14 @@ const App: React.FC = () => {
           <div
             className="glass-panel"
             style={{
-              background: '#141725',
-              border: '1px solid rgba(255,255,255,0.04)',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
               borderRadius: '24px',
               padding: '1.25rem',
               display: 'flex',
               flexDirection: 'column',
               gap: '1rem',
-              boxShadow: '0 12px 24px -10px rgba(0,0,0,0.5)'
+              boxShadow: 'var(--shadow-md)'
             }}
           >
             {/* Title */}
@@ -2173,8 +2105,8 @@ const App: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.5rem',
-                  background: 'rgba(0,0,0,0.2)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'var(--bg-well)',
+                  border: '1px solid var(--border-color)',
                   borderRadius: '12px',
                   padding: '0.5rem 0.75rem'
                 }}
@@ -2214,8 +2146,8 @@ const App: React.FC = () => {
                   width: '36px',
                   height: '36px',
                   borderRadius: '12px',
-                  background: 'rgba(0,0,0,0.2)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'var(--bg-well)',
+                  border: '1px solid var(--border-color)',
                   color: 'var(--text-secondary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2242,10 +2174,10 @@ const App: React.FC = () => {
                 style={{ 
                   display: 'flex', 
                   justifyContent: 'space-between', 
-                  background: 'rgba(0,0,0,0.15)', 
+                  background: 'var(--bg-well)', 
                   padding: '0.25rem', 
                   borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.02)'
+                  border: '1px solid var(--border-color)'
                 }}
               >
                 {[
@@ -2263,7 +2195,7 @@ const App: React.FC = () => {
                       onClick={() => setEmojiCategory(cat.id as any)}
                       style={{
                         flex: 1,
-                        background: isActive ? 'rgba(255,255,255,0.08)' : 'none',
+                        background: isActive ? 'var(--bg-opacity-08)' : 'none',
                         border: 'none',
                         borderRadius: '6px',
                         fontSize: '1.2rem',
@@ -2305,9 +2237,9 @@ const App: React.FC = () => {
                       type="button"
                       onClick={() => setEditIcon(item.iconStr)}
                       style={{
-                        background: isSelected ? `${editColor}15` : 'rgba(255,255,255,0.01)',
-                        border: isSelected ? `2px solid ${editColor}` : '1.5px solid rgba(255,255,255,0.04)',
-                        borderRadius: '16px',
+                        background: isSelected ? `${editColor}15` : 'var(--bg-opacity-01)',
+                        border: isSelected ? `2px solid ${editColor}` : '1.5px solid var(--bg-opacity-04)',
+                        borderRadius: 'var(--radius-md)',
                         fontSize: '1.75rem',
                         height: '52px',
                         cursor: 'pointer',
@@ -2316,7 +2248,8 @@ const App: React.FC = () => {
                         justifyContent: 'center',
                         outline: 'none',
                         transition: 'all 0.15s ease',
-                        padding: 0
+                        padding: 0,
+                        boxShadow: 'var(--shadow-sm)'
                       }}
                       className="hover-scale"
                     >
@@ -2359,9 +2292,9 @@ const App: React.FC = () => {
                 borderRadius: 'var(--radius-full)',
                 fontWeight: 700,
                 fontSize: '1rem',
-                background: 'rgba(245, 158, 11, 0.1)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
-                color: 'var(--amber)',
+                background: 'var(--semantic-negative-bg)',
+                border: '1px solid var(--semantic-negative-border)',
+                color: 'var(--semantic-negative)',
                 cursor: 'pointer',
                 transition: 'all 0.25s ease',
                 marginTop: '0.5rem',
@@ -2494,8 +2427,9 @@ const App: React.FC = () => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              background: 'none',
-              border: 'none',
+              background: 'var(--bg-opacity-01)',
+              border: '1px dashed var(--border-color)',
+              borderRadius: 'var(--radius-md)',
               color: 'var(--text-muted)',
               fontSize: '0.75rem',
               fontWeight: 700,
@@ -2525,7 +2459,7 @@ const App: React.FC = () => {
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       padding: '0.65rem 0.85rem',
-                      background: 'rgba(255,255,255,0.01)',
+                      background: 'var(--bg-opacity-02)',
                       border: '1px dashed var(--border-color)',
                       borderRadius: '12px',
                       opacity: 0.65
@@ -2654,7 +2588,7 @@ const App: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ padding: '0.75rem', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+        <div style={{ padding: '0.75rem', background: 'var(--bg-opacity-02)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>Mode Guide</span>
           <p style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: '1.4', margin: 0 }}>
             <strong>Fully Shared:</strong> Splits all shared expenses 50/50.<br />
@@ -2944,7 +2878,7 @@ const App: React.FC = () => {
                     alignItems: 'center', 
                     gap: '1rem', 
                     padding: '0.75rem 1rem', 
-                    background: 'rgba(255, 255, 255, 0.02)', 
+                    background: 'var(--bg-opacity-02)', 
                     border: '1px solid var(--border-color)', 
                     borderRadius: 'var(--radius-lg)' 
                   }}>
@@ -2956,7 +2890,7 @@ const App: React.FC = () => {
                       width: '56px',
                       height: '56px',
                       borderRadius: 'var(--radius-md)',
-                      background: 'rgba(255, 255, 255, 0.03)',
+                      background: 'var(--bg-opacity-03)',
                       border: '1px solid var(--border-color)',
                       fontSize: '1.75rem',
                       flexShrink: 0
@@ -2976,7 +2910,7 @@ const App: React.FC = () => {
                           fontWeight: '800', 
                           padding: '0.15rem 0', 
                           color: 'var(--primary)',
-                          borderBottom: '2px solid rgba(255,255,255,0.15)',
+                          borderBottom: '2px solid var(--border-color)',
                           borderRadius: 0,
                           background: 'none',
                           width: '100%',
@@ -3021,7 +2955,7 @@ const App: React.FC = () => {
                               padding: '0.3rem 0.6rem',
                               borderRadius: 'var(--radius-full)',
                               border: isSelected ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                              background: isSelected ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                              background: isSelected ? 'var(--primary-light)' : 'var(--bg-opacity-02)',
                               color: isSelected ? 'var(--primary)' : 'var(--text-secondary)',
                               fontSize: '0.7rem',
                               cursor: 'pointer',
@@ -3178,8 +3112,8 @@ const App: React.FC = () => {
                             height: '28px',
                             borderRadius: '50%',
                             backgroundColor: swatch.color,
-                            border: isSelected ? '2px solid white' : '1px solid rgba(255,255,255,0.15)',
-                            boxShadow: isSelected ? '0 0 10px rgba(255,255,255,0.4), 0 4px 6px rgba(0,0,0,0.3)' : '0 2px 4px rgba(0,0,0,0.2)',
+                            border: isSelected ? '2px solid var(--text-primary)' : '1px solid var(--border-color)',
+                            boxShadow: isSelected ? '0 0 10px var(--accent-border), 0 4px 6px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)',
                             cursor: 'pointer',
                             transition: 'all 0.2s ease',
                             transform: isSelected ? 'scale(1.15)' : 'scale(1)'
@@ -3213,11 +3147,11 @@ const App: React.FC = () => {
                         border: ![
                           '#62c46e', '#4ba3e3', '#4f68d6', '#9c7af2', '#d957cc',
                           '#f0645c', '#f79c24', '#fce458', '#a0abbd'
-                        ].includes(accentColor) ? '2px solid white' : '1px solid rgba(255,255,255,0.2)',
+                        ].includes(accentColor) ? '2px solid var(--text-primary)' : '1px solid var(--border-color)',
                         boxShadow: ![
                           '#62c46e', '#4ba3e3', '#4f68d6', '#9c7af2', '#d957cc',
                           '#f0645c', '#f79c24', '#fce458', '#a0abbd'
-                        ].includes(accentColor) ? '0 0 10px rgba(255,255,255,0.4), 0 4px 6px rgba(0,0,0,0.3)' : '0 2px 4px rgba(0,0,0,0.2)',
+                        ].includes(accentColor) ? '0 0 10px var(--accent-border), 0 4px 6px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -3414,7 +3348,7 @@ const App: React.FC = () => {
 
             {/* View Reports & Analytics Trigger */}
             <div className="glass-panel" style={{
-              background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, var(--bg-card) 100%)',
+              background: 'linear-gradient(135deg, var(--accent-light) 0%, var(--bg-card) 100%)',
               border: '1px solid var(--border-color)',
               display: 'flex',
               flexDirection: 'column',
@@ -4128,8 +4062,8 @@ const App: React.FC = () => {
           padding: '1.5rem 1.25rem 2.5rem 1.25rem',
           zIndex: 111,
           maxHeight: '90%',
-          background: '#141622',
-          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+          background: 'var(--bg-sheet)',
+          borderTop: '1px solid var(--border-color)',
           borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0'
         }}
       >
@@ -4162,7 +4096,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Target and Saved Amounts Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'rgba(255, 255, 255, 0.02)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'var(--bg-opacity-02)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
               <div>
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block' }}>Saved So Far</span>
                 <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--primary)' }}>
@@ -4207,11 +4141,11 @@ const App: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Contributions Split</span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div style={{ background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <div style={{ background: 'var(--bg-opacity-02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                   <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
                   <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}>{cSign}{selectedGoalTotalA.toLocaleString()}</span>
                 </div>
-                <div style={{ background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <div style={{ background: 'var(--bg-opacity-02)', padding: '0.65rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                   <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
                   <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)' }}>{cSign}{selectedGoalTotalB.toLocaleString()}</span>
                 </div>
@@ -4231,7 +4165,7 @@ const App: React.FC = () => {
             )}
 
             {/* Action panel (Add contribution) */}
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '1.15rem', marginTop: '0.25rem' }}>
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1.15rem', marginTop: '0.25rem' }}>
               {!isGoalDetailContributing ? (
                 <button 
                   className="btn btn-secondary" 
@@ -4293,7 +4227,7 @@ const App: React.FC = () => {
                         display: 'flex', 
                         justifyContent: 'space-between', 
                         fontSize: '0.72rem', 
-                        borderBottom: '1px solid rgba(255,255,255,0.03)', 
+                        borderBottom: '1px dashed var(--border-color)', 
                         padding: '0.35rem 0',
                         alignItems: 'center'
                       }}
@@ -4340,7 +4274,7 @@ const App: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedDetailRec(null)}
                 style={{
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--bg-opacity-03)',
                   border: '1px solid var(--border-color)',
                   color: 'var(--text-secondary)',
                   width: '28px',
@@ -4361,7 +4295,7 @@ const App: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               gap: '0.85rem',
-              background: 'rgba(255,255,255,0.01)',
+              background: 'var(--bg-opacity-01)',
               border: '1px solid var(--border-color)',
               borderRadius: 'var(--radius-md)',
               padding: '1rem'
@@ -4452,7 +4386,7 @@ const App: React.FC = () => {
                     gap: '0.5rem',
                     padding: '0.8rem',
                     borderRadius: 'var(--radius-md)',
-                    background: 'rgba(255, 255, 255, 0.03)',
+                    background: 'var(--bg-opacity-03)',
                     border: '1px solid var(--border-color)',
                     color: 'var(--text-primary)',
                     fontSize: '0.85rem',
@@ -4481,8 +4415,8 @@ const App: React.FC = () => {
                   gap: '0.5rem',
                   padding: '0.8rem',
                   borderRadius: 'var(--radius-md)',
-                  background: 'rgba(139, 92, 246, 0.08)',
-                  border: '1px solid rgba(139, 92, 246, 0.2)',
+                  background: 'var(--accent-light)',
+                  border: '1px solid var(--accent-border)',
                   color: 'var(--accent)',
                   fontSize: '0.85rem',
                   fontWeight: 700,
@@ -4598,7 +4532,7 @@ const App: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '0.75rem 0.85rem',
-                    background: 'rgba(255,255,255,0.01)',
+                    background: 'var(--bg-opacity-01)',
                     border: '1px solid var(--border-color)',
                     borderRadius: 'var(--radius-md)',
                     cursor: 'pointer',
@@ -4699,8 +4633,8 @@ const App: React.FC = () => {
             style={{ 
               maxWidth: '380px', 
               padding: '1.5rem', 
-              background: '#141622', 
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--bg-sheet)', 
+              border: '1px solid var(--border-color)',
               boxShadow: 'var(--shadow-lg)',
               borderRadius: 'var(--radius-lg)'
             }} 

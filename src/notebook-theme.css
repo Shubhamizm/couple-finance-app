@@ -9,16 +9,16 @@
    §1  FORCE LIGHT MODE
    ──────────────────────────────────────────────────────────── */
 
-html {
+html.notebook-theme {
   color-scheme: light !important;
 }
 
 
 /* ────────────────────────────────────────────────────────────
-   §2  CSS VARIABLE OVERRIDES — :root
+   §2  CSS VARIABLE OVERRIDES — :root.notebook-theme
    ──────────────────────────────────────────────────────────── */
 
-:root {
+:root.notebook-theme {
   /* ── Core palette ── */
   color-scheme: light;
   --bg-app: #f4efe6;
@@ -34,15 +34,16 @@ html {
 
   /* ── Semantic colors ── */
   --semantic-positive: #6b7c5a;
-  --semantic-positive-bg: rgba(107, 124, 90, 0.06);
-  --semantic-positive-icon: rgba(107, 124, 90, 0.12);
-  --semantic-positive-border: rgba(107, 124, 90, 0.25);
-  --semantic-positive-muted: rgba(107, 124, 90, 0.85);
+  --semantic-positive-bg: color-mix(in srgb, var(--semantic-positive) 6%, transparent);
+  --semantic-positive-icon: color-mix(in srgb, var(--semantic-positive) 12%, transparent);
+  --semantic-positive-border: color-mix(in srgb, var(--semantic-positive) 25%, transparent);
+  --semantic-positive-muted: color-mix(in srgb, var(--semantic-positive) 85%, transparent);
+
   --semantic-negative: #96613a;
-  --semantic-negative-bg: rgba(150, 97, 58, 0.06);
-  --semantic-negative-icon: rgba(150, 97, 58, 0.12);
-  --semantic-negative-border: rgba(150, 97, 58, 0.25);
-  --semantic-negative-muted: rgba(150, 97, 58, 0.85);
+  --semantic-negative-bg: color-mix(in srgb, var(--semantic-negative) 6%, transparent);
+  --semantic-negative-icon: color-mix(in srgb, var(--semantic-negative) 12%, transparent);
+  --semantic-negative-border: color-mix(in srgb, var(--semantic-negative) 25%, transparent);
+  --semantic-negative-muted: color-mix(in srgb, var(--semantic-negative) 85%, transparent);
 
   /* ── Text ── */
   --text-primary: #2a2520;
@@ -50,7 +51,7 @@ html {
   --text-muted: #a09890;
 
   /* ── Surface / chrome ── */
-  --bg-well: rgba(42, 37, 32, 0.04);
+  --bg-well: rgba(42, 37, 32, 0.03);
   --bg-sheet: #faf7f2;
   --bg-nav: #faf7f2;
 
@@ -65,25 +66,25 @@ html {
   --radius-full: 9999px;
 
   /* ── Shadows (minimal) ── */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 3px 8px rgba(0, 0, 0, 0.06);
   --shadow-glow: none;
 
   /* ── Accent derived ── */
-  --accent-light: rgba(200, 132, 60, 0.06);
-  --accent-glow: rgba(200, 132, 60, 0.08);
-  --accent-badge: rgba(200, 132, 60, 0.08);
-  --accent-border: rgba(200, 132, 60, 0.3);
+  --accent-light: color-mix(in srgb, var(--accent) 6%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-badge: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 30%, transparent);
   --primary-glow: none;
-  --primary-light: rgba(200, 132, 60, 0.05);
+  --primary-light: color-mix(in srgb, var(--primary) 4%, transparent);
 
-  --badge-accent-text: #c8843c;
-  --badge-primary-text: #4a7c59;
-  --primary-badge-bg: rgba(74, 124, 89, 0.1);
-  --badge-accent-text-color: #c8843c;
+  --badge-accent-text: #9a6830;
+  --badge-primary-text: #9a6830;
+  --primary-badge-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+  --badge-accent-text-color: var(--accent);
 
-  /* ── Opacity levels (dark ink base) ── */
+  /* ── Opacity levels (dark ink base #2a2520 / rgb(42, 37, 32)) ── */
   --bg-opacity-01: rgba(42, 37, 32, 0.01);
   --bg-opacity-02: rgba(42, 37, 32, 0.02);
   --bg-opacity-03: rgba(42, 37, 32, 0.03);

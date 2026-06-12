@@ -291,10 +291,8 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       <div 
                         className="progress-bar" 
                         style={{ 
-                          width: `${Math.min(percent, 100)}%`, 
-                          background: isComplete 
-                            ? 'var(--primary)' 
-                            : 'linear-gradient(90deg, var(--accent) 0%, var(--primary) 100%)'
+                          width: `${Math.min(percent, 100)}%`,
+                          background: isComplete ? 'var(--primary)' : undefined
                         }} 
                       />
                     </div>
