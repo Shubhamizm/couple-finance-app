@@ -317,7 +317,7 @@ h1, h2, h3, h4, h5, h6 {
 .nav-item.active {
   color: var(--accent);
   background: rgba(200, 132, 60, 0.10);
-  border-bottom: 2.5px solid var(--accent);
+  border-bottom: 1.5px solid var(--accent);
 }
 
 
@@ -444,7 +444,7 @@ h1, h2, h3, h4, h5, h6 {
 .glass-panel.clickable:active {
   transform: none;
   border-color: #b07430 !important;
-  border-width: 2.5px !important;
+  border-width: 1px !important;
   box-shadow: none;
   background: var(--bg-card-hover);
 }
@@ -465,7 +465,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .bucket-card.active {
   border-color: #b07430;
-  border-width: 2.5px;
+  border-width: 1px;
   box-shadow: none;
   background: rgba(200, 132, 60, 0.06);
 }
@@ -571,7 +571,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .filter-chip-item.active {
   border-color: #b07430;
-  border-width: 2.5px;
+  border-width: 1px;
   background: rgba(200, 132, 60, 0.06);
   color: var(--accent);
 }
@@ -624,7 +624,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .premium-card:hover {
   border-color: #b07430;
-  border-width: 2.5px;
+  border-width: 1px;
   transform: none;
   box-shadow: none;
 }
@@ -645,7 +645,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .more-card:active {
   border-color: #b07430;
-  border-width: 2.5px;
+  border-width: 1px;
   background: var(--bg-card-hover);
   transform: none;
 }
@@ -729,6 +729,8 @@ h1, h2, h3, h4, h5, h6 {
   letter-spacing: 0.04em;
   font-size: 0.72rem;
   border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
 }
 
 

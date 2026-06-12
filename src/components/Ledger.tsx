@@ -1458,46 +1458,25 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                             {isSettlement ? <ArrowRightLeft size={20} /> : cardEmoji}
                           </div>
                           
-                          {/* Title and tags group */}
+                          {/* Title and simplified details row */}
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
-                              {expense.title}
+                              {isSettlement 
+                                ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
+                                : expense.title}
                             </h4>
                             
-                            <div className="transaction-tags-row">
-                              {bucketObj && (
-                                <span 
-                                  className="tag-pill tag-pill-bucket"
-                                  style={{
-                                    '--bucket-color': bucketObj.color,
-                                    background: `${bucketObj.color}10`,
-                                    border: `1px solid ${bucketObj.color}25`,
-                                    color: bucketObj.color
-                                  } as React.CSSProperties}
-                                >
-                                  {bucketObj.icon} {bucketObj.name}
-                                </span>
-                              )}
-
-                              <span 
-                                className="tag-pill tag-pill-owner"
-                                style={{
-                                  color: expense.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)',
-                                  borderColor: expense.paidBy === 'A' ? 'var(--primary-glow)' : 'var(--accent-border)',
-                                  background: expense.paidBy === 'A' ? 'var(--primary-light)' : 'var(--accent-light)'
-                                }}
-                              >
-                                {expense.paidBy === 'A' ? household.nameA : household.nameB}
-                              </span>
-
-                              {!isSettlement && isOurs && (
-                                <span className="tag-pill tag-pill-owner">
-                                  {expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Custom'}
-                                </span>
-                              )}
-                              {(!isOurs && !isSettlement) && (
-                                <span className="tag-pill tag-pill-owner" style={{ textTransform: 'capitalize' }}>
-                                  {expense.ownership}
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {isSettlement ? (
+                                <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
+                              ) : (
+                                <span>
+                                  {getCategoryName(expense.category)}
+                                  {bucketObj ? ` • ${bucketObj.name}` : ''}
+                                  {` • Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
+                                  {` • ${isOurs 
+                                    ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
+                                    : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
                                 </span>
                               )}
                             </div>
@@ -1534,8 +1513,16 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                 letterSpacing: '-0.02em'
                               }}
                             >
-                              <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
-                                {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
+                              <span style={{ 
+                                color: isSettlement 
+                                  ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)') 
+                                  : 'var(--text-primary)' 
+                              }}>
+                                {isSettlement 
+                                  ? (expense.paidBy === currentUser ? '-' : '+') 
+                                  : ''}
+                                {cSign}
+                                {expense.amount.toLocaleString()}
                               </span>
                             </div>
                           </div>
@@ -2419,38 +2406,22 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
 
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
-                                  {expense.title}
+                                  {isSettlement 
+                                    ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
+                                    : expense.title}
                                 </h4>
                                 
-                                <div className="transaction-tags-row">
-                                  <span 
-                                    className="tag-pill tag-pill-category"
-                                    style={{
-                                      background: `${cardColor}15`,
-                                      border: `1px solid ${cardColor}25`,
-                                      color: cardColor
-                                    }}
-                                  >
-                                    {getCategoryName(expense.category)}
-                                  </span>
-
-                                  {bucketObj && (
-                                    <span 
-                                      className="tag-pill tag-pill-bucket"
-                                      style={{
-                                        '--bucket-color': bucketObj.color,
-                                        background: `${bucketObj.color}10`,
-                                        border: `1px solid ${bucketObj.color}25`,
-                                        color: bucketObj.color
-                                      } as React.CSSProperties}
-                                    >
-                                      {bucketObj.icon} {bucketObj.name}
-                                    </span>
-                                  )}
-
-                                  {isOurs && !isSettlement && (
-                                    <span className="tag-pill tag-pill-owner">
-                                      {expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Custom'}
+                                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {isSettlement ? (
+                                    <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
+                                  ) : (
+                                    <span>
+                                      {getCategoryName(expense.category)}
+                                      {bucketObj ? ` • ${bucketObj.name}` : ''}
+                                      {` • Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
+                                      {` • ${isOurs 
+                                         ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
+                                         : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
                                     </span>
                                   )}
                                 </div>
@@ -2487,8 +2458,16 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                     letterSpacing: '-0.02em'
                                   }}
                                 >
-                                  <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
-                                    {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
+                                  <span style={{ 
+                                    color: isSettlement 
+                                      ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)') 
+                                      : 'var(--text-primary)' 
+                                  }}>
+                                    {isSettlement 
+                                      ? (expense.paidBy === currentUser ? '-' : '+') 
+                                      : ''}
+                                    {cSign}
+                                    {expense.amount.toLocaleString()}
                                   </span>
                                 </div>
                               </div>
