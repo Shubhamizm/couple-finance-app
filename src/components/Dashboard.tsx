@@ -252,8 +252,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const totalIncoming = incomeA + incomeB;
 
   const incomingData = [
-    { category: `${household.nameA}'s Income`, amount: incomeA, percentage: totalIncoming > 0 ? (incomeA / totalIncoming) * 100 : 0, color: '#10b981' },
-    { category: `${household.nameB}'s Income`, amount: incomeB, percentage: totalIncoming > 0 ? (incomeB / totalIncoming) * 100 : 0, color: '#8b5cf6' }
+    { category: `${household.nameA}'s Income`, amount: incomeA, percentage: totalIncoming > 0 ? (incomeA / totalIncoming) * 100 : 0, color: 'var(--accent)' },
+    { category: `${household.nameB}'s Income`, amount: incomeB, percentage: totalIncoming > 0 ? (incomeB / totalIncoming) * 100 : 0, color: 'var(--text-primary)' }
   ].filter(item => item.amount > 0);
 
   const formatMonth = (mStr: string) => {
@@ -354,22 +354,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div style={{
               height: '10px',
               borderRadius: 'var(--radius-full)',
-              background: 'var(--accent)',
+              background: 'var(--text-primary)',
               display: 'flex',
               overflow: 'hidden',
               width: '100%'
             }}>
               <div style={{
                 width: `${pctA}%`,
-                background: 'var(--primary)',
+                background: 'var(--accent)',
                 transition: 'width 0.3s ease'
               }} />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.15rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)' }} />
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
                   {household.nameA}
                 </span>
                 <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
@@ -378,9 +378,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                   {household.nameB}
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-primary)' }} />
                 </span>
                 <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                   Paid {cSign}{Math.round(spentB).toLocaleString()} ({Math.round(pctB)}%)

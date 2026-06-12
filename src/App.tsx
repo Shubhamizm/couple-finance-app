@@ -41,7 +41,9 @@ import {
   Search,
   Smile,
   Palette,
-  Info
+  Info,
+  Receipt,
+  CreditCard
 } from 'lucide-react';
 
 
@@ -932,7 +934,7 @@ const App: React.FC = () => {
                           width: '5px',
                           height: '5px',
                           borderRadius: '50%',
-                          backgroundColor: b.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)'
+                          backgroundColor: 'var(--text-primary)'
                         }}
                       />
                     ))}
@@ -1010,8 +1012,8 @@ const App: React.FC = () => {
                         width: '24px',
                         height: '24px',
                         borderRadius: '50%',
-                        background: re.paidBy === 'A' ? 'var(--primary-light)' : 'var(--accent-light)',
-                        border: `1.5px solid ${re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)'}`,
+                        background: 'var(--bg-opacity-02)',
+                        border: '1px solid var(--border-color)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1021,12 +1023,19 @@ const App: React.FC = () => {
                       </div>
                       <div>
                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</div>
-                        <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                          Due on {getFormattedDueDateOnly(re.dueDateDay)} • {re.paidBy === 'A' ? household.nameA : household.nameB} pays
+                        <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                          <span>Due on {getFormattedDueDateOnly(re.dueDateDay)}</span>
+                          <span>•</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+                            {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
+                            {re.type === 'Subscription' ? 'Subscription' : 'Bill'}
+                          </span>
+                          <span>•</span>
+                          <span>{re.paidBy === 'A' ? household.nameA : household.nameB} pays</span>
                         </div>
                       </div>
                     </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {currency}{re.amount.toLocaleString()}
                     </span>
                   </div>
@@ -1308,8 +1317,8 @@ const App: React.FC = () => {
                               fontSize: '0.58rem',
                               fontWeight: 700,
                               padding: '0.1rem 0.4rem',
-                              background: isOverdue ? 'var(--semantic-negative-icon)' : 'var(--primary-light)',
-                              color: isOverdue ? 'var(--semantic-negative)' : 'var(--primary)',
+                              background: isOverdue ? 'var(--semantic-negative-icon)' : 'var(--bg-opacity-02)',
+                              color: isOverdue ? 'var(--semantic-negative)' : 'var(--text-primary)',
                               borderRadius: 'var(--radius-sm)'
                             }}>
                               {formatDaysUntil(itemDaysUntil)}
@@ -1322,7 +1331,7 @@ const App: React.FC = () => {
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 900, color: isOverdue ? 'var(--semantic-negative)' : 'var(--primary)' }}>
+                        <span style={{ fontSize: '1.05rem', fontWeight: 900, color: isOverdue ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
                           {currency}{re.amount.toLocaleString()}
                         </span>
                       </div>
@@ -1358,13 +1367,7 @@ const App: React.FC = () => {
               {activeBills.length > 0 && (
                 <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{ 
-                      width: '8px', 
-                      height: '8px', 
-                      borderRadius: '50%', 
-                      background: 'var(--primary)',
-                      boxShadow: '0 0 8px var(--primary)'
-                    }} />
+                    <Receipt size={14} style={{ color: 'var(--text-secondary)' }} />
                     <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                       Recurring Bills
                     </h4>
@@ -1373,7 +1376,7 @@ const App: React.FC = () => {
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {activeBills.map((re, index, arr) => {
                       const isLast = index === arr.length - 1;
-                      const payerColor = re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)';
+                      const payerColor = 'var(--text-primary)';
                       const isSplit = re.splitMethod === 'equal' || re.splitMethod === 'income' || (re.splitMethod === 'percentage' && re.splitDetails && re.splitDetails.A !== 100 && re.splitDetails.B !== 100);
                       return (
                         <div
@@ -1399,9 +1402,15 @@ const App: React.FC = () => {
                             paddingBottom: '0.35rem',
                             marginBottom: '0.15rem'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <Calendar size={11} style={{ color: 'var(--text-muted)' }} />
-                              <span style={{ fontWeight: 600 }}>{getFormattedDueDateOnly(re.dueDateDay)}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <Calendar size={11} style={{ color: 'var(--text-muted)' }} />
+                                <span style={{ fontWeight: 600 }}>{getFormattedDueDateOnly(re.dueDateDay)}</span>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <Receipt size={11} style={{ color: 'var(--text-muted)' }} />
+                                <span style={{ fontWeight: 600 }}>Bill</span>
+                              </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                               <RefreshCw size={11} style={{ color: 'var(--text-muted)' }} />
@@ -1511,13 +1520,7 @@ const App: React.FC = () => {
               {activeSubs.length > 0 && (
                 <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1.25rem', marginTop: '1.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{ 
-                      width: '8px', 
-                      height: '8px', 
-                      borderRadius: '50%', 
-                      background: 'var(--accent)',
-                      boxShadow: '0 0 8px var(--accent)'
-                    }} />
+                    <CreditCard size={14} style={{ color: 'var(--text-secondary)' }} />
                     <h4 style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                       Subscriptions
                     </h4>
@@ -1526,7 +1529,7 @@ const App: React.FC = () => {
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {activeSubs.map((re, index, arr) => {
                       const isLast = index === arr.length - 1;
-                      const payerColor = re.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)';
+                      const payerColor = 'var(--text-primary)';
                       const isSplit = re.splitMethod === 'equal' || re.splitMethod === 'income' || (re.splitMethod === 'percentage' && re.splitDetails && re.splitDetails.A !== 100 && re.splitDetails.B !== 100);
                       return (
                         <div
@@ -1552,9 +1555,15 @@ const App: React.FC = () => {
                             paddingBottom: '0.35rem',
                             marginBottom: '0.15rem'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <Calendar size={11} style={{ color: 'var(--text-muted)' }} />
-                              <span style={{ fontWeight: 600 }}>{getFormattedDueDateOnly(re.dueDateDay)}</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <Calendar size={11} style={{ color: 'var(--text-muted)' }} />
+                                <span style={{ fontWeight: 600 }}>{getFormattedDueDateOnly(re.dueDateDay)}</span>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                <CreditCard size={11} style={{ color: 'var(--text-muted)' }} />
+                                <span style={{ fontWeight: 600 }}>Subscription</span>
+                              </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                               <RefreshCw size={11} style={{ color: 'var(--text-muted)' }} />
@@ -4360,7 +4369,8 @@ const App: React.FC = () => {
               {/* Type */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Type</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                  {selectedDetailRec.type === 'Subscription' ? <CreditCard size={12} /> : <Receipt size={12} />}
                   {selectedDetailRec.type || 'Subscription'}
                 </span>
               </div>
@@ -4376,7 +4386,7 @@ const App: React.FC = () => {
               {/* Amount & Frequency */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Commitment Amount</span>
-                <span style={{ fontWeight: 700, color: selectedDetailRec.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                   {currency}{selectedDetailRec.amount.toLocaleString()}
                 </span>
               </div>
@@ -4400,7 +4410,7 @@ const App: React.FC = () => {
               {/* Who Pays */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Who Pays</span>
-                <span style={{ fontWeight: 700, color: selectedDetailRec.paidBy === 'A' ? 'var(--primary)' : 'var(--accent)' }}>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                   {selectedDetailRec.paidBy === 'A' ? household.nameA : household.nameB} Pays
                 </span>
               </div>

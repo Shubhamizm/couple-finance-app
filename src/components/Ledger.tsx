@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
-import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight } from 'lucide-react';
+import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 
@@ -1339,7 +1339,16 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                               </div>
                               <div>
                                 <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</span>
-                                <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>Day {re.dueDateDay} • {re.paidBy === 'A' ? household.nameA : household.nameB}</div>
+                                <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                                  <span>Day {re.dueDateDay}</span>
+                                  <span>•</span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+                                    {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
+                                    {re.type === 'Subscription' ? 'Subscription' : 'Bill'}
+                                  </span>
+                                  <span>•</span>
+                                  <span>{re.paidBy === 'A' ? household.nameA : household.nameB}</span>
+                                </div>
                               </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>

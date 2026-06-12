@@ -157,6 +157,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'Playfair Display', Georgia, serif !important;
   font-weight: 600;
   letter-spacing: normal;
+  text-transform: none !important;
 }
 
 /* Monospace: amounts, labels, dates, metadata */
@@ -675,7 +676,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .date-section-header {
   font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
-  text-transform: uppercase;
+  text-transform: none !important;
   letter-spacing: 0.04em;
   font-size: 0.72rem;
   border-bottom: 1px solid var(--border-color);
