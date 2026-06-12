@@ -1526,11 +1526,30 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                 <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
                               ) : (
                                 <span>
-                                  {bucketObj ? `${bucketObj.name} • ` : ''}
-                                  {`Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
-                                  {` • ${isOurs 
-                                    ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
-                                    : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
+                                  {bucketObj && (
+                                    <>
+                                      <span style={{ 
+                                        color: bucketObj.color || 'var(--accent)', 
+                                        fontWeight: 700,
+                                        fontSize: '0.72rem'
+                                      }}>
+                                        {bucketObj.icon} {bucketObj.name}
+                                      </span>
+                                      <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
+                                    </>
+                                  )}
+                                  <span style={{ color: 'var(--text-secondary)' }}>
+                                    Paid by {expense.paidBy === currentUser ? 'You' : partnerName}
+                                  </span>
+                                  <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
+                                  <span style={{ 
+                                    color: isOurs ? 'var(--accent)' : 'var(--text-secondary)',
+                                    fontWeight: isOurs ? 600 : 400
+                                  }}>
+                                    {isOurs 
+                                      ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
+                                      : (expense.ownership === 'mine' ? 'mine' : 'partner')}
+                                  </span>
                                 </span>
                               )}
                             </div>
@@ -2415,11 +2434,30 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                      <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
                                    ) : (
                                      <span>
-                                       {bucketObj ? `${bucketObj.name} • ` : ''}
-                                       {`Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
-                                       {` • ${isOurs 
-                                          ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
-                                          : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
+                                       {bucketObj && (
+                                         <>
+                                           <span style={{ 
+                                             color: bucketObj.color || 'var(--accent)', 
+                                             fontWeight: 700,
+                                             fontSize: '0.72rem'
+                                           }}>
+                                             {bucketObj.icon} {bucketObj.name}
+                                           </span>
+                                           <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
+                                         </>
+                                       )}
+                                       <span style={{ color: 'var(--text-secondary)' }}>
+                                         Paid by {expense.paidBy === currentUser ? 'You' : partnerName}
+                                       </span>
+                                       <span style={{ color: 'var(--border-color)', margin: '0 0.4rem', opacity: 0.6 }}>|</span>
+                                       <span style={{ 
+                                         color: isOurs ? 'var(--accent)' : 'var(--text-secondary)',
+                                         fontWeight: isOurs ? 600 : 400
+                                       }}>
+                                         {isOurs 
+                                           ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
+                                           : (expense.ownership === 'mine' ? 'mine' : 'partner')}
+                                       </span>
                                      </span>
                                    )}
                                 </div>
