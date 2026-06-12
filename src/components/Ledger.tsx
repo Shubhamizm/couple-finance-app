@@ -101,7 +101,15 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   }, [selectedMonth]);
 
   const allTimeBalances = getBalances(selectedBucketId || undefined);
-  const monthlyBalances = getBalances(selectedBucketId || undefined, selectedMonth);
+  const monthlyLedgerBalances = getBalances(selectedBucketId || undefined, selectedMonth);
+  const monthlyBalances = getBalances(
+    selectedBucketId || undefined,
+    isAllTime ? undefined : selectedMonth,
+    selectedCategory,
+    isAllTime ? undefined : startDate,
+    isAllTime ? undefined : endDate,
+    true // includePrivate
+  );
 
 
   // Helper functions for category lookups
@@ -981,11 +989,11 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                     let carryForwardAmt = 0;
 
                     if (isOwed) {
-                      thisMonthAmt = Math.round(monthlyBalances.totalOwed);
-                      carryForwardAmt = Math.round(allTimeBalances.totalOwed - monthlyBalances.totalOwed);
+                      thisMonthAmt = Math.round(monthlyLedgerBalances.totalOwed);
+                      carryForwardAmt = Math.round(allTimeBalances.totalOwed - monthlyLedgerBalances.totalOwed);
                     } else {
-                      thisMonthAmt = Math.round(-monthlyBalances.totalOwed);
-                      carryForwardAmt = Math.round(-allTimeBalances.totalOwed - (-monthlyBalances.totalOwed));
+                      thisMonthAmt = Math.round(-monthlyLedgerBalances.totalOwed);
+                      carryForwardAmt = Math.round(-allTimeBalances.totalOwed - (-monthlyLedgerBalances.totalOwed));
                     }
 
                     const cardThemeColor = isOwed ? 'var(--semantic-positive)' : 'var(--semantic-negative)';
@@ -1986,15 +1994,26 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 </div>
 
                 {(() => {
-                  const monthlyOwed = Math.round(monthlyBalances.totalOwed);
+                  const monthlyOwed = Math.round(monthlyLedgerBalances.totalOwed);
                   const absMonthlyOwed = Math.abs(monthlyOwed);
 
                   const allTimeOwed = Math.round(allTimeBalances.totalOwed);
-                  const carryForward = Math.round(allTimeBalances.totalOwed - monthlyBalances.totalOwed);
+                  const carryForward = Math.round(allTimeBalances.totalOwed - monthlyLedgerBalances.totalOwed);
                   const absCarryForward = Math.abs(carryForward);
 
                   const diffA = paidByA - Math.round(monthlyBalances.shares.A);
                   const diffB = paidByB - Math.round(monthlyBalances.shares.B);
+
+                  const monthlySettlementsA = displayExpenses
+                    .filter(e => e.isSettlement && e.paidBy === 'A')
+                    .reduce((sum, e) => sum + e.amount, 0);
+
+                  const monthlySettlementsB = displayExpenses
+                    .filter(e => e.isSettlement && e.paidBy === 'B')
+                    .reduce((sum, e) => sum + e.amount, 0);
+
+                  const finalNetA = diffA + monthlySettlementsA - monthlySettlementsB;
+                  const finalNetB = diffB + monthlySettlementsB - monthlySettlementsA;
 
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
@@ -2015,32 +2034,56 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                           <div>
                             <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{household.nameA}</span>
                             <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Paid:</span>
+                              <span>Paid (Expenses):</span>
                               <span>{cSign}{paidByA.toLocaleString()}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
                               <span>Expected Share:</span>
                               <span>{cSign}{Math.round(monthlyBalances.shares.A).toLocaleString()}</span>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: diffA >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
+                            {monthlySettlementsA > 0 && (
+                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
+                                <span>Settlements Paid:</span>
+                                <span style={{ color: 'var(--semantic-positive)' }}>+{cSign}{monthlySettlementsA.toLocaleString()}</span>
+                              </div>
+                            )}
+                            {monthlySettlementsB > 0 && (
+                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
+                                <span>Settlements Received:</span>
+                                <span style={{ color: 'var(--semantic-negative)' }}>-{cSign}{monthlySettlementsB.toLocaleString()}</span>
+                              </div>
+                            )}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: finalNetA >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
                               <span>Net Position:</span>
-                              <span>{diffA >= 0 ? '+' : ''}{cSign}{diffA.toLocaleString()}</span>
+                              <span>{finalNetA >= 0 ? '+' : ''}{cSign}{finalNetA.toLocaleString()}</span>
                             </div>
                           </div>
                           <div style={{ borderTop: '1px dashed rgba(255,255,255,0.03)', margin: '0.15rem 0' }} />
                           <div>
                             <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{household.nameB}</span>
                             <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
-                              <span>Paid:</span>
+                              <span>Paid (Expenses):</span>
                               <span>{cSign}{paidByB.toLocaleString()}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
                               <span>Expected Share:</span>
                               <span>{cSign}{Math.round(monthlyBalances.shares.B).toLocaleString()}</span>
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: diffB >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
+                            {monthlySettlementsB > 0 && (
+                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
+                                <span>Settlements Paid:</span>
+                                <span style={{ color: 'var(--semantic-positive)' }}>+{cSign}{monthlySettlementsB.toLocaleString()}</span>
+                              </div>
+                            )}
+                            {monthlySettlementsA > 0 && (
+                              <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', color: 'var(--text-muted)' }}>
+                                <span>Settlements Received:</span>
+                                <span style={{ color: 'var(--semantic-negative)' }}>-{cSign}{monthlySettlementsA.toLocaleString()}</span>
+                              </div>
+                            )}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: '0.5rem', fontWeight: 600, color: finalNetB >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
                               <span>Net Position:</span>
-                              <span>{diffB >= 0 ? '+' : ''}{cSign}{diffB.toLocaleString()}</span>
+                              <span>{finalNetB >= 0 ? '+' : ''}{cSign}{finalNetB.toLocaleString()}</span>
                             </div>
                           </div>
                         </div>

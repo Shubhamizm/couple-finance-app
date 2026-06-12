@@ -54,7 +54,14 @@ interface AppContextType {
   addMilestone: (milestone: Omit<Milestone, 'id'>) => void;
 
   // Computed Ledger Balances
-  getBalances: (bucketId?: string, month?: string) => {
+  getBalances: (
+    bucketId?: string,
+    month?: string,
+    category?: string,
+    startDate?: string,
+    endDate?: string,
+    includePrivate?: boolean
+  ) => {
     totalOwed: number; // Positive if current user is owed, negative if current user owes
     partnerOwed: number; // How much the partner is owed (or owes)
     shares: { A: number; B: number };
@@ -813,15 +820,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Ledger Calculations (Settlement Engine)
-  const getBalances = (bucketId?: string, month?: string) => {
+  const getBalances = (
+    bucketId?: string,
+    month?: string,
+    category?: string,
+    startDate?: string,
+    endDate?: string,
+    includePrivate?: boolean
+  ) => {
     let paidA = 0;
     let paidB = 0;
     let shareA = 0;
     let shareB = 0;
+    let settlementsA = 0;
+    let settlementsB = 0;
 
     expenses.forEach((expense) => {
-      // Exclude private/gift items from the shared settlement engine
-      if (expense.visibility !== 'shared') {
+      // Exclude private/gift items from the shared settlement engine unless explicitly included
+      const isShared = expense.visibility === 'shared';
+      if (!isShared && !includePrivate) {
         return;
       }
 
@@ -835,7 +852,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
 
+      // Filter by category if provided
+      if (category && category !== 'All' && expense.category !== category) {
+        return;
+      }
+
+      // Filter by date range if provided
+      if (startDate && expense.date < startDate) {
+        return;
+      }
+      if (endDate && expense.date > endDate) {
+        return;
+      }
+
       const amount = expense.amount;
+
+      // Handle settlements separately
+      if (expense.isSettlement) {
+        if (expense.paidBy === 'A') {
+          settlementsA += amount;
+        } else {
+          settlementsB += amount;
+        }
+        return;
+      }
+
       const paidBy = expense.paidBy;
 
       // Track how much was paid by each
@@ -843,6 +884,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         paidA += amount;
       } else {
         paidB += amount;
+      }
+
+      // If it is private or gift, the payer gets 100% of the share
+      if (expense.visibility === 'private' || expense.visibility === 'gift') {
+        if (paidBy === 'A') {
+          shareA += amount;
+        } else {
+          shareB += amount;
+        }
+        return;
       }
 
       // Calculate shares based on split method and money management modes
@@ -890,7 +941,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // A positive net balance for A means A is owed money (B owes A)
     // A negative net balance for A means A owes B
     const netA = paidA - shareA;
-    const totalOwed = currentUser === 'A' ? netA : -netA;
+    // Adjust for settlements
+    const finalNetA = netA + settlementsA - settlementsB;
+    const totalOwed = currentUser === 'A' ? finalNetA : -finalNetA;
 
     return {
       totalOwed,
