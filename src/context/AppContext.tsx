@@ -59,8 +59,7 @@ interface AppContextType {
     month?: string,
     category?: string,
     startDate?: string,
-    endDate?: string,
-    includePrivate?: boolean
+    endDate?: string
   ) => {
     totalOwed: number; // Positive if current user is owed, negative if current user owes
     partnerOwed: number; // How much the partner is owed (or owes)
@@ -825,8 +824,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     month?: string,
     category?: string,
     startDate?: string,
-    endDate?: string,
-    includePrivate?: boolean
+    endDate?: string
   ) => {
     let paidA = 0;
     let paidB = 0;
@@ -836,9 +834,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let settlementsB = 0;
 
     expenses.forEach((expense) => {
-      // Exclude private/gift items from the shared settlement engine unless explicitly included
-      const isShared = expense.visibility === 'shared';
-      if (!isShared && !includePrivate) {
+      // Exclude private/gift items from the shared settlement engine
+      if (expense.visibility !== 'shared') {
         return;
       }
 
@@ -884,16 +881,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         paidA += amount;
       } else {
         paidB += amount;
-      }
-
-      // If it is private or gift, the payer gets 100% of the share
-      if (expense.visibility === 'private' || expense.visibility === 'gift') {
-        if (paidBy === 'A') {
-          shareA += amount;
-        } else {
-          shareB += amount;
-        }
-        return;
       }
 
       // Calculate shares based on split method and money management modes

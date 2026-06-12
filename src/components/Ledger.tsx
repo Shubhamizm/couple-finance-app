@@ -107,8 +107,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     isAllTime ? undefined : selectedMonth,
     selectedCategory,
     isAllTime ? undefined : startDate,
-    isAllTime ? undefined : endDate,
-    true // includePrivate
+    isAllTime ? undefined : endDate
   );
 
 
@@ -310,20 +309,23 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     return true;
   });
   
-  const currentMonthOutflows = displayExpenses
+  // For the Spent Card and partner columns, only include shared expenses
+  const sharedDisplayExpenses = displayExpenses.filter(e => e.visibility === 'shared');
+
+  const currentMonthOutflows = sharedDisplayExpenses
     .filter(e => !e.isSettlement)
     .reduce((sum, e) => sum + e.amount, 0);
   
-  const paidByA = displayExpenses
+  const paidByA = sharedDisplayExpenses
     .filter(e => !e.isSettlement && e.paidBy === 'A')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const paidByB = displayExpenses
+  const paidByB = sharedDisplayExpenses
     .filter(e => !e.isSettlement && e.paidBy === 'B')
     .reduce((sum, e) => sum + e.amount, 0);
 
   const ledgerCategorySpentMap: Record<string, number> = {};
-  displayExpenses
+  sharedDisplayExpenses
     .filter(e => !e.isSettlement)
     .forEach((e) => {
       ledgerCategorySpentMap[e.category] = (ledgerCategorySpentMap[e.category] || 0) + e.amount;
