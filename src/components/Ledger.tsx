@@ -1471,9 +1471,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                 <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
                               ) : (
                                 <span>
-                                  {getCategoryName(expense.category)}
-                                  {bucketObj ? ` • ${bucketObj.name}` : ''}
-                                  {` • Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
+                                  {bucketObj ? `${bucketObj.name} • ` : ''}
+                                  {`Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
                                   {` • ${isOurs 
                                     ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
                                     : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
@@ -2412,18 +2411,17 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                                 </h4>
                                 
                                 <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.2rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {isSettlement ? (
-                                    <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
-                                  ) : (
-                                    <span>
-                                      {getCategoryName(expense.category)}
-                                      {bucketObj ? ` • ${bucketObj.name}` : ''}
-                                      {` • Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
-                                      {` • ${isOurs 
-                                         ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
-                                         : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
-                                    </span>
-                                  )}
+                                   {isSettlement ? (
+                                     <span>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</span>
+                                   ) : (
+                                     <span>
+                                       {bucketObj ? `${bucketObj.name} • ` : ''}
+                                       {`Paid by ${expense.paidBy === currentUser ? 'You' : partnerName}`}
+                                       {` • ${isOurs 
+                                          ? (expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Split')
+                                          : expense.ownership === 'mine' ? 'mine' : 'partner'}`}
+                                     </span>
+                                   )}
                                 </div>
                               </div>
                             </div>
