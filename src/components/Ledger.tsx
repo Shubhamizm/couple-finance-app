@@ -114,9 +114,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   const getCategoryName = (catId: string) => {
     return categories.find(c => c.id === catId)?.name || catId;
   };
-  const getCategoryColorTint = (catId: string) => {
-    return `${getCategoryColor(catId)}15`;
-  };
 
   const handleSettleUp = () => {
     const amountOwed = Math.round(Math.abs(allTimeBalances.totalOwed));
@@ -1262,16 +1259,24 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
           )}
 
           {/* Grouped Transaction List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {dateKeys.length === 0 ? (
               <div className="glass-panel" style={{ padding: '3.5rem 1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
                 No transactions found matching the filters.
               </div>
             ) : (
-              dateKeys.map((dateKey) => (
-                <div key={dateKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              dateKeys.map((dateKey) => {
+                const dayTotal = groupedExpenses[dateKey]
+                  .filter(e => !e.isSettlement)
+                  .reduce((sum, e) => sum + e.amount, 0);
+                
+                return (
+                <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
                   <div className="date-section-header">
-                    {formatDateGroupHeader(dateKey)}
+                    <span>{formatDateGroupHeader(dateKey)}</span>
+                    {dayTotal > 0 && (
+                      <span className="day-total">-{cSign}{dayTotal.toLocaleString()}</span>
+                    )}
                   </div>
 
                   {groupedExpenses[dateKey].map((expense) => {
@@ -1290,34 +1295,33 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          padding: '0.85rem 0',
-                          borderBottom: '1px solid var(--border-color)',
-                          gap: '0.75rem',
+                          padding: '0.75rem 0.15rem',
+                          gap: '0.85rem',
                           cursor: 'pointer'
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
-                          {/* Emoji category card */}
+                          {/* Emoji category card — Cashew-style large rounded square */}
                           <div 
                             style={{ 
-                              width: '40px', 
-                              height: '40px', 
-                              borderRadius: 'var(--radius-md)', 
-                              background: `${cardColor}15`, 
+                              width: '48px', 
+                              height: '48px', 
+                              borderRadius: '14px', 
+                              background: `${cardColor}18`, 
                               display: 'flex', 
                               alignItems: 'center', 
                               justifyContent: 'center',
-                              fontSize: '1.2rem',
-                              border: `1.5px solid ${cardColor}30`,
+                              fontSize: '1.35rem',
+                              border: `1.5px solid ${cardColor}25`,
                               flexShrink: 0
                             }}
                           >
-                            {isSettlement ? <ArrowRightLeft size={18} /> : cardEmoji}
+                            {isSettlement ? <ArrowRightLeft size={20} /> : cardEmoji}
                           </div>
                           
-                          {/* Title and date detail group */}
+                          {/* Title and tags group */}
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <h4 style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
                               {expense.title}
                             </h4>
                             
@@ -1346,47 +1350,67 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                               >
                                 {expense.paidBy === 'A' ? household.nameA : household.nameB}
                               </span>
+
+                              {!isSettlement && isOurs && (
+                                <span className="tag-pill tag-pill-owner">
+                                  {expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Custom'}
+                                </span>
+                              )}
+                              {(!isOurs && !isSettlement) && (
+                                <span className="tag-pill tag-pill-owner" style={{ textTransform: 'capitalize' }}>
+                                  {expense.ownership}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                          {expense.notes && (
+                            <div 
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '4px',
+                                borderRadius: '6px',
+                                background: 'var(--bg-opacity-04)',
+                                color: 'var(--text-muted)',
+                                flexShrink: 0
+                              }}
+                            >
+                              <FileText size={12} />
+                            </div>
+                          )}
                           <div style={{ textAlign: 'right' }}>
                             <div 
                               style={{ 
-                                fontSize: '0.9rem', 
-                                fontWeight: 850, 
-                                color: isSettlement ? 'var(--primary)' : 'var(--text-primary)',
+                                fontSize: '0.95rem', 
+                                fontWeight: 800, 
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'flex-end',
-                                gap: '0.2rem'
+                                gap: '0.15rem',
+                                fontFamily: 'var(--font-title)',
+                                letterSpacing: '-0.02em'
                               }}
                             >
-                              {expense.notes && <FileText size={13} style={{ color: 'var(--text-muted)' }} />}
+                              {!isSettlement && (
+                                <span style={{ color: 'var(--coral)', fontSize: '0.55rem', marginRight: '0.05rem' }}>▼</span>
+                              )}
                               
-                              <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
-                                {isSettlement ? '' : '-'}{cSign}{expense.amount.toLocaleString()}
+                              <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--coral)' }}>
+                                {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
                               </span>
                             </div>
-                            
-                            {!isSettlement && isOurs && (
-                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                {expense.splitMethod === 'equal' ? '50% split' : expense.splitMethod === 'income' ? 'Income split' : 'Custom'}
-                              </span>
-                            )}
-                            {(!isOurs || isSettlement) && (
-                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', textTransform: 'capitalize', fontWeight: 600 }}>
-                                {isSettlement ? 'Settlement' : expense.ownership}
-                              </span>
-                            )}
                           </div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              ))
+              );
+              })
             )}
           </div>
 
@@ -2328,16 +2352,24 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               </div>
 
               {/* Scrolled Content Area */}
-              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem', paddingBottom: '2rem' }}>
+              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingBottom: '2rem' }}>
                 {dateKeys.length === 0 ? (
                   <div style={{ padding: '3.5rem 1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                     No matching transactions.
                   </div>
                 ) : (
-                  dateKeys.map((dateKey) => (
-                    <div key={dateKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                      <div className="date-section-header" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 'normal', margin: '0.85rem 0 0.45rem 0' }}>
-                        {formatDateGroupHeader(dateKey)}
+                  dateKeys.map((dateKey) => {
+                    const dayTotal = groupedExpenses[dateKey]
+                      .filter(e => !e.isSettlement)
+                      .reduce((sum, e) => sum + e.amount, 0);
+
+                    return (
+                    <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
+                      <div className="date-section-header">
+                        <span>{formatDateGroupHeader(dateKey)}</span>
+                        {dayTotal > 0 && (
+                          <span className="day-total">-{cSign}{dayTotal.toLocaleString()}</span>
+                        )}
                       </div>
 
                       {groupedExpenses[dateKey].map((expense) => {
@@ -2346,14 +2378,6 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                         const cardColor = getCategoryColor(expense.category);
                         const cardEmoji = getCategoryIcon(expense.category);
                         const bucketObj = buckets.find(b => b.id === expense.bucketId);
-
-                        const isOutflowRed = ['cat-groceries', 'cat-dining', 'cat-shopping', 'cat-ent', 'cat-travel'].includes(expense.category);
-                        const amountColor = isSettlement 
-                          ? 'var(--primary)' 
-                          : (isOutflowRed ? 'var(--coral)' : 'var(--text-primary)');
-                        const triangleColor = isSettlement
-                          ? 'transparent'
-                          : (isOutflowRed ? 'var(--coral)' : 'var(--text-muted)');
 
                         return (
                           <div 
@@ -2366,54 +2390,35 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
-                              padding: '0.85rem 0',
-                              borderBottom: '1px solid var(--border-color)',
-                              gap: '0.75rem',
+                              padding: '0.75rem 0.15rem',
+                              gap: '0.85rem',
                               cursor: 'pointer'
                             }}
                           >
-                            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                              <div style={{ position: 'relative', flexShrink: 0 }}>
-                                <div style={{
-                                  width: '40px',
-                                  height: '40px',
-                                  borderRadius: '12px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  background: isSettlement ? 'var(--primary-glow)' : getCategoryColorTint(expense.category),
-                                  color: isSettlement ? 'var(--primary)' : cardColor,
-                                  border: `1px solid ${isSettlement ? 'var(--primary)' : cardColor}25`,
-                                  fontSize: '1.2rem'
-                                }}>
-                                  {isSettlement ? (
-                                    <ArrowRightLeft size={18} />
-                                  ) : (
-                                    <span>{cardEmoji}</span>
-                                  )}
-                                </div>
-                                {!isSettlement && isOurs && (
-                                  <div style={{
-                                    position: 'absolute',
-                                    bottom: '-4px',
-                                    right: '-4px',
-                                    width: '18px',
-                                    height: '18px',
-                                    borderRadius: '50%',
-                                    background: 'var(--bg-card)',
-                                    border: '1px solid var(--border-color)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: 'var(--text-secondary)'
-                                  }}>
-                                    <ArrowRightLeft size={10} />
-                                  </div>
+                            <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                              {/* Cashew-style large rounded square */}
+                              <div style={{
+                                width: '48px',
+                                height: '48px',
+                                borderRadius: '14px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                background: isSettlement ? 'var(--primary-glow)' : `${cardColor}18`,
+                                color: isSettlement ? 'var(--primary)' : cardColor,
+                                border: `1.5px solid ${isSettlement ? 'var(--primary)' : cardColor}25`,
+                                fontSize: '1.35rem',
+                                flexShrink: 0
+                              }}>
+                                {isSettlement ? (
+                                  <ArrowRightLeft size={20} />
+                                ) : (
+                                  <span>{cardEmoji}</span>
                                 )}
                               </div>
 
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <h4 style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
                                   {expense.title}
                                 </h4>
                                 
@@ -2439,49 +2444,55 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                         color: bucketObj.color
                                       } as React.CSSProperties}
                                     >
-                                      {bucketObj.name}
+                                      {bucketObj.icon} {bucketObj.name}
+                                    </span>
+                                  )}
+
+                                  {isOurs && !isSettlement && (
+                                    <span className="tag-pill tag-pill-owner">
+                                      {expense.splitMethod === 'equal' ? '50/50' : expense.splitMethod === 'income' ? 'Income' : 'Custom'}
                                     </span>
                                   )}
                                 </div>
                               </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                              {expense.notes && (
+                                <div 
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '4px',
+                                    borderRadius: '6px',
+                                    background: 'var(--bg-opacity-04)',
+                                    color: 'var(--text-muted)',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  <FileText size={12} />
+                                </div>
+                              )}
                               <div style={{ textAlign: 'right' }}>
                                 <div 
                                   style={{ 
-                                    fontSize: '0.9rem', 
-                                    fontWeight: 850, 
+                                    fontSize: '0.95rem', 
+                                    fontWeight: 800, 
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'flex-end',
-                                    gap: '0.15rem'
+                                    gap: '0.15rem',
+                                    fontFamily: 'var(--font-title)',
+                                    letterSpacing: '-0.02em'
                                   }}
                                 >
-                                  {expense.notes && (
-                                    <div 
-                                      style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        padding: '4px 6px',
-                                        borderRadius: '6px',
-                                        background: 'var(--accent-glow)',
-                                        color: 'var(--accent)',
-                                        marginRight: '0.3rem',
-                                        flexShrink: 0
-                                      }}
-                                    >
-                                      <FileText size={12} />
-                                    </div>
-                                  )}
-                                  
                                   {!isSettlement && (
-                                    <span style={{ color: triangleColor, fontSize: '0.7rem', marginRight: '0.1rem' }}>▼</span>
+                                    <span style={{ color: 'var(--coral)', fontSize: '0.55rem', marginRight: '0.05rem' }}>▼</span>
                                   )}
                                   
-                                  <span style={{ color: amountColor }}>
-                                    {cSign}{expense.amount.toLocaleString()}
+                                  <span style={{ color: isSettlement ? 'var(--primary)' : 'var(--coral)' }}>
+                                    {isSettlement ? '+' : ''}{cSign}{expense.amount.toLocaleString()}
                                   </span>
                                 </div>
                               </div>
@@ -2490,7 +2501,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                         );
                       })}
                     </div>
-                  ))
+                  );
+                  })
                 )}
 
                 {/* Search result summary */}
