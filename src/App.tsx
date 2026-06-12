@@ -480,7 +480,7 @@ const App: React.FC = () => {
     doc.style.setProperty('--bg-app', '#f4efe6');
     doc.style.setProperty('--bg-card', '#faf7f2');
     doc.style.setProperty('--bg-card-hover', '#f0ebe2');
-    doc.style.setProperty('--border-color', '#d4cfc6');
+    doc.style.setProperty('--border-color', '#3d3630');
 
     // Text
     doc.style.setProperty('--text-primary', '#2a2520');
@@ -498,17 +498,19 @@ const App: React.FC = () => {
     doc.style.setProperty('--primary-badge-bg', `hsla(${nbAccentHsl.h}, ${nbAccentHsl.s}%, ${nbAccentHsl.l}%, 0.10)`);
     doc.style.setProperty('--badge-accent-text-color', nbAccent);
 
-    // Semantic colors — muted earthy tones for notebook style
-    doc.style.setProperty('--semantic-positive', '#4a7c59');
-    doc.style.setProperty('--semantic-positive-bg', 'rgba(74, 124, 89, 0.06)');
-    doc.style.setProperty('--semantic-positive-icon', 'rgba(74, 124, 89, 0.12)');
-    doc.style.setProperty('--semantic-positive-border', 'rgba(74, 124, 89, 0.15)');
-    doc.style.setProperty('--semantic-positive-muted', 'rgba(74, 124, 89, 0.85)');
-    doc.style.setProperty('--semantic-negative', '#a0453a');
-    doc.style.setProperty('--semantic-negative-bg', 'rgba(160, 69, 58, 0.06)');
-    doc.style.setProperty('--semantic-negative-icon', 'rgba(160, 69, 58, 0.12)');
-    doc.style.setProperty('--semantic-negative-border', 'rgba(160, 69, 58, 0.15)');
-    doc.style.setProperty('--semantic-negative-muted', 'rgba(160, 69, 58, 0.85)');
+    // Semantic colors — earthy notebook tones (no red/green)
+    // Positive (owed to you): warm olive ink
+    doc.style.setProperty('--semantic-positive', '#6b7c5a');
+    doc.style.setProperty('--semantic-positive-bg', 'rgba(107, 124, 90, 0.06)');
+    doc.style.setProperty('--semantic-positive-icon', 'rgba(107, 124, 90, 0.12)');
+    doc.style.setProperty('--semantic-positive-border', 'rgba(107, 124, 90, 0.25)');
+    doc.style.setProperty('--semantic-positive-muted', 'rgba(107, 124, 90, 0.85)');
+    // Negative (you owe): warm sienna/brown
+    doc.style.setProperty('--semantic-negative', '#96613a');
+    doc.style.setProperty('--semantic-negative-bg', 'rgba(150, 97, 58, 0.06)');
+    doc.style.setProperty('--semantic-negative-icon', 'rgba(150, 97, 58, 0.12)');
+    doc.style.setProperty('--semantic-negative-border', 'rgba(150, 97, 58, 0.25)');
+    doc.style.setProperty('--semantic-negative-muted', 'rgba(150, 97, 58, 0.85)');
 
     // Shadows — very subtle
     doc.style.setProperty('--shadow-sm', '0 1px 2px rgba(0,0,0,0.03)');

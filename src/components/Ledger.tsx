@@ -1164,26 +1164,12 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onBack }) => {
                 const isSettled = Math.abs(totalOwed) < 1;
                 const youAreOwed = totalOwed > 0;
                 
-                const cardBorderColor = isSettled 
-                  ? 'var(--border-color)' 
-                  : youAreOwed 
-                    ? 'var(--semantic-positive-border)' 
-                    : 'var(--semantic-negative-border)';
-                    
-                const cardBg = isSettled 
-                  ? 'var(--bg-card)' 
-                  : youAreOwed 
-                    ? 'linear-gradient(135deg, var(--bg-card) 0%, var(--semantic-positive-bg) 100%)' 
-                    : 'linear-gradient(135deg, var(--bg-card) 0%, var(--semantic-negative-bg) 100%)';
-                
                 return (
                   <div 
                     className="glass-panel clickable" 
                     onClick={() => setShowSettlementLedger(true)}
                     style={{ 
                       padding: '1.15rem 1.25rem',
-                      border: `1px solid ${cardBorderColor}`,
-                      background: cardBg,
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.85rem',
