@@ -33,12 +33,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigateToGoal, 
   onAddExpense: _onAddExpense,
   visibleWidgets = [
-    'spendingSplit',
-    'circularRingBudget',
-    'donutBreakdown',
     'netBalances',
-    'savingsGoals',
+    'circularRingBudget',
+    'spendingSplit',
+    'topBuckets',
     'recentSharedExpenses',
+    'donutBreakdown',
+    'savingsGoals',
     'upcomingRecurringBills'
   ],
   onEditExpense,
@@ -56,7 +57,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     budgets, 
     getBalances,
     recurringExpenses,
-    categories
+    categories,
+    buckets
   } = useApp();
 
   const getCategoryColor = (catId: string) => {
@@ -276,6 +278,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
+  // Helper to calculate total spent in a bucket for the selected month
+  const getBucketTotalSpent = (bucketId: string) => {
+    return visibleExpenses
+      .filter(e => e.bucketId === bucketId && e.visibility === 'shared' && e.date.startsWith(selectedMonth))
+      .reduce((sum, e) => sum + e.amount, 0);
+  };
+
+  // Calculate total spent across all buckets for the selected month
+  const totalBucketSpending = buckets
+    .filter(b => b.status === 'active')
+    .reduce((sum, b) => sum + getBucketTotalSpent(b.id), 0) || 1;
+
+  // Get top buckets sorted by spent amount descending
+  const topBucketsList = buckets
+    .filter(b => b.status === 'active')
+    .map(b => {
+      const spent = getBucketTotalSpent(b.id);
+      const pct = (spent / totalBucketSpending) * 100;
+      return { ...b, spent, pct };
+    })
+    .sort((a, b) => b.spent - a.spent)
+    .slice(0, 4); // show top 4 buckets
+
   return (
     <div className="dashboard-container animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.65rem' }}>
       
@@ -340,224 +365,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
 
 
-      {/* SPENDING CONTRIBUTIONS SPLIT GAUGE */}
-      {visibleWidgets.includes('spendingSplit') && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Shared Spending Split
-            </span>
-            <span className="badge badge-shared" style={{ fontSize: '0.58rem' }}>Contributions</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{
-              height: '10px',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--text-primary)',
-              display: 'flex',
-              overflow: 'hidden',
-              width: '100%'
-            }}>
-              <div style={{
-                width: `${pctA}%`,
-                background: 'var(--accent)',
-                transition: 'width 0.3s ease'
-              }} />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.15rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
-                  {household.nameA}
-                </span>
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                  Paid {cSign}{Math.round(spentA).toLocaleString()} ({Math.round(pctA)}%)
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  {household.nameB}
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-primary)' }} />
-                </span>
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                  Paid {cSign}{Math.round(spentB).toLocaleString()} ({Math.round(pctB)}%)
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CASHEW CIRCULAR RING BUDGET Cockpit */}
-      {visibleWidgets.includes('circularRingBudget') && (
-        <div className="glass-panel" style={{ 
-          padding: '1.5rem 1.25rem', 
-          display: 'flex', 
-          flexDirection: 'column', 
-          alignItems: 'center', 
-          gap: '1.25rem'
-        }}>
-          <div className="circle-gauge-container">
-            <svg className="circle-gauge-svg" width="100%" height="100%" viewBox="0 0 42 42">
-              <circle className="circle-gauge-bg" cx="21" cy="21" r={radius} />
-              <circle 
-                className="circle-gauge-fill" 
-                cx="21" 
-                cy="21" 
-                r={radius} 
-                stroke={gaugeColor}
-                strokeDasharray="100 100"
-                strokeDashoffset={strokeDashoffset}
-              />
-            </svg>
-            <div className="circle-gauge-text">
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                {remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
-              </span>
-              <span style={{ fontSize: '1.5rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: gaugeColor }}>
-                {remainingBudget >= 0 ? `${cSign}${Math.round(remainingBudget).toLocaleString()}` : `${cSign}${Math.round(Math.abs(remainingBudget)).toLocaleString()}`}
-              </span>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                of {cSign}{Math.round(totalBudgetLimit).toLocaleString()}
-              </span>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--border-color)', paddingTop: '1rem', textAlign: 'center' }}>
-            <div style={{ borderRight: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Total Spent</span>
-              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                {cSign}{Math.round(totalSpentAgainstBudgets).toLocaleString()}
-              </p>
-            </div>
-            <div style={{ borderRight: 'none' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Usage Rate</span>
-              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: gaugeColor }}>
-                {Math.round(budgetPercentage)}%
-              </p>
-            </div>
-          </div>
-
-          {budgetStatus.length > 0 && (
-            <div style={{ 
-              width: '100%', 
-              borderTop: '1px solid var(--border-color)', 
-              paddingTop: '1rem', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '0.75rem' 
-            }}>
-              <span style={{ 
-                fontSize: '0.65rem', 
-                color: 'var(--amber)', 
-                textTransform: 'uppercase', 
-                fontWeight: 700, 
-                letterSpacing: '0.05em',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem'
-              }}>
-                <AlertTriangle size={12} /> Budget Limit Alerts
-              </span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {budgetStatus.map((b) => (
-                  <div key={b.category} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>{b.categoryIcon} &nbsp; {b.categoryName}</span>
-                      <span style={{ color: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)', fontWeight: 700 }}>
-                        {cSign}{Math.round(b.spent).toLocaleString()} / {cSign}{Math.round(b.limit).toLocaleString()} ({Math.round(b.percent)}%)
-                      </span>
-                    </div>
-                    <div className="progress-container" style={{ height: '4px' }}>
-                      <div 
-                        className="progress-bar" 
-                        style={{ 
-                          width: `${Math.min(b.percent, 100)}%`, 
-                          backgroundColor: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)' 
-                        }} 
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Outgoing vs Incoming Tabs Selector & Donut Breakdown Visualizer */}
-      {visibleWidgets.includes('donutBreakdown') && (
-        <>
-          <div className="segment-tabs">
-            <button
-              type="button"
-              onClick={() => {
-                setBreakdownTab('outgoing');
-              }}
-              className={`segment-tab ${breakdownTab === 'outgoing' ? 'active' : ''}`}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}
-            >
-              <TrendingUp size={12} />
-              <span>Outgoing Breakdown</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBreakdownTab('incoming');
-              }}
-              className={`segment-tab ${breakdownTab === 'incoming' ? 'active' : ''}`}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}
-            >
-              <TrendingUp size={12} style={{ transform: 'rotate(180deg)' }} />
-              <span>Incoming Breakdown</span>
-            </button>
-          </div>
-
-          <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '1.25rem 1.1rem' }}>
-            {breakdownTab === 'outgoing' && totalOutgoing === 0 ? (
-              <div style={{ padding: '2.5rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.75rem' }}>🍃</span>
-                <span style={{ fontSize: '0.75rem' }}>No outgoing expenses recorded for this period</span>
-              </div>
-            ) : breakdownTab === 'incoming' && totalIncoming === 0 ? (
-              <div style={{ padding: '2.5rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.75rem' }}>🍃</span>
-                <span style={{ fontSize: '0.75rem' }}>No incoming income recorded for this period</span>
-              </div>
-            ) : (
-              <CashewDonutChart
-                key={`${selectedMonth}-${breakdownTab}`}
-                data={breakdownTab === 'outgoing' 
-                  ? categoryData.map(item => ({
-                      category: getCategoryName(item.category),
-                      amount: item.amount,
-                      percentage: item.percentage,
-                      count: item.count,
-                      color: getCategoryColor(item.category),
-                      emoji: getCategoryIcon(item.category)
-                    }))
-                  : incomingData.map(item => ({
-                      category: item.category,
-                      amount: item.amount,
-                      percentage: item.percentage,
-                      color: item.color,
-                      emoji: item.category.includes(household.nameA) ? '🧑‍💻' : '👩‍💻'
-                    }))
-                }
-                totalAmount={breakdownTab === 'outgoing' ? totalOutgoing : totalIncoming}
-                totalCount={breakdownTab === 'outgoing' ? monthExpenses.filter(e => !e.isSettlement).length : incomingData.length}
-                type={breakdownTab}
-                cSign={cSign}
-              />
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Ledger Net Balance Panel */}
+      {/* 1. Ledger Net Balance Panel */}
       {visibleWidgets.includes('netBalances') && (
         <div className="glass-panel" style={{ 
           boxShadow: netTotalStyle === 'simple' ? 'none' : undefined
@@ -720,53 +528,223 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* Savings Goals Widget */}
-      {visibleWidgets.includes('savingsGoals') && (
-        <div className="glass-panel glass-panel-hover" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Shared Goals progress</h4>
-            <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+      {/* 2. CASHEW CIRCULAR RING BUDGET Cockpit */}
+      {visibleWidgets.includes('circularRingBudget') && (
+        <div className="glass-panel" style={{ 
+          padding: '1.5rem 1.25rem', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          alignItems: 'center', 
+          gap: '1.25rem'
+        }}>
+          <div className="circle-gauge-container">
+            <svg className="circle-gauge-svg" width="100%" height="100%" viewBox="0 0 42 42">
+              <circle className="circle-gauge-bg" cx="21" cy="21" r={radius} />
+              <circle 
+                className="circle-gauge-fill" 
+                cx="21" 
+                cy="21" 
+                r={radius} 
+                stroke={gaugeColor}
+                strokeDasharray="100 100"
+                strokeDashoffset={strokeDashoffset}
+              />
+            </svg>
+            <div className="circle-gauge-text">
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                {remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
+              </span>
+              <span style={{ fontSize: '1.5rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: gaugeColor }}>
+                {remainingBudget >= 0 ? `${cSign}${Math.round(remainingBudget).toLocaleString()}` : `${cSign}${Math.round(Math.abs(remainingBudget)).toLocaleString()}`}
+              </span>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                of {cSign}{Math.round(totalBudgetLimit).toLocaleString()}
+              </span>
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {savingsGoals.slice(0, 2).map((goal) => {
-              const pct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
-              return (
-                <div 
-                  key={goal.id} 
-                  onClick={(e) => {
-                    if (onNavigateToGoal) {
-                      e.stopPropagation();
-                      onNavigateToGoal(goal.id);
-                    }
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{goal.name}</span>
-                    {progressBarStyle !== 'simple' && (
-                      <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
-                        {Math.round(pct)}%
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--border-color)', paddingTop: '1rem', textAlign: 'center' }}>
+            <div style={{ borderRight: '1px solid var(--border-color)' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Total Spent</span>
+              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {cSign}{Math.round(totalSpentAgainstBudgets).toLocaleString()}
+              </p>
+            </div>
+            <div style={{ borderRight: 'none' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Usage Rate</span>
+              <p style={{ fontSize: '1.05rem', fontWeight: 700, color: gaugeColor }}>
+                {Math.round(budgetPercentage)}%
+              </p>
+            </div>
+          </div>
+
+          {budgetStatus.length > 0 && (
+            <div style={{ 
+              width: '100%', 
+              borderTop: '1px solid var(--border-color)', 
+              paddingTop: '1rem', 
+              display: 'flex', 
+              flexDirection: 'column', 
+              gap: '0.75rem' 
+            }}>
+              <span style={{ 
+                fontSize: '0.65rem', 
+                color: 'var(--amber)', 
+                textTransform: 'uppercase', 
+                fontWeight: 700, 
+                letterSpacing: '0.05em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.25rem'
+              }}>
+                <AlertTriangle size={12} /> Budget Limit Alerts
+              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {budgetStatus.map((b) => (
+                  <div key={b.category} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>{b.categoryIcon} &nbsp; {b.categoryName}</span>
+                      <span style={{ color: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)', fontWeight: 700 }}>
+                        {cSign}{Math.round(b.spent).toLocaleString()} / {cSign}{Math.round(b.limit).toLocaleString()} ({Math.round(b.percent)}%)
                       </span>
-                    )}
+                    </div>
+                    <div className="progress-container" style={{ height: '4px' }}>
+                      <div 
+                        className="progress-bar" 
+                        style={{ 
+                          width: `${Math.min(b.percent, 100)}%`, 
+                          backgroundColor: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)' 
+                        }} 
+                      />
+                    </div>
                   </div>
-                  <div className="progress-container" style={{ height: '6px' }}>
-                    <div 
-                      className="progress-bar" 
-                      style={{ 
-                        width: `${pct}%`
-                      }} 
-                    />
-                  </div>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. SPENDING CONTRIBUTIONS SPLIT GAUGE */}
+      {visibleWidgets.includes('spendingSplit') && (
+        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              Shared Spending Split
+            </span>
+            <span className="badge badge-shared" style={{ fontSize: '0.58rem' }}>Contributions</span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{
+              height: '10px',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--text-primary)',
+              display: 'flex',
+              overflow: 'hidden',
+              width: '100%'
+            }}>
+              <div style={{
+                width: `${pctA}%`,
+                background: 'var(--accent)',
+                transition: 'width 0.3s ease'
+              }} />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.15rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
+                  {household.nameA}
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  Paid {cSign}{Math.round(spentA).toLocaleString()} ({Math.round(pctA)}%)
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  {household.nameB}
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-primary)' }} />
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  Paid {cSign}{Math.round(spentB).toLocaleString()} ({Math.round(pctB)}%)
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Recent Activity Feed */}
+      {/* 4. Top Buckets Feed (as requested in screenshot) */}
+      {visibleWidgets.includes('topBuckets') && (
+        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
+            <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>Top Buckets</h4>
+            <button 
+              className="btn btn-secondary" 
+              style={{ padding: '0.25rem 0.6rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
+              onClick={() => onNavigate('buckets')}
+            >
+              View All
+            </button>
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {topBucketsList.length === 0 ? (
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.5rem 0' }}>No active buckets</p>
+            ) : (
+              topBucketsList.map((b, idx, arr) => {
+                const isLast = idx === arr.length - 1;
+                return (
+                  <div key={b.id} 
+                    onClick={() => onNavigate('buckets')}
+                    style={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center', 
+                      padding: '0.85rem 0', 
+                      borderBottom: isLast ? 'none' : '1px solid var(--border-color)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+                      <div style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: `${b.color}15`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '1.1rem',
+                        border: `1px solid ${b.color}25`
+                      }}>
+                        {b.icon || '📂'}
+                      </div>
+                      <div>
+                        <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{b.name}</p>
+                        <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
+                          {Math.round(b.pct)}% of total
+                        </p>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <p style={{ fontSize: '0.85rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>
+                        {cSign}{Math.round(b.spent).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 5. Recent Activity Feed */}
       {visibleWidgets.includes('recentSharedExpenses') && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem', marginTop: '1rem' }}>
+        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
             <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>Recent Shared Expenses</h4>
             <button 
@@ -820,10 +798,123 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* Upcoming Recurring Bills */}
+      {/* 6. Outgoing vs Incoming Tabs Selector & Donut Breakdown Visualizer */}
+      {visibleWidgets.includes('donutBreakdown') && (
+        <>
+          <div className="segment-tabs">
+            <button
+              type="button"
+              onClick={() => {
+                setBreakdownTab('outgoing');
+              }}
+              className={`segment-tab ${breakdownTab === 'outgoing' ? 'active' : ''}`}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}
+            >
+              <TrendingUp size={12} />
+              <span>Outgoing Breakdown</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBreakdownTab('incoming');
+              }}
+              className={`segment-tab ${breakdownTab === 'incoming' ? 'active' : ''}`}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}
+            >
+              <TrendingUp size={12} style={{ transform: 'rotate(180deg)' }} />
+              <span>Incoming Breakdown</span>
+            </button>
+          </div>
+
+          <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '1.25rem 1.1rem' }}>
+            {breakdownTab === 'outgoing' && totalOutgoing === 0 ? (
+              <div style={{ padding: '2.5rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <span style={{ fontSize: '1.75rem' }}>🍃</span>
+                <span style={{ fontSize: '0.75rem' }}>No outgoing expenses recorded for this period</span>
+              </div>
+            ) : breakdownTab === 'incoming' && totalIncoming === 0 ? (
+              <div style={{ padding: '2.5rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <span style={{ fontSize: '1.75rem' }}>🍃</span>
+                <span style={{ fontSize: '0.75rem' }}>No incoming income recorded for this period</span>
+              </div>
+            ) : (
+              <CashewDonutChart
+                key={`${selectedMonth}-${breakdownTab}`}
+                data={breakdownTab === 'outgoing' 
+                  ? categoryData.map(item => ({
+                      category: getCategoryName(item.category),
+                      amount: item.amount,
+                      percentage: item.percentage,
+                      count: item.count,
+                      color: getCategoryColor(item.category),
+                      emoji: getCategoryIcon(item.category)
+                    }))
+                  : incomingData.map(item => ({
+                      category: item.category,
+                      amount: item.amount,
+                      percentage: item.percentage,
+                      color: item.color,
+                      emoji: item.category.includes(household.nameA) ? '🧑‍💻' : '👩‍💻'
+                    }))
+                }
+                totalAmount={breakdownTab === 'outgoing' ? totalOutgoing : totalIncoming}
+                totalCount={breakdownTab === 'outgoing' ? monthExpenses.filter(e => !e.isSettlement).length : incomingData.length}
+                type={breakdownTab}
+                cSign={cSign}
+              />
+            )}
+          </div>
+        </>
+      )}
+
+      {/* 7. Savings Goals Widget */}
+      {visibleWidgets.includes('savingsGoals') && (
+        <div className="glass-panel glass-panel-hover" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+            <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Shared Goals progress</h4>
+            <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {savingsGoals.slice(0, 2).map((goal) => {
+              const pct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
+              return (
+                <div 
+                  key={goal.id} 
+                  onClick={(e) => {
+                    if (onNavigateToGoal) {
+                      e.stopPropagation();
+                      onNavigateToGoal(goal.id);
+                    }
+                  }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{goal.name}</span>
+                    {progressBarStyle !== 'simple' && (
+                      <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
+                        {Math.round(pct)}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="progress-container" style={{ height: '6px' }}>
+                    <div 
+                      className="progress-bar" 
+                      style={{ 
+                        width: `${pct}%`
+                      }} 
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 8. Upcoming Recurring Bills */}
       {visibleWidgets.includes('upcomingRecurringBills') && upcomingBills.length > 0 && (
-        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem', marginTop: '1.25rem' }}>
-          <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem', margin: 0, padding: 0 }}>
+        <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
+          <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.2rem', margin: 0, padding: 0 }}>
             <Calendar size={14} style={{ color: 'var(--accent)' }} /> Upcoming Bills ({selectedMonthName})
           </h4>
           <div style={{ display: 'flex', flexDirection: 'column' }}>

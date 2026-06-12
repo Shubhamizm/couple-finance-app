@@ -133,14 +133,15 @@ const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
 
 
 const DASHBOARD_WIDGETS_CONFIG = [
-  { id: 'quickActions', label: 'Quick Actions Bar', desc: 'Horizontal scrollable row of quick actions: add expense, settle, goals' },
-  { id: 'spendingSplit', label: 'Shared Spending Split Gauge', desc: 'Visual bar showing the ratio of total shared expenses paid by each partner' },
-  { id: 'circularRingBudget', label: 'Unified Budget & Warnings', desc: 'Remaining budget circle ring, usage rate, and category warnings' },
-  { id: 'donutBreakdown', label: 'Category Spending Breakdown', desc: 'Interactive donut chart for incoming and outgoing cashflow' },
   { id: 'netBalances', label: 'Net Balances & Cashflow Summary', desc: 'Net amount owed plus monthly spent and saved summary stats' },
-  { id: 'savingsGoals', label: 'Savings Goals Milestones', desc: 'Progress bars for shared savings targets' },
+  { id: 'circularRingBudget', label: 'Unified Budget & Warnings', desc: 'Remaining budget circle ring, usage rate, and category warnings' },
+  { id: 'spendingSplit', label: 'Shared Spending Split Gauge', desc: 'Visual bar showing the ratio of total shared expenses paid by each partner' },
+  { id: 'topBuckets', label: 'Top Buckets List', desc: 'List of top active spending buckets sorted by amount spent' },
   { id: 'recentSharedExpenses', label: 'Recent Activity Feed', desc: 'Feed of the latest three shared transactions' },
+  { id: 'donutBreakdown', label: 'Category Spending Breakdown', desc: 'Interactive donut chart for incoming and outgoing cashflow' },
+  { id: 'savingsGoals', label: 'Savings Goals Milestones', desc: 'Progress bars for shared savings targets' },
   { id: 'upcomingRecurringBills', label: 'Upcoming Recurring Obligations', desc: 'Obligations calendar for the current month' },
+  { id: 'quickActions', label: 'Quick Actions Bar', desc: 'Horizontal scrollable row of quick actions: add expense, settle, goals' }
 ];
 
 const tabMetadata: Record<string, { label: string; icon: React.ComponentType<any> }> = {
@@ -281,12 +282,13 @@ const App: React.FC = () => {
       return parsed;
     }
     return [
-      'spendingSplit',
-      'circularRingBudget',
-      'donutBreakdown',
       'netBalances',
-      'savingsGoals',
+      'circularRingBudget',
+      'spendingSplit',
+      'topBuckets',
       'recentSharedExpenses',
+      'donutBreakdown',
+      'savingsGoals',
       'upcomingRecurringBills'
     ];
   });
