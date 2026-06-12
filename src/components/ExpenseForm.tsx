@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2 } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft } from 'lucide-react';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
@@ -295,6 +295,41 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
         
+        {/* ═══ HEADER — Back + Title ═══ */}
+        <div style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: '0.75rem',
+          marginBottom: '0.85rem'
+        }}>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+              padding: '0.25rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%'
+            }}
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <h2 style={{ 
+            fontSize: '1.15rem', 
+            fontFamily: 'var(--font-title)', 
+            fontWeight: 700, 
+            margin: 0,
+            letterSpacing: '-0.02em'
+          }}>
+            {isEditing ? 'Edit Transaction' : 'Add Transaction'}
+          </h2>
+        </div>
+
         {/* ═══ HERO SECTION — Category Color Gradient + Icon + Amount ═══ */}
         <div style={{
           background: `linear-gradient(145deg, ${catColor}30, ${catColor}08)`,
