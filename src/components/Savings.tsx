@@ -1,6 +1,9 @@
+
+
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Calendar, Check, ArrowLeft, Info, X } from 'lucide-react';
+import { Calendar, Check, ArrowLeft, Info, X, Type, MessageSquare, CreditCard } from 'lucide-react';
+import { handleNumberInputChange } from '../utils/numberHelpers';
 
 interface SavingsProps {
   onGoalClick: (goalId: string) => void;
@@ -15,6 +18,72 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
   const cSign = household.currency || '₹';
 
+  // Chip styling helper
+  const chipStyle = (isSelected: boolean, accentColor?: string) => {
+    // Determine contrast-safe color if selected
+    let displayColor = accentColor || 'var(--accent)';
+    
+    // If the color is hex-based, let's check its brightness
+    if (isSelected && displayColor && displayColor.startsWith('#')) {
+      const color = displayColor.slice(1);
+      if (color.length === 6 || color.length === 3) {
+        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
+        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
+        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
+        
+        // YIQ brightness formula
+        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+        
+        // Determine theme mode (default is dark-mode)
+        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
+                           !document.documentElement.classList.contains('light-mode');
+                           
+        if (isDarkMode && yiq < 60) {
+          displayColor = 'var(--text-primary)';
+        } else if (!isDarkMode && yiq > 200) {
+          displayColor = 'var(--text-primary)';
+        }
+      }
+    }
+
+    return {
+      flexShrink: 0 as const,
+      padding: '0.4rem 0.75rem',
+      borderRadius: '20px',
+      border: isSelected 
+        ? `2px solid ${displayColor}` 
+        : 'var(--border-weight, 1px) solid var(--border-color)',
+      background: isSelected 
+        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
+        : 'var(--bg-card)',
+      color: isSelected 
+        ? displayColor 
+        : 'var(--text-secondary)',
+      fontSize: '0.75rem',
+      fontWeight: isSelected ? 700 : 500,
+      cursor: 'pointer',
+      display: 'flex' as const,
+      alignItems: 'center' as const,
+      gap: '0.35rem',
+      transition: 'all 0.2s ease',
+      whiteSpace: 'nowrap' as const,
+      opacity: isSelected ? 1 : 0.6,
+      boxShadow: isSelected 
+        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
+        : 'none'
+    };
+  };
+
+  const chipRowStyle: React.CSSProperties = {
+    display: 'flex',
+    gap: '0.4rem',
+    overflowX: 'auto',
+    paddingBottom: '0.15rem',
+    WebkitOverflowScrolling: 'touch',
+    scrollbarWidth: 'none',
+    msOverflowStyle: 'none'
+  };
+
   // UI state toggles
   const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_savings_info_toggle') !== 'true');
 
@@ -23,10 +92,11 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [goalDesc, setGoalDesc] = useState('');
+  const [goalType, setGoalType] = useState<'shared' | 'personal'>('shared');
 
   const handleCreateGoal = (e: React.FormEvent) => {
     e.preventDefault();
-    const target = parseFloat(targetAmount);
+    const target = parseFloat(targetAmount.replace(/,/g, ''));
     if (!goalName.trim() || isNaN(target) || target <= 0) {
       alert('Please fill out name and a valid target amount.');
       return;
@@ -36,13 +106,15 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
       targetAmount: target,
       currentAmount: 0,
       targetDate: targetDate || new Date().toISOString().split('T')[0],
-      description: goalDesc.trim()
+      description: goalDesc.trim(),
+      type: goalType
     });
     // Reset
     setGoalName('');
     setTargetAmount('');
     setTargetDate('');
     setGoalDesc('');
+    setGoalType('shared');
     setIsAddingGoal(false);
   };
 
@@ -85,52 +157,163 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
 
           {/* Goal creation Form */}
-          <form onSubmit={handleCreateGoal} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Goal Name</label>
-              <input 
-                type="text" 
-                placeholder="e.g., Vacation Fund, Car Down Payment" 
-                value={goalName} 
-                onChange={(e) => setGoalName(e.target.value)} 
-                className="form-input" 
-                required
-              />
+          <form onSubmit={handleCreateGoal} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {/* Scope (Shared vs Personal) selector */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.2rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                Scope
+              </span>
+              <div style={chipRowStyle}>
+                {(['shared', 'personal'] as const).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setGoalType(t)}
+                    style={chipStyle(goalType === t)}
+                  >
+                    {goalType === t && <Check size={12} />}
+                    <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
+            {/* Goal Name Input Card */}
+            <div style={{
+              background: 'var(--bg-card)',
+              border: 'var(--border-weight, 1px) solid var(--border-color)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.15rem 0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem'
+            }}>
+              <input 
+                type="text" 
+                placeholder="Goal Name (e.g., Vacation Fund)" 
+                value={goalName} 
+                onChange={(e) => setGoalName(e.target.value)} 
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.88rem',
+                  fontWeight: 500,
+                  padding: '0.65rem 0',
+                  fontFamily: 'var(--font-sans)'
+                }}
+                required
+              />
+              <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+            </div>
+
+            {/* Target Amount & Target Date Row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Target Amount ({cSign})</label>
+              {/* Target Amount Input Card */}
+              <div style={{
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.15rem 0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
                 <input 
-                  type="number" 
-                  placeholder="Amount" 
+                  type="text" 
+                  inputMode="decimal"
+                  placeholder={`Target (${cSign})`}
                   value={targetAmount} 
-                  onChange={(e) => setTargetAmount(e.target.value)} 
-                  className="form-input" 
+                  onChange={(e) => handleNumberInputChange(e, setTargetAmount)} 
+                  style={{
+                    flex: 1,
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.88rem',
+                    fontWeight: 500,
+                    padding: '0.65rem 0',
+                    fontFamily: 'var(--font-sans)'
+                  }}
                   required
                 />
+                <CreditCard size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
               </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Target Date</label>
+
+              {/* Target Date Picker Card */}
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'space-between',
+                padding: '0.65rem 0.85rem',
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                cursor: 'pointer',
+                position: 'relative'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden' }}>
+                  <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                    {targetDate ? targetDate : 'Target Date'}
+                  </span>
+                </div>
                 <input 
                   type="date" 
                   value={targetDate} 
                   onChange={(e) => setTargetDate(e.target.value)} 
-                  className="form-input" 
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker();
+                    } catch (err) {
+                      console.error(err);
+                    }
+                  }}
                   required
+                  style={{ 
+                    position: 'absolute',
+                    inset: 0,
+                    opacity: 0,
+                    cursor: 'pointer',
+                    width: '100%',
+                    height: '100%',
+                    zIndex: 10
+                  }}
                 />
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Description (Optional)</label>
+            {/* Description Input Card */}
+            <div style={{
+              background: 'var(--bg-card)',
+              border: 'var(--border-weight, 1px) solid var(--border-color)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.15rem 0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem'
+            }}>
               <input 
                 type="text" 
-                placeholder="Why are we saving for this?" 
+                placeholder="Description (Optional)" 
                 value={goalDesc} 
                 onChange={(e) => setGoalDesc(e.target.value)} 
-                className="form-input" 
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.88rem',
+                  fontWeight: 500,
+                  padding: '0.65rem 0',
+                  fontFamily: 'var(--font-sans)'
+                }}
               />
+              <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
             </div>
 
             <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
@@ -142,11 +325,11 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
       ) : (
         /* Main Savings List View */
         <>
-          {/* Consolidated Header (2-Row Layout) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
+          {/* Consolidated Header (Redesigned Dashboard Card Layout) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.2rem' }}>
             {/* Row 1: Title and Actions */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 {onBack && (
                   <button 
                     type="button"
@@ -160,15 +343,26 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderRadius: '50%'
+                      borderRadius: '50%',
+                      transition: 'background-color 0.2s',
                     }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                   >
                     <ArrowLeft size={20} />
                   </button>
                 )}
-                <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Savings</h2>
-                <span className="badge badge-ours" style={{ fontSize: '0.62rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                  {savingsGoals.length} Goals
+                <h2 style={{ fontSize: '1.45rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Savings</h2>
+                <span className="badge" style={{ 
+                  fontSize: '0.65rem', 
+                  padding: '0.18rem 0.55rem', 
+                  borderRadius: 'var(--radius-full)', 
+                  fontWeight: 700,
+                  borderColor: 'var(--accent)',
+                  color: 'var(--accent)',
+                  background: 'var(--accent-glow)'
+                }}>
+                  {savingsGoals.length} {savingsGoals.length === 1 ? 'Goal' : 'Goals'}
                 </span>
                 <button
                   type="button"
@@ -182,40 +376,142 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     border: 'none',
                     color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
                     cursor: 'pointer',
-                    padding: '2px',
+                    padding: '4px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: '4px',
-                    transition: 'all 0.2s'
+                    borderRadius: '50%',
+                    transition: 'all 0.2s',
                   }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                   title="Toggle help information"
                 >
-                  <Info size={13} />
+                  <Info size={14} />
                 </button>
               </div>
               <button 
                 className="btn btn-primary"
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+                style={{ 
+                  padding: '0.45rem 1rem', 
+                  fontSize: '0.72rem', 
+                  borderRadius: 'var(--radius-full)', 
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  boxShadow: 'var(--shadow-sm)',
+                  transition: 'transform 0.2s, background-color 0.2s'
+                }}
                 onClick={() => {
                   setIsAddingGoal(true);
                 }}
+                onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.96)'}
+                onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
               >
                 New Goal
               </button>
             </div>
 
-            {/* Row 2: Dynamic Savings Summary Stats Bar */}
-            {savingsGoals.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="badge badge-ours" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                  Total Saved: {cSign}{Math.round(savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0)).toLocaleString()}
-                </span>
-                <span className="badge badge-shared" style={{ fontSize: '0.68rem', padding: '0.25rem 0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                  Target: {cSign}{Math.round(savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0)).toLocaleString()} ({Math.round(savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0) > 0 ? (savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0) / savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0)) * 100 : 0)}%)
-                </span>
-              </div>
-            )}
+            {/* Row 2: Redesigned Premium Summary Stats Card */}
+            {savingsGoals.length > 0 && (() => {
+              const totalSaved = savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0);
+              const targetAmount = savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0);
+              const percentage = targetAmount > 0 ? Math.round((totalSaved / targetAmount) * 100) : 0;
+              
+              return (
+                <div 
+                  className="glass-panel animate-fade-in" 
+                  style={{ 
+                    padding: '1.15rem 1.25rem', 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    gap: '0.95rem',
+                    background: 'linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, var(--accent) 3%, var(--bg-card)) 100%)',
+                    boxShadow: 'var(--shadow-sm)'
+                  }}
+                >
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    {/* Total Saved */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                      <span style={{ 
+                        fontSize: '0.65rem', 
+                        textTransform: 'uppercase', 
+                        letterSpacing: '0.08em', 
+                        color: 'var(--text-secondary)',
+                        fontWeight: 700
+                      }}>
+                        Total Saved
+                      </span>
+                      <span style={{ 
+                        fontSize: '1.45rem', 
+                        fontWeight: 700, 
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: '0.2rem'
+                      }}>
+                        <span style={{ fontSize: '0.95rem', color: 'var(--accent)', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
+                        <span style={{ fontFamily: 'var(--font-sans)', letterSpacing: 'normal' }}>{Math.round(totalSaved).toLocaleString()}</span>
+                      </span>
+                    </div>
+
+                    {/* Target */}
+                    <div style={{ 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      gap: '0.15rem', 
+                      borderLeft: 'var(--border-weight, 1.5px) solid var(--border-color)', 
+                      paddingLeft: '1.25rem' 
+                    }}>
+                      <span style={{ 
+                        fontSize: '0.65rem', 
+                        textTransform: 'uppercase', 
+                        letterSpacing: '0.08em', 
+                        color: 'var(--text-secondary)',
+                        fontWeight: 700
+                      }}>
+                        Target Goal
+                      </span>
+                      <span style={{ 
+                        fontSize: '1.45rem', 
+                        fontWeight: 700, 
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        gap: '0.2rem'
+                      }}>
+                        <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
+                        <span style={{ fontFamily: 'var(--font-sans)', letterSpacing: 'normal' }}>{Math.round(targetAmount).toLocaleString()}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar & Percentage */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.1rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
+                      <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Overall Progress</span>
+                      <span style={{ 
+                        fontFamily: 'var(--font-sans)', 
+                        fontWeight: 800, 
+                        color: 'var(--accent)',
+                        fontSize: '0.72rem'
+                      }}>
+                        {percentage}%
+                      </span>
+                    </div>
+                    {/* Progress Bar Track */}
+                    <div className="progress-container" style={{ height: '7px' }}>
+                      <div 
+                        className="progress-bar" 
+                        style={{ 
+                          width: `${Math.min(percentage, 100)}%`
+                        }} 
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {showInfo && (
@@ -237,7 +533,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                 </button>
               </div>
               <p className="info-banner-body">
-                A savings goal represents a target amount you want to save over time. Set up shared saving targets, log savings deposits, and visualize progress toward achieving your future couple milestones.
+                Plan your future together by creating dedicated savings pools (e.g., travel funds, emergency reserves, or housing down-payments). You can set target amounts and dates, and log individual deposits for either partner. Honeyly tracks progress in real-time, displays percentage milestones, and calculates remaining target balances to keep you both motivated.
               </p>
             </div>
           )}
@@ -260,7 +556,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     className="premium-card"
                     style={{ 
                       padding: '1.1rem 1.25rem',
-                      border: `1px solid ${accentColor}25`,
+                      border: `var(--border-weight, 1px) solid ${accentColor}25`,
                       '--card-tint': `${accentColor}12`,
                       '--card-border-hover': `${accentColor}60`,
                       '--card-shadow-hover': `${accentColor}15`,
@@ -271,7 +567,15 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
-                        <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.name}</h3>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
+                          <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.name}</h3>
+                          <span 
+                            className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
+                            style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+                          >
+                            {goal.type === 'personal' ? '👤 Personal Goal' : '👥 Shared Goal'}
+                          </span>
+                        </div>
                         {goal.description && (
                           <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', margin: 0 }}>{goal.description}</p>
                         )}

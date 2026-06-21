@@ -26,7 +26,7 @@
   
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-muted: #7f8ea3;
 
   --bg-well: rgba(0, 0, 0, 0.22);
   --bg-sheet: #141622;
@@ -39,6 +39,7 @@
   --radius-md: 16px;
   --radius-lg: 24px;
   --radius-full: 9999px;
+  --border-weight: 1.5px;
 
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.2);
@@ -79,8 +80,8 @@
   --bg-card-hover: #f8fafc;  /* Slate 50 */
   --border-color: rgba(15, 23, 42, 0.08); /* Slate 900 8% opacity */
   --text-primary: #0f172a;   /* Slate 900 */
-  --text-secondary: #475569; /* Slate 600 */
-  --text-muted: #64748b;     /* Slate 500 */
+  --text-secondary: #334155;   /* Slate 700 */
+  --text-muted: #475569;     /* Slate 600 */
   
   --bg-well: rgba(15, 23, 42, 0.04);
   --bg-sheet: #ffffff;
@@ -130,6 +131,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background-color: var(--bg-app);
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-app);
@@ -151,10 +156,41 @@ button, input, select, textarea {
   color: inherit;
 }
 
+/* Disable text selection on interactive elements to prevent copy/paste bubbles on long-press */
+button, 
+.btn, 
+.bottom-sheet-panel, 
+.bottom-nav, 
+.nav-item, 
+.glass-panel, 
+.net-total-card, 
+.bucket-card, 
+.premium-card, 
+.more-card, 
+.customizer-item, 
+.fab-container button {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* Ensure input fields and textareas remain editable and selectable */
+input, 
+textarea, 
+[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
+  user-select: text !important;
+}
+
 /* Mobile viewport shell mimicking Flutter app container */
 .mobile-shell {
   max-width: 480px;
   height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
   background-color: var(--bg-app);
   position: relative;
@@ -168,7 +204,7 @@ button, input, select, textarea {
 .scroll-content {
   flex: 1;
   overflow-y: auto;
-  padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) 1.25rem 100px 1.25rem; /* top notch offset + bottom padding offset for nav */
+  padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) 1.25rem calc(100px + env(safe-area-inset-bottom, 0px)) 1.25rem; /* top notch offset + bottom padding offset for nav */
   scrollbar-width: none;
 }
 .scroll-content::-webkit-scrollbar {
@@ -178,7 +214,7 @@ button, input, select, textarea {
 /* Cashew Card Panels */
 .glass-panel {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.35rem 1.4rem;
   box-shadow: none;
@@ -253,7 +289,7 @@ button, input, select, textarea {
 
 .btn-secondary {
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-primary);
 }
 
@@ -277,10 +313,35 @@ button, input, select, textarea {
   box-shadow: var(--shadow-lg);
 }
 
+.bucket-edit-btn {
+  background: var(--bg-card);
+  border: var(--border-weight, 1px) solid var(--border-color);
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.bucket-edit-btn:hover {
+  background: var(--accent-light);
+  border-color: var(--accent-border, rgba(139, 92, 246, 0.25));
+}
+
+.bucket-edit-btn:active {
+  transform: scale(0.96);
+}
+
 /* Floating Action Button for logs */
 .fab-container {
   position: absolute;
-  bottom: 95px;
+  bottom: calc(95px + env(safe-area-inset-bottom, 0px));
   right: 1.5rem;
   z-index: 80;
 }
@@ -313,9 +374,9 @@ button, input, select, textarea {
   bottom: 0;
   max-height: 85%;
   background: var(--bg-sheet);
-  border-top: 1px solid var(--border-color);
+  border-top: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding: 1.5rem 1.25rem;
+  padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) 1.25rem !important;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
   z-index: 101;
   transform: translateY(calc(100% + 40px));
@@ -344,14 +405,14 @@ button, input, select, textarea {
 /* Bottom Tab Bar (Sleek Floating Panel) */
 .bottom-nav {
   position: absolute;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   left: 20px;
   right: 20px;
   height: 62px;
   background: var(--bg-nav);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-full);
   display: flex;
   justify-content: space-around;
@@ -399,7 +460,7 @@ button, input, select, textarea {
 
 .more-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 0.85rem;
   display: flex;
@@ -484,7 +545,7 @@ button, input, select, textarea {
   align-items: center;
   padding: 0.65rem 0.75rem;
   background: rgba(255, 255, 255, 0.01);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -502,8 +563,8 @@ button, input, select, textarea {
 
 /* Circular Dashboard Gauge */
 .circle-gauge-container {
-  width: 160px;
-  height: 160px;
+  width: 190px;
+  height: 190px;
   margin: 0 auto;
   position: relative;
   display: flex;
@@ -550,7 +611,7 @@ button, input, select, textarea {
   align-items: center;
   padding: 0.85rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   background: rgba(255, 255, 255, 0.01);
   transition: all 0.2s ease;
 }
@@ -575,13 +636,13 @@ button, input, select, textarea {
 
 .badge-private { background: var(--bg-opacity-06); color: var(--text-muted); }
 .badge-shared { background: var(--accent-badge); color: var(--badge-accent-text-color); }
-.badge-gift { background: rgba(245, 158, 11, 0.15); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.2); }
+.badge-gift { background: rgba(245, 158, 11, 0.15); color: var(--amber); border: var(--border-weight, 1px) solid rgba(245, 158, 11, 0.2); }
 
 /* Switch style tabs inside menus */
 .segment-tabs {
   display: flex;
   background: var(--bg-opacity-03);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-full);
   padding: 0.2rem;
   width: 100%;
@@ -637,11 +698,20 @@ button, input, select, textarea {
   display: none;
 }
 
+/* Hide scrollbar utility class */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Bucket Card (Cashew Style) */
 .bucket-card {
   flex: 0 0 145px;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 0.85rem;
   position: relative;
@@ -707,7 +777,7 @@ button, input, select, textarea {
   background: rgba(255, 255, 255, 0.04);
   padding: 0.15rem 0.45rem;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .bucket-color-dot {
@@ -751,7 +821,7 @@ button, input, select, textarea {
   height: 44px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -799,7 +869,7 @@ button, input, select, textarea {
 
 .date-picker-modal {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   width: 100%;
@@ -892,7 +962,7 @@ button, input, select, textarea {
   letter-spacing: -0.01em;
   margin: 1.25rem 0 0.35rem 0;
   padding: 0 0.15rem 0.5rem 0.15rem;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .date-section-header .day-total {
@@ -925,19 +995,19 @@ button, input, select, textarea {
 
 .tag-pill-category {
   background: rgba(var(--tag-color-rgb, 139, 92, 246), 0.12);
-  border: 1px solid rgba(var(--tag-color-rgb, 139, 92, 246), 0.25);
+  border: var(--border-weight, 1px) solid rgba(var(--tag-color-rgb, 139, 92, 246), 0.25);
   color: var(--tag-color, var(--accent));
 }
 
 .tag-pill-bucket {
   background: rgba(var(--bucket-color-rgb, 16, 185, 129), 0.08);
-  border: 1px solid rgba(var(--bucket-color-rgb, 16, 185, 129), 0.2);
+  border: var(--border-weight, 1px) solid rgba(var(--bucket-color-rgb, 16, 185, 129), 0.2);
   color: var(--bucket-color, var(--primary));
 }
 
 .tag-pill-owner {
   background: var(--bg-opacity-03);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-secondary);
 }
 
@@ -971,7 +1041,7 @@ button, input, select, textarea {
   font-weight: 700;
   color: var(--text-primary);
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   padding: 0.45rem 1rem;
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -1010,7 +1080,7 @@ button, input, select, textarea {
   font-weight: 600;
   border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s;
@@ -1025,7 +1095,7 @@ button, input, select, textarea {
 /* Redesigned Summary Current & History View Styles */
 .net-total-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.5rem 1.25rem;
   box-shadow: var(--shadow-md);
@@ -1062,7 +1132,7 @@ button, input, select, textarea {
 
 .flow-breakdown-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.25rem 1.15rem;
   display: flex;
@@ -1121,7 +1191,7 @@ button, input, select, textarea {
 
 .history-chart-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.25rem;
   box-shadow: var(--shadow-md);
@@ -1135,7 +1205,7 @@ button, input, select, textarea {
   align-items: center;
   padding: 0.95rem 1.1rem;
   background: rgba(255, 255, 255, 0.01);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -1181,7 +1251,7 @@ button, input, select, textarea {
 
 .info-banner-card {
   background: var(--primary-light);
-  border: 1px solid var(--accent-glow);
+  border: var(--border-weight, 1px) solid var(--accent-glow);
   border-radius: var(--radius-md);
   padding: 1.15rem;
   position: relative;
@@ -1210,7 +1280,7 @@ button, input, select, textarea {
 
 .info-banner-close {
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   width: 28px;
@@ -1242,7 +1312,7 @@ button, input, select, textarea {
   font-weight: 700;
   color: var(--text-secondary);
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   padding: 0.35rem 0.75rem;
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -1258,7 +1328,7 @@ button, input, select, textarea {
 /* Reusable Progress Bar Styles */
 .progress-container {
   width: 100%;
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: var(--bg-opacity-06, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-full);
   overflow: hidden;
   position: relative;
@@ -1284,7 +1354,7 @@ button, input, select, textarea {
   flex-direction: column;
   gap: 0.75rem;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .premium-card::after {
@@ -1322,7 +1392,7 @@ button, input, select, textarea {
   background: var(--bg-well);
   padding: 0.7rem 0.9rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   margin-top: 0.2rem;
   position: relative;
   z-index: 1;

@@ -21,6 +21,7 @@ export interface SavingsGoal {
   targetDate: string;
   description: string;
   contributions: Contribution[];
+  type?: 'shared' | 'personal';
 }
 
 export type OwnershipType = 'mine' | 'ours' | 'partner';
@@ -47,6 +48,11 @@ export interface Expense {
   splitDetails: SplitDetails;
   isSettlement?: boolean; // flag to distinguish settlement logs
   bucketId: string; // references Bucket.id
+  tags?: string[];
+  originalAmount?: number;
+  originalCurrency?: string;
+  exchangeRate?: number;
+  createdAt?: string;
 }
 
 export interface Budget {
@@ -80,6 +86,8 @@ export interface Household {
   nameA: string;
   nameB: string;
   currency: string; // configurable currency symbol, e.g. '₹', '$', '€', '£'
+  primaryCurrencyCode?: string;
+  exchangeRates?: Record<string, number>;
 }
 
 export interface Settlement {
@@ -100,6 +108,9 @@ export interface Bucket {
   color: string; // Hex color for label matching
   icon: string; // Emoji character, e.g. "✈️"
   status: 'active' | 'closed'; // Status of the bucket (open/past)
+  type?: 'shared' | 'personal';
+  createdBy?: 'A' | 'B';
+  currency?: string;
 }
 
 export interface RecurringExpense {
@@ -119,4 +130,31 @@ export interface RecurringExpense {
   pausedAt?: string; // YYYY-MM-DD when paused
   skippedMonths?: string[];
   status?: 'active' | 'paused';
+  tags?: string[];
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  userId: 'A' | 'B';
+  action: 'create' | 'update' | 'delete' | 'settings_change';
+  entityType: 'expense' | 'recurring' | 'budget' | 'goal' | 'bucket' | 'household' | 'milestone';
+  entityId: string;
+  description: string;
+  amount?: number;
+  timestamp: string; // ISO String
+}
+
+export interface AppNotification {
+  id: string;
+  recipientId: 'A' | 'B';
+  senderId: 'A' | 'B';
+  title: string;
+  message: string;
+  type: 'expense' | 'budget_alert' | 'savings' | 'recurring' | 'system';
+  status: 'unread' | 'read';
+  timestamp: string;
+  meta?: {
+    expenseId?: string;
+    goalId?: string;
+  };
 }

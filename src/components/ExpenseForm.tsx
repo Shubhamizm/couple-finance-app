@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, getTagColor } from '../context/AppContext';
+import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag } from 'lucide-react';
+import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
@@ -28,7 +30,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   // Form states
   const [amount, setAmount] = useState<string>('');
   const [title, setTitle] = useState<string>('');
-  const [category, setCategory] = useState<string>('cat-groceries');
+  const [category, setCategory] = useState<string>(() => {
+    const defaultCat = categories.find(c => !c.isArchived && c.name.toLowerCase() === 'groceries')
+      || categories.find(c => !c.isArchived)
+      || categories[0];
+    return defaultCat ? defaultCat.id : 'cat-groceries';
+  });
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState<string>('');
   const [receipt, setReceipt] = useState<string>('');
@@ -40,15 +47,28 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     return household.mode === 'income-based' ? 'income' : 'equal';
   });
   const [bucketId, setBucketId] = useState<string>('b-1');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState<string>('');
   
   // Split values (custom percentages or exact amounts)
   const [splitA, setSplitA] = useState<string>('50');
   const [splitB, setSplitB] = useState<string>('50');
 
-  // Load editing or prefilled values if applicable
+  const selectedBucketObj = buckets.find(b => b.id === bucketId);
+  const isPersonalBucket = selectedBucketObj?.type === 'personal';
+  const selectedCategoryObj = categories.find(c => c.id === category);
+
+  const bucketCurrency = selectedBucketObj?.currency || household.primaryCurrencyCode || 'INR';
+  const isMultiCurrency = bucketCurrency !== (household.primaryCurrencyCode || 'INR');
+  const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
+
   useEffect(() => {
     if (editingExpense) {
-      setAmount(editingExpense.amount.toString());
+      if (editingExpense.originalCurrency && editingExpense.originalAmount !== undefined) {
+        setAmount(formatNumberString(editingExpense.originalAmount.toString()));
+      } else {
+        setAmount(formatNumberString(editingExpense.amount.toString()));
+      }
       setTitle(editingExpense.title);
       setCategory(editingExpense.category);
       setDate(editingExpense.date);
@@ -63,18 +83,32 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       }
       setSplitMethod(method);
       setBucketId(editingExpense.bucketId || 'b-1');
+      setTags(editingExpense.tags || []);
       if (editingExpense.splitDetails) {
-        setSplitA(editingExpense.splitDetails.A.toString());
-        setSplitB(editingExpense.splitDetails.B.toString());
+        if (editingExpense.originalCurrency && editingExpense.exchangeRate) {
+          const rate = editingExpense.exchangeRate;
+          const loadA = editingExpense.splitDetails.A * rate;
+          const loadB = editingExpense.splitDetails.B * rate;
+          setSplitA(formatNumberString(Number(loadA.toFixed(2)).toString()));
+          setSplitB(formatNumberString(Number(loadB.toFixed(2)).toString()));
+        } else {
+          setSplitA(formatNumberString(editingExpense.splitDetails.A.toString()));
+          setSplitB(formatNumberString(editingExpense.splitDetails.B.toString()));
+        }
       }
     } else if (prefilledData) {
-      if (prefilledData.amount !== undefined) setAmount(prefilledData.amount.toString());
+      if (prefilledData.originalCurrency && prefilledData.originalAmount !== undefined) {
+        setAmount(formatNumberString(prefilledData.originalAmount.toString()));
+      } else if (prefilledData.amount !== undefined) {
+        setAmount(formatNumberString(prefilledData.amount.toString()));
+      }
       if (prefilledData.title) setTitle(prefilledData.title);
       if (prefilledData.category) setCategory(prefilledData.category);
       if (prefilledData.date) setDate(prefilledData.date);
       if (prefilledData.paidBy) setPaidBy(prefilledData.paidBy);
       if (prefilledData.ownership) setOwnership(prefilledData.ownership);
       if (prefilledData.visibility) setVisibility(prefilledData.visibility);
+      if (prefilledData.tags) setTags(prefilledData.tags);
       if (prefilledData.splitMethod) {
         let method = prefilledData.splitMethod;
         if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
@@ -84,20 +118,64 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       }
       if (prefilledData.bucketId) setBucketId(prefilledData.bucketId);
       if (prefilledData.splitDetails) {
-        setSplitA(prefilledData.splitDetails.A.toString());
-        setSplitB(prefilledData.splitDetails.B.toString());
+        if (prefilledData.originalCurrency && prefilledData.exchangeRate) {
+          const rate = prefilledData.exchangeRate;
+          const loadA = prefilledData.splitDetails.A * rate;
+          const loadB = prefilledData.splitDetails.B * rate;
+          setSplitA(formatNumberString(Number(loadA.toFixed(2)).toString()));
+          setSplitB(formatNumberString(Number(loadB.toFixed(2)).toString()));
+        } else {
+          setSplitA(formatNumberString(prefilledData.splitDetails.A.toString()));
+          setSplitB(formatNumberString(prefilledData.splitDetails.B.toString()));
+        }
       }
     } else {
       setPaidBy(currentUser);
-    }
-  }, [editingExpense, prefilledData, currentUser, household.incomeA, household.incomeB]);
+      setTags([]);
+      
+      const isValid = categories.some(c => c.id === category);
+      if (!isValid) {
+        const defaultCat = categories.find(c => !c.isArchived && c.name.toLowerCase() === 'groceries')
+          || categories.find(c => !c.isArchived)
+          || categories[0];
+        if (defaultCat) setCategory(defaultCat.id);
+      }
 
-  // Handle bucket selection change to autofill split method, details, ownership
-  useEffect(() => {
-    if (!isEditing && bucketId) {
-      const selectedBucket = buckets.find(b => b.id === bucketId);
-      if (selectedBucket) {
+      // Load default bucket ('b-1') configurations
+      const defaultBucket = buckets.find(b => b.id === 'b-1');
+      if (defaultBucket) {
+        if (defaultBucket.type === 'personal') {
+          setOwnership('mine');
+          setVisibility('private');
+          setSplitMethod('exact');
+        } else {
+          setOwnership(defaultBucket.defaultOwnership);
+          let method = defaultBucket.defaultSplitMethod;
+          if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
+            method = 'equal';
+          }
+          setSplitMethod(method);
+          if (defaultBucket.defaultSplitDetails) {
+            setSplitA(defaultBucket.defaultSplitDetails.A.toString());
+            setSplitB(defaultBucket.defaultSplitDetails.B.toString());
+          }
+        }
+      }
+    }
+  }, [editingExpense, prefilledData, currentUser, household.incomeA, household.incomeB, buckets, categories]);
+
+  const handleBucketChange = (newBucketId: string) => {
+    setBucketId(newBucketId);
+    const selectedBucket = buckets.find(b => b.id === newBucketId);
+    if (selectedBucket) {
+      if (selectedBucket.type === 'personal') {
+        setOwnership('mine');
+        setVisibility('private');
+        setSplitMethod('exact');
+        setPaidBy(currentUser);
+      } else {
         setOwnership(selectedBucket.defaultOwnership);
+        setVisibility('shared');
         let method = selectedBucket.defaultSplitMethod;
         if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
           method = 'equal';
@@ -112,36 +190,36 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         }
       }
     }
-  }, [bucketId, buckets, isEditing, household.incomeA, household.incomeB]);
+  };
 
-  // Handle changes in ownership
-  useEffect(() => {
-    if (!isEditing) {
-      if (ownership === 'mine') {
-        setVisibility('private');
-        setPaidBy(currentUser);
-      } else if (ownership === 'partner') {
-        setVisibility('gift');
-        setPaidBy(currentUser);
-      } else {
-        setVisibility('shared');
-        const selectedBucket = buckets.find(b => b.id === bucketId);
-        if (selectedBucket) {
-          let method = selectedBucket.defaultSplitMethod;
-          if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
-            method = 'equal';
-          }
-          setSplitMethod(method);
-        } else {
-          setSplitMethod(
-            household.mode === 'income-based' && household.incomeA > 0 && household.incomeB > 0
-              ? 'income'
-              : 'equal'
-          );
+  const handleOwnershipChange = (o: OwnershipType) => {
+    setOwnership(o);
+    if (o === 'mine') {
+      setVisibility('private');
+      setPaidBy(currentUser);
+      setSplitMethod('exact');
+    } else if (o === 'partner') {
+      setVisibility('gift');
+      setPaidBy(currentUser);
+      setSplitMethod('exact');
+    } else {
+      setVisibility('shared');
+      const selectedBucket = buckets.find(b => b.id === bucketId);
+      if (selectedBucket) {
+        let method = selectedBucket.defaultSplitMethod;
+        if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
+          method = 'equal';
         }
+        setSplitMethod(method);
+      } else {
+        setSplitMethod(
+          household.mode === 'income-based' && household.incomeA > 0 && household.incomeB > 0
+            ? 'income'
+            : 'equal'
+        );
       }
     }
-  }, [ownership, currentUser, isEditing, bucketId, buckets, household.mode, household.incomeA, household.incomeB]);
+  };
 
 
 
@@ -165,7 +243,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const amt = parseFloat(amount);
+    const amt = parseFloat(amount.replace(/,/g, ''));
     if (isNaN(amt) || amt <= 0) {
       alert('Please enter a valid amount');
       return;
@@ -176,55 +254,70 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       return;
     }
 
+    const finalOwnership = isPersonalBucket ? 'mine' : ownership;
+    const finalVisibility = isPersonalBucket ? 'private' : visibility;
+    const finalSplitMethod = isPersonalBucket ? 'exact' : (finalOwnership === 'ours' ? splitMethod : 'exact');
+    const finalPaidBy = isPersonalBucket ? currentUser : paidBy;
+
+    const safeRate = (household.exchangeRates?.[bucketCurrency] || 1) > 0 ? (household.exchangeRates?.[bucketCurrency] || 1) : 1;
+    const convertedAmt = isMultiCurrency ? amt / safeRate : amt;
+
     // Split details build
     let details: { A: number; B: number } = { A: 0, B: 0 };
-    if (ownership === 'mine') {
-      if (currentUser === 'A') details = { A: amt, B: 0 };
-      else details = { A: 0, B: amt };
-    } else if (ownership === 'partner') {
-      if (currentUser === 'A') details = { A: amt, B: 0 }; // paid by A for B
-      else details = { A: 0, B: amt };
+    if (finalOwnership === 'mine') {
+      if (finalPaidBy === 'A') details = { A: convertedAmt, B: 0 };
+      else details = { A: 0, B: convertedAmt };
+    } else if (finalOwnership === 'partner') {
+      if (finalPaidBy === 'A') details = { A: convertedAmt, B: 0 }; // paid by A for B
+      else details = { A: 0, B: convertedAmt };
     } else {
       // Shared Split Methods
-      if (splitMethod === 'equal') {
-        details = { A: amt * 0.5, B: amt * 0.5 };
-      } else if (splitMethod === 'income') {
+      if (finalSplitMethod === 'equal') {
+        details = { A: convertedAmt * 0.5, B: convertedAmt * 0.5 };
+      } else if (finalSplitMethod === 'income') {
         details = { 
-          A: amt * (ratioA / 100), 
-          B: amt * (ratioB / 100) 
+          A: convertedAmt * (ratioA / 100), 
+          B: convertedAmt * (ratioB / 100) 
         };
-      } else if (splitMethod === 'percentage') {
+      } else if (finalSplitMethod === 'percentage') {
         const pctA = parseFloat(splitA);
         const pctB = parseFloat(splitB);
         if (isNaN(pctA) || isNaN(pctB) || Math.round(pctA + pctB) !== 100) {
           alert('Percentages must sum to 100%');
           return;
         }
-        details = { A: amt * (pctA / 100), B: amt * (pctB / 100) };
-      } else if (splitMethod === 'exact') {
-        const valA = parseFloat(splitA);
-        const valB = parseFloat(splitB);
+        details = { A: convertedAmt * (pctA / 100), B: convertedAmt * (pctB / 100) };
+      } else if (finalSplitMethod === 'exact') {
+        const valA = parseFloat(splitA.replace(/,/g, ''));
+        const valB = parseFloat(splitB.replace(/,/g, ''));
         if (isNaN(valA) || isNaN(valB) || Math.abs(valA + valB - amt) > 0.05) {
-          alert(`Exact amounts must sum to the total amount (${cSign}${amt})`);
+          alert(`Exact amounts must sum to the total amount (${bucketCurrencySymbol}${formatNumberString(amt.toString())})`);
           return;
         }
-        details = { A: valA, B: valB };
+        // Convert split values to primary currency
+        details = { A: valA / safeRate, B: valB / safeRate };
       }
     }
 
     const payload: Omit<Expense, 'id'> = {
-      amount: amt,
+      amount: convertedAmt,
       title: title.trim(),
       category,
       date,
       notes: notes.trim() || undefined,
       receipt: receipt || undefined,
-      paidBy,
-      ownership,
-      visibility,
-      splitMethod: ownership === 'ours' ? splitMethod : 'exact',
+      paidBy: finalPaidBy,
+      ownership: finalOwnership,
+      visibility: finalVisibility,
+      splitMethod: finalSplitMethod,
       splitDetails: details,
-      bucketId
+      bucketId,
+      tags: tags.length > 0 ? tags : undefined,
+      ...(isMultiCurrency ? {
+        originalAmount: amt,
+        originalCurrency: bucketCurrency,
+        exchangeRate: safeRate
+      } : {})
     };
 
     if (isEditing && editingExpense) {
@@ -242,8 +335,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     }
   };
 
-  const selectedCategoryObj = categories.find(c => c.id === category);
-
   // Format date for display
   const formatDateLabel = (dateStr: string) => {
     const today = new Date().toISOString().split('T')[0];
@@ -257,28 +348,93 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const catColor = selectedCategoryObj?.color || '#6b7280';
 
   // Chip row style helper
-  const chipStyle = (isSelected: boolean, accentColor?: string) => ({
-    flexShrink: 0 as const,
-    padding: '0.4rem 0.75rem',
-    borderRadius: '20px',
-    border: isSelected 
-      ? `1.5px solid ${accentColor || 'var(--accent)'}` 
-      : '1px solid var(--border-color)',
-    background: isSelected 
-      ? `${accentColor || 'var(--accent)'}18` 
-      : 'var(--bg-card)',
-    color: isSelected 
-      ? (accentColor || 'var(--accent)') 
-      : 'var(--text-secondary)',
-    fontSize: '0.75rem',
-    fontWeight: isSelected ? 600 : 500,
-    cursor: 'pointer',
-    display: 'flex' as const,
-    alignItems: 'center' as const,
-    gap: '0.3rem',
-    transition: 'all 0.2s ease',
-    whiteSpace: 'nowrap' as const
-  });
+  const chipStyle = (isSelected: boolean, accentColor?: string) => {
+    // Determine contrast-safe color if selected
+    let displayColor = accentColor || 'var(--accent)';
+    
+    // If the color is hex-based, let's check its brightness
+    if (isSelected && displayColor && displayColor.startsWith('#')) {
+      const color = displayColor.slice(1);
+      if (color.length === 6 || color.length === 3) {
+        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
+        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
+        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
+        
+        // YIQ brightness formula
+        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+        
+        // Determine theme mode (default is dark-mode)
+        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
+                           !document.documentElement.classList.contains('light-mode');
+                           
+        if (isDarkMode && yiq < 60) {
+          displayColor = 'var(--text-primary)';
+        } else if (!isDarkMode && yiq > 200) {
+          displayColor = 'var(--text-primary)';
+        }
+      }
+    }
+
+    return {
+      flexShrink: 0 as const,
+      padding: '0.4rem 0.75rem',
+      borderRadius: '20px',
+      border: isSelected 
+        ? `2px solid ${displayColor}` 
+        : 'var(--border-weight, 1px) solid var(--border-color)',
+      background: isSelected 
+        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
+        : 'var(--bg-card)',
+      color: isSelected 
+        ? displayColor 
+        : 'var(--text-secondary)',
+      fontSize: '0.75rem',
+      fontWeight: isSelected ? 700 : 500,
+      cursor: 'pointer',
+      display: 'flex' as const,
+      alignItems: 'center' as const,
+      gap: '0.35rem',
+      transition: 'all 0.2s ease',
+      whiteSpace: 'nowrap' as const,
+      opacity: isSelected ? 1 : 0.6, // Fades inactive chips so the selected one pops
+      boxShadow: isSelected 
+        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
+        : 'none'
+    };
+  };
+
+  // Tag handling functions
+  const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
+      e.preventDefault();
+      const cleaned = tagInput.trim().toLowerCase().replace(/,/g, '');
+      if (cleaned) {
+        if (!tags.includes(cleaned)) {
+          setTags(prev => [...prev, cleaned]);
+        }
+        setTagInput('');
+      }
+    }
+  };
+
+  const handleAddTag = (tag: string) => {
+    const cleaned = tag.trim().toLowerCase();
+    if (cleaned && !tags.includes(cleaned)) {
+      setTags(prev => [...prev, cleaned]);
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags(prev => prev.filter(t => t !== tagToRemove));
+  };
+
+  // Get dynamic suggestions of recent tags
+  const allUniqueTags = Array.from(
+    new Set(
+      expenses.flatMap(e => e.tags || []).filter(Boolean)
+    )
+  );
+  const suggestedTags = allUniqueTags.filter(t => !tags.includes(t)).slice(0, 5);
 
   // Scrollable chip row container style
   const chipRowStyle: React.CSSProperties = {
@@ -340,7 +496,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           justifyContent: 'space-between',
           gap: '1rem',
           marginBottom: '1rem',
-          border: `1px solid ${catColor}20`,
+          border: `var(--border-weight, 1px) solid ${catColor}20`,
           position: 'relative',
           overflow: 'hidden'
         }}>
@@ -363,7 +519,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             height: '64px',
             borderRadius: '18px',
             background: `${catColor}20`,
-            border: `1px solid ${catColor}30`,
+            border: `var(--border-weight, 1px) solid ${catColor}30`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -389,13 +545,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 color: 'var(--text-secondary)',
                 opacity: 0.7
               }}>
-                {cSign}
+                {bucketCurrencySymbol}
               </span>
               <input 
-                type="number" 
-                step="any"
+                type="text" 
+                inputMode="decimal"
                 value={amount} 
-                onChange={(e) => setAmount(e.target.value)} 
+                onChange={(e) => handleNumberInputChange(e, setAmount)} 
                 placeholder="0" 
                 style={{ 
                   fontSize: '2.25rem', 
@@ -416,6 +572,28 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 autoFocus
               />
             </div>
+            {isMultiCurrency && amount && !isNaN(parseFloat(amount)) && (
+              <div style={{
+                marginTop: '0.25rem',
+                padding: '0.25rem 0.5rem',
+                border: '1px dashed var(--border-color)',
+                borderRadius: '6px',
+                fontSize: '0.7rem',
+                color: 'var(--text-secondary)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                background: 'rgba(255, 255, 255, 0.02)'
+              }}>
+                <span>≈</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {cSign}{(parseFloat(amount) / (household.exchangeRates?.[bucketCurrency] || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span style={{ opacity: 0.6 }}>
+                  (1 {bucketCurrency} ≈ {cSign}{(1 / (household.exchangeRates?.[bucketCurrency] || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })})
+                </span>
+              </div>
+            )}
             <span style={{ 
               fontSize: '0.78rem', 
               color: catColor, 
@@ -437,7 +615,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             justifyContent: 'space-between',
             padding: '0.65rem 0.85rem',
             background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
             cursor: 'pointer',
             position: 'relative'
@@ -452,6 +630,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               type="date" 
               value={date} 
               onChange={(e) => setDate(e.target.value)} 
+              onClick={(e) => {
+                try {
+                  e.currentTarget.showPicker();
+                } catch (err) {
+                  console.error(err);
+                }
+              }}
               required
               style={{ 
                 position: 'absolute',
@@ -480,7 +665,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 disabled={ownership !== 'ours'}
                 style={chipStyle(paidBy === 'A', 'var(--primary)')}
               >
-                {household.nameA}
+                {paidBy === 'A' && <Check size={12} />}
+                <span>{household.nameA}</span>
               </button>
               <button
                 type="button"
@@ -488,7 +674,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 disabled={ownership !== 'ours'}
                 style={chipStyle(paidBy === 'B', 'var(--accent)')}
               >
-                {household.nameB}
+                {paidBy === 'B' && <Check size={12} />}
+                <span>{household.nameB}</span>
               </button>
             </div>
           </div>
@@ -506,6 +693,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   onClick={() => setCategory(cat.id)}
                   style={chipStyle(category === cat.id, cat.color)}
                 >
+                  {category === cat.id && <Check size={12} />}
                   <span>{cat.icon}</span>
                   <span>{cat.name}</span>
                 </button>
@@ -516,16 +704,22 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           {/* ── Bucket Chip Row ── */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-              Bucket
+              {UI_TERMINOLOGY.bucket}
             </span>
             <div style={chipRowStyle} className="no-scrollbar">
-              {buckets.map(b => (
+              {buckets.filter(b => {
+                if (b.type === 'personal') {
+                  return b.createdBy === currentUser;
+                }
+                return true;
+              }).map(b => (
                 <button
                   key={b.id}
                   type="button"
-                  onClick={() => setBucketId(b.id)}
-                  style={chipStyle(bucketId === b.id)}
+                  onClick={() => handleBucketChange(b.id)}
+                  style={chipStyle(bucketId === b.id, b.color)}
                 >
+                  {bucketId === b.id && <Check size={12} />}
                   <span>{b.icon}</span>
                   <span>{b.name}</span>
                 </button>
@@ -534,23 +728,26 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           </div>
 
           {/* ── Ownership Chip Row ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-              Type
-            </span>
-            <div style={chipRowStyle}>
-              {(['mine', 'ours', 'partner'] as const).map(o => (
-                <button 
-                  key={o}
-                  type="button" 
-                  onClick={() => setOwnership(o)}
-                  style={chipStyle(ownership === o)}
-                >
-                  {o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}
-                </button>
-              ))}
+          {!isPersonalBucket && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                Type
+              </span>
+              <div style={chipRowStyle}>
+                {(['mine', 'ours', 'partner'] as const).map(o => (
+                  <button 
+                    key={o}
+                    type="button" 
+                    onClick={() => handleOwnershipChange(o)}
+                    style={chipStyle(ownership === o)}
+                  >
+                    {ownership === o && <Check size={12} />}
+                    <span>{o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* ── Split Method Row (only when Ours) ── */}
           {ownership === 'ours' && (
@@ -560,7 +757,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               </span>
               <div style={chipRowStyle}>
                 <button type="button" onClick={() => setSplitMethod('equal')} style={chipStyle(splitMethod === 'equal')}>
-                  50/50
+                  {splitMethod === 'equal' && <Check size={12} />}
+                  <span>50/50</span>
                 </button>
                 <button 
                   type="button" 
@@ -568,16 +766,19 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   disabled={household.incomeA === 0 || household.incomeB === 0}
                   style={{
                     ...chipStyle(splitMethod === 'income'),
-                    opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : 1
+                    opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : (splitMethod === 'income' ? 1 : 0.6)
                   }}
                 >
-                  Income
+                  {splitMethod === 'income' && <Check size={12} />}
+                  <span>Income</span>
                 </button>
                 <button type="button" onClick={() => setSplitMethod('percentage')} style={chipStyle(splitMethod === 'percentage')}>
-                  % Custom
+                  {splitMethod === 'percentage' && <Check size={12} />}
+                  <span>% Custom</span>
                 </button>
                 <button type="button" onClick={() => setSplitMethod('exact')} style={chipStyle(splitMethod === 'exact')}>
-                  Exact
+                  {splitMethod === 'exact' && <Check size={12} />}
+                  <span>Exact</span>
                 </button>
               </div>
             </div>
@@ -591,24 +792,30 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               padding: '0.65rem 0.85rem',
               background: 'var(--bg-card)',
               borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-color)',
+              border: 'var(--border-weight, 1px) solid var(--border-color)',
               marginLeft: '0'
             }}>
               <div style={{ flex: 1 }}>
                 <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                  {household.nameA} ({splitMethod === 'percentage' ? '%' : cSign})
+                  {household.nameA} ({splitMethod === 'percentage' ? '%' : bucketCurrencySymbol})
                 </label>
                 <input 
-                  type="number" 
+                  type="text" 
+                  inputMode="decimal"
                   value={splitA} 
                   onChange={(e) => {
-                    setSplitA(e.target.value);
                     if (splitMethod === 'percentage') {
+                      setSplitA(e.target.value);
                       const val = 100 - parseFloat(e.target.value);
                       setSplitB(isNaN(val) ? '' : val.toString());
                     } else {
-                      const val = parseFloat(amount || '0') - parseFloat(e.target.value);
-                      setSplitB(isNaN(val) ? '' : val.toString());
+                      const cleanAmt = parseFloat((amount || '').replace(/,/g, '')) || 0;
+                      const cleanA = parseFloat(e.target.value.replace(/,/g, '')) || 0;
+                      const cleanB = cleanAmt - cleanA;
+                      
+                      const formattedA = formatNumberString(e.target.value);
+                      setSplitA(formattedA);
+                      setSplitB(formatNumberString(cleanB.toFixed(2)));
                     }
                   }} 
                   className="form-input" 
@@ -617,19 +824,25 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               </div>
               <div style={{ flex: 1 }}>
                 <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                  {household.nameB} ({splitMethod === 'percentage' ? '%' : cSign})
+                  {household.nameB} ({splitMethod === 'percentage' ? '%' : bucketCurrencySymbol})
                 </label>
                 <input 
-                  type="number" 
+                  type="text" 
+                  inputMode="decimal"
                   value={splitB} 
                   onChange={(e) => {
-                    setSplitB(e.target.value);
                     if (splitMethod === 'percentage') {
+                      setSplitB(e.target.value);
                       const val = 100 - parseFloat(e.target.value);
                       setSplitA(isNaN(val) ? '' : val.toString());
                     } else {
-                      const val = parseFloat(amount || '0') - parseFloat(e.target.value);
-                      setSplitA(isNaN(val) ? '' : val.toString());
+                      const cleanAmt = parseFloat((amount || '').replace(/,/g, '')) || 0;
+                      const cleanB = parseFloat(e.target.value.replace(/,/g, '')) || 0;
+                      const cleanA = cleanAmt - cleanB;
+                      
+                      const formattedB = formatNumberString(e.target.value);
+                      setSplitB(formattedB);
+                      setSplitA(formatNumberString(cleanA.toFixed(2)));
                     }
                   }} 
                   className="form-input" 
@@ -642,7 +855,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           {/* ── Title Input Card ── */}
           <div style={{
             background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
             padding: '0.15rem 0.85rem',
             display: 'flex',
@@ -673,7 +886,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           {/* ── Notes Input Card ── */}
           <div style={{
             background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
             padding: '0.15rem 0.85rem',
             display: 'flex',
@@ -702,6 +915,92 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5, marginTop: '0.7rem' }} />
           </div>
 
+          {/* ── Tags/Labels Input Card ── */}
+          <div style={{
+            background: 'var(--bg-card)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.65rem 0.85rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.45rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <input 
+                type="text"
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={handleTagInputKeyDown}
+                placeholder="Add labels (press Enter, Space or Comma)"
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.85rem',
+                  fontWeight: 500,
+                  padding: '0.35rem 0',
+                  fontFamily: 'var(--font-sans)'
+                }}
+              />
+              <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+            </div>
+
+            {/* Selected Tags Pills */}
+            {tags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.15rem' }}>
+                {tags.map((tag) => (
+                  <span 
+                    key={tag} 
+                    className="tag-pill" 
+                    style={{ 
+                      background: getTagColor(tag), 
+                      color: '#ffffff',
+                      fontSize: '0.65rem',
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      cursor: 'pointer',
+                      border: 'none'
+                    }}
+                    onClick={() => handleRemoveTag(tag)}
+                  >
+                    #{tag}
+                    <X size={10} style={{ color: '#ffffff', opacity: 0.9 }} />
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Tag Suggestions */}
+            {suggestedTags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.04)', paddingTop: '0.4rem' }}>
+                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>Recent:</span>
+                {suggestedTags.map((tag) => (
+                  <span 
+                    key={tag} 
+                    className="tag-pill" 
+                    style={{ 
+                      borderColor: 'var(--border-color)', 
+                      color: 'var(--text-secondary)',
+                      fontSize: '0.62rem',
+                      fontWeight: 500,
+                      padding: '2px 6px',
+                      cursor: 'pointer',
+                      background: 'rgba(255,255,255,0.02)'
+                    }}
+                    onClick={() => handleAddTag(tag)}
+                  >
+                    +{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* ── Receipt / Attachment Row ── */}
           <div style={{
             display: 'flex',
@@ -709,7 +1008,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             justifyContent: 'space-between',
             padding: '0.6rem 0.85rem',
             background: 'var(--bg-card)',
-            border: '1px solid var(--border-color)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
             cursor: 'pointer',
             position: 'relative'
@@ -730,7 +1029,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 onClick={(e) => { e.stopPropagation(); setReceipt(''); }} 
                 style={{
                   background: 'var(--semantic-negative-bg)',
-                  border: '1px solid var(--semantic-negative-border)',
+                  border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
                   borderRadius: '50%',
                   width: '24px',
                   height: '24px',
@@ -750,7 +1049,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   height: '28px',
                   borderRadius: '50%',
                   background: 'var(--bg-opacity-04)',
-                  border: '1px solid var(--border-color)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -782,7 +1081,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   fontSize: '0.85rem',
                   fontWeight: 700,
                   background: 'var(--semantic-negative-bg)',
-                  border: '1px solid var(--semantic-negative-border)',
+                  border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
                   color: 'var(--semantic-negative)',
                   cursor: 'pointer',
                   display: 'flex',

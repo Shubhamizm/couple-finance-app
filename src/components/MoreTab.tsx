@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { 
   Settings, 
   LineChart, 
@@ -8,8 +9,6 @@ import {
   FolderHeart, 
   Compass, 
   Info,
-  Sliders,
-  Check,
   HelpCircle,
   MoreVertical,
   Activity,
@@ -18,12 +17,12 @@ import {
   X,
   Tag,
   Users,
-  GripVertical
+  GripVertical,
+  LogOut
 } from 'lucide-react';
 
 interface MoreTabProps {
   pinnedTabs: string[];
-  onUpdatePinnedTabs: (tabs: string[]) => void;
   onNavigateSubScreen: (screenName: string) => void;
   onOpenSettings: () => void;
   onOpenReports: () => void;
@@ -38,6 +37,7 @@ const DEFAULT_TILE_ORDER = [
   'savings',
   'buckets',
   'timeline',
+  'activityLog',
   'partnerLink',
   'incomes',
   'categories'
@@ -45,15 +45,12 @@ const DEFAULT_TILE_ORDER = [
 
 export const MoreTab: React.FC<MoreTabProps> = ({
   pinnedTabs,
-  onUpdatePinnedTabs,
   onNavigateSubScreen,
   onOpenSettings,
   onOpenReports,
   onOpenSubscriptions
 }) => {
-  const { household, partnerInvited, currentUser, setCurrentUser } = useApp();
-  const [showCustomizer, setShowCustomizer] = useState(false);
-  const [selectedTabs, setSelectedTabs] = useState<string[]>(pinnedTabs);
+  const { household, partnerInvited, session, profile, signOut, currentUser, setCurrentUser, isLocalMode, setIsLocalMode, isDemoMode, clearAllLocalData } = useApp();
   const [showModeGuide, setShowModeGuide] = useState(false);
 
   const [showMenu, setShowMenu] = useState(false);
@@ -169,7 +166,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       onClick: () => onNavigateSubScreen('savings')
     },
     buckets: {
-      label: 'Buckets',
+      label: UI_TERMINOLOGY.bucketPlural,
       desc: 'Separate trip accounts and general ledger',
       icon: FolderHeart,
       color: '#fb7185',
@@ -182,12 +179,19 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       color: '#3b82f6',
       onClick: () => onNavigateSubScreen('timeline')
     },
+    activityLog: {
+      label: 'Activity History',
+      desc: 'Chronological feed of updates, edits, and deletions',
+      icon: Activity,
+      color: '#a855f7',
+      onClick: () => onNavigateSubScreen('activityLog')
+    },
     partnerLink: {
       label: 'Link Partner',
       desc: 'Generate invite code or sync timelines',
       icon: Share2,
       color: 'var(--primary)',
-      badge: partnerInvited ? <span style={{ fontSize: '0.55rem', color: 'var(--primary)', fontWeight: 600 }}>Linked</span> : undefined,
+      badge: isLocalMode ? <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔒 Offline</span> : (partnerInvited ? <span style={{ fontSize: '0.55rem', color: 'var(--primary)', fontWeight: 600 }}>Linked</span> : undefined),
       onClick: () => onNavigateSubScreen('partnerLink')
     },
     incomes: {
@@ -204,39 +208,6 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       color: '#ec4899',
       onClick: () => onNavigateSubScreen('categories')
     }
-  };
-
-  const availableTabs = [
-    { id: 'dashboard', label: 'Home', icon: Sliders, desc: 'Overview, balances, flow summary' },
-    { id: 'ledger', label: 'Summary', icon: Activity, desc: 'Transaction history and filter cockpit' },
-    { id: 'subscriptions', label: 'Recurring', icon: RotateCcw, desc: 'Recurring bills, subscriptions, upcoming obligations' },
-    { id: 'savings', label: 'Goals', icon: PiggyBank, desc: 'Joint vacation and house targets' },
-    { id: 'budgets', label: 'Budgets', icon: Wallet, desc: 'Category-specific monthly warning limits' },
-    { id: 'buckets', label: 'Buckets', icon: FolderHeart, desc: 'Scope transactions to specific projects' },
-    { id: 'timeline', label: 'Timeline', icon: Compass, desc: 'Joint achievements and anniversaries log' },
-    { id: 'categories', label: 'Categories', icon: Tag, desc: 'Add or remove custom expense categories' },
-    { id: 'incomes', label: 'Incomes', icon: Users, desc: 'Manage partner profiles and income details' }
-  ];
-
-  const handleToggleTab = (tabId: string) => {
-    if (selectedTabs.includes(tabId)) {
-      setSelectedTabs(prev => prev.filter(id => id !== tabId));
-    } else {
-      if (selectedTabs.length >= 4) {
-        alert('You can select up to 4 items. Please unselect another item first.');
-        return;
-      }
-      setSelectedTabs(prev => [...prev, tabId]);
-    }
-  };
-
-  const handleSaveCustomizer = () => {
-    if (selectedTabs.length < 1 || selectedTabs.length > 4) {
-      alert('Please select between 1 and 4 items to pin to the bottom navigation bar.');
-      return;
-    }
-    onUpdatePinnedTabs(selectedTabs);
-    setShowCustomizer(false);
   };
 
   const isPinned = (tabId: string) => pinnedTabs.includes(tabId);
@@ -288,7 +259,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   right: 0,
                   width: '160px',
                   background: 'var(--bg-card)',
-                  border: '1px solid var(--border-color)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
                   borderRadius: 'var(--radius-md)',
                   padding: '0.25rem',
                   zIndex: 100,
@@ -363,66 +334,210 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
-      {/* Profile Switcher Card */}
-      <div 
-        className="glass-panel animate-fade-in" 
-        style={{ 
-          background: 'var(--bg-opacity-01)', 
-          border: '1px solid var(--border-color)', 
-          padding: '0.85rem 1rem', 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center',
-          borderRadius: 'var(--radius-lg)'
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <h4 style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 700, margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Simulate Partner View
-          </h4>
-          <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', margin: 0 }}>
-            Viewing as: <strong>{currentUser === 'A' ? household.nameA : household.nameB}</strong>
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCurrentUser(currentUser === 'A' ? 'B' : 'A')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            background: 'var(--bg-opacity-04)',
-            padding: '0.4rem 0.75rem',
-            borderRadius: 'var(--radius-full)',
-            cursor: 'pointer',
-            border: '1px solid var(--border-color)',
-            transition: 'all 0.2s ease',
-            color: 'var(--text-primary)',
-            fontSize: '0.72rem',
-            fontWeight: 700
+      {/* Profile Info & Log Out Card */}
+      {!isRearranging && (
+        <div 
+          className="glass-panel animate-fade-in" 
+          style={{ 
+            background: 'var(--bg-opacity-02)', 
+            border: 'var(--border-weight, 1px) solid var(--border-color)', 
+            padding: '1rem', 
+            display: 'flex', 
+            flexDirection: isDemoMode ? 'column' : 'row', 
+            justifyContent: 'space-between', 
+            alignItems: isDemoMode ? 'stretch' : 'center',
+            borderRadius: 'var(--radius-lg)',
+            marginBottom: '0.75rem',
+            gap: isDemoMode ? '0.75rem' : 'unset'
           }}
         >
-          <div style={{
-            width: '18px',
-            height: '18px',
-            borderRadius: 'var(--radius-full)',
-            background: currentUser === 'A' ? 'var(--primary)' : 'var(--accent)',
-            color: 'var(--bg-card)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '0.65rem',
-            fontWeight: '900'
-          }}>
-            {currentUser}
-          </div>
-          <span>Switch User</span>
-        </button>
-      </div>
+          {isDemoMode ? (
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+              width: '100%'
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%'
+              }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ 
+                    fontSize: '0.62rem', 
+                    fontWeight: 800, 
+                    color: '#a855f7', 
+                    textTransform: 'uppercase', 
+                    letterSpacing: '0.06em' 
+                  }}>
+                    SIMULATE PARTNER VIEW
+                  </span>
+                  <span style={{ 
+                    fontSize: '0.72rem', 
+                    color: 'var(--text-muted)', 
+                    marginTop: '0.15rem' 
+                  }}>
+                    Viewing as: <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currentUser === 'A' ? (household.nameA || 'Partner A') : (household.nameB || 'Partner B')}</strong>
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentUser(currentUser === 'A' ? 'B' : 'A')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    background: 'var(--bg-card)',
+                    padding: '0.35rem 0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    cursor: 'pointer',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <span style={{
+                    width: '14px',
+                    height: '14px',
+                    borderRadius: '50%',
+                    backgroundColor: '#10b981',
+                    color: 'white',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.55rem',
+                    fontWeight: 900
+                  }}>
+                    {currentUser === 'A' ? 'B' : 'A'}
+                  </span>
+                  <span>Switch User</span>
+                </button>
+              </div>
+
+              {/* Divider line */}
+              <div style={{ height: '1px', background: 'var(--border-color)', opacity: 0.4 }} />
+
+              {/* Exit Demo button */}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Exit demo mode and start using Honeyly fresh? This will clear all sample data.')) {
+                      clearAllLocalData();
+                      setIsLocalMode(false);
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    background: 'rgba(239, 68, 68, 0.08)',
+                    padding: '0.35rem 0.75rem',
+                    borderRadius: 'var(--radius-full)',
+                    cursor: 'pointer',
+                    border: 'var(--border-weight, 1px) solid rgba(239, 68, 68, 0.2)',
+                    transition: 'all 0.2s ease',
+                    color: '#fca5a5',
+                    fontSize: '0.68rem',
+                    fontWeight: 700
+                  }}
+                >
+                  <LogOut size={12} style={{ color: 'var(--coral)' }} />
+                  <span>Exit Demo</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                <div style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'var(--primary-glow)',
+                  border: '1.5px solid var(--primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.3rem'
+                }}>
+                  {currentUser === 'A' ? '🍯' : '🐝'}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {isLocalMode ? 'Device-Only Offline Mode' : (profile?.display_name || (currentUser === 'A' ? household.nameA : household.nameB))}
+                  </span>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {isLocalMode ? '🔒 Device-Only (100% Private)' : (session?.user?.email || 'Cloud Mode')}
+                  </span>
+                </div>
+              </div>
+              {isLocalMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Would you like to switch to Cloud Sync Mode? This will allow you to pair with a partner and sync data.')) {
+                      setIsLocalMode(false);
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    background: 'linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.06) 100%)',
+                    padding: '0.4rem 0.8rem',
+                    borderRadius: 'var(--radius-full)',
+                    cursor: 'pointer',
+                    border: 'var(--border-weight, 1px) solid var(--primary)',
+                    transition: 'all 0.2s ease',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700
+                  }}
+                >
+                  <Share2 size={13} style={{ color: 'var(--primary)' }} />
+                  <span>Go Cloud</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Are you sure you want to log out?')) {
+                      signOut();
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    background: 'var(--bg-opacity-04)',
+                    padding: '0.4rem 0.8rem',
+                    borderRadius: 'var(--radius-full)',
+                    cursor: 'pointer',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    transition: 'all 0.2s ease',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.7rem',
+                    fontWeight: 700
+                  }}
+                >
+                  <LogOut size={13} style={{ color: 'var(--accent)' }} />
+                  <span>Log Out</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Mode Guide Banner Modal */}
       {showModeGuide && (
-        <div className="glass-panel animate-fade-in" style={{ background: 'var(--bg-card)', padding: '1rem', border: '1px solid var(--accent)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div className="glass-panel animate-fade-in" style={{ background: 'var(--bg-card)', padding: '1rem', border: 'var(--border-weight, 1px) solid var(--accent)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h4 style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
               <Info size={14} /> money modes guide
@@ -439,89 +554,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
-      {/* Navigation Customizer Card */}
-      <div className="glass-panel" style={{ background: 'var(--bg-opacity-01)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h4 style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Sliders size={14} /> Configure Bottom Bar
-          </h4>
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
-            onClick={() => {
-              setSelectedTabs(pinnedTabs);
-              setShowCustomizer(!showCustomizer);
-            }}
-            style={{ padding: '0.25rem 0.65rem', fontSize: '0.7rem', borderRadius: 'var(--radius-md)' }}
-          >
-            {showCustomizer ? 'Cancel' : 'Edit'}
-          </button>
-        </div>
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: '1.35', margin: 0 }}>
-          Pick up to 4 screens you want to pin directly to the bottom navigation bar. Unpinned tools will remain accessible here.
-        </p>
 
-        {showCustomizer ? (
-          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-              Select Pinned Screens ({selectedTabs.length}/4)
-            </span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {availableTabs.map(tab => {
-                const isSelected = selectedTabs.includes(tab.id);
-                const IconComp = tab.icon;
-                return (
-                  <div 
-                    key={tab.id}
-                    className={`customizer-item ${isSelected ? 'selected' : ''}`}
-                    onClick={() => handleToggleTab(tab.id)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <IconComp size={15} style={{ color: isSelected ? 'var(--primary)' : 'var(--text-muted)' }} />
-                      <div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{tab.label}</span>
-                        <span style={{ display: 'block', fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '0.05rem' }}>{tab.desc}</span>
-                      </div>
-                    </div>
-                    <div style={{ 
-                      width: '16px', 
-                      height: '16px', 
-                      borderRadius: 'var(--radius-sm)', 
-                      border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-color)'}`,
-                      background: isSelected ? 'var(--primary)' : 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
-                      {isSelected && <Check size={10} style={{ color: 'var(--bg-card)', strokeWidth: 4 }} />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <button 
-              type="button" 
-              className="btn btn-primary"
-              onClick={handleSaveCustomizer}
-              disabled={selectedTabs.length < 1 || selectedTabs.length > 4}
-              style={{ padding: '0.55rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700, marginTop: '0.35rem' }}
-            >
-              Apply Pinned Tabs
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.1rem' }}>
-            {pinnedTabs.map(tabId => {
-              const tab = availableTabs.find(t => t.id === tabId);
-              return tab ? (
-                <span key={tabId} className="badge badge-ours" style={{ fontSize: '0.62rem', padding: '0.2rem 0.5rem', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  📌 {tab.label}
-                </span>
-              ) : null;
-            })}
-          </div>
-        )}
-      </div>
 
       {/* Dynamic Grid Flow (All 10 Cards) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { BarChart, PieChart, TrendingUp } from 'lucide-react';
+import { BarChart, PieChart, TrendingUp, Tag } from 'lucide-react';
 import { Fairness } from './Fairness';
 import { CategoryProgressList } from './CategoryProgressList';
 
@@ -39,6 +39,39 @@ export const Reports: React.FC = () => {
       category,
       amount,
       percentage: totalJuneSharedSpent > 0 ? (amount / totalJuneSharedSpent) * 100 : 0
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
+  // Group by tags/labels
+  const tagSpentMap: Record<string, number> = {};
+  const tagCountMap: Record<string, number> = {};
+  juneExpenses.forEach((e) => {
+    if (e.tags && e.tags.length > 0) {
+      e.tags.forEach((tag) => {
+        tagSpentMap[tag] = (tagSpentMap[tag] || 0) + e.amount;
+        tagCountMap[tag] = (tagCountMap[tag] || 0) + 1;
+      });
+    }
+  });
+
+  const TAG_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#f43f5e', '#a855f7', '#06b6d4', '#14b8a6', '#6366f1'];
+  const getTagColor = (tag: string) => {
+    let hash = 0;
+    for (let i = 0; i < tag.length; i++) {
+      hash = tag.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % TAG_COLORS.length;
+    return TAG_COLORS[index];
+  };
+
+  const tagData = Object.entries(tagSpentMap)
+    .map(([tag, amount]) => ({
+      category: `#${tag}`,
+      amount,
+      percentage: totalJuneSharedSpent > 0 ? (amount / totalJuneSharedSpent) * 100 : 0,
+      count: tagCountMap[tag] || 0,
+      color: getTagColor(tag),
+      emoji: '#'
     }))
     .sort((a, b) => b.amount - a.amount);
 
@@ -129,6 +162,28 @@ export const Reports: React.FC = () => {
         )}
       </div>
 
+      {/* Spending by Labels Visualizer */}
+      <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <h3 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
+          <Tag size={16} style={{ color: 'var(--accent)' }} /> 
+          <span>Spending by Labels</span>
+        </h3>
+
+        {tagData.length === 0 ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '2rem 0' }}>
+            No labels tagged on shared transactions for June.
+          </p>
+        ) : (
+            <div onClick={(e) => e.stopPropagation()}>
+              <CategoryProgressList
+                data={tagData}
+                cSign={cSign}
+                itemType="labels"
+              />
+            </div>
+        )}
+      </div>
+
       {/* Stacked Vertical Bar Chart (Trends) */}
       <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <h3 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
@@ -138,7 +193,7 @@ export const Reports: React.FC = () => {
 
         {/* SVG bar chart */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', height: '140px', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+          <div style={{ display: 'flex', height: '140px', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: '0.5rem', borderBottom: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)' }}>
             
             {trendData.map((data) => {
               const maxVal = 60000; // Cap for scaling
@@ -191,7 +246,7 @@ export const Reports: React.FC = () => {
       {/* Monthly Household Summary Box */}
       <div className="glass-panel" style={{ 
         background: 'linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 100%)',
-        border: '1px solid var(--border-color)'
+        border: 'var(--border-weight, 1px) solid var(--border-color)'
       }}>
         <h3 style={{ fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--primary)' }}>
           <TrendingUp size={16} /> June 2026 Summary
@@ -205,7 +260,7 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Fairness & Equity Dashboard Integration */}
-      <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: '0.5rem 0' }} />
+      <hr style={{ border: 'none', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', margin: '0.5rem 0' }} />
       <Fairness />
 
     </div>

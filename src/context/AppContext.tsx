@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as Lucide from 'lucide-react';
+import { UI_TERMINOLOGY } from '../constants/appConfig';
+import { supabase } from '../utils/supabaseClient';
 import type { 
   Expense, 
   Budget, 
@@ -8,19 +10,41 @@ import type {
   Household,
   Bucket,
   RecurringExpense,
-  Category
+  Category,
+  ActivityLogEntry,
+  AppNotification
 } from '../types';
 
 interface AppContextType {
   // Authentication & Household
+  session: any;
+  profile: any;
+  signUp: (email: string, password: string, displayName: string) => Promise<{ data: any; error: any }>;
+  signIn: (email: string, password: string) => Promise<{ error: any }>;
+  signInWithGoogle: () => Promise<{ error: any }>;
+  signOut: () => Promise<void>;
+  importLocalData: () => Promise<void>;
+  connectPartnerWithCode: (code: string) => Promise<boolean>;
+  loading: boolean;
   currentUser: 'A' | 'B';
   setCurrentUser: (user: 'A' | 'B') => void;
   household: Household;
   updateHousehold: (updated: Partial<Household>) => void;
+  fetchAndApplyExchangeRates: (baseCode: string) => Promise<boolean>;
+  updateExchangeRate: (targetCode: string, rate: number) => void;
   partnerInvited: boolean;
   setPartnerInvited: (invited: boolean) => void;
   inviteCode: string;
-  connectPartnerWithCode: (code: string) => boolean;
+
+  // Activity History (Audit Log)
+  activityLogs: ActivityLogEntry[];
+  logActivity: (
+    action: 'create' | 'update' | 'delete' | 'settings_change',
+    entityType: 'expense' | 'recurring' | 'budget' | 'goal' | 'bucket' | 'household' | 'milestone',
+    entityId: string,
+    description: string,
+    amount?: number
+  ) => void;
 
   // Expenses & Ledger
   expenses: Expense[];
@@ -52,6 +76,7 @@ interface AppContextType {
   // Milestones (Timeline)
   milestones: Milestone[];
   addMilestone: (milestone: Omit<Milestone, 'id'>) => void;
+  deleteMilestone: (id: string) => void;
 
   // Computed Ledger Balances
   getBalances: (
@@ -61,8 +86,8 @@ interface AppContextType {
     startDate?: string,
     endDate?: string
   ) => {
-    totalOwed: number; // Positive if current user is owed, negative if current user owes
-    partnerOwed: number; // How much the partner is owed (or owes)
+    totalOwed: number; // Positive if A is owed, negative if A owes
+    partnerOwed: number; // How much B is owed
     shares: { A: number; B: number };
     paid: { A: number; B: number };
     totalSharedExpenses: number;
@@ -79,26 +104,62 @@ interface AppContextType {
   skipRecurringExpenseForMonth: (id: string, month: string) => void;
   unskipRecurringExpenseForMonth: (id: string, month: string) => void;
 
+  // Notifications
+  notifications: AppNotification[];
+  addNotification: (
+    title: string,
+    message: string,
+    type: AppNotification['type'],
+    meta?: AppNotification['meta'],
+    targetRecipient?: 'A' | 'B'
+  ) => void;
+  markNotificationAsRead: (id: string) => void;
+  markAllNotificationsAsRead: () => void;
+  clearAllNotifications: () => void;
+
   // Helper functions
   resetData: () => void;
+
+  // Localization & Formatting Settings
+  dateFormat: string;
+  setDateFormat: (val: string) => void;
+  firstWeekday: string;
+  setFirstWeekday: (val: string) => void;
+  numberFormatStyle: string;
+  setNumberFormatStyle: (val: string) => void;
+  decimalPrecision: number;
+  setDecimalPrecision: (val: number) => void;
+  percentagePrecision: number;
+  setPercentagePrecision: (val: number) => void;
+  autoPayRecurring: boolean;
+  setAutoPayRecurring: (val: boolean) => void;
+  recurringPaidDateType: 'current' | 'due';
+  setRecurringPaidDateType: (val: 'current' | 'due') => void;
+  formatMoney: (amount: number, overridePrecision?: number, customSymbol?: string) => string;
+  formatDate: (dateStr: string) => string;
+  isLocalMode: boolean;
+  setIsLocalMode: (val: boolean) => void;
+  isDemoMode: boolean;
+  loadDemoData: () => void;
+  clearAllLocalData: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const INITIAL_CATEGORIES: Category[] = [
-  { id: 'cat-rent', name: 'Rent & Housing', icon: '🏠', color: '#10b981', isArchived: false },
+  { id: 'cat-rent', name: 'Rent', icon: '🏠', color: '#10b981', isArchived: false },
   { id: 'cat-groceries', name: 'Groceries', icon: '🛒', color: '#3b82f6', isArchived: false },
   { id: 'cat-dining', name: 'Dining Out', icon: '🍔', color: '#f59e0b', isArchived: false },
   { id: 'cat-travel', name: 'Travel', icon: '✈️', color: '#8b5cf6', isArchived: false },
   { id: 'cat-utilities', name: 'Utilities', icon: '⚡', color: '#ef4444', isArchived: false },
-  { id: 'cat-transport', name: 'Transportation', icon: '🚗', color: '#06b6d4', isArchived: false },
+  { id: 'cat-transport', name: 'Transport', icon: '🚗', color: '#06b6d4', isArchived: false },
   { id: 'cat-shopping', name: 'Shopping', icon: '🛍️', color: '#ec4899', isArchived: false },
-  { id: 'cat-health', name: 'Healthcare', icon: '🏥', color: '#14b8a6', isArchived: false },
-  { id: 'cat-ent', name: 'Entertainment', icon: '🎉', color: '#f43f5e', isArchived: false },
+  { id: 'cat-health', name: 'Health', icon: '🏥', color: '#14b8a6', isArchived: false },
+  { id: 'cat-ent', name: 'Entertain', icon: '🎉', color: '#f43f5e', isArchived: false },
   { id: 'cat-pet', name: 'Pet Care', icon: '🐾', color: '#a855f7', isArchived: false },
-  { id: 'cat-invest', name: 'Investments', icon: '📈', color: '#6366f1', isArchived: false },
+  { id: 'cat-invest', name: 'Invest', icon: '📈', color: '#6366f1', isArchived: false },
   { id: 'cat-gifts', name: 'Gifts', icon: '🎁', color: '#eab308', isArchived: false },
-  { id: 'cat-misc', name: 'Miscellaneous', icon: '🏷️', color: '#6b7280', isArchived: false }
+  { id: 'cat-misc', name: 'Misc', icon: '🏷️', color: '#6b7280', isArchived: false }
 ];
 
 const INITIAL_HOUSEHOLD: Household = {
@@ -107,9 +168,15 @@ const INITIAL_HOUSEHOLD: Household = {
   incomeB: 50000,
   fixedA: 30000,
   fixedB: 20000,
-  nameA: 'Shubham',
-  nameB: 'Riya',
-  currency: '₹'
+  nameA: 'Partner A',
+  nameB: 'Partner B',
+  currency: '₹',
+  primaryCurrencyCode: 'INR',
+  exchangeRates: {
+    INR: 1, USD: 0.012, EUR: 0.011, GBP: 0.0094, JPY: 1.88, CAD: 0.016, AUD: 0.018, AED: 0.044, SGD: 0.016,
+    THB: 0.44, VND: 304, IDR: 197, MYR: 0.056, CHF: 0.011, TRY: 0.39, HKD: 0.094, NZD: 0.020, MVR: 0.18,
+    LKR: 3.65, NPR: 1.6, KRW: 16.6, ZAR: 0.22, MUR: 0.56, SEK: 0.13, NOK: 0.13, DKK: 0.084, BRL: 0.065, MXN: 0.22
+  }
 };
 
 const INITIAL_BUDGETS: Budget[] = [
@@ -124,8 +191,8 @@ const INITIAL_BUDGETS: Budget[] = [
 const INITIAL_BUCKETS: Bucket[] = [
   {
     id: 'b-1',
-    name: 'General Household',
-    description: 'Standard daily living, groceries, rent, and utilities.',
+    name: 'General',
+    description: 'Daily living',
     defaultOwnership: 'ours',
     defaultSplitMethod: 'equal',
     color: '#10b981',
@@ -134,8 +201,8 @@ const INITIAL_BUCKETS: Bucket[] = [
   },
   {
     id: 'b-2',
-    name: 'Goa Anniversary Trip',
-    description: 'Joint savings and expenses for our October trip.',
+    name: 'Goa Trip',
+    description: 'Joint savings',
     defaultOwnership: 'ours',
     defaultSplitMethod: 'equal',
     color: '#8b5cf6',
@@ -144,8 +211,8 @@ const INITIAL_BUCKETS: Bucket[] = [
   },
   {
     id: 'b-3',
-    name: 'Home Renovations',
-    description: 'Redecorating the living room and balcony.',
+    name: 'Home',
+    description: 'Home project',
     defaultOwnership: 'ours',
     defaultSplitMethod: 'income',
     color: '#f59e0b',
@@ -157,11 +224,11 @@ const INITIAL_BUCKETS: Bucket[] = [
 const INITIAL_GOALS: SavingsGoal[] = [
   {
     id: 'g-1',
-    name: 'Goa Anniversary Trip',
+    name: 'Goa Trip',
     targetAmount: 35000,
     currentAmount: 18000,
     targetDate: '2026-10-15',
-    description: 'Celebrating 2 years together in beautiful Goa!',
+    description: 'Celebrating Goa!',
     contributions: [
       { id: 'c-1', amount: 10000, date: '2026-05-10', contributor: 'A' },
       { id: 'c-2', amount: 8000, date: '2026-05-12', contributor: 'B' }
@@ -169,11 +236,11 @@ const INITIAL_GOALS: SavingsGoal[] = [
   },
   {
     id: 'g-2',
-    name: 'Home Down Payment',
+    name: 'Home down',
     targetAmount: 500000,
     currentAmount: 85000,
     targetDate: '2028-06-01',
-    description: 'Our future cozy apartment dream.',
+    description: 'Apartment savings.',
     contributions: [
       { id: 'c-3', amount: 50000, date: '2026-04-01', contributor: 'A' },
       { id: 'c-4', amount: 35000, date: '2026-04-01', contributor: 'B' }
@@ -185,7 +252,7 @@ const INITIAL_EXPENSES: Expense[] = [
   {
     id: 'e-1',
     amount: 30000,
-    title: 'Monthly Rent',
+    title: 'Rent',
     category: 'cat-rent',
     date: '2026-06-01',
     paidBy: 'A',
@@ -193,12 +260,13 @@ const INITIAL_EXPENSES: Expense[] = [
     visibility: 'shared',
     splitMethod: 'income',
     splitDetails: { A: 67, B: 33 },
-    bucketId: 'b-1'
+    bucketId: 'b-1',
+    tags: ['rent', 'household']
   },
   {
     id: 'e-2',
     amount: 5400,
-    title: 'Weekly Groceries Store',
+    title: 'Groceries',
     category: 'cat-groceries',
     date: '2026-06-03',
     paidBy: 'B',
@@ -206,12 +274,13 @@ const INITIAL_EXPENSES: Expense[] = [
     visibility: 'shared',
     splitMethod: 'equal',
     splitDetails: { A: 50, B: 50 },
-    bucketId: 'b-1'
+    bucketId: 'b-1',
+    tags: ['groceries', 'food']
   },
   {
     id: 'e-3',
     amount: 2800,
-    title: 'Anniversary Dinner Out',
+    title: 'Dinner',
     category: 'cat-dining',
     date: '2026-06-04',
     paidBy: 'A',
@@ -219,39 +288,42 @@ const INITIAL_EXPENSES: Expense[] = [
     visibility: 'shared',
     splitMethod: 'equal',
     splitDetails: { A: 50, B: 50 },
-    bucketId: 'b-2'
+    bucketId: 'b-2',
+    tags: ['anniversary', 'date', 'food']
   },
   {
     id: 'e-4',
     amount: 1500,
-    title: 'Anniversary Flowers Surprise',
+    title: 'Flowers',
     category: 'cat-gifts',
     date: '2026-06-04',
     paidBy: 'A',
     ownership: 'partner',
-    visibility: 'gift', // Hidden from partner
+    visibility: 'gift',
     splitMethod: 'exact',
     splitDetails: { A: 1500, B: 0 },
-    notes: 'Bought rose bouquet for Riya. Keep hidden!',
-    bucketId: 'b-1'
+    notes: 'Bought bouquet. Keep hidden!',
+    bucketId: 'b-1',
+    tags: ['anniversary', 'gift']
   },
   {
     id: 'e-5',
     amount: 1200,
-    title: 'PlayStation Plus Subscription',
+    title: 'PS Plus',
     category: 'cat-ent',
     date: '2026-06-05',
     paidBy: 'A',
-    ownership: 'mine', // Personal expense
-    visibility: 'private', // Hidden from partner
+    ownership: 'mine',
+    visibility: 'private',
     splitMethod: 'exact',
     splitDetails: { A: 1200, B: 0 },
-    bucketId: 'b-1'
+    bucketId: 'b-1',
+    tags: ['subscription', 'gaming']
   },
   {
     id: 'e-6',
     amount: 1800,
-    title: 'Electricity Bill',
+    title: 'Electric',
     category: 'cat-utilities',
     date: '2026-06-06',
     paidBy: 'B',
@@ -264,7 +336,7 @@ const INITIAL_EXPENSES: Expense[] = [
   {
     id: 'e-7',
     amount: 850,
-    title: 'Skincare products',
+    title: 'Skincare',
     category: 'cat-shopping',
     date: '2026-06-06',
     paidBy: 'B',
@@ -273,240 +345,49 @@ const INITIAL_EXPENSES: Expense[] = [
     splitMethod: 'exact',
     splitDetails: { A: 0, B: 850 },
     bucketId: 'b-1'
-  },
-  {
-    id: 'e-h1',
-    amount: 30000,
-    title: 'Monthly Rent (May)',
-    category: 'cat-rent',
-    date: '2026-05-01',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 15000, B: 15000 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h2',
-    amount: 10500,
-    title: 'Weekly Groceries Store (May)',
-    category: 'cat-groceries',
-    date: '2026-05-10',
-    paidBy: 'B',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 5250, B: 5250 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h3',
-    amount: 7200,
-    title: 'Dinner Out (May)',
-    category: 'cat-dining',
-    date: '2026-05-15',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 3600, B: 3600 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h4',
-    amount: 5800,
-    title: 'Electricity & Gas (May)',
-    category: 'cat-utilities',
-    date: '2026-05-12',
-    paidBy: 'B',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 2900, B: 2900 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h5',
-    amount: 4500,
-    title: 'Movie Night & Snacks (May)',
-    category: 'cat-ent',
-    date: '2026-05-20',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 2250, B: 2250 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h6',
-    amount: 30000,
-    title: 'Monthly Rent (April)',
-    category: 'cat-rent',
-    date: '2026-04-01',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 15000, B: 15000 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h7',
-    amount: 11200,
-    title: 'Groceries Bulk (April)',
-    category: 'cat-groceries',
-    date: '2026-04-12',
-    paidBy: 'B',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 5600, B: 5600 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h8',
-    amount: 8500,
-    title: 'Premium Dinner Out (April)',
-    category: 'cat-dining',
-    date: '2026-04-20',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 4250, B: 4250 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h9',
-    amount: 6200,
-    title: 'Power Bill (April)',
-    category: 'cat-utilities',
-    date: '2026-04-10',
-    paidBy: 'B',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 3100, B: 3100 },
-    bucketId: 'b-1'
-  },
-  {
-    id: 'e-h10',
-    amount: 2100,
-    title: 'Streaming Subscriptions (April)',
-    category: 'cat-ent',
-    date: '2026-04-25',
-    paidBy: 'A',
-    ownership: 'ours',
-    visibility: 'shared',
-    splitMethod: 'equal',
-    splitDetails: { A: 1050, B: 1050 },
-    bucketId: 'b-1'
   }
 ];
 
 const INITIAL_MILESTONES: Milestone[] = [
-  {
-    id: 'm-1',
-    title: 'First Dinner Date',
-    date: '2024-06-15',
-    type: 'life',
-    description: 'We met at the little Italian place in town. Magic was in the air!',
-    icon: 'Heart'
-  },
-  {
-    id: 'm-2',
-    title: 'Decided to Move In Together',
-    date: '2026-03-20',
-    type: 'life',
-    description: 'Signed our rental agreement and started merging our timelines.',
-    icon: 'Home'
-  },
-  {
-    id: 'm-3',
-    title: 'First Rent Payment Together',
-    date: '2026-06-01',
-    type: 'financial',
-    description: 'Paid our first shared household rent of ₹30,000.',
-    icon: 'TrendingUp'
-  },
-  {
-    id: 'm-4',
-    title: 'Started Goa Savings Goal',
-    date: '2026-05-10',
-    type: 'financial',
-    description: 'Created Goa Trip fund target of ₹35,000.',
-    icon: 'Compass'
-  }
+  { id: 'm-1', title: 'Dinner Date', date: '2024-06-15', type: 'life', description: 'Met at a cozy place. Magic was in the air!', icon: 'Heart' },
+  { id: 'm-2', title: 'Move In', date: '2026-03-20', type: 'life', description: 'Signed our rental agreement together.', icon: 'Home' },
+  { id: 'm-3', title: 'First Rent', date: '2026-06-01', type: 'financial', description: 'Paid our first shared household rent.', icon: 'TrendingUp' },
+  { id: 'm-4', title: 'Goa Savings', date: '2026-05-10', type: 'financial', description: 'Created Goa Trip fund target.', icon: 'Compass' }
 ];
 
 const INITIAL_RECURRING: RecurringExpense[] = [
-  {
-    id: 're-1',
-    title: 'Monthly Rent',
-    amount: 30000,
-    category: 'cat-rent',
-    frequency: 'monthly',
-    dueDateDay: 1,
-    paidBy: 'A',
-    ownership: 'ours',
-    splitMethod: 'income',
-    splitDetails: { A: 67, B: 33 },
-    bucketId: 'b-1',
-    isActive: true,
-    type: 'Recurring'
-  },
-  {
-    id: 're-2',
-    title: 'Netflix Subscription',
-    amount: 649,
-    category: 'cat-ent',
-    frequency: 'monthly',
-    dueDateDay: 15,
-    paidBy: 'A',
-    ownership: 'ours',
-    splitMethod: 'equal',
-    splitDetails: { A: 50, B: 50 },
-    bucketId: 'b-1',
-    isActive: true,
-    type: 'Subscription'
-  },
-  {
-    id: 're-3',
-    title: 'WiFi/Internet Bill',
-    amount: 999,
-    category: 'cat-utilities',
-    frequency: 'monthly',
-    dueDateDay: 10,
-    paidBy: 'B',
-    ownership: 'ours',
-    splitMethod: 'equal',
-    splitDetails: { A: 50, B: 50 },
-    bucketId: 'b-1',
-    isActive: true,
-    type: 'Recurring'
-  }
+  { id: 're-1', title: 'Rent', amount: 30000, category: 'cat-rent', frequency: 'monthly', dueDateDay: 1, paidBy: 'A', ownership: 'ours', splitMethod: 'income', splitDetails: { A: 67, B: 33 }, bucketId: 'b-1', isActive: true, type: 'Recurring' },
+  { id: 're-2', title: 'Netflix', amount: 649, category: 'cat-ent', frequency: 'monthly', dueDateDay: 15, paidBy: 'A', ownership: 'ours', splitMethod: 'equal', splitDetails: { A: 50, B: 50 }, bucketId: 'b-1', isActive: true, type: 'Subscription' },
+  { id: 're-3', title: 'WiFi', amount: 999, category: 'cat-utilities', frequency: 'monthly', dueDateDay: 10, paidBy: 'B', ownership: 'ours', splitMethod: 'equal', splitDetails: { A: 50, B: 50 }, bucketId: 'b-1', isActive: true, type: 'Recurring' }
+];
+
+const INITIAL_LOGS: ActivityLogEntry[] = [
+  { id: 'log-1', userId: 'A', action: 'create', entityType: 'expense', entityId: 'e-5', description: 'Logged: PS Plus', amount: 1200, timestamp: '2026-06-05T18:45:00.000Z' },
+  { id: 'log-2', userId: 'A', action: 'create', entityType: 'expense', entityId: 'e-4', description: 'Logged: Flowers', amount: 1500, timestamp: '2026-06-04T15:20:00.000Z' },
+  { id: 'log-3', userId: 'A', action: 'create', entityType: 'expense', entityId: 'e-3', description: 'Logged: Dinner', amount: 2800, timestamp: '2026-06-04T21:10:00.000Z' },
+  { id: 'log-4', userId: 'B', action: 'create', entityType: 'expense', entityId: 'e-2', description: 'Logged: Groceries', amount: 5400, timestamp: '2026-06-03T10:15:00.000Z' },
+  { id: 'log-5', userId: 'A', action: 'create', entityType: 'expense', entityId: 'e-1', description: 'Logged: Rent', amount: 30000, timestamp: '2026-06-01T09:00:00.000Z' }
+];
+
+const INITIAL_NOTIFICATIONS: AppNotification[] = [
+  { id: 'n-1', recipientId: 'A', senderId: 'B', title: 'New Expense Logged 🛒', message: 'Partner B logged ₹5,400 for Groceries.', type: 'expense', status: 'unread', timestamp: new Date(Date.now() - 7200000).toISOString(), meta: { expenseId: 'e-2' } },
+  { id: 'n-2', recipientId: 'A', senderId: 'B', title: 'Goal Contribution 💰', message: 'Partner B contributed ₹8,000 to Goa Trip.', type: 'savings', status: 'read', timestamp: new Date(Date.now() - 86400000).toISOString(), meta: { goalId: 'g-1' } },
+  { id: 'n-3', recipientId: 'B', senderId: 'A', title: 'New Expense Logged 🛒', message: 'Partner A logged ₹30,000 for Rent.', type: 'expense', status: 'unread', timestamp: new Date(Date.now() - 18000000).toISOString(), meta: { expenseId: 'e-1' } }
 ];
 
 const OLD_TO_NEW_CATEGORY_MAP: Record<string, string> = {
-  'Rent & Housing': 'cat-rent',
-  'Groceries': 'cat-groceries',
-  'Dining Out': 'cat-dining',
-  'Travel': 'cat-travel',
-  'Utilities': 'cat-utilities',
-  'Transportation': 'cat-transport',
-  'Shopping': 'cat-shopping',
-  'Healthcare': 'cat-health',
-  'Entertainment': 'cat-ent',
-  'Pet Care': 'cat-pet',
-  'Investments': 'cat-invest',
-  'Gifts': 'cat-gifts',
-  'Miscellaneous': 'cat-misc'
+  'Rent & Housing': 'cat-rent', 'Groceries': 'cat-groceries', 'Dining Out': 'cat-dining', 'Travel': 'cat-travel',
+  'Utilities': 'cat-utilities', 'Transportation': 'cat-transport', 'Shopping': 'cat-shopping', 'Healthcare': 'cat-health',
+  'Entertainment': 'cat-ent', 'Pet Care': 'cat-pet', 'Investments': 'cat-invest', 'Gifts': 'cat-gifts', 'Miscellaneous': 'cat-misc'
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Persistent States
+  // Supabase Auth and Loader States
+  const [session, setSession] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  // Fallback Local States
   const [currentUser, setCurrentUser] = useState<'A' | 'B'>(() => {
     const saved = localStorage.getItem('us_finance_user');
     return (saved as 'A' | 'B') || 'A';
@@ -514,12 +395,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [household, setHousehold] = useState<Household>(() => {
     const saved = localStorage.getItem('us_finance_household');
-    return saved ? JSON.parse(saved) : INITIAL_HOUSEHOLD;
+    const parsed = saved ? JSON.parse(saved) : INITIAL_HOUSEHOLD;
+    if (parsed) {
+      if (!parsed.primaryCurrencyCode) parsed.primaryCurrencyCode = 'INR';
+      if (!parsed.exchangeRates) {
+        parsed.exchangeRates = {
+          INR: 1, USD: 0.012, EUR: 0.011, GBP: 0.0094, JPY: 1.88, CAD: 0.016, AUD: 0.018, AED: 0.044, SGD: 0.016,
+          THB: 0.44, VND: 304, IDR: 197, MYR: 0.056, CHF: 0.011, TRY: 0.39, HKD: 0.094, NZD: 0.020, MVR: 0.18,
+          LKR: 3.65, NPR: 1.6, KRW: 16.6, ZAR: 0.22, MUR: 0.56, Sweden: 0.13, SEK: 0.13, NOK: 0.13, DKK: 0.084, BRL: 0.065, MXN: 0.22
+        };
+      }
+    }
+    return parsed;
   });
 
   const [partnerInvited, setPartnerInvited] = useState<boolean>(() => {
     const saved = localStorage.getItem('us_finance_partner_invited');
-    return saved ? JSON.parse(saved) : true; // default invited for a fully loaded initial experience
+    return saved ? JSON.parse(saved) : true;
+  });
+
+  const [isLocalMode, setIsLocalModeState] = useState<boolean>(() => {
+    return localStorage.getItem('us_finance_local_mode') === 'true';
+  });
+
+  const setIsLocalMode = (val: boolean) => {
+    setIsLocalModeState(val);
+    localStorage.setItem('us_finance_local_mode', String(val));
+  };
+
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    return localStorage.getItem('us_finance_is_demo_mode') === 'true';
   });
 
   const [expenses, setExpenses] = useState<Expense[]>(() => {
@@ -528,10 +433,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed.map((e: any) => ({
-            ...e,
-            category: OLD_TO_NEW_CATEGORY_MAP[e.category] || e.category
-          }));
+          return parsed.map((e: any) => ({ ...e, category: OLD_TO_NEW_CATEGORY_MAP[e.category] || e.category }));
         }
       } catch (err) {
         console.error("Error parsing expenses", err);
@@ -556,16 +458,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          const migrated = parsed.map((b: any) => ({
-            ...b,
-            category: OLD_TO_NEW_CATEGORY_MAP[b.category] || b.category
-          }));
-          // Deduplicate by category
+          const migrated = parsed.map((b: any) => ({ ...b, category: OLD_TO_NEW_CATEGORY_MAP[b.category] || b.category }));
           const seen = new Set<string>();
           return migrated.filter((b: any) => {
-            if (seen.has(b.category)) {
-              return false;
-            }
+            if (seen.has(b.category)) return false;
             seen.add(b.category);
             return true;
           });
@@ -593,10 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed.map((re: any) => ({
-            ...re,
-            category: OLD_TO_NEW_CATEGORY_MAP[re.category] || re.category
-          }));
+          return parsed.map((re: any) => ({ ...re, category: OLD_TO_NEW_CATEGORY_MAP[re.category] || re.category }));
         }
       } catch (err) {
         console.error("Error parsing recurringExpenses", err);
@@ -605,11 +498,697 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return INITIAL_RECURRING;
   });
 
-  const [inviteCode] = useState(() => {
-    return 'US-' + Math.floor(100000 + Math.random() * 900000);
+  const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>(() => {
+    const saved = localStorage.getItem('us_finance_activity_logs');
+    return saved ? JSON.parse(saved) : INITIAL_LOGS;
   });
 
-  // Save changes to LocalStorage
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
+    const saved = localStorage.getItem('us_finance_notifications');
+    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
+  });
+
+  const inviteCode = profile?.invite_code || 'US-000000';
+
+  // Localization States
+  const [dateFormat, setDateFormatState] = useState<string>(() => localStorage.getItem('us_finance_date_format') || 'MM/DD/YYYY');
+  const [firstWeekday, setFirstWeekdayState] = useState<string>(() => localStorage.getItem('us_finance_first_weekday') || 'Default');
+  const [numberFormatStyle, setNumberFormatStyleState] = useState<string>(() => localStorage.getItem('us_finance_number_format_style') || 'Prefix');
+  const [decimalPrecision, setDecimalPrecisionState] = useState<number>(() => parseInt(localStorage.getItem('us_finance_decimal_precision') || '2', 10));
+  const [percentagePrecision, setPercentagePrecisionState] = useState<number>(() => parseInt(localStorage.getItem('us_finance_percentage_precision') || '0', 10));
+
+  const setDateFormat = (val: string) => { setDateFormatState(val); localStorage.setItem('us_finance_date_format', val); };
+  const setFirstWeekday = (val: string) => { setFirstWeekdayState(val); localStorage.setItem('us_finance_first_weekday', val); };
+  const setNumberFormatStyle = (val: string) => { setNumberFormatStyleState(val); localStorage.setItem('us_finance_number_format_style', val); };
+  const setDecimalPrecision = (val: number) => { setDecimalPrecisionState(val); localStorage.setItem('us_finance_decimal_precision', val.toString()); };
+  const setPercentagePrecision = (val: number) => { setPercentagePrecisionState(val); localStorage.setItem('us_finance_percentage_precision', val.toString()); };
+
+  const [autoPayRecurring, setAutoPayRecurringState] = useState<boolean>(() => localStorage.getItem('us_finance_auto_pay_recurring') === 'true');
+  const [recurringPaidDateType, setRecurringPaidDateTypeState] = useState<'current' | 'due'>(() => (localStorage.getItem('us_finance_recurring_paid_date_type') as 'current' | 'due') || 'current');
+
+  const setAutoPayRecurring = (val: boolean) => { setAutoPayRecurringState(val); localStorage.setItem('us_finance_auto_pay_recurring', String(val)); };
+  const setRecurringPaidDateType = (val: 'current' | 'due') => { setRecurringPaidDateTypeState(val); localStorage.setItem('us_finance_recurring_paid_date_type', val); };
+
+  // ==========================================
+  // SUPABASE AUTH METHODS
+  // ==========================================
+
+  const signUp = async (email: string, password: string, displayName: string) => {
+    setLoading(true);
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { display_name: displayName }
+      }
+    });
+    if (error || !data.session) {
+      setLoading(false);
+    }
+    return { data, error };
+  };
+
+  const signIn = async (email: string, password: string) => {
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setLoading(false);
+    }
+    return { error };
+  };
+
+  const signInWithGoogle = async () => {
+    setLoading(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) {
+      setLoading(false);
+    }
+    return { error };
+  };
+
+  const signOut = async () => {
+    setLoading(true);
+    await supabase.auth.signOut();
+    setSession(null);
+    setProfile(null);
+    setLoading(false);
+  };
+
+  const connectPartnerWithCode = async (code: string) => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.rpc('link_partners', { entered_invite_code: code });
+      if (error) {
+        alert(error.message);
+        setLoading(false);
+        return false;
+      }
+      await reloadProfile();
+      setLoading(false);
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'Error linking profiles');
+      setLoading(false);
+      return false;
+    }
+  };
+
+  const reloadProfile = async () => {
+    if (!session?.user?.id) return;
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', session.user.id)
+      .single();
+    if (data) {
+      setProfile(data);
+      if (data.household_id) {
+        setPartnerInvited(true);
+        const { data: members } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('household_id', data.household_id);
+        if (members && members.length > 0) {
+          const sorted = [...members].sort((x, y) => x.id.localeCompare(y.id));
+          const activeIdx = sorted.findIndex(m => m.id === session.user.id);
+          setCurrentUser(activeIdx === 0 ? 'A' : 'B');
+        }
+        await fetchHouseholdData(data.household_id, members || undefined);
+      }
+    }
+  };
+
+  const fetchHouseholdData = async (hId: string, membersList?: any[]) => {
+    try {
+      // Fetch all core datasets concurrently to reduce network RTT from 2+ seconds to a single roundtrip
+      const [
+        hhRes,
+        membersRes,
+        catsRes,
+        bcksRes,
+        expsRes,
+        bdgsRes,
+        gsRes,
+        recsRes,
+        mlsRes,
+        logsRes,
+        notifsRes
+      ] = await Promise.all([
+        supabase.from('households').select('*').eq('id', hId).single(),
+        membersList ? Promise.resolve({ data: membersList }) : supabase.from('profiles').select('*').eq('household_id', hId),
+        supabase.from('categories').select('*').eq('household_id', hId),
+        supabase.from('buckets').select('*').eq('household_id', hId),
+        supabase.from('transactions').select('*').eq('household_id', hId).order('date', { ascending: false }).order('created_at', { ascending: false }),
+        supabase.from('budgets').select('*').eq('household_id', hId),
+        supabase.from('savings_goals').select('*').eq('household_id', hId),
+        supabase.from('recurring_expenses').select('*').eq('household_id', hId),
+        supabase.from('milestones').select('*').eq('household_id', hId),
+        supabase.from('activity_logs').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(100),
+        supabase.from('notifications').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(50)
+      ]);
+
+      const hh = hhRes.data;
+      if (hh) {
+        let derivedNameA = hh.name_a;
+        let derivedNameB = hh.name_b;
+
+        const members = membersRes.data || [];
+        if (members && members.length > 0) {
+          const sorted = [...members].sort((x, y) => x.id.localeCompare(y.id));
+          if (sorted[0]?.display_name) {
+            derivedNameA = sorted[0].display_name;
+          }
+          if (sorted[1]?.display_name) {
+            derivedNameB = sorted[1].display_name;
+          }
+        }
+
+        setHousehold({
+          mode: hh.split_mode as any,
+          incomeA: parseFloat(hh.income_a),
+          incomeB: parseFloat(hh.income_b),
+          fixedA: parseFloat(hh.fixed_a),
+          fixedB: parseFloat(hh.fixed_b),
+          nameA: derivedNameA,
+          nameB: derivedNameB,
+          currency: hh.currency,
+          primaryCurrencyCode: hh.primary_currency_code || 'INR',
+          exchangeRates: hh.exchange_rates || {}
+        });
+      }
+
+      // 2. Categories
+      let cats = catsRes.data;
+      if (!cats || cats.length === 0) {
+        const seedCategories = INITIAL_CATEGORIES.map(c => ({
+          household_id: hId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          is_archived: c.isArchived
+        }));
+        const { data: newCats } = await supabase.from('categories').insert(seedCategories).select();
+        cats = newCats || [];
+      }
+
+      if (cats && cats.length > 0) {
+        setCategories(cats.map(c => ({
+          id: c.id,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          isArchived: c.is_archived
+        })));
+      }
+
+      // 3. Buckets
+      let bcks = bcksRes.data;
+      if (!bcks || bcks.length === 0) {
+        const defaultSpace = {
+          id: hId,
+          household_id: hId,
+          name: 'General Space',
+          description: 'Main space for shared expenses',
+          color: '#d49527',
+          icon: '🍯',
+          type: 'shared',
+          default_ownership: 'ours',
+          default_split_method: 'equal',
+          status: 'active'
+        };
+        const { data: newBck } = await supabase.from('buckets').insert(defaultSpace).select();
+        bcks = newBck || [];
+      }
+
+      if (bcks) {
+        setBuckets(bcks.map(b => ({
+          id: b.id === hId ? 'b-1' : b.id,
+          name: b.name,
+          description: b.description || '',
+          color: b.color,
+          icon: b.icon,
+          type: b.type as any,
+          defaultOwnership: b.default_ownership as any,
+          defaultSplitMethod: b.default_split_method as any,
+          defaultSplitDetails: b.default_split_details,
+          status: b.status as any
+        })));
+      }
+
+      const exps = expsRes.data;
+      if (exps) {
+        setExpenses(exps.map(e => ({
+          id: e.id,
+          amount: parseFloat(e.amount),
+          title: e.title,
+          category: e.category,
+          date: e.date,
+          paidBy: e.paid_by as any,
+          ownership: e.ownership as any,
+          visibility: e.visibility as any,
+          splitMethod: e.split_method as any,
+          splitDetails: e.split_details,
+          bucketId: e.bucket_id === hId ? 'b-1' : (e.bucket_id || 'b-1'),
+          notes: e.notes || undefined,
+          receipt: e.receipt || undefined,
+          isSettlement: e.is_settlement,
+          tags: e.tags || [],
+          createdAt: e.created_at
+        })));
+      }
+
+      // 5. Budgets
+      const bdgs = bdgsRes.data;
+      if (bdgs) {
+        setBudgets(bdgs.map(b => ({
+          category: b.category_id,
+          limit: parseFloat(b.limit_amount),
+          endMonth: b.end_month || undefined,
+          type: b.type as any
+        })));
+      }
+
+      // 6. Savings Goals & Contributions
+      const gs = gsRes.data;
+      if (gs) {
+        const gIds = gs.map(g => g.id);
+        let contrsList: any[] = [];
+        if (gIds.length > 0) {
+          const { data: cs } = await supabase.from('savings_contributions').select('*').in('goal_id', gIds);
+          if (cs) contrsList = cs;
+        }
+        setSavingsGoals(gs.map(g => ({
+          id: g.id,
+          name: g.name,
+          targetAmount: parseFloat(g.target_amount),
+          currentAmount: parseFloat(g.current_amount),
+          targetDate: g.target_date,
+          description: g.description || '',
+          type: g.type as any,
+          contributions: contrsList
+            .filter(c => c.goal_id === g.id)
+            .map(c => ({
+              id: c.id,
+              amount: parseFloat(c.amount),
+              date: c.date,
+              contributor: c.contributor as any
+            }))
+        })));
+      }
+
+      // 7. Recurring Expenses
+      const recs = recsRes.data;
+      if (recs) {
+        setRecurringExpenses(recs.map(re => ({
+          id: re.id,
+          title: re.title,
+          amount: parseFloat(re.amount),
+          category: re.category_id || '',
+          frequency: re.frequency as any,
+          dueDateDay: re.due_date_day,
+          paidBy: re.paid_by as any,
+          ownership: re.ownership as any,
+          splitMethod: re.split_method as any,
+          splitDetails: re.split_details,
+          bucketId: re.bucket_id === hId ? 'b-1' : (re.bucket_id || 'b-1'),
+          isActive: re.is_active,
+          type: re.type as any,
+          pausedAt: re.paused_at || undefined,
+          skippedMonths: re.skipped_months || [],
+          status: re.status as any,
+          tags: re.tags || []
+        })));
+      }
+
+      // 8. Milestones
+      const mls = mlsRes.data;
+      if (mls) {
+        setMilestones(mls.map(m => ({
+          id: m.id,
+          title: m.title,
+          date: m.date,
+          type: m.type as any,
+          description: m.description || '',
+          icon: m.icon
+        })));
+      }
+
+      // 9. Activity Logs
+      const logs = logsRes.data;
+      if (logs) {
+        setActivityLogs(logs.map(l => ({
+          id: l.id,
+          userId: l.user_id as any,
+          action: l.action as any,
+          entityType: l.entity_type as any,
+          entityId: l.entity_id,
+          description: l.description,
+          amount: l.amount ? parseFloat(l.amount) : undefined,
+          timestamp: l.timestamp
+        })));
+      }
+
+      // 10. Notifications
+      const notifs = notifsRes.data;
+      if (notifs) {
+        setNotifications(notifs.map(n => ({
+          id: n.id,
+          recipientId: n.recipient_id as any,
+          senderId: n.sender_id as any,
+          title: n.title,
+          message: n.message,
+          type: n.type as any,
+          status: n.status as any,
+          timestamp: n.timestamp,
+          meta: n.meta
+        })));
+      }
+    } catch (err) {
+      console.error("fetchHouseholdData error:", err);
+    }
+  };
+
+  const importLocalData = async () => {
+    if (!profile?.household_id || !session?.user?.id) return;
+    setLoading(true);
+    await importLocalDataFn(profile.household_id, session.user.id);
+    await fetchHouseholdData(profile.household_id);
+    setLoading(false);
+  };
+
+  const importLocalDataFn = async (hId: string, uId: string) => {
+    const savedExpenses = localStorage.getItem('us_finance_expenses');
+    const savedBuckets = localStorage.getItem('us_finance_buckets');
+    const savedCategories = localStorage.getItem('us_finance_categories');
+    const savedBudgets = localStorage.getItem('us_finance_budgets');
+    const savedGoals = localStorage.getItem('us_finance_goals');
+    const savedRecurring = localStorage.getItem('us_finance_recurring_expenses');
+    const savedMilestones = localStorage.getItem('us_finance_milestones');
+
+    try {
+      const catIdMap: Record<string, string> = {};
+      const bucketIdMap: Record<string, string> = {};
+      const goalIdMap: Record<string, string> = {};
+
+      // 1. Categories
+      let cats = INITIAL_CATEGORIES;
+      if (savedCategories) cats = JSON.parse(savedCategories);
+      
+      const mappedCats = cats.map(c => {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id);
+        const newId = isUuid ? c.id : crypto.randomUUID();
+        catIdMap[c.id] = newId;
+        return {
+          id: newId,
+          household_id: hId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          is_archived: c.isArchived
+        };
+      });
+
+      const { error: catErr } = await supabase.from('categories').insert(mappedCats);
+      if (catErr) {
+        console.error("Migration categories insert failed:", catErr);
+        throw catErr;
+      }
+
+      // 2. Buckets (Spaces)
+      // Map 'b-1' (default space) to household UUID hId in the database
+      bucketIdMap['b-1'] = hId;
+
+      let bcks = INITIAL_BUCKETS;
+      if (savedBuckets) bcks = JSON.parse(savedBuckets);
+
+      const mappedBuckets = bcks.map(b => {
+        let newId = b.id;
+        if (b.id === 'b-1') {
+          newId = hId;
+        } else {
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.id);
+          newId = isUuid ? b.id : crypto.randomUUID();
+        }
+        bucketIdMap[b.id] = newId;
+        return {
+          id: newId,
+          household_id: hId,
+          name: b.name,
+          description: b.description || '',
+          color: b.color,
+          icon: b.icon,
+          type: b.type || 'shared',
+          default_ownership: b.defaultOwnership || 'ours',
+          default_split_method: b.defaultSplitMethod || 'equal',
+          default_split_details: b.defaultSplitDetails || null,
+          status: b.status || 'active'
+        };
+      });
+
+      // Filter out 'b-1' if it already exists in the database to prevent duplicate primary key error
+      // Note: when table seeds a fresh household, fetchHouseholdData inserts a General Space with id: hId.
+      // So if mappedBuckets includes a bucket with id: hId, we can insert or upsert it.
+      // In Supabase we can use upsert to insert and update if it conflicts.
+      const { error: bckErr } = await supabase.from('buckets').upsert(mappedBuckets);
+      if (bckErr) {
+        console.error("Migration buckets upsert failed:", bckErr);
+        throw bckErr;
+      }
+
+      // 3. Transactions
+      if (savedExpenses) {
+        const exps = JSON.parse(savedExpenses);
+        if (exps.length > 0) {
+          const mappedExps = exps.map((e: any) => {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.id);
+            const newId = isUuid ? e.id : crypto.randomUUID();
+            
+            const newCat = catIdMap[e.category] || e.category;
+            const newBucket = bucketIdMap[e.bucketId] || (e.bucketId === 'b-1' ? hId : e.bucketId);
+
+            return {
+              id: newId,
+              household_id: hId,
+              amount: e.amount,
+              title: e.title,
+              category: newCat,
+              bucket_id: newBucket || null,
+              date: e.date,
+              notes: e.notes || null,
+              receipt: e.receipt || null,
+              paid_by: e.paidBy,
+              ownership: e.ownership || 'ours',
+              visibility: e.visibility || 'shared',
+              split_method: e.splitMethod || 'equal',
+              split_details: e.splitDetails || { A: e.amount * 0.5, B: e.amount * 0.5 },
+              is_settlement: e.isSettlement || false,
+              tags: e.tags || [],
+              created_by: uId
+            };
+          });
+
+          const { error: txErr } = await supabase.from('transactions').insert(mappedExps);
+          if (txErr) {
+            console.error("Migration transactions insert failed:", txErr);
+            throw txErr;
+          }
+        }
+      }
+
+      // 4. Budgets
+      let bdgs = INITIAL_BUDGETS;
+      if (savedBudgets) bdgs = JSON.parse(savedBudgets);
+      
+      const mappedBudgets = bdgs.map(b => ({
+        household_id: hId,
+        category_id: catIdMap[b.category] || b.category,
+        limit_amount: b.limit,
+        end_month: b.endMonth || null,
+        type: b.type || 'shared'
+      }));
+
+      const { error: bdgErr } = await supabase.from('budgets').insert(mappedBudgets);
+      if (bdgErr) {
+        console.error("Migration budgets insert failed:", bdgErr);
+        throw bdgErr;
+      }
+
+      // 5. Savings Goals
+      if (savedGoals) {
+        const goals = JSON.parse(savedGoals);
+        for (const g of goals) {
+          const isGoalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(g.id);
+          const newGoalId = isGoalUuid ? g.id : crypto.randomUUID();
+          goalIdMap[g.id] = newGoalId;
+
+          const { error: goalErr } = await supabase.from('savings_goals').insert({
+            id: newGoalId,
+            household_id: hId,
+            name: g.name,
+            target_amount: g.targetAmount,
+            current_amount: g.currentAmount,
+            target_date: g.targetDate,
+            description: g.description || '',
+            type: g.type || 'shared'
+          });
+          if (goalErr) {
+            console.error("Migration savings goal insert failed:", goalErr);
+            throw goalErr;
+          }
+
+          if (g.contributions && g.contributions.length > 0) {
+            const mappedContribs = g.contributions.map((c: any) => {
+              const isContribUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id);
+              const newContribId = isContribUuid ? c.id : crypto.randomUUID();
+              return {
+                id: newContribId,
+                goal_id: newGoalId,
+                amount: c.amount,
+                date: c.date,
+                contributor: c.contributor
+              };
+            });
+
+            const { error: contribErr } = await supabase.from('savings_contributions').insert(mappedContribs);
+            if (contribErr) {
+              console.error("Migration savings contributions insert failed:", contribErr);
+              throw contribErr;
+            }
+          }
+        }
+      }
+
+      // 6. Recurring Expenses
+      let recs = INITIAL_RECURRING;
+      if (savedRecurring) recs = JSON.parse(savedRecurring);
+
+      const mappedRecs = recs.map(re => {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(re.id);
+        const newId = isUuid ? re.id : crypto.randomUUID();
+
+        const newCat = catIdMap[re.category] || re.category;
+        const newBucket = bucketIdMap[re.bucketId] || (re.bucketId === 'b-1' ? hId : re.bucketId);
+
+        return {
+          id: newId,
+          household_id: hId,
+          title: re.title,
+          amount: re.amount,
+          category_id: newCat || null,
+          frequency: re.frequency,
+          due_date_day: re.dueDateDay,
+          paid_by: re.paidBy,
+          ownership: re.ownership || 'ours',
+          split_method: re.splitMethod || 'equal',
+          split_details: re.splitDetails || null,
+          bucket_id: newBucket || null,
+          is_active: re.isActive !== undefined ? re.isActive : true,
+          type: re.type || 'Recurring',
+          paused_at: re.pausedAt || null,
+          skipped_months: re.skippedMonths || [],
+          status: re.status || 'active',
+          tags: re.tags || []
+        };
+      });
+
+      const { error: recErr } = await supabase.from('recurring_expenses').insert(mappedRecs);
+      if (recErr) {
+        console.error("Migration recurring expenses insert failed:", recErr);
+        throw recErr;
+      }
+
+      // 7. Milestones
+      let mls = INITIAL_MILESTONES;
+      if (savedMilestones) mls = JSON.parse(savedMilestones);
+
+      const mappedMilestones = mls.map(m => {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m.id);
+        const newId = isUuid ? m.id : crypto.randomUUID();
+        return {
+          id: newId,
+          household_id: hId,
+          title: m.title,
+          date: m.date,
+          type: m.type,
+          description: m.description || '',
+          icon: m.icon
+        };
+      });
+
+      const { error: milErr } = await supabase.from('milestones').insert(mappedMilestones);
+      if (milErr) {
+        console.error("Migration milestones insert failed:", milErr);
+        throw milErr;
+      }
+
+    } catch (error: any) {
+      console.error("Migration error inside importLocalDataFn:", error);
+      alert("Local data migration encountered an error: " + (error.message || error));
+    }
+  };
+
+  // ==========================================
+  // SYNC AUTH AND SOCKET SUBSCRIPTIONS
+  // ==========================================
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      if (!session) setLoading(false);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      if (!session) {
+        setProfile(null);
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session?.user?.id) {
+      setLoading(true);
+      setIsLocalMode(false);
+      reloadProfile().then(() => setLoading(false));
+    } else {
+      setProfile(null);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    if (!profile?.household_id) return;
+
+    const channel = supabase
+      .channel(`household-${profile.household_id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'households', filter: `id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `household_id=eq.${profile.household_id}` }, () => reloadProfile())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'buckets', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'budgets', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_goals', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_contributions' }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'recurring_expenses', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.household_id]);
+
+  // ==========================================
+  // PERSISTENCE EFFECT (FOR LOCAL STORAGE FALLBACK CACHE)
+  // ==========================================
+
   useEffect(() => {
     localStorage.setItem('us_finance_user', currentUser);
   }, [currentUser]);
@@ -650,123 +1229,756 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('us_finance_recurring_expenses', JSON.stringify(recurringExpenses));
   }, [recurringExpenses]);
 
-  const updateHousehold = (updated: Partial<Household>) => {
-    setHousehold(prev => {
-      const next = { ...prev, ...updated };
-      if ((next.incomeA === 0 || next.incomeB === 0) && next.mode === 'income-based') {
-        next.mode = 'fully-shared';
+  useEffect(() => {
+    localStorage.setItem('us_finance_activity_logs', JSON.stringify(activityLogs));
+  }, [activityLogs]);
+
+  useEffect(() => {
+    localStorage.setItem('us_finance_notifications', JSON.stringify(notifications));
+  }, [notifications]);
+
+  // ==========================================
+  // AUTO-PAY RECURRING
+  // ==========================================
+
+  useEffect(() => {
+    if (!autoPayRecurring) return;
+
+    const now = new Date();
+    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentDay = now.getDate();
+    const newExpensesToAdd: Expense[] = [];
+
+    recurringExpenses.forEach((re, index) => {
+      if (!re.isActive) return;
+      if (currentDay >= re.dueDateDay) {
+        const isPaid = expenses.some(e => 
+          e.date.startsWith(currentMonthStr) &&
+          (e.title.toLowerCase().includes(re.title.toLowerCase()) || re.title.toLowerCase().includes(e.title.toLowerCase()))
+        ) || newExpensesToAdd.some(e =>
+          e.date.startsWith(currentMonthStr) &&
+          (e.title.toLowerCase().includes(re.title.toLowerCase()) || re.title.toLowerCase().includes(e.title.toLowerCase()))
+        );
+
+        const isSkipped = re.skippedMonths?.includes(currentMonthStr);
+
+        if (!isPaid && !isSkipped) {
+          let paidDate = '';
+          if (recurringPaidDateType === 'due') {
+            paidDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(re.dueDateDay).padStart(2, '0')}`;
+          } else {
+            paidDate = now.toISOString().split('T')[0];
+          }
+
+          newExpensesToAdd.push({
+            id: 're-auto-' + Date.now() + '-' + index,
+            amount: re.amount,
+            title: re.title,
+            category: re.category,
+            date: paidDate,
+            paidBy: re.paidBy,
+            ownership: re.ownership,
+            visibility: 'shared',
+            splitMethod: re.splitMethod,
+            splitDetails: re.splitDetails,
+            bucketId: re.bucketId || 'b-1',
+            tags: re.tags || []
+          });
+        }
       }
-      return next;
     });
-  };
 
-  // Expense CRUD
-  const addExpense = (expense: Omit<Expense, 'id'>) => {
-    const newExpense: Expense = {
-      ...expense,
-      id: 'e-' + Date.now()
-    };
-    setExpenses(prev => [newExpense, ...prev]);
+    if (newExpensesToAdd.length > 0) {
+      newExpensesToAdd.forEach(async (expense) => {
+        await addExpense(expense);
+        logActivity('create', 'expense', expense.id, `Automatically paid recurring: ${expense.title}`, expense.amount);
+        
+        if (expense.amount >= 15000 && expense.visibility === 'shared') {
+          addMilestone({
+            title: `Large Purchase: ${expense.title}`,
+            date: expense.date,
+            type: 'financial',
+            description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for ${expense.category}.`,
+            icon: 'TrendingUp'
+          });
+        }
 
-    // Automatically log a milestone for large purchases > ₹15,000
-    if (expense.amount >= 15000 && expense.visibility === 'shared') {
-      addMilestone({
-        title: `Large Purchase: ${expense.title}`,
-        date: expense.date,
-        type: 'financial',
-        description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for ${expense.category}.`,
-        icon: 'TrendingUp'
+        if (expense.visibility === 'shared') {
+          const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+          const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
+          addNotification(
+            'Recurring Paid Automatically 🐝',
+            `${senderName} automatically paid recurring item: ${expense.title} (${catName}) for ${formatMoney(expense.amount)}.`,
+            'expense',
+            { expenseId: expense.id }
+          );
+        }
       });
+    }
+  }, [autoPayRecurring, recurringExpenses, expenses, recurringPaidDateType, currentUser, household, categories]);
+
+  // ==========================================
+  // MUTATION METHOD IMPLEMENTATIONS (DB SCALED)
+  // ==========================================
+
+  const logActivity = async (
+    action: 'create' | 'update' | 'delete' | 'settings_change',
+    entityType: 'expense' | 'recurring' | 'budget' | 'goal' | 'bucket' | 'household' | 'milestone',
+    entityId: string,
+    description: string,
+    amount?: number
+  ) => {
+    if (profile?.household_id) {
+      await supabase.from('activity_logs').insert({
+        household_id: profile.household_id,
+        user_id: currentUser,
+        action,
+        entity_type: entityType,
+        entity_id: entityId,
+        description,
+        amount
+      });
+    } else {
+      const newEntry: ActivityLogEntry = {
+        id: 'log-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+        userId: currentUser,
+        action,
+        entityType,
+        entityId,
+        description,
+        amount,
+        timestamp: new Date().toISOString()
+      };
+      setActivityLogs(prev => [newEntry, ...prev].slice(0, 500));
     }
   };
 
-  const editExpense = (id: string, updated: Omit<Expense, 'id'>) => {
-    setExpenses(prev => prev.map(exp => exp.id === id ? { ...updated, id } : exp));
+  const addNotification = async (
+    title: string,
+    message: string,
+    type: AppNotification['type'],
+    meta?: AppNotification['meta'],
+    targetRecipient?: 'A' | 'B'
+  ) => {
+    const recipient = targetRecipient || (currentUser === 'A' ? 'B' : 'A');
+    const sender = targetRecipient ? (targetRecipient === 'A' ? 'B' : 'A') : currentUser;
+
+    if (profile?.household_id) {
+      await supabase.from('notifications').insert({
+        household_id: profile.household_id,
+        recipient_id: recipient,
+        sender_id: sender,
+        title,
+        message,
+        type,
+        meta
+      });
+    } else {
+      const newNotif: AppNotification = {
+        id: 'n-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+        recipientId: recipient,
+        senderId: sender,
+        title,
+        message,
+        type,
+        status: 'unread',
+        timestamp: new Date().toISOString(),
+        meta
+      };
+      setNotifications(prev => [newNotif, ...prev].slice(0, 200));
+    }
   };
 
-  const deleteExpense = (id: string) => {
-    setExpenses(prev => prev.filter(exp => exp.id !== id));
+  const checkBudgetAlerts = (updatedExpenses: Expense[], categoryId: string, date: string, expenseId?: string) => {
+    const currentMonth = date.substring(0, 7);
+    const categoryBudget = budgets.find(b => b.category === categoryId && b.type === 'shared');
+    if (categoryBudget) {
+      const spent = updatedExpenses
+        .filter(e => e.category === categoryId && e.date.startsWith(currentMonth) && e.visibility === 'shared')
+        .reduce((sum, e) => sum + e.amount, 0);
+      const limit = categoryBudget.limit;
+      const percentage = (spent / limit) * 100;
+      if (percentage >= 80) {
+        const catName = categories.find(c => c.id === categoryId)?.name || 'Category';
+        addNotification(
+          `Budget Alert: ${catName} ⚠️`,
+          `Monthly spent has reached ${Math.round(percentage)}% of the limit (${formatMoney(spent)} / ${formatMoney(limit)}).`,
+          'budget_alert',
+          expenseId ? { expenseId } : undefined,
+          'A'
+        );
+        addNotification(
+          `Budget Alert: ${catName} ⚠️`,
+          `Monthly spent has reached ${Math.round(percentage)}% of the limit (${formatMoney(spent)} / ${formatMoney(limit)}).`,
+          'budget_alert',
+          expenseId ? { expenseId } : undefined,
+          'B'
+        );
+      }
+    }
   };
 
-  // Bucket CRUD
-  const addBucket = (bucket: Omit<Bucket, 'id'>) => {
-    const newBucket: Bucket = {
-      ...bucket,
-      id: 'b-' + Date.now(),
-      status: bucket.status || 'active'
-    };
-    setBuckets(prev => [...prev, newBucket]);
+  const updateHousehold = async (updated: Partial<Household>) => {
+    const oldHousehold = household;
+    const next = { ...oldHousehold, ...updated };
+    if ((next.incomeA === 0 || next.incomeB === 0) && next.mode === 'income-based') {
+      next.mode = 'fully-shared';
+    }
+
+    if (profile?.household_id) {
+      const payload: any = {};
+      if (updated.mode) payload.split_mode = updated.mode;
+      if (updated.incomeA !== undefined) payload.income_a = updated.incomeA;
+      if (updated.incomeB !== undefined) payload.income_b = updated.incomeB;
+      if (updated.fixedA !== undefined) payload.fixed_a = updated.fixedA;
+      if (updated.fixedB !== undefined) payload.fixed_b = updated.fixedB;
+      if (updated.nameA) payload.name_a = updated.nameA;
+      if (updated.nameB) payload.name_b = updated.nameB;
+      if (updated.currency) payload.currency = updated.currency;
+      if (updated.primaryCurrencyCode) payload.primary_currency_code = updated.primaryCurrencyCode;
+      if (updated.exchangeRates) payload.exchange_rates = updated.exchangeRates;
+
+      const { error: hhErr } = await supabase.from('households').update(payload).eq('id', profile.household_id);
+      if (hhErr) {
+        console.error("Error updating household settings:", hhErr);
+        alert("Failed to update household settings: " + hhErr.message);
+        return;
+      }
+
+      // Sync name changes to profiles table display_name
+      if (updated.nameA || updated.nameB) {
+        const { data: members, error: mErr } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('household_id', profile.household_id);
+        if (mErr) {
+          console.error("Error fetching profiles to sync names:", mErr);
+        } else if (members && members.length > 0) {
+          const sorted = [...members].sort((x, y) => x.id.localeCompare(y.id));
+          if (updated.nameA && sorted[0]) {
+            const { error: nameAErr } = await supabase.from('profiles').update({ display_name: updated.nameA }).eq('id', sorted[0].id);
+            if (nameAErr) console.error("Error updating profile name A:", nameAErr);
+          }
+          if (updated.nameB && sorted[1]) {
+            const { error: nameBErr } = await supabase.from('profiles').update({ display_name: updated.nameB }).eq('id', sorted[1].id);
+            if (nameBErr) console.error("Error updating profile name B:", nameBErr);
+          }
+        }
+      }
+    }
+    setHousehold(next);
+
+    const isChanged = 
+      (updated.mode !== undefined && updated.mode !== oldHousehold.mode) ||
+      (updated.currency !== undefined && updated.currency !== oldHousehold.currency) ||
+      (updated.incomeA !== undefined && updated.incomeA !== oldHousehold.incomeA) ||
+      (updated.incomeB !== undefined && updated.incomeB !== oldHousehold.incomeB) ||
+      (updated.nameA !== undefined && updated.nameA !== oldHousehold.nameA) ||
+      (updated.nameB !== undefined && updated.nameB !== oldHousehold.nameB) ||
+      (updated.fixedA !== undefined && updated.fixedA !== oldHousehold.fixedA) ||
+      (updated.fixedB !== undefined && updated.fixedB !== oldHousehold.fixedB);
+
+    if (isChanged) {
+      const changes: string[] = [];
+      if (updated.mode && updated.mode !== oldHousehold.mode) changes.push(`sharing mode: ${oldHousehold.mode} ➔ ${updated.mode}`);
+      if (updated.currency && updated.currency !== oldHousehold.currency) changes.push(`currency: "${oldHousehold.currency}" ➔ "${updated.currency}"`);
+      if (updated.nameA && updated.nameA !== oldHousehold.nameA) changes.push(`Partner A name: "${oldHousehold.nameA}" ➔ "${updated.nameA}"`);
+      if (updated.nameB && updated.nameB !== oldHousehold.nameB) changes.push(`Partner B name: "${oldHousehold.nameB}" ➔ "${updated.nameB}"`);
+      if (updated.incomeA !== undefined && parseFloat(updated.incomeA as any) !== oldHousehold.incomeA) {
+        changes.push(`Partner A income: ${oldHousehold.currency}${oldHousehold.incomeA.toLocaleString()} ➔ ${household.currency || oldHousehold.currency}${parseFloat(updated.incomeA as any).toLocaleString()}`);
+      }
+      if (updated.incomeB !== undefined && parseFloat(updated.incomeB as any) !== oldHousehold.incomeB) {
+        changes.push(`Partner B income: ${oldHousehold.currency}${oldHousehold.incomeB.toLocaleString()} ➔ ${household.currency || oldHousehold.currency}${parseFloat(updated.incomeB as any).toLocaleString()}`);
+      }
+
+      let desc = 'Updated household settings';
+      if (changes.length > 0) desc += ` (${changes.join(', ')})`;
+      logActivity('settings_change', 'household', 'household-config', desc);
+    }
   };
 
-  const editBucket = (id: string, updated: Omit<Bucket, 'id'>) => {
-    setBuckets(prev => prev.map(b => b.id === id ? { ...updated, id } : b));
+  const updateExchangeRate = async (targetCode: string, rate: number) => {
+    const nextRates = { ...(household.exchangeRates || {}), [targetCode]: rate };
+    await updateHousehold({ exchangeRates: nextRates });
   };
 
-  const deleteBucket = (id: string) => {
-    if (id === 'b-1') return; // Cannot delete General Household
-    setBuckets(prev => prev.filter(b => b.id !== id));
-    // Re-map expenses from deleted bucket to General Household
-    setExpenses(prev => prev.map(exp => exp.bucketId === id ? { ...exp, bucketId: 'b-1' } : exp));
+  const sortExpenses = (list: Expense[]): Expense[] => {
+    return [...list].sort((a, b) => {
+      const dateCompare = b.date.localeCompare(a.date);
+      if (dateCompare !== 0) return dateCompare;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
   };
 
-  const toggleBucketStatus = (id: string) => {
-    setBuckets(prev => prev.map(b => b.id === id ? { ...b, status: b.status === 'active' ? 'closed' : 'active' } : b));
-  };
-
-  const addCategory = (category: { name: string; icon: string; color: string }) => {
-    const newId = 'cat-' + Date.now();
-    setCategories(prev => [...prev, {
+  const addExpense = async (expense: Omit<Expense, 'id'>) => {
+    const newId = crypto.randomUUID();
+    const newExpense: Expense = {
+      ...expense,
       id: newId,
-      name: category.name,
-      icon: category.icon,
-      color: category.color,
-      isArchived: false
-    }]);
-  };
-
-  const editCategory = (id: string, updated: Partial<Category>) => {
-    setCategories(prev => prev.map(c => c.id === id ? { ...c, ...updated } : c));
-  };
-
-  const toggleArchiveCategory = (id: string) => {
-    setCategories(prev => prev.map(c => c.id === id ? { ...c, isArchived: !c.isArchived } : c));
-  };
-
-  // Budgets
-  const updateBudget = (category: string, limit: number, type: 'shared' | 'personal' = 'shared') => {
-    setBudgets(prev => {
-      const exists = prev.some(b => b.category === category && b.type === type);
-      if (exists) {
-        return prev.map(b => (b.category === category && b.type === type) ? { ...b, limit, endMonth: undefined } : b);
-      } else {
-        return [...prev, { category, limit, type }];
-      }
-    });
-  };
-
-  const deleteBudget = (category: string, currentMonth: string, type: 'shared' | 'personal' = 'shared') => {
-    setBudgets(prev => {
-      const [year, month] = currentMonth.split('-').map(Number);
-      let prevYear = year;
-      let prevMonth = month - 1;
-      if (prevMonth === 0) {
-        prevMonth = 12;
-        prevYear = year - 1;
-      }
-      const prevMonthStr = `${prevYear}-${prevMonth.toString().padStart(2, '0')}`;
-      
-      return prev.map(b => (b.category === category && b.type === type) ? { ...b, endMonth: prevMonthStr } : b);
-    });
-  };
-
-  // Savings Goals
-  const addSavingsGoal = (goal: Omit<SavingsGoal, 'id' | 'contributions'>) => {
-    const newGoal: SavingsGoal = {
-      ...goal,
-      id: 'g-' + Date.now(),
-      contributions: []
+      createdAt: new Date().toISOString()
     };
-    setSavingsGoals(prev => [...prev, newGoal]);
+    const prevExpenses = expenses;
+
+    if (profile?.household_id) {
+      const nextExpenses = sortExpenses([newExpense, ...expenses]);
+      setExpenses(nextExpenses);
+      checkBudgetAlerts(nextExpenses, expense.category, expense.date, newId);
+
+      (async () => {
+        const { error } = await supabase.from('transactions').insert({
+          id: newId,
+          household_id: profile.household_id,
+          amount: expense.amount,
+          title: expense.title,
+          category: expense.category,
+          bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
+          date: expense.date,
+          notes: expense.notes,
+          receipt: expense.receipt,
+          paid_by: expense.paidBy,
+          ownership: expense.ownership,
+          visibility: expense.visibility,
+          split_method: expense.splitMethod,
+          split_details: expense.splitDetails,
+          is_settlement: expense.isSettlement || false,
+          tags: expense.tags,
+          created_by: session.user.id
+        });
+
+        if (error) {
+          console.error("Error inserting transaction:", error);
+          alert("Failed to save transaction to cloud. Reverting changes. Error: " + error.message);
+          setExpenses(prevExpenses);
+          return;
+        }
+
+        await fetchHouseholdData(profile.household_id);
+
+        logActivity('create', 'expense', newId, `Logged expense: ${expense.title}`, expense.amount);
+
+        if (expense.amount >= 15000 && expense.visibility === 'shared') {
+          addMilestone({
+            title: `Large Purchase: ${expense.title}`,
+            date: expense.date,
+            type: 'financial',
+            description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for ${expense.category}.`,
+            icon: 'TrendingUp'
+          });
+        }
+
+        if (expense.visibility === 'shared') {
+          const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+          const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
+          addNotification(
+            `New Shared Expense 🛒`,
+            `${senderName} logged ₹${expense.amount.toLocaleString()} for "${expense.title}" under ${catName}.`,
+            'expense',
+            { expenseId: newId }
+          );
+        }
+      })();
+    } else {
+      const nextExpenses = sortExpenses([newExpense, ...expenses]);
+      setExpenses(nextExpenses);
+      checkBudgetAlerts(nextExpenses, expense.category, expense.date, newId);
+      logActivity('create', 'expense', newId, `Logged expense: ${expense.title}`, expense.amount);
+
+      if (expense.amount >= 15000 && expense.visibility === 'shared') {
+        addMilestone({
+          title: `Large Purchase: ${expense.title}`,
+          date: expense.date,
+          type: 'financial',
+          description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for ${expense.category}.`,
+          icon: 'TrendingUp'
+        });
+      }
+
+      if (expense.visibility === 'shared') {
+        const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+        const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
+        addNotification(
+          `New Shared Expense 🛒`,
+          `${senderName} logged ₹${expense.amount.toLocaleString()} for "${expense.title}" under ${catName}.`,
+          'expense',
+          { expenseId: newId }
+        );
+      }
+    }
+  };
+
+  const editExpense = async (id: string, updated: Omit<Expense, 'id'>) => {
+    const oldExpense = expenses.find(e => e.id === id);
+    const prevExpenses = expenses;
+    const updatedExpense: Expense = {
+      ...updated,
+      id,
+      createdAt: oldExpense?.createdAt
+    };
+
+    if (profile?.household_id) {
+      const nextExpenses = sortExpenses(expenses.map(exp => exp.id === id ? updatedExpense : exp));
+      setExpenses(nextExpenses);
+
+      (async () => {
+        const { error } = await supabase.from('transactions').update({
+          amount: updated.amount,
+          title: updated.title,
+          category: updated.category,
+          bucket_id: updated.bucketId === 'b-1' ? profile.household_id : updated.bucketId,
+          date: updated.date,
+          notes: updated.notes,
+          receipt: updated.receipt,
+          paid_by: updated.paidBy,
+          ownership: updated.ownership,
+          visibility: updated.visibility,
+          split_method: updated.splitMethod,
+          split_details: updated.splitDetails,
+          is_settlement: updated.isSettlement || false,
+          tags: updated.tags
+        }).eq('id', id);
+
+        if (error) {
+          console.error("Error updating transaction:", error);
+          alert("Failed to update transaction. Reverting changes. Error: " + error.message);
+          setExpenses(prevExpenses);
+          return;
+        }
+
+        await fetchHouseholdData(profile.household_id);
+
+        if (oldExpense) {
+          const changes: string[] = [];
+          if (oldExpense.title !== updated.title) changes.push(`title: "${oldExpense.title}" ➔ "${updated.title}"`);
+          if (oldExpense.amount !== updated.amount) changes.push(`amount: ${household.currency}${oldExpense.amount.toLocaleString()} ➔ ${household.currency}${updated.amount.toLocaleString()}`);
+          if (oldExpense.category !== updated.category) {
+            const oldCatName = categories.find(c => c.id === oldExpense.category)?.name || oldExpense.category;
+            const newCatName = categories.find(c => c.id === updated.category)?.name || updated.category;
+            changes.push(`category: "${oldCatName}" ➔ "${newCatName}"`);
+          }
+          if (oldExpense.paidBy !== updated.paidBy) {
+            const oldPayerName = oldExpense.paidBy === 'A' ? household.nameA : household.nameB;
+            const newPayerName = updated.paidBy === 'A' ? household.nameA : household.nameB;
+            changes.push(`paid by: ${oldPayerName} ➔ ${newPayerName}`);
+          }
+          if (oldExpense.bucketId !== updated.bucketId) {
+            const oldBucket = buckets.find(b => b.id === oldExpense.bucketId)?.name || oldExpense.bucketId;
+            const newBucket = buckets.find(b => b.id === updated.bucketId)?.name || updated.bucketId;
+            changes.push(`${UI_TERMINOLOGY.bucketLower}: "${oldBucket}" ➔ "${newBucket}"`);
+          }
+          if (oldExpense.ownership !== updated.ownership) changes.push(`ownership: ${oldExpense.ownership} ➔ ${updated.ownership}`);
+          if (oldExpense.visibility !== updated.visibility) changes.push(`visibility: ${oldExpense.visibility} ➔ ${updated.visibility}`);
+          if (oldExpense.splitMethod !== updated.splitMethod) changes.push(`split method: ${oldExpense.splitMethod} ➔ ${updated.splitMethod}`);
+
+          let desc = `Updated expense: ${updated.title}`;
+          if (changes.length > 0) desc += ` (${changes.join(', ')})`;
+          logActivity('update', 'expense', id, desc, updated.amount);
+
+          if (updated.visibility === 'shared') {
+            const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+            addNotification(
+              `Expense Updated 📝`,
+              `${senderName} updated details for "${updated.title}".`,
+              'expense',
+              { expenseId: id }
+            );
+          }
+        }
+      })();
+    } else {
+      const nextExpenses = sortExpenses(expenses.map(exp => exp.id === id ? updatedExpense : exp));
+      setExpenses(nextExpenses);
+
+      if (oldExpense) {
+        const changes: string[] = [];
+        if (oldExpense.title !== updated.title) changes.push(`title: "${oldExpense.title}" ➔ "${updated.title}"`);
+        if (oldExpense.amount !== updated.amount) changes.push(`amount: ${household.currency}${oldExpense.amount.toLocaleString()} ➔ ${household.currency}${updated.amount.toLocaleString()}`);
+        if (oldExpense.category !== updated.category) {
+          const oldCatName = categories.find(c => c.id === oldExpense.category)?.name || oldExpense.category;
+          const newCatName = categories.find(c => c.id === updated.category)?.name || updated.category;
+          changes.push(`category: "${oldCatName}" ➔ "${newCatName}"`);
+        }
+        if (oldExpense.paidBy !== updated.paidBy) {
+          const oldPayerName = oldExpense.paidBy === 'A' ? household.nameA : household.nameB;
+          const newPayerName = updated.paidBy === 'A' ? household.nameA : household.nameB;
+          changes.push(`paid by: ${oldPayerName} ➔ ${newPayerName}`);
+        }
+        if (oldExpense.bucketId !== updated.bucketId) {
+          const oldBucket = buckets.find(b => b.id === oldExpense.bucketId)?.name || oldExpense.bucketId;
+          const newBucket = buckets.find(b => b.id === updated.bucketId)?.name || updated.bucketId;
+          changes.push(`${UI_TERMINOLOGY.bucketLower}: "${oldBucket}" ➔ "${newBucket}"`);
+        }
+        if (oldExpense.ownership !== updated.ownership) changes.push(`ownership: ${oldExpense.ownership} ➔ ${updated.ownership}`);
+        if (oldExpense.visibility !== updated.visibility) changes.push(`visibility: ${oldExpense.visibility} ➔ ${updated.visibility}`);
+        if (oldExpense.splitMethod !== updated.splitMethod) changes.push(`split method: ${oldExpense.splitMethod} ➔ ${updated.splitMethod}`);
+
+        let desc = `Updated expense: ${updated.title}`;
+        if (changes.length > 0) desc += ` (${changes.join(', ')})`;
+        logActivity('update', 'expense', id, desc, updated.amount);
+
+        if (updated.visibility === 'shared') {
+          const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+          addNotification(
+            `Expense Updated 📝`,
+            `${senderName} updated details for "${updated.title}".`,
+            'expense',
+            { expenseId: id }
+          );
+        }
+      }
+    }
+  };
+
+  const deleteExpense = async (id: string) => {
+    const oldExpense = expenses.find(e => e.id === id);
+    const prevExpenses = expenses;
+
+    if (profile?.household_id) {
+      const nextExpenses = expenses.filter(e => e.id !== id);
+      setExpenses(nextExpenses);
+
+      (async () => {
+        const { error } = await supabase.from('transactions').delete().eq('id', id);
+        if (error) {
+          console.error("Error deleting transaction:", error);
+          alert("Failed to delete transaction. Reverting changes. Error: " + error.message);
+          setExpenses(prevExpenses);
+          return;
+        }
+
+        await fetchHouseholdData(profile.household_id);
+
+        if (oldExpense) {
+          logActivity('delete', 'expense', id, `Deleted expense: ${oldExpense.title}`, oldExpense.amount);
+          if (oldExpense.visibility === 'shared') {
+            const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+            addNotification(
+              `Expense Deleted 🗑️`,
+              `${senderName} deleted the shared expense "${oldExpense.title}".`,
+              'expense'
+            );
+          }
+        }
+      })();
+    } else {
+      setExpenses(prev => prev.filter(e => e.id !== id));
+      if (oldExpense) {
+        logActivity('delete', 'expense', id, `Deleted expense: ${oldExpense.title}`, oldExpense.amount);
+        if (oldExpense.visibility === 'shared') {
+          const senderName = currentUser === 'A' ? household.nameA : household.nameB;
+          addNotification(
+            `Expense Deleted 🗑️`,
+            `${senderName} deleted the shared expense "${oldExpense.title}".`,
+            'expense'
+          );
+        }
+      }
+    }
+  };
+
+  const addCategory = async (category: { name: string; icon: string; color: string }) => {
+    const newId = crypto.randomUUID();
+    if (profile?.household_id) {
+      await supabase.from('categories').insert({
+        id: newId,
+        household_id: profile.household_id,
+        name: category.name,
+        icon: category.icon,
+        color: category.color,
+        is_archived: false
+      });
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setCategories(prev => [...prev, { ...category, id: newId, isArchived: false }]);
+    }
+    logActivity('create', 'budget', newId, `Added category: ${category.name}`);
+  };
+
+  const editCategory = async (id: string, updated: Partial<Category>) => {
+    if (profile?.household_id) {
+      const payload: any = {};
+      if (updated.name) payload.name = updated.name;
+      if (updated.icon) payload.icon = updated.icon;
+      if (updated.color) payload.color = updated.color;
+      await supabase.from('categories').update(payload).eq('id', id);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setCategories(prev => prev.map(c => c.id === id ? { ...c, ...updated } : c));
+    }
+    logActivity('update', 'budget', id, `Updated category configurations`);
+  };
+
+  const toggleArchiveCategory = async (id: string) => {
+    const cat = categories.find(c => c.id === id);
+    if (!cat) return;
+    const nextArchived = !cat.isArchived;
+
+    if (profile?.household_id) {
+      await supabase.from('categories').update({ is_archived: nextArchived }).eq('id', id);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setCategories(prev => prev.map(c => c.id === id ? { ...c, isArchived: nextArchived } : c));
+    }
+    logActivity(nextArchived ? 'delete' : 'create', 'budget', id, `${nextArchived ? 'Archived' : 'Restored'} category: ${cat.name}`);
+  };
+
+  const addBucket = async (bucket: Omit<Bucket, 'id'>) => {
+    const newId = crypto.randomUUID();
+    if (profile?.household_id) {
+      await supabase.from('buckets').insert({
+        id: newId,
+        household_id: profile.household_id,
+        name: bucket.name,
+        description: bucket.description,
+        color: bucket.color,
+        icon: bucket.icon,
+        type: bucket.type || 'shared',
+        default_ownership: bucket.defaultOwnership,
+        default_split_method: bucket.defaultSplitMethod,
+        default_split_details: bucket.defaultSplitDetails,
+        status: bucket.status
+      });
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBuckets(prev => [...prev, { ...bucket, id: newId }]);
+    }
+    logActivity('create', 'bucket', newId, `Created ${UI_TERMINOLOGY.bucketLower}: ${bucket.name}`);
+  };
+
+  const editBucket = async (id: string, updated: Omit<Bucket, 'id'>) => {
+    const oldBucket = buckets.find(b => b.id === id);
+    const dbId = id === 'b-1' ? profile.household_id : id;
+    if (profile?.household_id) {
+      await supabase.from('buckets').update({
+        name: updated.name,
+        description: updated.description,
+        color: updated.color,
+        icon: updated.icon,
+        type: updated.type || 'shared',
+        default_ownership: updated.defaultOwnership,
+        default_split_method: updated.defaultSplitMethod,
+        default_split_details: updated.defaultSplitDetails,
+        status: updated.status
+      }).eq('id', dbId);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBuckets(prev => prev.map(b => b.id === id ? { ...updated, id } : b));
+    }
+
+    if (oldBucket) {
+      const changes: string[] = [];
+      if (oldBucket.name !== updated.name) changes.push(`name: "${oldBucket.name}" ➔ "${updated.name}"`);
+      if (oldBucket.description !== updated.description) changes.push('description updated');
+      if (oldBucket.icon !== updated.icon) changes.push(`icon: ${oldBucket.icon} ➔ ${updated.icon}`);
+      if (oldBucket.color !== updated.color) changes.push('color updated');
+      if (oldBucket.status !== updated.status) changes.push(`status: ${oldBucket.status} ➔ ${updated.status}`);
+      if (oldBucket.defaultOwnership !== updated.defaultOwnership) changes.push(`ownership: ${oldBucket.defaultOwnership} ➔ ${updated.defaultOwnership}`);
+      if (oldBucket.defaultSplitMethod !== updated.defaultSplitMethod) changes.push(`split method: ${oldBucket.defaultSplitMethod} ➔ ${updated.defaultSplitMethod}`);
+
+      let desc = `Updated ${UI_TERMINOLOGY.bucketLower}: ${updated.name}`;
+      if (changes.length > 0) desc += ` (${changes.join(', ')})`;
+      logActivity('update', 'bucket', id, desc);
+    }
+  };
+
+  const deleteBucket = async (id: string) => {
+    const oldBucket = buckets.find(b => b.id === id);
+    const dbId = id === 'b-1' ? profile.household_id : id;
+    if (profile?.household_id) {
+      await supabase.from('buckets').delete().eq('id', dbId);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBuckets(prev => prev.filter(b => b.id !== id));
+    }
+    if (oldBucket) logActivity('delete', 'bucket', id, `Deleted ${UI_TERMINOLOGY.bucketLower}: ${oldBucket.name}`);
+  };
+
+  const toggleBucketStatus = async (id: string) => {
+    const b = buckets.find(x => x.id === id);
+    if (!b) return;
+    const nextStatus = b.status === 'active' ? 'closed' : 'active';
+    const dbId = id === 'b-1' ? profile.household_id : id;
+
+    if (profile?.household_id) {
+      await supabase.from('buckets').update({ status: nextStatus }).eq('id', dbId);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBuckets(prev => prev.map(x => x.id === id ? { ...x, status: nextStatus } : x));
+    }
+    logActivity('update', 'bucket', id, `${nextStatus === 'active' ? 'Reopened' : 'Closed'} ${UI_TERMINOLOGY.bucketLower}: ${b.name}`);
+  };
+
+  const updateBudget = async (category: string, limit: number, type: 'shared' | 'personal' = 'shared') => {
+    const catName = categories.find(c => c.id === category)?.name || category;
+    if (profile?.household_id) {
+      const exists = budgets.some(b => b.category === category && b.type === type);
+      if (exists) {
+        await supabase.from('budgets').update({ limit_amount: limit, end_month: null }).eq('household_id', profile.household_id).eq('category_id', category).eq('type', type);
+      } else {
+        await supabase.from('budgets').insert({
+          household_id: profile.household_id,
+          category_id: category,
+          limit_amount: limit,
+          type: type
+        });
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBudgets(prev => {
+        const exists = prev.some(b => b.category === category && b.type === type);
+        if (exists) {
+          return prev.map(b => (b.category === category && b.type === type) ? { ...b, limit, endMonth: undefined } : b);
+        } else {
+          return [...prev, { category, limit, type }];
+        }
+      });
+    }
+    logActivity('update', 'budget', category, `Updated ${type} budget for ${catName}`, limit);
+  };
+
+  const deleteBudget = async (category: string, currentMonth: string, type: 'shared' | 'personal' = 'shared') => {
+    const catName = categories.find(c => c.id === category)?.name || category;
+    const [year, month] = currentMonth.split('-').map(Number);
+    let prevYear = year;
+    let prevMonth = month - 1;
+    if (prevMonth === 0) {
+      prevMonth = 12;
+      prevYear = year - 1;
+    }
+    const prevMonthStr = `${prevYear}-${prevMonth.toString().padStart(2, '0')}`;
+
+    if (profile?.household_id) {
+      await supabase.from('budgets').update({ end_month: prevMonthStr }).eq('household_id', profile.household_id).eq('category_id', category).eq('type', type);
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setBudgets(prev => prev.map(b => (b.category === category && b.type === type) ? { ...b, endMonth: prevMonthStr } : b));
+    }
+    logActivity('delete', 'budget', category, `Deleted ${type} budget for ${catName}`);
+  };
+
+  const addSavingsGoal = async (goal: Omit<SavingsGoal, 'id' | 'contributions'>) => {
+    const newId = crypto.randomUUID();
+    if (profile?.household_id) {
+      const { error } = await supabase.from('savings_goals').insert({
+        id: newId,
+        household_id: profile.household_id,
+        name: goal.name,
+        target_amount: goal.targetAmount,
+        current_amount: goal.currentAmount,
+        target_date: goal.targetDate,
+        description: goal.description,
+        type: goal.type || 'shared'
+      });
+      if (error) {
+        console.error("Error inserting savings goal:", error);
+        alert("Failed to add savings goal: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setSavingsGoals(prev => [...prev, { ...goal, id: newId, contributions: [] }]);
+    }
+
+    logActivity('create', 'goal', newId, `Created savings goal: ${goal.name}`, goal.targetAmount);
 
     addMilestone({
       title: `New Savings Goal: ${goal.name}`,
@@ -777,51 +1989,385 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const contributeToGoal = (goalId: string, amount: number, contributor: 'A' | 'B') => {
-    setSavingsGoals(prev => prev.map(goal => {
-      if (goal.id === goalId) {
-        const newContrib = {
-          id: 'c-' + Date.now(),
-          amount,
-          date: new Date().toISOString().split('T')[0],
-          contributor
-        };
-        const updatedContributions = [...goal.contributions, newContrib];
-        const newTotal = goal.currentAmount + amount;
+  const contributeToGoal = async (goalId: string, amount: number, contributor: 'A' | 'B') => {
+    const goal = savingsGoals.find(g => g.id === goalId);
+    if (!goal) return;
 
-        // Check if goal reached
-        if (newTotal >= goal.targetAmount && goal.currentAmount < goal.targetAmount) {
-          setTimeout(() => {
-            addMilestone({
-              title: `Goal Achieved! 🎉`,
-              date: new Date().toISOString().split('T')[0],
-              type: 'life',
-              description: `Reached 100% of the target for "${goal.name}" (₹${goal.targetAmount.toLocaleString()})!`,
-              icon: 'Award'
-            });
-          }, 100);
-        }
-
-        return {
-          ...goal,
-          currentAmount: newTotal,
-          contributions: updatedContributions
-        };
+    if (profile?.household_id) {
+      const newContribId = crypto.randomUUID();
+      const { error: contribErr } = await supabase.from('savings_contributions').insert({
+        id: newContribId,
+        goal_id: goalId,
+        amount: amount,
+        contributor: contributor
+      });
+      if (contribErr) {
+        console.error("Error inserting savings contribution:", contribErr);
+        alert("Failed to save contribution: " + contribErr.message);
+        return;
       }
-      return goal;
-    }));
+
+      const newTotal = goal.currentAmount + amount;
+      const { error: updateErr } = await supabase.from('savings_goals').update({ current_amount: newTotal }).eq('id', goalId);
+      if (updateErr) {
+        console.error("Error updating savings goal total:", updateErr);
+        alert("Failed to update goal total: " + updateErr.message);
+        return;
+      }
+
+      await fetchHouseholdData(profile.household_id);
+
+      const contributorName = contributor === 'A' ? household.nameA : household.nameB;
+      logActivity('update', 'goal', goalId, `${contributorName} contributed ${formatMoney(amount, 0)} to goal: ${goal.name}`, amount);
+
+      addNotification(
+        `Goal Contribution 💰`,
+        `${contributorName} contributed ${formatMoney(amount, 0)} to "${goal.name}".`,
+        'savings',
+        { goalId }
+      );
+
+      if (newTotal >= goal.targetAmount && goal.currentAmount < goal.targetAmount) {
+        addMilestone({
+          title: `Goal Achieved! 🎉`,
+          date: new Date().toISOString().split('T')[0],
+          type: 'life',
+          description: `Reached 100% of the target for "${goal.name}" (${formatMoney(goal.targetAmount, 0)})!`,
+          icon: 'Award'
+        });
+
+        addNotification(`Goal Achieved! 🎉`, `Congratulations! Reached 100% of the target for "${goal.name}" (${formatMoney(goal.targetAmount, 0)})!`, 'system', { goalId }, 'A');
+        addNotification(`Goal Achieved! 🎉`, `Congratulations! Reached 100% of the target for "${goal.name}" (${formatMoney(goal.targetAmount, 0)})!`, 'system', { goalId }, 'B');
+      }
+    } else {
+      setSavingsGoals(prev => prev.map(g => {
+        if (g.id === goalId) {
+          const newContrib = { id: 'c-' + Date.now(), amount, date: new Date().toISOString().split('T')[0], contributor };
+          const updatedContributions = [...g.contributions, newContrib];
+          const newTotal = g.currentAmount + amount;
+
+          if (newTotal >= g.targetAmount && g.currentAmount < g.targetAmount) {
+            setTimeout(() => {
+              addMilestone({ title: `Goal Achieved! 🎉`, date: new Date().toISOString().split('T')[0], type: 'life', description: `Reached 100% of the target for "${g.name}" (₹${g.targetAmount.toLocaleString()})!`, icon: 'Award' });
+              addNotification(`Goal Achieved! 🎉`, `Congratulations! Reached 100% of the target for "${g.name}" (₹${g.targetAmount.toLocaleString()})!`, 'system', { goalId }, 'A');
+              addNotification(`Goal Achieved! 🎉`, `Congratulations! Reached 100% of the target for "${g.name}" (₹${g.targetAmount.toLocaleString()})!`, 'system', { goalId }, 'B');
+            }, 100);
+          }
+
+          return { ...g, currentAmount: newTotal, contributions: updatedContributions };
+        }
+        return g;
+      }));
+    }
   };
 
-  // Milestones
-  const addMilestone = (milestone: Omit<Milestone, 'id'>) => {
-    const newMilestone: Milestone = {
-      ...milestone,
-      id: 'm-' + Date.now()
+  const addMilestone = async (milestone: Omit<Milestone, 'id'>) => {
+    const newId = crypto.randomUUID();
+    if (profile?.household_id) {
+      const { error } = await supabase.from('milestones').insert({
+        id: newId,
+        household_id: profile.household_id,
+        title: milestone.title,
+        date: milestone.date,
+        type: milestone.type,
+        description: milestone.description,
+        icon: milestone.icon
+      });
+      if (error) {
+        console.error("Error inserting milestone:", error);
+        alert("Failed to add milestone: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setMilestones(prev => [...prev, { ...milestone, id: newId }]);
+    }
+    logActivity('create', 'milestone', newId, `Added journey milestone: ${milestone.title}`);
+  };
+
+  const deleteMilestone = async (id: string) => {
+    const oldM = milestones.find(m => m.id === id);
+    if (profile?.household_id) {
+      const { error } = await supabase.from('milestones').delete().eq('id', id);
+      if (error) {
+        console.error("Error deleting milestone:", error);
+        alert("Failed to delete milestone: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setMilestones(prev => prev.filter(m => m.id !== id));
+    }
+    if (oldM) logActivity('delete', 'milestone', id, `Deleted milestone: ${oldM.title}`);
+  };
+
+  const addRecurringExpense = async (expense: Omit<RecurringExpense, 'id' | 'isActive'>) => {
+    const newId = crypto.randomUUID();
+    if (profile?.household_id) {
+      const { error } = await supabase.from('recurring_expenses').insert({
+        id: newId,
+        household_id: profile.household_id,
+        title: expense.title,
+        amount: expense.amount,
+        category_id: expense.category,
+        frequency: expense.frequency,
+        due_date_day: expense.dueDateDay,
+        paid_by: expense.paidBy,
+        ownership: expense.ownership,
+        split_method: expense.splitMethod,
+        split_details: expense.splitDetails,
+        bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
+        is_active: true,
+        type: expense.type,
+        skipped_months: [],
+        status: 'active'
+      });
+      if (error) {
+        console.error("Error inserting recurring expense:", error);
+        alert("Failed to add recurring plan: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setRecurringExpenses(prev => [...prev, { ...expense, id: newId, isActive: true, skippedMonths: [] }]);
+    }
+    logActivity('create', 'recurring', newId, `Created recurring plan: ${expense.title}`, expense.amount);
+  };
+
+  const deleteRecurringExpense = async (id: string) => {
+    const oldRE = recurringExpenses.find(r => r.id === id);
+    if (profile?.household_id) {
+      const { error } = await supabase.from('recurring_expenses').delete().eq('id', id);
+      if (error) {
+        console.error("Error deleting recurring expense:", error);
+        alert("Failed to delete recurring plan: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setRecurringExpenses(prev => prev.filter(re => re.id !== id));
+    }
+    if (oldRE) logActivity('delete', 'recurring', id, `Deleted recurring plan: ${oldRE.title}`, oldRE.amount);
+  };
+
+  const editRecurringExpense = async (id: string, updated: Partial<Omit<RecurringExpense, 'id'>>) => {
+    const oldRE = recurringExpenses.find(r => r.id === id);
+    if (profile?.household_id) {
+      const payload: any = {};
+      if (updated.title) payload.title = updated.title;
+      if (updated.amount !== undefined) payload.amount = updated.amount;
+      if (updated.category) payload.category_id = updated.category;
+      if (updated.frequency) payload.frequency = updated.frequency;
+      if (updated.dueDateDay !== undefined) payload.due_date_day = updated.dueDateDay;
+      if (updated.paidBy) payload.paid_by = updated.paidBy;
+      if (updated.ownership) payload.ownership = updated.ownership;
+      if (updated.splitMethod) payload.split_method = updated.splitMethod;
+      if (updated.splitDetails) payload.split_details = updated.splitDetails;
+      if (updated.bucketId) payload.bucket_id = updated.bucketId === 'b-1' ? profile.household_id : updated.bucketId;
+      if (updated.isActive !== undefined) payload.is_active = updated.isActive;
+      if (updated.status) payload.status = updated.status;
+      if (updated.pausedAt) payload.paused_at = updated.pausedAt;
+
+      const { error } = await supabase.from('recurring_expenses').update(payload).eq('id', id);
+      if (error) {
+        console.error("Error updating recurring expense:", error);
+        alert("Failed to update recurring plan: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setRecurringExpenses(prev => prev.map(re => re.id === id ? { ...re, ...updated } : re));
+    }
+
+    if (oldRE) {
+      const changes: string[] = [];
+      if (updated.title && updated.title !== oldRE.title) changes.push(`title: "${oldRE.title}" ➔ "${updated.title}"`);
+      if (updated.amount && updated.amount !== oldRE.amount) changes.push(`amount: ${household.currency}${oldRE.amount.toLocaleString()} ➔ ${household.currency}${updated.amount.toLocaleString()}`);
+      if (updated.frequency && updated.frequency !== oldRE.frequency) changes.push(`frequency: ${oldRE.frequency} ➔ ${updated.frequency}`);
+      if (updated.dueDateDay !== undefined && updated.dueDateDay !== oldRE.dueDateDay) changes.push(`due date day: ${oldRE.dueDateDay} ➔ ${updated.dueDateDay}`);
+      if (updated.paidBy && updated.paidBy !== oldRE.paidBy) {
+        const oldPayerName = oldRE.paidBy === 'A' ? household.nameA : household.nameB;
+        const newPayerName = updated.paidBy === 'A' ? household.nameA : household.nameB;
+        changes.push(`paid by: ${oldPayerName} ➔ ${newPayerName}`);
+      }
+      if (updated.status && updated.status !== oldRE.status) changes.push(`status: ${oldRE.status} ➔ ${updated.status}`);
+      if (updated.isActive !== undefined && updated.isActive !== oldRE.isActive) changes.push(`active: ${oldRE.isActive ? 'yes' : 'no'} ➔ ${updated.isActive ? 'yes' : 'no'}`);
+
+      let desc = `Updated recurring plan: ${updated.title || oldRE.title}`;
+      if (changes.length > 0) desc += ` (${changes.join(', ')})`;
+      logActivity('update', 'recurring', id, desc, updated.amount || oldRE.amount);
+    }
+  };
+
+  const skipRecurringExpenseForMonth = async (id: string, month: string) => {
+    const re = recurringExpenses.find(r => r.id === id);
+    if (!re) return;
+    const skipped = re.skippedMonths || [];
+    if (!skipped.includes(month)) {
+      const nextSkipped = [...skipped, month];
+      if (profile?.household_id) {
+        const { error } = await supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id);
+        if (error) {
+          console.error("Error skipping recurring expense:", error);
+          alert("Failed to skip recurring expense: " + error.message);
+          return;
+        }
+        await fetchHouseholdData(profile.household_id);
+      } else {
+        setRecurringExpenses(prev => prev.map(x => x.id === id ? { ...x, skippedMonths: nextSkipped } : x));
+      }
+    }
+  };
+
+  const unskipRecurringExpenseForMonth = async (id: string, month: string) => {
+    const re = recurringExpenses.find(r => r.id === id);
+    if (!re) return;
+    const skipped = re.skippedMonths || [];
+    if (skipped.includes(month)) {
+      const nextSkipped = skipped.filter(m => m !== month);
+      if (profile?.household_id) {
+        const { error } = await supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id);
+        if (error) {
+          console.error("Error unskipping recurring expense:", error);
+          alert("Failed to unskip recurring expense: " + error.message);
+          return;
+        }
+        await fetchHouseholdData(profile.household_id);
+      } else {
+        setRecurringExpenses(prev => prev.map(x => x.id === id ? { ...x, skippedMonths: nextSkipped } : x));
+      }
+    }
+  };
+
+  const logRecurringExpense = (recurringId: string, customDate?: string) => {
+    const re = recurringExpenses.find(item => item.id === recurringId);
+    if (!re) return;
+    addExpense({
+      amount: re.amount,
+      title: re.title,
+      category: re.category,
+      date: customDate || new Date().toISOString().split('T')[0],
+      paidBy: re.paidBy,
+      ownership: re.ownership,
+      visibility: 'shared',
+      splitMethod: re.splitMethod,
+      splitDetails: re.splitDetails,
+      bucketId: re.bucketId || 'b-1',
+      tags: re.tags
+    });
+  };
+
+  const markNotificationAsRead = async (id: string) => {
+    if (profile?.household_id) {
+      await supabase.from('notifications').update({ status: 'read' }).eq('id', id);
+    } else {
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, status: 'read' } : n));
+    }
+  };
+
+  const markAllNotificationsAsRead = async () => {
+    if (profile?.household_id) {
+      await supabase.from('notifications').update({ status: 'read' }).eq('household_id', profile.household_id).eq('recipient_id', currentUser);
+    } else {
+      setNotifications(prev => prev.map(n => n.recipientId === currentUser ? { ...n, status: 'read' } : n));
+    }
+  };
+
+  const clearAllNotifications = async () => {
+    if (profile?.household_id) {
+      await supabase.from('notifications').delete().eq('household_id', profile.household_id).eq('recipient_id', currentUser);
+    } else {
+      setNotifications(prev => prev.filter(n => n.recipientId !== currentUser));
+    }
+  };
+
+  const resetData = async () => {
+    if (profile?.household_id) {
+      await signOut();
+    } else {
+      setExpenses(INITIAL_EXPENSES);
+      setBuckets(INITIAL_BUCKETS);
+      setBudgets(INITIAL_BUDGETS);
+      setSavingsGoals(INITIAL_GOALS);
+      setMilestones(INITIAL_MILESTONES);
+      setHousehold(INITIAL_HOUSEHOLD);
+      setPartnerInvited(true);
+      setCategories(INITIAL_CATEGORIES);
+      setRecurringExpenses(INITIAL_RECURRING);
+      setActivityLogs(INITIAL_LOGS);
+      setNotifications(INITIAL_NOTIFICATIONS);
+    }
+  };
+
+  const loadDemoData = () => {
+    localStorage.setItem('us_finance_expenses', JSON.stringify(INITIAL_EXPENSES));
+    localStorage.setItem('us_finance_buckets', JSON.stringify(INITIAL_BUCKETS));
+    localStorage.setItem('us_finance_budgets', JSON.stringify(INITIAL_BUDGETS));
+    localStorage.setItem('us_finance_goals', JSON.stringify(INITIAL_GOALS));
+    localStorage.setItem('us_finance_milestones', JSON.stringify(INITIAL_MILESTONES));
+    localStorage.setItem('us_finance_categories', JSON.stringify(INITIAL_CATEGORIES));
+    localStorage.setItem('us_finance_recurring_expenses', JSON.stringify(INITIAL_RECURRING));
+    localStorage.setItem('us_finance_activity_logs', JSON.stringify(INITIAL_LOGS));
+    localStorage.setItem('us_finance_notifications', JSON.stringify(INITIAL_NOTIFICATIONS));
+    localStorage.setItem('us_finance_is_demo_mode', 'true');
+
+    const demoHousehold = {
+      ...INITIAL_HOUSEHOLD,
+      nameA: 'Partner A',
+      nameB: 'Partner B',
+      incomeA: 75000,
+      incomeB: 50000,
+      mode: 'fully-shared' as const
     };
-    setMilestones(prev => [newMilestone, ...prev].sort((a, b) => b.date.localeCompare(a.date)));
+    localStorage.setItem('us_finance_household', JSON.stringify(demoHousehold));
+    localStorage.setItem('us_finance_partner_invited', 'true');
+
+    setExpenses(INITIAL_EXPENSES);
+    setBuckets(INITIAL_BUCKETS);
+    setBudgets(INITIAL_BUDGETS);
+    setSavingsGoals(INITIAL_GOALS);
+    setMilestones(INITIAL_MILESTONES);
+    setCategories(INITIAL_CATEGORIES);
+    setRecurringExpenses(INITIAL_RECURRING);
+    setActivityLogs(INITIAL_LOGS);
+    setNotifications(INITIAL_NOTIFICATIONS);
+    setHousehold(demoHousehold);
+    setPartnerInvited(true);
+    setIsDemoMode(true);
   };
 
-  // Ledger Calculations (Settlement Engine)
+  const clearAllLocalData = () => {
+    localStorage.removeItem('us_finance_expenses');
+    localStorage.removeItem('us_finance_buckets');
+    localStorage.removeItem('us_finance_budgets');
+    localStorage.removeItem('us_finance_goals');
+    localStorage.removeItem('us_finance_milestones');
+    localStorage.removeItem('us_finance_categories');
+    localStorage.removeItem('us_finance_recurring_expenses');
+    localStorage.removeItem('us_finance_activity_logs');
+    localStorage.removeItem('us_finance_notifications');
+    localStorage.removeItem('us_finance_household');
+    localStorage.removeItem('us_finance_partner_invited');
+    localStorage.removeItem('us_finance_is_demo_mode');
+
+    setExpenses([]);
+    setBuckets([]);
+    setBudgets([]);
+    setSavingsGoals([]);
+    setMilestones([]);
+    setCategories(INITIAL_CATEGORIES);
+    setRecurringExpenses([]);
+    setActivityLogs([]);
+    setNotifications([]);
+    setHousehold(INITIAL_HOUSEHOLD);
+    setPartnerInvited(false);
+    setIsDemoMode(false);
+  };
+
+  // ==========================================
+  // LEDGER SETTLEMENT ENGINE
+  // ==========================================
+
   const getBalances = (
     bucketId?: string,
     month?: string,
@@ -839,64 +2385,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let totalPersonalExpenses = 0;
 
     expenses.forEach((expense) => {
-      // Filter by bucketId if provided
-      if (bucketId && expense.bucketId !== bucketId) {
-        return;
-      }
-
-      // Filter by month if provided (format YYYY-MM)
-      if (month && (!expense.date || !expense.date.startsWith(month))) {
-        return;
-      }
-
-      // Filter by category if provided
-      if (category && category !== 'All' && expense.category !== category) {
-        return;
-      }
-
-      // Filter by date range if provided
-      if (startDate && expense.date < startDate) {
-        return;
-      }
-      if (endDate && expense.date > endDate) {
-        return;
-      }
+      if (bucketId && (expense.bucketId !== bucketId || expense.isSettlement)) return;
+      if (month && (!expense.date || !expense.date.startsWith(month))) return;
+      if (category && category !== 'All' && expense.category !== category) return;
+      if (startDate && expense.date < startDate) return;
+      if (endDate && expense.date > endDate) return;
 
       const amount = expense.amount;
 
-      // Track total personal expenses (Mine or Gifts paid by current user)
       if (expense.visibility === 'private' || expense.visibility === 'gift') {
-        if (expense.paidBy === currentUser) {
-          totalPersonalExpenses += amount;
-        }
-        return; // Exclude from shared settlement engine
+        if (expense.paidBy === currentUser) totalPersonalExpenses += amount;
+        return;
       }
 
-      // Track total shared expenses
-      if (!expense.isSettlement) {
-        totalSharedExpenses += amount;
-      }
+      if (!expense.isSettlement) totalSharedExpenses += amount;
 
-      // Handle settlements separately
       if (expense.isSettlement) {
-        if (expense.paidBy === 'A') {
-          settlementsA += amount;
-        } else {
-          settlementsB += amount;
-        }
+        if (expense.paidBy === 'A') settlementsA += amount;
+        else settlementsB += amount;
         return;
       }
 
       const paidBy = expense.paidBy;
 
-      // Track how much was paid by each
-      if (paidBy === 'A') {
-        paidA += amount;
-      } else {
-        paidB += amount;
-      }
+      if (paidBy === 'A') paidA += amount;
+      else paidB += amount;
 
-      // Calculate shares based on split method and money management modes
       let shareRatioA = 0.5;
       let shareRatioB = 0.5;
 
@@ -915,46 +2429,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         shareA += amount * shareRatioA;
         shareB += amount * shareRatioB;
       } else if (expense.splitMethod === 'percentage') {
-        shareA += amount * (expense.splitDetails.A / 100);
-        shareB += amount * (expense.splitDetails.B / 100);
+        const pctA = (expense.splitDetails?.A || 50) / 100;
+        const pctB = (expense.splitDetails?.B || 50) / 100;
+        shareA += amount * pctA;
+        shareB += amount * pctB;
       } else if (expense.splitMethod === 'exact') {
-        // Safe check to verify totals match amount
-        const totalExact = expense.splitDetails.A + expense.splitDetails.B;
-        if (totalExact === amount || totalExact === 0) {
-          shareA += expense.splitDetails.A;
-          shareB += expense.splitDetails.B;
-        } else {
-          // Normalize to prevent leakage
-          shareA += amount * (expense.splitDetails.A / totalExact);
-          shareB += amount * (expense.splitDetails.B / totalExact);
-        }
-      } else {
-        // Fallback to default mode
-        if (household.mode === 'fully-shared') {
-          shareA += amount * 0.5;
-          shareB += amount * 0.5;
-        } else if (household.mode === 'income-based') {
-          shareA += amount * shareRatioA;
-          shareB += amount * shareRatioB;
-        } else {
-          // shared-only default: equal split
-          shareA += amount * 0.5;
-          shareB += amount * 0.5;
-        }
+        const extA = expense.splitDetails?.A || 0;
+        const extB = expense.splitDetails?.B || 0;
+        shareA += extA;
+        shareB += extB;
       }
     });
 
-    // Net balance calculation: Paid - Share
-    // A positive net balance for A means A is owed money (B owes A)
-    // A negative net balance for A means A owes B
-    const netA = paidA - shareA;
-    // Adjust for settlements
-    const finalNetA = netA + settlementsA - settlementsB;
-    const totalOwed = currentUser === 'A' ? finalNetA : -finalNetA;
+    const netOwedA = paidA - shareA + settlementsB - settlementsA;
+    const netOwedB = paidB - shareB + settlementsA - settlementsB;
+
+    let totalOwed = 0;
+    if (currentUser === 'A') totalOwed = netOwedA;
+    else totalOwed = netOwedB;
 
     return {
       totalOwed,
-      partnerOwed: -totalOwed,
+      partnerOwed: currentUser === 'A' ? netOwedB : netOwedA,
       shares: { A: shareA, B: shareB },
       paid: { A: paidA, B: paidB },
       totalSharedExpenses,
@@ -963,104 +2459,103 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
-  const connectPartnerWithCode = (code: string): boolean => {
-    const formatted = code.trim().toUpperCase();
-    if (formatted.startsWith('US-')) {
-      setPartnerInvited(true);
-      addMilestone({
-        title: 'Partner Linked! 💖',
-        date: new Date().toISOString().split('T')[0],
-        type: 'life',
-        description: `Connected household with partner code ${formatted}. Timeline and budgets are now synced.`,
-        icon: 'Heart'
-      });
-      return true;
-    }
-    return false;
-  };
-
-  // Recurring Expenses CRUD
-  const addRecurringExpense = (expense: Omit<RecurringExpense, 'id' | 'isActive'>) => {
-    const newRE: RecurringExpense = {
-      ...expense,
-      id: 're-' + Date.now(),
-      isActive: true,
-      skippedMonths: []
-    };
-    setRecurringExpenses(prev => [...prev, newRE]);
-  };
-
-  const deleteRecurringExpense = (id: string) => {
-    setRecurringExpenses(prev => prev.filter(re => re.id !== id));
-  };
-
-  const editRecurringExpense = (id: string, updated: Partial<Omit<RecurringExpense, 'id'>>) => {
-    setRecurringExpenses(prev => prev.map(re => re.id === id ? { ...re, ...updated } : re));
-  };
-
-  const skipRecurringExpenseForMonth = (id: string, month: string) => {
-    setRecurringExpenses(prev => prev.map(re => {
-      if (re.id === id) {
-        const skipped = re.skippedMonths || [];
-        if (!skipped.includes(month)) {
-          return { ...re, skippedMonths: [...skipped, month] };
+  const fetchAndApplyExchangeRates = async (baseCode: string): Promise<boolean> => {
+    try {
+      const response = await fetch(`https://open.er-api.com/v6/latest/${baseCode}`);
+      if (!response.ok) throw new Error('API request failed');
+      const data = await response.json();
+      if (data.result === 'success' && data.rates) {
+        setHousehold(prev => ({
+          ...prev,
+          exchangeRates: { ...prev.exchangeRates, ...data.rates }
+        }));
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error('Failed to fetch exchange rates, using static fallback:', e);
+      const fallbackRates: Record<string, Record<string, number>> = {
+        INR: {
+          INR: 1, USD: 0.012, EUR: 0.011, GBP: 0.0094, JPY: 1.88, CAD: 0.016, AUD: 0.018, AED: 0.044, SGD: 0.016,
+          THB: 0.44, VND: 304, IDR: 197, MYR: 0.056, CHF: 0.011, TRY: 0.39, HKD: 0.094, NZD: 0.020, MVR: 0.18,
+          LKR: 3.65, NPR: 1.6, KRW: 16.6, ZAR: 0.22, MUR: 0.56, SEK: 0.13, NOK: 0.13, DKK: 0.084, BRL: 0.065, MXN: 0.22
+        },
+        USD: {
+          USD: 1, INR: 83.45, EUR: 0.92, GBP: 0.79, JPY: 157.0, CAD: 1.37, AUD: 1.50, AED: 3.67, SGD: 1.35,
+          THB: 36.7, VND: 25400, IDR: 16400, MYR: 4.71, CHF: 0.89, TRY: 32.8, HKD: 7.81, NZD: 1.63, MVR: 15.4,
+          LKR: 305.0, NPR: 133.5, KRW: 1380.0, ZAR: 18.0, MUR: 46.5, SEK: 10.5, NOK: 10.6, DKK: 6.95, BRL: 5.43, MXN: 18.4
         }
+      };
+      let rates = fallbackRates[baseCode];
+      if (!rates) {
+        const inrRates = fallbackRates['INR'];
+        const baseRateToINR = inrRates[baseCode] || 1;
+        rates = {};
+        Object.keys(inrRates).forEach(k => { rates[k] = inrRates[k] / baseRateToINR; });
       }
-      return re;
-    }));
+      setHousehold(prev => ({ ...prev, exchangeRates: { ...prev.exchangeRates, ...rates } }));
+      return false;
+    }
   };
 
-  const unskipRecurringExpenseForMonth = (id: string, month: string) => {
-    setRecurringExpenses(prev => prev.map(re => {
-      if (re.id === id) {
-        const skipped = re.skippedMonths || [];
-        return { ...re, skippedMonths: skipped.filter(m => m !== month) };
-      }
-      return re;
-    }));
-  };
-
-  const logRecurringExpense = (recurringId: string, customDate?: string) => {
-    const re = recurringExpenses.find(item => item.id === recurringId);
-    if (!re) return;
-
-    const today = customDate || new Date().toISOString().split('T')[0];
-    addExpense({
-      amount: re.amount,
-      title: re.title,
-      category: re.category,
-      date: today,
-      paidBy: re.paidBy,
-      ownership: re.ownership,
-      visibility: 'shared',
-      splitMethod: re.splitMethod,
-      splitDetails: re.splitDetails,
-      bucketId: re.bucketId || 'b-1'
+  const formatMoney = (amount: number, overridePrecision?: number, customSymbol?: string) => {
+    const precision = overridePrecision !== undefined ? overridePrecision : decimalPrecision;
+    const formattedNum = amount.toLocaleString(undefined, { 
+      minimumFractionDigits: precision, 
+      maximumFractionDigits: precision 
     });
+    const symbol = customSymbol !== undefined ? customSymbol : (household.currency || '₹');
+    if (numberFormatStyle === 'Suffix') return `${formattedNum} ${symbol}`;
+    return `${symbol}${formattedNum}`;
   };
 
-  const resetData = () => {
-    setExpenses(INITIAL_EXPENSES);
-    setBuckets(INITIAL_BUCKETS);
-    setBudgets(INITIAL_BUDGETS);
-    setSavingsGoals(INITIAL_GOALS);
-    setMilestones(INITIAL_MILESTONES);
-    setHousehold(INITIAL_HOUSEHOLD);
-    setPartnerInvited(true);
-    setCategories(INITIAL_CATEGORIES);
-    setRecurringExpenses(INITIAL_RECURRING);
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return '';
+    try {
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const year = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const date = new Date(year, month, day);
+      if (dateFormat === 'DD/MM/YYYY') {
+        return `${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/${year}`;
+      } else if (dateFormat === 'YYYY-MM-DD') {
+        return dateStr;
+      } else if (dateFormat === 'MMMM DD, YYYY') {
+        return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      } else if (dateFormat === 'DD MMMM, YYYY') {
+        const mName = date.toLocaleDateString('en-US', { month: 'long' });
+        return `${day} ${mName}, ${year}`;
+      }
+      return `${String(month + 1).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`;
+    } catch (e) {
+      return dateStr;
+    }
   };
 
   return (
     <AppContext.Provider value={{
+      session,
+      profile,
+      signUp,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      importLocalData,
+      connectPartnerWithCode,
+      loading,
       currentUser,
       setCurrentUser,
       household,
       updateHousehold,
+      fetchAndApplyExchangeRates,
+      updateExchangeRate,
       partnerInvited,
       setPartnerInvited,
       inviteCode,
-      connectPartnerWithCode,
+      activityLogs,
+      logActivity,
       expenses,
       addExpense,
       editExpense,
@@ -1082,6 +2577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       contributeToGoal,
       milestones,
       addMilestone,
+      deleteMilestone,
       recurringExpenses,
       addRecurringExpense,
       deleteRecurringExpense,
@@ -1090,7 +2586,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skipRecurringExpenseForMonth,
       unskipRecurringExpenseForMonth,
       getBalances,
-      resetData
+      resetData,
+      notifications,
+      addNotification,
+      markNotificationAsRead,
+      markAllNotificationsAsRead,
+      clearAllNotifications,
+      dateFormat,
+      setDateFormat,
+      firstWeekday,
+      setFirstWeekday,
+      numberFormatStyle,
+      setNumberFormatStyle,
+      decimalPrecision,
+      setDecimalPrecision,
+      percentagePrecision,
+      setPercentagePrecision,
+      autoPayRecurring,
+      setAutoPayRecurring,
+      recurringPaidDateType,
+      setRecurringPaidDateType,
+      formatMoney,
+      formatDate,
+      isLocalMode,
+      setIsLocalMode,
+      isDemoMode,
+      loadDemoData,
+      clearAllLocalData
     }}>
       {children}
     </AppContext.Provider>
@@ -1099,22 +2621,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
 export const useApp = () => {
   const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
-  }
+  if (!context) throw new Error('useApp must be used within an AppProvider');
   return context;
 };
 
 export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties }> = ({
-  icon,
-  size = 16,
-  color,
-  className,
-  style
+  icon, size = 16, color, className, style
 }) => {
   const LucideIcon = (Lucide as any)[icon];
-  if (LucideIcon) {
-    return <LucideIcon size={size} className={className} style={{ color, ...style }} />;
-  }
+  if (LucideIcon) return <LucideIcon size={size} className={className} style={{ color, ...style }} />;
   return <span className={className} style={{ fontSize: `${size * 0.9}px`, lineHeight: 1, ...style }}>{icon}</span>;
+};
+
+const TAG_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#f43f5e', '#a855f7', '#06b6d4', '#14b8a6', '#6366f1'];
+export const getTagColor = (tag: string) => {
+  let hash = 0;
+  for (let i = 0; i < tag.length; i++) hash = tag.charCodeAt(i) + ((hash << 5) - hash);
+  return TAG_COLORS[Math.abs(hash) % TAG_COLORS.length];
 };

@@ -53,7 +53,7 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
         style={{ 
           width: '100%', 
           height: '10px', 
-          background: 'rgba(255, 255, 255, 0.04)', 
+          background: 'var(--bg-opacity-08)', 
           borderRadius: '5px',
           overflow: 'hidden',
           display: 'flex',
@@ -70,7 +70,7 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
                 width: `${widthPct}%`,
                 height: '100%',
                 backgroundColor: segment.color,
-                borderRight: idx < segments.length - 1 ? '1.5px solid var(--bg-card)' : 'none',
+                borderRight: idx < segments.length - 1 ? 'var(--border-weight, 1.5px) solid var(--bg-card)' : 'none',
                 transition: 'width 0.35s ease'
               }}
               title={`${segment.category}: ${cSign}${Math.round(segment.amount)} (${Math.round(widthPct)}%)`}

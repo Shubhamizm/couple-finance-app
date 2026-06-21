@@ -12,11 +12,13 @@ export interface CategoryProgressItem {
 interface CategoryProgressListProps {
   data: CategoryProgressItem[];
   cSign: string;
+  itemType?: string;
 }
 
 export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
   data,
-  cSign
+  cSign,
+  itemType
 }) => {
   const sortedData = [...data].sort((a, b) => b.amount - a.amount);
   const [expanded, setExpanded] = useState(false);
@@ -78,7 +80,7 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
                 style={{ 
                   width: '100%', 
                   height: '5px', 
-                  background: 'rgba(255, 255, 255, 0.04)', 
+                  background: 'var(--bg-opacity-08)', 
                   borderRadius: 'var(--radius-full)',
                   overflow: 'hidden',
                   position: 'relative'
@@ -105,7 +107,7 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
           onClick={() => setExpanded(!expanded)}
           style={{
             background: 'rgba(255, 255, 255, 0.02)',
-            border: '1px solid var(--border-color)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-full)',
             color: 'var(--text-secondary)',
             fontSize: '0.72rem',
@@ -119,7 +121,7 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
           }}
           className="btn-secondary"
         >
-          {expanded ? 'Show Less' : `+ ${sortedData.length - limit} more categories`}
+          {expanded ? 'Show Less' : `+ ${sortedData.length - limit} more ${itemType || 'categories'}`}
         </button>
       )}
     </div>

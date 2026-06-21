@@ -1,30 +1,33 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { 
-  ArrowUp, 
-  ArrowDown, 
-  ArrowRightLeft, 
-  X, 
-  PieChart 
+  PieChart,
+  Edit2,
+  ChevronDown
 } from 'lucide-react';
 import { CategoryProgressList } from './CategoryProgressList';
-import { BucketForm } from './BucketForm';
 
 interface BucketDetailSheetProps {
   bucketId: string | null;
   onClose: () => void;
+  onEditBucket?: (id: string) => void;
 }
 
-export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, onClose }) => {
+export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ 
+  bucketId, 
+  onClose, 
+  onEditBucket
+}) => {
   const { 
-    currentUser, 
+    currentUser,
     household, 
     expenses, 
     buckets, 
-    addExpense,
-    getBalances, 
     toggleBucketStatus,
-    categories
+    categories,
+    formatMoney,
+    formatDate
   } = useApp();
 
   const getCategoryColor = (catId: string) => {
@@ -39,26 +42,38 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
 
   const cSign = household.currency || '₹';
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
-  const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
 
-  // Selected month filter for breakdown within this bucket
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
 
-  // Editing state
-  const [isEditing, setIsEditing] = useState(false);
-
   const handleStartEdit = () => {
-    setIsEditing(true);
+    if (onEditBucket && detailBucket) {
+      onClose();
+      onEditBucket(detailBucket.id);
+    }
   };
 
-  const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
-  const detailBalances = bucketId ? getBalances(bucketId) : null;
+  const visibleExpenses = expenses.filter((expense) => {
+    if (expense.visibility === 'private') {
+      return expense.paidBy === currentUser;
+    }
+    if (expense.visibility === 'gift') {
+      return expense.paidBy === currentUser;
+    }
+    return true; // shared
+  });
 
-  // Extract all unique months from expenses scoped to this bucket
+  const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
+  const isPersonal = detailBucket?.type === 'personal';
+
+  const bucketCurrency = detailBucket?.currency || household.primaryCurrencyCode || 'INR';
+  const isMultiCurrency = bucketCurrency !== (household.primaryCurrencyCode || 'INR');
+  const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
+
+  // Extract all unique months from expenses scoped to this bucket (excluding settlements)
   const uniqueMonths = Array.from(
     new Set(
-      expenses
-        .filter(e => e.bucketId === bucketId && e.date && e.visibility === 'shared')
+      visibleExpenses
+        .filter(e => e.bucketId === bucketId && !e.isSettlement && e.date && (isPersonal ? true : e.visibility === 'shared'))
         .map(e => e.date.substring(0, 7))
     )
   ).sort((a, b) => b.localeCompare(a));
@@ -70,30 +85,100 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
-  // Scoped expenses for this bucket
+  // Scoped expenses for this bucket (excluding settlements)
   const detailExpenses = bucketId 
-    ? expenses.filter(e => e.bucketId === bucketId && (selectedMonth === 'all' || e.date.startsWith(selectedMonth)))
+    ? visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared') && (selectedMonth === 'all' || e.date.startsWith(selectedMonth)))
     : [];
 
   const totalDetailSpent = detailExpenses
-    .filter(e => e.visibility === 'shared')
     .reduce((sum, e) => sum + e.amount, 0);
+
+  const totalOriginalSpent = detailExpenses
+    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
 
   const detailPaidByA = detailExpenses
-    .filter(e => e.visibility === 'shared' && !e.isSettlement && e.paidBy === 'A')
+    .filter(e => e.paidBy === 'A')
     .reduce((sum, e) => sum + e.amount, 0);
 
+  const totalOriginalPaidByA = detailExpenses
+    .filter(e => e.paidBy === 'A')
+    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
+
   const detailPaidByB = detailExpenses
-    .filter(e => e.visibility === 'shared' && !e.isSettlement && e.paidBy === 'B')
+    .filter(e => e.paidBy === 'B')
     .reduce((sum, e) => sum + e.amount, 0);
+
+  const totalOriginalPaidByB = detailExpenses
+    .filter(e => e.paidBy === 'B')
+    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
+
+  // Calculate split shares for each partner
+  let detailShareA = 0;
+  let detailShareB = 0;
+  let totalOriginalShareA = 0;
+  let totalOriginalShareB = 0;
+
+  detailExpenses.forEach((e) => {
+    const amount = e.amount;
+    const origAmount = e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1);
+
+    let shareRatioA = 0.5;
+    let shareRatioB = 0.5;
+
+    if (household.mode === 'income-based' || e.splitMethod === 'income') {
+      const totalIncome = household.incomeA + household.incomeB;
+      if (totalIncome > 0) {
+        shareRatioA = household.incomeA / totalIncome;
+        shareRatioB = household.incomeB / totalIncome;
+      }
+    }
+
+    let expShareRatioA = 0.5;
+    let expShareRatioB = 0.5;
+
+    if (e.splitMethod === 'equal') {
+      expShareRatioA = 0.5;
+      expShareRatioB = 0.5;
+    } else if (e.splitMethod === 'income') {
+      expShareRatioA = shareRatioA;
+      expShareRatioB = shareRatioB;
+    } else if (e.splitMethod === 'percentage') {
+      expShareRatioA = e.splitDetails ? (e.splitDetails.A / 100) : 0.5;
+      expShareRatioB = e.splitDetails ? (e.splitDetails.B / 100) : 0.5;
+    } else if (e.splitMethod === 'exact') {
+      const totalExact = e.splitDetails ? (e.splitDetails.A + e.splitDetails.B) : 0;
+      if (totalExact > 0) {
+        expShareRatioA = e.splitDetails.A / totalExact;
+        expShareRatioB = e.splitDetails.B / totalExact;
+      } else {
+        expShareRatioA = 0.5;
+        expShareRatioB = 0.5;
+      }
+    } else {
+      if (household.mode === 'fully-shared') {
+        expShareRatioA = 0.5;
+        expShareRatioB = 0.5;
+      } else if (household.mode === 'income-based') {
+        expShareRatioA = shareRatioA;
+        expShareRatioB = shareRatioB;
+      } else {
+        expShareRatioA = 0.5;
+        expShareRatioB = 0.5;
+      }
+    }
+
+    detailShareA += amount * expShareRatioA;
+    detailShareB += amount * expShareRatioB;
+    totalOriginalShareA += origAmount * expShareRatioA;
+    totalOriginalShareB += origAmount * expShareRatioB;
+  });
 
   // Scoped category breakdown chart calculation
   const getCategoryChartPoints = () => {
     const categorySpentMap: Record<string, number> = {};
     const categoryCountMap: Record<string, number> = {};
-    const sharedExpenses = detailExpenses.filter(e => e.visibility === 'shared');
     
-    sharedExpenses.forEach((e) => {
+    detailExpenses.forEach((e) => {
       categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
       categoryCountMap[e.category] = (categoryCountMap[e.category] || 0) + 1;
     });
@@ -112,122 +197,144 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
 
   const chartPoints = getCategoryChartPoints();
 
-  const handleSettleBucket = () => {
-    if (!bucketId || !detailBalances) return;
-    const amountOwed = Math.round(Math.abs(detailBalances.totalOwed));
-    if (amountOwed <= 0) {
-      alert('This bucket is already settled!');
-      return;
+  const formatAmount = (baseAmt: number, origAmt: number) => {
+    const baseFormatted = formatMoney(baseAmt);
+    if (isMultiCurrency) {
+      const origFormatted = formatMoney(origAmt, undefined, bucketCurrencySymbol);
+      return `${baseFormatted} (${origFormatted})`;
     }
-
-    const debtor = detailBalances.totalOwed < 0 ? currentUser : (currentUser === 'A' ? 'B' : 'A');
-    const creditor = debtor === 'A' ? 'B' : 'A';
-    const debtorName = debtor === 'A' ? currentUserName : partnerName;
-    const creditorName = creditor === 'A' ? currentUserName : partnerName;
-
-    if (window.confirm(`Log a settlement of ${cSign}${amountOwed.toLocaleString()} paid by ${debtorName} to ${creditorName} for "${detailBucket?.name}"?`)) {
-      addExpense({
-        amount: amountOwed,
-        title: `Settlement: ${debtorName} ➔ ${creditorName}`,
-        category: 'Miscellaneous',
-        date: new Date().toISOString().split('T')[0],
-        paidBy: debtor,
-        ownership: 'ours',
-        visibility: 'shared',
-        splitMethod: 'exact',
-        splitDetails: {
-          A: debtor === 'A' ? 0 : amountOwed,
-          B: debtor === 'B' ? 0 : amountOwed
-        },
-        notes: `Bucket "${detailBucket?.name}" balance settlement on ${new Date().toLocaleDateString()}`,
-        isSettlement: true,
-        bucketId: bucketId
-      });
-    }
+    return baseFormatted;
   };
 
-  const show = !!bucketId;
+  const partnerAColor = 'var(--accent)';
+  const partnerBColor = 'var(--text-primary)';
 
   return (
-    <>
-      <div 
-        className={`bottom-sheet-backdrop ${show ? 'show' : ''}`} 
-        onClick={onClose} 
-      />
-      <div className={`bottom-sheet-panel ${show ? 'show' : ''}`} style={{ maxHeight: '90%' }}>
-        <div className="bottom-sheet-grab" />
-        
-        {detailBucket && detailBalances && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            
-            {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <span style={{ fontSize: '2rem' }}>{detailBucket.icon}</span>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>{detailBucket.name}</h3>
-                  <span className={`badge ${detailBucket.status === 'active' ? 'badge-ours' : 'badge-mine'}`} style={{ fontSize: '0.65rem', marginTop: '0.2rem' }}>
-                    {detailBucket.status === 'active' ? 'Active Bucket' : 'Closed / Past'}
-                  </span>
-                </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} className="animate-fade-in">
+      {detailBucket && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          
+          {/* Header Card */}
+          <div className="glass-panel" style={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            padding: '0.85rem 1rem', 
+            background: 'var(--bg-card)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
+            borderRadius: 'var(--radius-lg)'
+          }}>
+            <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+              {/* Rounded Square Icon Container */}
+              <div style={{
+                width: '52px',
+                height: '52px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: `${detailBucket.color}15`,
+                border: `1.5px solid ${detailBucket.color}25`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.65rem',
+                flexShrink: 0
+              }}>
+                {detailBucket.icon || '📂'}
               </div>
               
-              <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center' }}>
-                {!isEditing && (
-                  <button
-                    type="button"
-                    onClick={handleStartEdit}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      color: 'var(--text-secondary)',
-                      cursor: 'pointer',
-                      padding: '0.25rem 0.5rem',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: '0.75rem',
-                      fontWeight: 700
-                    }}
-                  >
-                    Edit
-                  </button>
-                )}
-                <button 
-                  type="button" 
-                  onClick={() => {
-                    setIsEditing(false);
-                    onClose();
-                  }} 
-                  style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <h3 style={{ 
+                  fontSize: '1.05rem', 
+                  fontWeight: 700, 
+                  color: 'var(--text-primary)', 
+                  margin: 0,
+                  fontFamily: 'var(--font-title)',
+                  letterSpacing: '-0.01em'
+                }}>
+                  {detailBucket.name}
+                </h3>
+                <span 
+                  className={`badge ${detailBucket.status === 'active' ? 'badge-ours' : 'badge-mine'}`} 
+                  style={{ 
+                    fontSize: '0.62rem', 
+                    marginTop: '0.25rem', 
+                    alignSelf: 'flex-start',
+                    padding: '0.1rem 0.4rem',
+                    borderRadius: 'var(--radius-sm)'
+                  }}
                 >
-                  <X size={20} />
-                </button>
+                  {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed / Past'}
+                </span>
               </div>
             </div>
+            
+            <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={handleStartEdit}
+                className="bucket-edit-btn hover-scale"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.4rem 0.8rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'var(--bg-card)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
+                  color: 'var(--accent)',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  boxShadow: 'var(--shadow-sm)'
+                }}
+              >
+                <Edit2 size={13} />
+                <span>Edit</span>
+              </button>
+            </div>
+          </div>
 
-            {isEditing ? (
-              <BucketForm bucketId={detailBucket.id} onClose={() => setIsEditing(false)} />
-            ) : (
-              <>
+            <>
 
             {/* Description & Month Picker in one row */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Scoped breakdown & transactions</span>
               
-              <select 
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="form-select"
-                style={{ width: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.7rem', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.03)' }}
-              >
-                <option value="all">All Time</option>
-                {uniqueMonths.map(m => (
-                  <option key={m} value={m}>{formatMonth(m)}</option>
-                ))}
-              </select>
+              {/* Styled Month Selector Capsule */}
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '0.35rem', 
+                background: 'var(--bg-opacity-04)', 
+                color: 'var(--text-primary)', 
+                padding: '0.35rem 0.85rem', 
+                borderRadius: 'var(--radius-full)', 
+                fontSize: '0.72rem', 
+                fontWeight: 700, 
+                fontFamily: 'var(--font-sans)',
+                position: 'relative', 
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                cursor: 'pointer',
+                boxShadow: 'var(--shadow-sm)',
+                transition: 'all 0.2s ease'
+              }} className="hover-scale">
+                <select 
+                  value={selectedMonth} 
+                  onChange={(e) => setSelectedMonth(e.target.value)} 
+                  style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                >
+                  <option value="all">All Time</option>
+                  {uniqueMonths.map(m => (
+                    <option key={m} value={m}>{formatMonth(m)}</option>
+                  ))}
+                </select>
+                <span>{selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)}</span>
+                <ChevronDown size={11} style={{ color: 'var(--text-secondary)', opacity: 0.8 }} />
+              </div>
             </div>
 
             {detailBucket.description && (
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', marginTop: '-0.75rem' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: 'var(--border-weight, 1px) solid var(--border-color)', marginTop: '-0.75rem' }}>
                 {detailBucket.description}
               </p>
             )}
@@ -246,102 +353,145 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                   padding: '0.5rem', 
                   borderRadius: 'var(--radius-full)', 
                   color: detailBucket.status === 'active' ? 'var(--coral)' : 'var(--primary)',
-                  border: detailBucket.status === 'active' ? '1px solid rgba(244,63,94,0.15)' : '1px solid rgba(16,185,129,0.15)',
+                  border: detailBucket.status === 'active' ? 'var(--border-weight, 1px) solid rgba(244,63,94,0.15)' : 'var(--border-weight, 1px) solid rgba(16,185,129,0.15)',
                   background: detailBucket.status === 'active' ? 'rgba(244,63,94,0.03)' : 'rgba(16,185,129,0.03)'
                 }}
               >
-                {detailBucket.status === 'active' ? 'Archive & Close Bucket' : 'Restore & Reopen Bucket'}
+                {detailBucket.status === 'active' ? `Archive & Close ${UI_TERMINOLOGY.bucket}` : `Restore & Reopen ${UI_TERMINOLOGY.bucket}`}
               </button>
             )}
 
             {/* Total Spent & Contributions Card */}
             <div className="net-total-card" style={{ padding: '1.25rem 1rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Spent ({formatMonth(selectedMonth)})</span>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', margin: '0.1rem 0' }}>
-                {cSign}{totalDetailSpent.toLocaleString()}
+              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', margin: '0.1rem 0', display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <span>{formatMoney(totalDetailSpent)}</span>
+                {isMultiCurrency && (
+                  <span style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--text-secondary)', opacity: 0.8 }}>
+                    ({formatMoney(totalOriginalSpent, undefined, bucketCurrencySymbol)})
+                  </span>
+                )}
               </h3>
 
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '2rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem', marginTop: '0.2rem' }}>
-                <div>
-                  <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>
-                    {cSign}{detailPaidByA.toLocaleString()}
-                  </span>
+              {detailBucket?.type !== 'personal' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', borderTop: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)', paddingTop: '1rem', marginTop: '0.4rem' }}>
+                  {/* Payments Made Section */}
+                  {(() => {
+                    const totalPaid = detailPaidByA + detailPaidByB;
+                    const pctPaidA = totalPaid > 0 ? (detailPaidByA / totalPaid) * 100 : 0;
+                    const pctPaidB = totalPaid > 0 ? (detailPaidByB / totalPaid) * 100 : 0;
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Payments Made</span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalPaid, totalOriginalSpent)}</span>
+                        </div>
+                        
+                        {/* Horizontal Bar */}
+                        <div style={{ width: '100%', height: '8px', background: 'var(--bg-opacity-08)', borderRadius: 'var(--radius-full)', overflow: 'hidden', display: 'flex' }}>
+                          {pctPaidA > 0 && (
+                            <div style={{ 
+                              width: `${pctPaidA}%`, 
+                              height: '100%', 
+                              background: partnerAColor, 
+                              transition: 'width 0.3s ease',
+                              borderRight: pctPaidB > 0 ? '1.5px solid var(--bg-card)' : 'none'
+                            }} />
+                          )}
+                          {pctPaidB > 0 && (
+                            <div style={{ 
+                              width: `${pctPaidB}%`, 
+                              height: '100%', 
+                              background: partnerBColor, 
+                              transition: 'width 0.3s ease' 
+                            }} />
+                          )}
+                          {totalPaid === 0 && (
+                            <div style={{ width: '100%', height: '100%', background: 'var(--bg-opacity-08)' }} />
+                          )}
+                        </div>
+
+                        {/* Labels & Values */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.65rem', marginTop: '0.1rem' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                            <span style={{ fontWeight: 700, color: partnerAColor }}>{household.nameA}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByA, totalOriginalPaidByA)}</span>
+                            <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctPaidA.toFixed(0)}% paid</span>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                            <span style={{ fontWeight: 700, color: partnerBColor }}>{household.nameB}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByB, totalOriginalPaidByB)}</span>
+                            <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctPaidB.toFixed(0)}% paid</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Divider line */}
+                  <div style={{ borderTop: 'var(--border-weight, 1px) dashed var(--border-color)', margin: '0.1rem 0' }} />
+
+                  {/* Split Share Section */}
+                  {(() => {
+                    const totalShare = detailShareA + detailShareB;
+                    const pctShareA = totalShare > 0 ? (detailShareA / totalShare) * 100 : 0;
+                    const pctShareB = totalShare > 0 ? (detailShareB / totalShare) * 100 : 0;
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Split Share (Responsibility)</span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalShare, totalOriginalSpent)}</span>
+                        </div>
+                        
+                        {/* Horizontal Bar */}
+                        <div style={{ width: '100%', height: '8px', background: 'var(--bg-opacity-08)', borderRadius: 'var(--radius-full)', overflow: 'hidden', display: 'flex' }}>
+                          {pctShareA > 0 && (
+                            <div style={{ 
+                              width: `${pctShareA}%`, 
+                              height: '100%', 
+                              background: partnerAColor, 
+                              opacity: 0.85,
+                              transition: 'width 0.3s ease',
+                              borderRight: pctShareB > 0 ? '1.5px solid var(--bg-card)' : 'none'
+                            }} />
+                          )}
+                          {pctShareB > 0 && (
+                            <div style={{ 
+                              width: `${pctShareB}%`, 
+                              height: '100%', 
+                              background: partnerBColor, 
+                              opacity: 0.85,
+                              transition: 'width 0.3s ease' 
+                            }} />
+                          )}
+                          {totalShare === 0 && (
+                            <div style={{ width: '100%', height: '100%', background: 'var(--bg-opacity-08)' }} />
+                          )}
+                        </div>
+
+                        {/* Labels & Values */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.65rem', marginTop: '0.1rem' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                            <span style={{ fontWeight: 700, color: partnerAColor }}>{household.nameA}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareA, totalOriginalShareA)}</span>
+                            <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctShareA.toFixed(0)}% share</span>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                            <span style={{ fontWeight: 700, color: partnerBColor }}>{household.nameB}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareB, totalOriginalShareB)}</span>
+                            <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctShareB.toFixed(0)}% share</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
-                <div>
-                  <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--accent)' }}>
-                    {cSign}{detailPaidByB.toLocaleString()}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
 
-            {/* Settle Engine Cockpit */}
-            <div className="glass-panel" style={{ 
-              background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-hover) 100%)',
-              border: '1px solid var(--border-color)',
-              padding: '1rem 1.25rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>Bucket Settle Engine</span>
-                <span className="badge badge-shared" style={{ fontSize: '0.55rem' }}>Scoped</span>
-              </div>
-              
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  {detailBalances.totalOwed > 0 ? (
-                    <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                        <ArrowUp size={16} />
-                        <span>Owed {cSign}{Math.round(detailBalances.totalOwed).toLocaleString()}</span>
-                      </h4>
-                      <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                        {partnerName} owes you for this project
-                      </p>
-                    </div>
-                  ) : detailBalances.totalOwed < 0 ? (
-                    <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--coral)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                        <ArrowDown size={16} />
-                        <span>You owe {cSign}{Math.round(Math.abs(detailBalances.totalOwed)).toLocaleString()}</span>
-                      </h4>
-                      <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                        Pay {partnerName} to clear bucket balance
-                      </p>
-                    </div>
-                  ) : (
-                    <div>
-                      <h4 style={{ fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: 700 }}>{cSign}0.00</h4>
-                      <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>Settled or no shared records</p>
-                    </div>
-                  )}
-                </div>
-                
-                <button
-                  type="button"
-                  onClick={handleSettleBucket}
-                  disabled={Math.round(Math.abs(detailBalances.totalOwed)) <= 0}
-                  style={{ 
-                    padding: '0.45rem 0.85rem', 
-                    fontSize: '0.75rem', 
-                    borderRadius: 'var(--radius-full)',
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    background: detailBalances.totalOwed > 0 ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
-                    border: detailBalances.totalOwed > 0 ? '1px solid var(--semantic-positive-border)' : '1px solid var(--semantic-negative-border)',
-                    color: detailBalances.totalOwed > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
-                    opacity: Math.round(Math.abs(detailBalances.totalOwed)) <= 0 ? 0.4 : 1
-                  }}
-                >
-                  <ArrowRightLeft size={12} />
-                  <span>Settle Up</span>
-                </button>
-              </div>
-            </div>
+
 
 
 
@@ -380,17 +530,22 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
                     const isOurs = exp.ownership === 'ours';
                     
                     return (
-                      <div key={exp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.65rem', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
+                      <div key={exp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0.25rem', borderBottom: 'var(--border-weight, 1px) solid var(--border-color)' }}>
                         <div>
                           <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{exp.title}</p>
                           <p style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
-                            Paid by {payer} • {exp.date}
+                            Paid by {payer} • {formatDate(exp.date)}
                           </p>
                         </div>
                         <div style={{ textTransform: 'capitalize', textAlign: 'right' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)' }}>
-                            {cSign}{exp.amount.toLocaleString()}
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)', display: 'block' }}>
+                            {formatMoney(exp.amount)}
                           </span>
+                          {exp.originalCurrency && exp.originalCurrency !== (household.primaryCurrencyCode || 'INR') && exp.originalAmount !== undefined && (
+                            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
+                              {formatMoney(exp.originalAmount, undefined, getCurrencySymbol(exp.originalCurrency))}
+                            </span>
+                          )}
                           <span style={{ display: 'block', fontSize: '0.55rem', color: 'var(--text-muted)' }}>
                             {isOurs ? 'shared' : exp.ownership}
                           </span>
@@ -402,11 +557,9 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ bucketId, 
               )}
             </div>
 
-              </>
-            )}
+            </>
           </div>
         )}
-      </div>
-    </>
+    </div>
   );
 };

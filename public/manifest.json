@@ -1,27 +1,22 @@
 {
-  "short_name": "UsFinance",
-  "name": "Us & Life: Couples Finance & Milestones",
+  "short_name": "Honeyly",
+  "name": "Honeyly: Shared Finances, Together",
   "description": "A life planning and finance app for couples to build a future together.",
   "icons": [
     {
-      "src": "favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "favicon.png",
+      "sizes": "512x512",
+      "type": "image/png"
     },
     {
-      "src": "icon-192.png",
+      "src": "logo.png",
       "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "icon-512.png",
-      "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "1024x1024"
     }
   ],
   "start_url": "./index.html",
-  "background_color": "#0b0f19",
-  "theme_color": "#6366f1",
+  "background_color": "#f4efe6",
+  "theme_color": "#d49527",
   "display": "standalone",
   "orientation": "portrait"
 }

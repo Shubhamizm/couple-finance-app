@@ -23,16 +23,17 @@ html.notebook-theme.dark-mode {
    ──────────────────────────────────────────────────────────── */
 
 :root.notebook-theme {
-  /* ── Core accents ── */
-  --primary: #c8843c;
-  --primary-hover: #b5742f;
-  --accent: #c8843c;
+  /* ── Core accents (Honeyly Gold Branding) ── */
+  --primary: #d49527;
+  --primary-hover: #b87b1c;
+  --accent: #d49527;
   --coral: var(--semantic-negative);
-  --amber: #c8843c;
+  --amber: #d49527;
 
   /* ── Typography ── */
   --font-sans: 'Source Serif 4', Georgia, serif;
   --font-title: 'Playfair Display', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', 'Menlo', monospace;
 
   /* ── Radii ── */
   --radius-sm: 4px;
@@ -122,6 +123,7 @@ html.notebook-theme.dark-mode {
   --bg-card: #252320;
   --bg-card-hover: #2e2b27;
   --border-color: #4a423b;
+  --accent: #e5b842;
 
   /* ── Semantic colors ── */
   --semantic-positive: #7e946a;
@@ -204,18 +206,27 @@ h1, h2, h3, h4, h5, h6 {
   text-transform: none !important;
 }
 
-/* Monospace: amounts, labels, dates, metadata */
+/* Monospace: labels, buttons, navigation, codes */
 .badge,
 .tag-pill,
+.date-range-capsule,
+.bucket-indicator {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+}
+
+/* Serif: amounts, balances, totals, dates, metadata */
 .bucket-card-balance,
 .date-section-header,
 .date-section-header .day-total,
-.date-range-capsule,
 .summary-capsule-totals,
 .flow-breakdown-amount,
 .history-month-total,
-.history-split-row {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+.history-split-row,
+.net-total-amount,
+.total-spent-amount,
+.amount-text,
+.stat-card-value {
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 /* Buttons: uppercase mono */
@@ -276,8 +287,8 @@ h1, h2, h3, h4, h5, h6 {
 @media (min-width: 481px) {
   .mobile-shell {
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 2px 10px rgba(0, 0, 0, 0.06) !important;
-    border-left: 1px solid var(--border-color);
-    border-right: 1px solid var(--border-color);
+    border-left: var(--border-weight, 1px) solid var(--border-color);
+    border-right: var(--border-weight, 1px) solid var(--border-color);
   }
 }
 
@@ -288,7 +299,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .glass-panel {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: none;
 }
@@ -305,7 +316,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .bottom-nav {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.08);
 }
@@ -332,7 +343,7 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--accent);
   color: #faf7f2;
   box-shadow: none;
-  border: 1px solid var(--accent);
+  border: var(--border-weight, 1px) solid var(--accent);
 }
 
 .btn-primary:active {
@@ -342,7 +353,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .btn-secondary {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-primary);
 }
 
@@ -353,11 +364,24 @@ h1, h2, h3, h4, h5, h6 {
 .btn-danger {
   background: var(--semantic-negative);
   color: #faf7f2;
-  border: 1px solid var(--semantic-negative);
+  border: var(--border-weight, 1px) solid var(--semantic-negative);
 }
 
 .btn-icon {
   box-shadow: var(--shadow-sm);
+}
+
+.bucket-edit-btn {
+  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  border-radius: var(--radius-sm);
+}
+
+.bucket-edit-btn:hover {
+  background: rgba(200, 132, 60, 0.08);
+  border-color: var(--accent);
 }
 
 
@@ -367,7 +391,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .segment-tabs {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .segment-tab {
@@ -394,7 +418,7 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.65rem;
   letter-spacing: 0.05em;
   text-transform: none !important;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   background: transparent;
   color: var(--text-secondary);
 }
@@ -408,13 +432,13 @@ h1, h2, h3, h4, h5, h6 {
 
 .badge-partner {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-secondary);
 }
 
 .badge-private {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-muted);
 }
 
@@ -427,7 +451,7 @@ h1, h2, h3, h4, h5, h6 {
 .badge-gift {
   background: rgba(200, 132, 60, 0.06);
   color: var(--accent);
-  border: 1px solid var(--accent);
+  border: var(--border-weight, 1px) solid var(--accent);
 }
 
 
@@ -437,7 +461,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .net-total-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   box-shadow: none;
 }
 
@@ -446,7 +470,7 @@ h1, h2, h3, h4, h5, h6 {
 .net-total-card.clickable:active,
 .glass-panel.clickable:active {
   transform: none;
-  border-color: #b07430 !important;
+  border-color: var(--accent) !important;
   border-width: 1px !important;
   box-shadow: none;
   background: var(--bg-card-hover);
@@ -467,14 +491,14 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .bucket-card.active {
-  border-color: #b07430;
+  border-color: var(--accent);
   border-width: 1px;
   box-shadow: none;
   background: rgba(200, 132, 60, 0.06);
 }
 
 .bucket-card-balance {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 
@@ -487,7 +511,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .bottom-sheet-panel {
-  background: #faf7f2;
+  background: var(--bg-sheet);
   border-top: 2px solid var(--accent);
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
 }
@@ -523,7 +547,7 @@ h1, h2, h3, h4, h5, h6 {
 /* Date input fields */
 .date-input-field input[type="date"] {
   border-bottom: 2px solid var(--border-color);
-  font-family: 'IBM Plex Mono', 'Menlo', monospace;
+  font-family: 'Source Serif 4', Georgia, serif;
 }
 
 .date-input-field input[type="date"]:focus {
@@ -539,7 +563,7 @@ h1, h2, h3, h4, h5, h6 {
   font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
   text-transform: none !important;
   letter-spacing: 0.04em;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   background: transparent;
 }
 
@@ -557,7 +581,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .tag-pill-owner {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-secondary);
 }
 
@@ -569,11 +593,11 @@ h1, h2, h3, h4, h5, h6 {
 .filter-chip-item {
   font-family: 'IBM Plex Mono', 'Menlo', monospace;
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .filter-chip-item.active {
-  border-color: #b07430;
+  border-color: var(--accent);
   border-width: 1px;
   background: rgba(200, 132, 60, 0.06);
   color: var(--accent);
@@ -586,7 +610,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .date-range-capsule {
   font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   background: transparent;
   box-shadow: none;
 }
@@ -616,7 +640,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .premium-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   box-shadow: none;
 }
 
@@ -626,7 +650,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .premium-card:hover {
-  border-color: #b07430;
+  border-color: var(--card-border-hover, var(--accent));
   border-width: 1px;
   transform: none;
   box-shadow: none;
@@ -643,11 +667,11 @@ h1, h2, h3, h4, h5, h6 {
 
 .more-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .more-card:active {
-  border-color: #b07430;
+  border-color: var(--accent);
   border-width: 1px;
   background: var(--bg-card-hover);
   transform: none;
@@ -661,7 +685,7 @@ h1, h2, h3, h4, h5, h6 {
 .icon-btn-pill {
   border-radius: var(--radius-sm);
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .icon-btn-pill:active {
@@ -694,16 +718,17 @@ h1, h2, h3, h4, h5, h6 {
    ──────────────────────────────────────────────────────────── */
 
 /* Catch font-title usage in amounts */
+[style*="font-family"],
 [style*="fontFamily"] {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 .flow-breakdown-amount {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 .history-month-total {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 
@@ -716,8 +741,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .date-picker-modal {
-  background: #faf7f2;
-  border: 1px solid var(--border-color);
+  background: var(--bg-sheet);
+  border: var(--border-weight, 1px) solid var(--border-color);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
@@ -727,11 +752,11 @@ h1, h2, h3, h4, h5, h6 {
    ──────────────────────────────────────────────────────────── */
 
 .date-section-header {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
   text-transform: none !important;
-  letter-spacing: 0.04em;
+  letter-spacing: normal;
   font-size: 0.72rem;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-weight, 1px) solid var(--border-color);
   color: var(--text-primary) !important;
   font-weight: 700 !important;
 }
@@ -743,7 +768,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .list-row {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .list-row:active {
@@ -757,7 +782,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .flow-breakdown-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   box-shadow: none;
 }
 
@@ -767,13 +792,13 @@ h1, h2, h3, h4, h5, h6 {
 
 .history-chart-card {
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
   box-shadow: none;
 }
 
 .history-list-row {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .history-list-row:active {
@@ -788,12 +813,12 @@ h1, h2, h3, h4, h5, h6 {
 
 .info-banner-card {
   background: rgba(200, 132, 60, 0.05);
-  border: 1px solid var(--accent);
+  border: var(--border-weight, 1px) solid var(--accent);
 }
 
 .info-banner-close {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .info-banner-close:active {
@@ -803,7 +828,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .info-banner-link {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .info-banner-link:active {
@@ -819,7 +844,7 @@ h1, h2, h3, h4, h5, h6 {
 .bucket-indicator {
   font-family: 'IBM Plex Mono', 'Menlo', monospace;
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 
@@ -829,7 +854,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .customizer-item {
   background: transparent;
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 .customizer-item.selected {
@@ -873,7 +898,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .premium-card-well {
   background: rgba(42, 37, 32, 0.03);
-  border: 1px solid var(--border-color);
+  border: var(--border-weight, 1px) solid var(--border-color);
 }
 
 
@@ -882,7 +907,7 @@ h1, h2, h3, h4, h5, h6 {
    ──────────────────────────────────────────────────────────── */
 
 .summary-capsule-totals {
-  font-family: 'IBM Plex Mono', 'Menlo', monospace !important;
+  font-family: 'Source Serif 4', Georgia, serif !important;
 }
 
 
@@ -915,7 +940,7 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--accent);
   color: #faf7f2;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border: 1px solid var(--accent);
+  border: var(--border-weight, 1px) solid var(--accent);
 }
 
 
@@ -960,3 +985,24 @@ h1, h2, h3, h4, h5, h6 {
 .history-list-row:active {
   border-width: var(--border-weight, 1.5px) !important;
 }
+
+/* ────────────────────────────────────────────────────────────
+   §40  RESPONSIVE STICKY HEADER LOGO
+   ──────────────────────────────────────────────────────────── */
+
+.sticky-logo-light {
+  display: block;
+}
+
+.sticky-logo-dark {
+  display: none;
+}
+
+html.notebook-theme.dark-mode .sticky-logo-light {
+  display: none;
+}
+
+html.notebook-theme.dark-mode .sticky-logo-dark {
+  display: block;
+}
+

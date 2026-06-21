@@ -1,14 +1,19 @@
+
+
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { ArrowLeft } from 'lucide-react';
+import { UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from '../constants/appConfig';
+import { MessageSquare, Check } from 'lucide-react';
 
 interface BucketFormProps {
   bucketId?: string;
   onClose: () => void;
+  onOpenIconPicker?: (currentIcon: string, color: string, callback: (emoji: string) => void) => void;
 }
 
-export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => {
+export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpenIconPicker }) => {
   const { 
+    currentUser,
     buckets, 
     household, 
     addBucket, 
@@ -22,10 +27,13 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
   const [bucketName, setBucketName] = useState('');
   const [bucketDesc, setBucketDesc] = useState('');
   const [bucketColor, setBucketColor] = useState('#10b981');
+  const [bucketType, setBucketType] = useState<'shared' | 'personal'>('shared');
   const [bucketOwnership, setBucketOwnership] = useState<'mine' | 'ours' | 'partner'>('ours');
   const [bucketSplitMethod, setBucketSplitMethod] = useState<'equal' | 'income' | 'percentage' | 'exact'>('equal');
   const [bucketIcon, setBucketIcon] = useState('🏠');
   const [bucketStatus, setBucketStatus] = useState<'active' | 'closed'>('active');
+  const [bucketCurrency, setBucketCurrency] = useState(household.primaryCurrencyCode || 'INR');
+
 
   // Load existing bucket details if editing
   useEffect(() => {
@@ -35,6 +43,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
         setBucketName(bucket.name);
         setBucketDesc(bucket.description || '');
         setBucketColor(bucket.color);
+        setBucketType(bucket.type || 'shared');
         setBucketOwnership(bucket.defaultOwnership);
         
         let method = bucket.defaultSplitMethod;
@@ -45,13 +54,25 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
         
         setBucketIcon(bucket.icon || '🏠');
         setBucketStatus(bucket.status || 'active');
+        setBucketCurrency(bucket.currency || household.primaryCurrencyCode || 'INR');
       }
     }
   }, [bucketId, buckets, household.incomeA, household.incomeB]);
 
+  // Force personal defaults if type is personal
+  useEffect(() => {
+    if (bucketType === 'personal') {
+      setBucketOwnership('mine');
+      setBucketSplitMethod('exact');
+    }
+  }, [bucketType]);
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!bucketName.trim()) return;
+
+    const existingBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
+    const createdBy = existingBucket?.createdBy || currentUser;
 
     const payload = {
       name: bucketName.trim(),
@@ -60,7 +81,10 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
       defaultOwnership: bucketOwnership,
       defaultSplitMethod: bucketSplitMethod,
       icon: bucketIcon,
-      status: bucketStatus
+      status: bucketStatus,
+      type: bucketType,
+      createdBy,
+      currency: bucketCurrency
     };
 
     if (bucketId) {
@@ -72,43 +96,80 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
   };
 
   const handleDelete = () => {
-    if (bucketId && window.confirm('Are you sure you want to delete this bucket? All linked expenses will retain their category but lose their bucket link.')) {
+    if (bucketId && window.confirm(`Are you sure you want to delete this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category but lose their ${UI_TERMINOLOGY.bucketLower} link.`)) {
       deleteBucket(bucketId);
       onClose();
     }
   };
 
+  // Chip row style helper
+  const chipStyle = (isSelected: boolean, accentColor?: string) => {
+    // Determine contrast-safe color if selected
+    let displayColor = accentColor || 'var(--accent)';
+    
+    // If the color is hex-based, let's check its brightness
+    if (isSelected && displayColor && displayColor.startsWith('#')) {
+      const color = displayColor.slice(1);
+      if (color.length === 6 || color.length === 3) {
+        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
+        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
+        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
+        
+        // YIQ brightness formula
+        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+        
+        // Determine theme mode (default is dark-mode)
+        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
+                           !document.documentElement.classList.contains('light-mode');
+                           
+        if (isDarkMode && yiq < 60) {
+          displayColor = 'var(--text-primary)';
+        } else if (!isDarkMode && yiq > 200) {
+          displayColor = 'var(--text-primary)';
+        }
+      }
+    }
+
+    return {
+      flexShrink: 0 as const,
+      padding: '0.4rem 0.75rem',
+      borderRadius: '20px',
+      border: isSelected 
+        ? `2px solid ${displayColor}` 
+        : 'var(--border-weight, 1px) solid var(--border-color)',
+      background: isSelected 
+        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
+        : 'var(--bg-card)',
+      color: isSelected 
+        ? displayColor 
+        : 'var(--text-secondary)',
+      fontSize: '0.75rem',
+      fontWeight: isSelected ? 700 : 500,
+      cursor: 'pointer',
+      display: 'flex' as const,
+      alignItems: 'center' as const,
+      gap: '0.35rem',
+      transition: 'all 0.2s ease',
+      whiteSpace: 'nowrap' as const,
+      opacity: isSelected ? 1 : 0.6,
+      boxShadow: isSelected 
+        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
+        : 'none'
+    };
+  };
+
+  const chipRowStyle: React.CSSProperties = {
+    display: 'flex',
+    gap: '0.4rem',
+    overflowX: 'auto',
+    paddingBottom: '0.15rem',
+    WebkitOverflowScrolling: 'touch',
+    scrollbarWidth: 'none',
+    msOverflowStyle: 'none'
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }} className="animate-fade-in">
-      {/* Back Arrow Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginBottom: '0.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <button 
-            type="button"
-            onClick={onClose}
-            style={{ 
-              background: 'none', 
-              border: 'none', 
-              color: 'var(--text-primary)', 
-              cursor: 'pointer', 
-              padding: '0.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '50%'
-            }}
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
-            {isEditing ? 'Edit Bucket' : 'Configure Bucket'}
-          </h2>
-        </div>
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '2.5rem' }}>
-          {isEditing ? 'Modify bucket properties and status' : 'Set up custom group and split rules'}
-        </p>
-      </div>
-
       {/* Bucket Setup Form */}
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
         
@@ -119,26 +180,56 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
           gap: '1rem', 
           padding: '0.75rem 1rem', 
           background: 'var(--bg-opacity-02)', 
-          border: '1px solid var(--border-color)', 
+          border: 'var(--border-weight, 1px) solid var(--border-color)', 
           borderRadius: 'var(--radius-lg)' 
         }}>
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-opacity-03)',
-            border: '1px solid var(--border-color)',
-            fontSize: '1.75rem',
-            flexShrink: 0
-          }}>
+          <div 
+            onClick={() => {
+              if (onOpenIconPicker) {
+                onOpenIconPicker(bucketIcon, bucketColor, (emoji) => {
+                  setBucketIcon(emoji);
+                });
+              }
+            }}
+            style={{
+              position: 'relative',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '56px',
+              height: '56px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--bg-opacity-03)',
+              border: 'var(--border-weight, 1px) solid var(--border-color)',
+              fontSize: '1.75rem',
+              flexShrink: 0,
+              cursor: 'pointer',
+              transition: 'transform 0.2s ease, background-color 0.2s ease',
+            }}
+            className="hover-scale"
+          >
             {bucketIcon || '🏠'}
+            <div style={{
+              position: 'absolute',
+              bottom: '-4px',
+              right: '-4px',
+              width: '18px',
+              height: '18px',
+              borderRadius: '50%',
+              background: 'var(--primary)',
+              border: '1.5px solid var(--border-color)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '9px',
+              boxShadow: 'var(--shadow-sm)',
+            }}>
+              ✏️
+            </div>
           </div>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Bucket Name</span>
+             <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{UI_TERMINOLOGY.bucket} Name</span>
             <input 
               type="text" 
               placeholder="e.g. Wedding Prep, Living Room" 
@@ -159,36 +250,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
               required
               autoFocus
             />
-          </div>
-        </div>
-
-        {/* Icon slider */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Icon (Emoji)</label>
-          <div style={{ display: 'flex', gap: '0.35rem', overflowX: 'auto', paddingBottom: '0.35rem', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-            {['🏠', '✈️', '🔨', '🎉', '🛍️', '🚗', '❤️', '🍔'].map(emoji => (
-              <button
-                key={emoji}
-                type="button"
-                onClick={() => setBucketIcon(emoji)}
-                style={{
-                  flexShrink: 0,
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: 'var(--radius-md)',
-                  backgroundColor: bucketIcon === emoji ? 'var(--bg-opacity-12)' : 'var(--bg-opacity-02)',
-                  border: bucketIcon === emoji ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                  cursor: 'pointer',
-                  fontSize: '1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: 0
-                }}
-              >
-                {emoji}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -217,88 +278,152 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
           </div>
         </div>
 
-        {/* Description */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Description</label>
+        {/* Description Input Card */}
+        <div style={{
+          background: 'var(--bg-card)',
+          border: 'var(--border-weight, 1px) solid var(--border-color)',
+          borderRadius: 'var(--radius-md)',
+          padding: '0.15rem 0.85rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem'
+        }}>
           <input 
             type="text" 
-            placeholder="Brief description (optional)" 
+            placeholder="Description (optional)" 
             value={bucketDesc} 
             onChange={(e) => setBucketDesc(e.target.value)} 
-            className="form-input" 
-            style={{ padding: '0.45rem', fontSize: '0.82rem' }}
+            style={{
+              flex: 1,
+              background: 'none',
+              border: 'none',
+              outline: 'none',
+              color: 'var(--text-primary)',
+              fontSize: '0.88rem',
+              fontWeight: 500,
+              padding: '0.65rem 0',
+              fontFamily: 'var(--font-sans)'
+            }}
           />
+          <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
         </div>
 
-        {/* Ownership */}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label" style={{ fontSize: '0.62rem' }}>Ownership</label>
-          <div style={{ display: 'flex', gap: '0.25rem' }}>
-            {(['mine', 'ours', 'partner'] as const).map(o => (
+        {/* Scope (Shared vs Personal) selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+            Scope
+          </span>
+          <div style={chipRowStyle}>
+            {(['shared', 'personal'] as const).map(t => (
               <button
-                key={o}
+                key={t}
                 type="button"
-                className="btn"
-                onClick={() => {
-                  setBucketOwnership(o);
-                  if (o !== 'ours') setBucketSplitMethod('exact');
-                }}
-                style={{
-                  flex: 1,
-                  padding: '0.42rem 0.2rem',
-                  fontSize: '0.72rem',
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: bucketOwnership === o ? 'var(--bg-opacity-08)' : 'transparent',
-                  border: bucketOwnership === o ? '1px solid var(--text-secondary)' : '1px solid var(--bg-opacity-05)',
-                  color: bucketOwnership === o ? 'var(--text-primary)' : 'var(--text-secondary)'
-                }}
+                onClick={() => setBucketType(t)}
+                style={chipStyle(bucketType === t)}
               >
-                {o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}
+                {bucketType === t && <Check size={12} />}
+                <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Split selector (only for ours) */}
-        {bucketOwnership === 'ours' && (
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Default Split Method</label>
-            <select
-              value={bucketSplitMethod}
-              onChange={(e) => setBucketSplitMethod(e.target.value as any)}
-              className="form-select"
-              style={{ padding: '0.42rem', fontSize: '0.8rem' }}
-            >
-              <option value="equal">Equal 50/50</option>
-              <option value="income" disabled={household.incomeA === 0 || household.incomeB === 0}>Income Share</option>
-              <option value="percentage">Custom %</option>
-              <option value="exact">Exact Amount</option>
-            </select>
+        {/* Currency Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+            Currency
+          </span>
+          <div style={chipRowStyle}>
+            {AVAILABLE_CURRENCIES.map(cur => (
+              <button
+                key={cur.code}
+                type="button"
+                onClick={() => setBucketCurrency(cur.code)}
+                style={chipStyle(bucketCurrency === cur.code)}
+              >
+                {bucketCurrency === cur.code && <Check size={12} />}
+                <span>{cur.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+ 
+        {/* Ownership Chip Row */}
+        {bucketType === 'shared' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Type
+            </span>
+            <div style={chipRowStyle}>
+              {(['mine', 'ours', 'partner'] as const).map(o => (
+                <button
+                  key={o}
+                  type="button"
+                  onClick={() => {
+                    setBucketOwnership(o);
+                    if (o !== 'ours') setBucketSplitMethod('exact');
+                  }}
+                  style={chipStyle(bucketOwnership === o)}
+                >
+                  {bucketOwnership === o && <Check size={12} />}
+                  <span>{o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
-
+ 
+        {/* Split selector chip row (only for ours) */}
+        {bucketOwnership === 'ours' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Split
+            </span>
+            <div style={chipRowStyle}>
+              <button type="button" onClick={() => setBucketSplitMethod('equal')} style={chipStyle(bucketSplitMethod === 'equal')}>
+                {bucketSplitMethod === 'equal' && <Check size={12} />}
+                <span>50/50</span>
+              </button>
+              <button 
+                type="button" 
+                onClick={() => setBucketSplitMethod('income')} 
+                disabled={household.incomeA === 0 || household.incomeB === 0}
+                style={{
+                  ...chipStyle(bucketSplitMethod === 'income'),
+                  opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : (bucketSplitMethod === 'income' ? 1 : 0.6)
+                }}
+              >
+                {bucketSplitMethod === 'income' && <Check size={12} />}
+                <span>Income</span>
+              </button>
+              <button type="button" onClick={() => setBucketSplitMethod('percentage')} style={chipStyle(bucketSplitMethod === 'percentage')}>
+                {bucketSplitMethod === 'percentage' && <Check size={12} />}
+                <span>% Custom</span>
+              </button>
+              <button type="button" onClick={() => setBucketSplitMethod('exact')} style={chipStyle(bucketSplitMethod === 'exact')}>
+                {bucketSplitMethod === 'exact' && <Check size={12} />}
+                <span>Exact</span>
+              </button>
+            </div>
+          </div>
+        )}
+ 
         {/* Status selector (only shown when editing) */}
         {isEditing && (
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontSize: '0.62rem' }}>Bucket Status</label>
-            <div style={{ display: 'flex', gap: '0.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Status
+            </span>
+            <div style={chipRowStyle}>
               {(['active', 'closed'] as const).map(s => (
                 <button
                   key={s}
                   type="button"
-                  className="btn"
                   onClick={() => setBucketStatus(s)}
-                  style={{
-                    flex: 1,
-                    padding: '0.42rem 0.25rem',
-                    fontSize: '0.72rem',
-                    borderRadius: 'var(--radius-full)',
-                    backgroundColor: bucketStatus === s ? 'var(--bg-opacity-08)' : 'transparent',
-                    border: bucketStatus === s ? '1px solid var(--text-secondary)' : '1px solid var(--bg-opacity-05)',
-                    color: bucketStatus === s ? 'var(--text-primary)' : 'var(--text-secondary)'
-                  }}
+                  style={chipStyle(bucketStatus === s)}
                 >
-                  {s === 'active' ? 'Active' : 'Closed / Past'}
+                  {bucketStatus === s && <Check size={12} />}
+                  <span>{s === 'active' ? 'Active' : 'Closed / Past'}</span>
                 </button>
               ))}
             </div>
@@ -326,7 +451,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
                 fontSize: '0.75rem', 
                 borderRadius: 'var(--radius-full)', 
                 color: 'var(--coral)', 
-                border: '1px solid rgba(244,63,94,0.15)', 
+                border: 'var(--border-weight, 1px) solid rgba(244,63,94,0.15)', 
                 background: 'rgba(244,63,94,0.02)' 
               }}
             >
@@ -343,6 +468,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose }) => 
         </div>
 
       </form>
+
     </div>
   );
 };

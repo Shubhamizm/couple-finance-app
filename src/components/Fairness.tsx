@@ -92,7 +92,7 @@ export const Fairness: React.FC = () => {
             </div>
           </div>
 
-          <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)' }} />
+          <hr style={{ border: 'none', borderTop: 'var(--border-weight, 1px) solid var(--border-color)' }} />
 
           {/* Partner B split */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
@@ -141,7 +141,7 @@ export const Fairness: React.FC = () => {
       </div>
 
       {/* Relationship Tip Card */}
-      <div className="glass-panel" style={{ background: 'linear-gradient(135deg, var(--semantic-negative-bg) 0%, var(--bg-card) 100%)', border: '1px solid var(--semantic-negative-border)' }}>
+      <div className="glass-panel" style={{ background: 'linear-gradient(135deg, var(--semantic-negative-bg) 0%, var(--bg-card) 100%)', border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)' }}>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
           <Heart size={16} style={{ color: 'var(--coral)', marginTop: '2px', flexShrink: 0 }} />
           <div>

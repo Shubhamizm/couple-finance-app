@@ -2,11 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4efe6" />
+    <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     
@@ -15,9 +16,188 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600&display=swap" rel="stylesheet">
     
-    <title>Us & Life | Couples Finance & Milestones</title>
+    <!-- Prevent Flash of Unstyled Content (FOUC) -->
+    <script>
+      (function() {
+        var doc = document.documentElement;
+        // Always force notebook-theme
+        doc.classList.add('notebook-theme');
+        
+        var theme = localStorage.getItem('us_finance_theme_mode') || 'system';
+        var isDark = false;
+        if (theme === 'system') {
+          isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } else {
+          isDark = theme === 'dark';
+        }
+        
+        if (isDark) {
+          doc.classList.add('dark-mode');
+          doc.classList.remove('light-mode');
+        } else {
+          doc.classList.add('light-mode');
+          doc.classList.remove('dark-mode');
+        }
+        
+        // Apply border weight style
+        var borderWeight = localStorage.getItem('us_finance_border_weight_style') || 'default';
+        if (borderWeight === 'none') {
+          doc.style.setProperty('--border-weight', '0px');
+        } else if (borderWeight === 'thin') {
+          doc.style.setProperty('--border-weight', '1px');
+        } else if (borderWeight === 'medium') {
+          doc.style.setProperty('--border-weight', '2.2px');
+        } else if (borderWeight === 'thick') {
+          doc.style.setProperty('--border-weight', '3.2px');
+        } else {
+          doc.style.setProperty('--border-weight', '1.5px');
+        }
+
+        // Apply border radius style
+        var borderRadius = localStorage.getItem('us_finance_border_radius_style') || 'default';
+        if (borderRadius === 'sharp') {
+          doc.style.setProperty('--radius-sm', '0px');
+          doc.style.setProperty('--radius-md', '0px');
+          doc.style.setProperty('--radius-lg', '0px');
+        } else if (borderRadius === 'round') {
+          doc.style.setProperty('--radius-sm', '8px');
+          doc.style.setProperty('--radius-md', '12px');
+          doc.style.setProperty('--radius-lg', '18px');
+        }
+
+        // Apply accent color style
+        var accent = localStorage.getItem('us_finance_accent_color');
+        if (accent) {
+          doc.style.setProperty('--accent', accent);
+          doc.style.setProperty('--primary', accent);
+          doc.style.setProperty('--primary-hover', accent);
+        }
+      })();
+    </script>
+    <style>
+      #pwa-splash.fade-out {
+        opacity: 0 !important;
+        transition: opacity 0.4s ease-out;
+        pointer-events: none;
+      }
+    </style>
+    <title>Honeyly | Shared Finances, Together</title>
   </head>
   <body>
+    <!-- Instant PWA Loading Splash Screen -->
+    <div id="pwa-splash" style="
+      position: fixed;
+      inset: 0;
+      background-color: #f4efe6;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(180, 170, 158, 0.12) 0px,
+          rgba(180, 170, 158, 0.12) 1px,
+          transparent 1px,
+          transparent 20px
+        ),
+        repeating-linear-gradient(
+          90deg,
+          rgba(180, 170, 158, 0.12) 0px,
+          rgba(180, 170, 158, 0.12) 1px,
+          transparent 1px,
+          transparent 20px
+        );
+      background-size: 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 99999;
+    ">
+      <div style="
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.25rem;
+        animation: fade-pulse 2s infinite ease-in-out;
+      ">
+        <!-- Logo Mark Hexagon -->
+        <img src="/favicon.png" alt="Honeyly Logo" style="width: 80px; height: 80px; object-fit: contain;" />
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
+          <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 1.85rem; font-weight: 800; color: #2a2520; letter-spacing: -0.02em;">honeyly</h1>
+          <p style="margin: 0; font-size: 0.78rem; color: #7a7068; font-family: 'Source Serif 4', Georgia, serif; font-style: italic;">Shared Finances, Together</p>
+        </div>
+      </div>
+      
+      <!-- Premium Golden Loader -->
+      <div class="loader-bg" style="
+        width: 80px;
+        height: 3px;
+        background: rgba(42, 37, 32, 0.08);
+        border-radius: 99px;
+        margin-top: 2rem;
+        overflow: hidden;
+        position: relative;
+      ">
+        <div style="
+          position: absolute;
+          height: 100%;
+          width: 45%;
+          background: #d49527;
+          border-radius: 99px;
+          animation: loading-bar 1.5s infinite linear;
+        "></div>
+      </div>
+    </div>
+
+    <style>
+      html, body {
+        background-color: #f4efe6;
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      html.dark-mode, html.dark-mode body {
+        background-color: #1c1a17;
+      }
+      @keyframes fade-pulse {
+        0%, 100% { opacity: 0.9; transform: scale(0.98); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+      @keyframes loading-bar {
+        0% { left: -45%; }
+        100% { left: 100%; }
+      }
+      .dark-mode #pwa-splash {
+        background-color: #1c1a17 !important;
+        background-image:
+          repeating-linear-gradient(
+            0deg,
+            rgba(229, 222, 201, 0.04) 0px,
+            rgba(229, 222, 201, 0.04) 1px,
+            transparent 1px,
+            transparent 20px
+          ),
+          repeating-linear-gradient(
+            90deg,
+            rgba(229, 222, 201, 0.04) 0px,
+            rgba(229, 222, 201, 0.04) 1px,
+            transparent 1px,
+            transparent 20px
+          ) !important;
+      }
+      .dark-mode #pwa-splash h1 {
+        color: #e5dec9 !important;
+      }
+      .dark-mode #pwa-splash p {
+        color: #aba392 !important;
+      }
+      .dark-mode #pwa-splash img {
+        content: url('/logo_dark.png') !important;
+      }
+      .dark-mode #pwa-splash .loader-bg {
+        background: rgba(229, 222, 201, 0.08) !important;
+      }
+    </style>
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     
