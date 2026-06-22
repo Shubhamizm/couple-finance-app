@@ -465,10 +465,31 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
             {/* Row 2: Redesigned Premium Summary Stats Card */}
             {savingsGoals.length > 0 && (() => {
-              const totalSaved = savingsGoals.reduce((sum, g) => sum + g.currentAmount, 0);
-              const targetAmount = savingsGoals.reduce((sum, g) => sum + g.targetAmount, 0);
+              const totalSaved = filteredGoals.reduce((sum, g) => sum + g.currentAmount, 0);
+              const targetAmount = filteredGoals.reduce((sum, g) => sum + g.targetAmount, 0);
               const percentage = targetAmount > 0 ? Math.round((totalSaved / targetAmount) * 100) : 0;
               
+              const accentColor = typeFilter === 'shared' ? 'var(--primary)' : 'var(--accent)';
+              const cardBg = `linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, ${accentColor} 3%, var(--bg-card)) 100%)`;
+              
+              const savedLabel = typeFilter === 'personal' 
+                ? 'Personal Saved' 
+                : typeFilter === 'shared' 
+                  ? 'Shared Saved' 
+                  : 'Total Saved';
+                  
+              const targetLabel = typeFilter === 'personal' 
+                ? 'Personal Target' 
+                : typeFilter === 'shared' 
+                  ? 'Shared Target' 
+                  : 'Target Goal';
+                  
+              const progressLabel = typeFilter === 'personal' 
+                ? 'Personal Progress' 
+                : typeFilter === 'shared' 
+                  ? 'Shared Progress' 
+                  : 'Overall Progress';
+
               return (
                 <div 
                   className="glass-panel animate-fade-in" 
@@ -477,7 +498,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     display: 'flex', 
                     flexDirection: 'column', 
                     gap: '0.95rem',
-                    background: 'linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, var(--accent) 3%, var(--bg-card)) 100%)',
+                    background: cardBg,
                     boxShadow: 'var(--shadow-sm)'
                   }}
                 >
@@ -491,7 +512,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                         color: 'var(--text-secondary)',
                         fontWeight: 700
                       }}>
-                        Total Saved
+                        {savedLabel}
                       </span>
                       <span style={{ 
                         fontSize: '1.45rem', 
@@ -501,7 +522,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                         alignItems: 'baseline',
                         gap: '0.2rem'
                       }}>
-                        <span style={{ fontSize: '0.95rem', color: 'var(--accent)', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
+                        <span style={{ fontSize: '0.95rem', color: accentColor, fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
                         <span style={{ fontFamily: 'var(--font-sans)', letterSpacing: 'normal' }}>{Math.round(totalSaved).toLocaleString()}</span>
                       </span>
                     </div>
@@ -521,7 +542,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                         color: 'var(--text-secondary)',
                         fontWeight: 700
                       }}>
-                        Target Goal
+                        {targetLabel}
                       </span>
                       <span style={{ 
                         fontSize: '1.45rem', 
@@ -540,11 +561,11 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   {/* Progress Bar & Percentage */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
-                      <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Overall Progress</span>
+                      <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{progressLabel}</span>
                       <span style={{ 
                         fontFamily: 'var(--font-sans)', 
                         fontWeight: 800, 
-                        color: 'var(--accent)',
+                        color: accentColor,
                         fontSize: '0.72rem'
                       }}>
                         {percentage}%
@@ -555,7 +576,8 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       <div 
                         className="progress-bar" 
                         style={{ 
-                          width: `${Math.min(percentage, 100)}%`
+                          width: `${Math.min(percentage, 100)}%`,
+                          background: accentColor
                         }} 
                       />
                     </div>
