@@ -14,6 +14,8 @@ import { MoreTab } from './components/MoreTab';
 import { ConfettiCelebration } from './components/ConfettiCelebration';
 import { BucketForm } from './components/BucketForm';
 import { BudgetForm } from './components/BudgetForm';
+import { CustomDialog } from './components/CustomDialog';
+import { DatePickerSheet } from './components/DatePickerSheet';
 import type { RecurringExpense } from './types';
 import {
   PiggyBank,
@@ -224,7 +226,9 @@ const App: React.FC = () => {
     setIsLocalMode,
     isDemoMode,
     loadDemoData,
-    clearAllLocalData
+    clearAllLocalData,
+    showAlert,
+    showConfirm
   } = useApp();
 
   const userNotifications = notifications.filter(n => n.recipientId === currentUser);
@@ -671,11 +675,11 @@ const App: React.FC = () => {
   const [goalDetailContribAmount, setGoalDetailContribAmount] = useState('');
   const [goalDetailContributor, setGoalDetailContributor] = useState<'A' | 'B'>('A');
 
-  const handleGoalDetailAddContribution = (e: React.FormEvent, goalId: string) => {
+  const handleGoalDetailAddContribution = async (e: React.FormEvent, goalId: string) => {
     e.preventDefault();
     const amount = parseFloat(goalDetailContribAmount.replace(/,/g, ''));
     if (isNaN(amount) || amount <= 0) {
-      alert('Please enter a valid amount');
+      await showAlert('Invalid Amount', 'Please enter a valid amount');
       return;
     }
     const goal = savingsGoals.find(g => g.id === goalId);
@@ -693,20 +697,20 @@ const App: React.FC = () => {
     setIsGoalDetailContributing(false);
   };
 
-  const handleSavingsDepositSubmit = (e: React.FormEvent) => {
+  const handleSavingsDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseFloat(depositAmount.replace(/,/g, ''));
     if (!depositGoalId) {
-      alert('Please select a savings goal');
+      await showAlert('Selection Required', 'Please select a savings goal');
       return;
     }
     if (isNaN(amount) || amount <= 0) {
-      alert('Please enter a valid amount');
+      await showAlert('Invalid Amount', 'Please enter a valid amount');
       return;
     }
     const goal = savingsGoals.find(g => g.id === depositGoalId);
     if (!goal) {
-      alert('Savings goal not found');
+      await showAlert('Goal Not Found', 'Savings goal not found');
       return;
     }
     const oldAmount = goal.currentAmount;
@@ -812,9 +816,12 @@ const App: React.FC = () => {
         (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
         
       if (!isAvailable) {
-        const proceedMock = window.confirm(
+        const proceedMock = await showConfirm(
+          'Biometrics Unavailable',
           'WebAuthn local biometric verification is not available or supported in this browser environment. ' +
-          'Would you like to enable a simulated biometric lock instead?'
+          'Would you like to enable a simulated biometric lock instead?',
+          'Enable Simulation',
+          'Cancel'
         );
         if (proceedMock) {
           setBiometricLock(true);
@@ -856,11 +863,11 @@ const App: React.FC = () => {
           if (hapticFeedback && navigator.vibrate) {
             try { navigator.vibrate([30, 50]); } catch (e) {}
           }
-          alert('Biometric lock enabled! Native FaceID/TouchID will be required to unlock this device on startup.');
+          await showAlert('Biometrics Enabled', 'Biometric lock enabled! Native FaceID/TouchID will be required to unlock this device on startup.');
         }
       } catch (err) {
         console.error('WebAuthn registration failed:', err);
-        alert('Biometric registration was cancelled or failed: ' + (err as Error).message);
+        await showAlert('Registration Failed', 'Biometric registration was cancelled or failed: ' + (err as Error).message);
       }
     }
   };
@@ -902,7 +909,7 @@ const App: React.FC = () => {
       }
     } catch (err) {
       console.error('WebAuthn login failed:', err);
-      alert('Authentication failed: ' + (err as Error).message);
+      await showAlert('Authentication Failed', 'Authentication failed: ' + (err as Error).message);
     }
   };
 
@@ -964,6 +971,7 @@ const App: React.FC = () => {
   const [editIcon, setEditIcon] = useState('🏠');
   const [editColor, setEditColor] = useState('#10b981');
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showFullColorGrid, setShowFullColorGrid] = useState(false);
   const [archiveWarningCategoryId, setArchiveWarningCategoryId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -1053,6 +1061,7 @@ const App: React.FC = () => {
     if (activeSubScreen !== 'categories') {
       setIsAddingCategory(false);
       setEditingCategoryId(null);
+      setShowEmojiPicker(false);
     }
     if (activeSubScreen !== 'budgets') {
       setIsAddingBudget(false);
@@ -1120,17 +1129,17 @@ const App: React.FC = () => {
 
 
 
-  const handleSaveRecurring = (e: React.FormEvent) => {
+  const handleSaveRecurring = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = parseFloat(recAmount.replace(/,/g, ''));
     if (!recDueDate) {
-      alert('Please select a valid due date.');
+      await showAlert('Validation Error', 'Please select a valid due date.');
       return;
     }
     const parts = recDueDate.split('-');
     const day = parseInt(parts[2]);
     if (!recTitle.trim() || isNaN(amount) || amount <= 0 || isNaN(day) || day < 1 || day > 31) {
-      alert('Please fill out all fields with valid values.');
+      await showAlert('Validation Error', 'Please fill out all fields with valid values.');
       return;
     }
 
@@ -2369,10 +2378,10 @@ const App: React.FC = () => {
       gridItems = activeCategoryEmojis.map(char => ({ iconStr: char, type: 'emoji' }));
     }
 
-    const handleSaveCategory = (e: React.FormEvent) => {
+    const handleSaveCategory = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!editName.trim()) {
-        alert('Please enter a category name');
+        await showAlert('Validation Error', 'Please enter a category name');
         return;
       }
 
@@ -2398,6 +2407,7 @@ const App: React.FC = () => {
       setIsAddingCategory(false);
       setCategorySearchQuery('');
       setShowFullColorGrid(false);
+      setShowEmojiPicker(false);
     };
 
     // 5 default colors matching screenshot aesthetic (Green, Teal, Light Blue, Blue, Purple)
@@ -2421,6 +2431,7 @@ const App: React.FC = () => {
               setIsAddingCategory(false);
               setCategorySearchQuery('');
               setShowFullColorGrid(false);
+              setShowEmojiPicker(false);
             }}
             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
           >
@@ -2434,9 +2445,12 @@ const App: React.FC = () => {
             {/* Icon Preview Box */}
             <div
               onClick={() => {
+                setShowEmojiPicker(!showEmojiPicker);
                 setCategorySearchQuery('');
-                const searchEl = document.getElementById('emoji-search-input');
-                if (searchEl) searchEl.focus();
+                setTimeout(() => {
+                  const searchEl = document.getElementById('emoji-search-input');
+                  if (searchEl) searchEl.focus();
+                }, 50);
               }}
               style={{
                 width: '56px',
@@ -2588,19 +2602,20 @@ const App: React.FC = () => {
           </div>
 
           {/* Select Icon Sheet/Card (Inspired by Screenshot) */}
-          <div
-            className="glass-panel"
-            style={{
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              borderRadius: '24px',
-              padding: '1.25rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-              boxShadow: 'var(--shadow-md)'
-            }}
-          >
+          {showEmojiPicker && (
+            <div
+              className="glass-panel"
+              style={{
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: '24px',
+                padding: '1.25rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem',
+                boxShadow: 'var(--shadow-md)'
+              }}
+            >
             {/* Title */}
             <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, textAlign: 'center', letterSpacing: '0.05em', color: 'var(--text-primary)' }}>
               Select Icon
@@ -2771,6 +2786,7 @@ const App: React.FC = () => {
               )}
             </div>
           </div>
+          )}
 
           <button
             type="submit"
@@ -2995,7 +3011,7 @@ const App: React.FC = () => {
     const parsedIncA = parseFloat(incomeA.replace(/,/g, '')) || 0;
     const parsedIncB = parseFloat(incomeB.replace(/,/g, '')) || 0;
 
-    const handleSubmitIncomes = (e: React.FormEvent) => {
+    const handleSubmitIncomes = async (e: React.FormEvent) => {
       e.preventDefault();
       const incA = parsedIncA;
       const incB = parsedIncB;
@@ -3003,7 +3019,7 @@ const App: React.FC = () => {
 
       if ((incA === 0 || incB === 0) && mode === 'income-based') {
         targetMode = 'fully-shared';
-        alert('Since one or both partners configured 0 income, Global Split Mode has been reverted to Fully Shared.');
+        await showAlert('Configuration Notice', 'Since one or both partners configured 0 income, Global Split Mode has been reverted to Fully Shared.');
       }
 
       updateHousehold({
@@ -3014,7 +3030,7 @@ const App: React.FC = () => {
         mode: targetMode,
         currency
       });
-      alert('Partner profiles and incomes saved successfully! 💖');
+      await showAlert('Profiles Saved', 'Partner profiles and incomes saved successfully! 💖');
       setActiveSubScreen(null); // return to More Tab
     };
 
@@ -3315,8 +3331,14 @@ const App: React.FC = () => {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => {
-                if (confirm('This will redirect you to the login screen. You can sign up or log in to enable cloud synchronization. Continue?')) {
+              onClick={async () => {
+                const proceed = await showConfirm(
+                  'Cloud Sync Setup',
+                  'This will redirect you to the login screen. You can sign up or log in to enable cloud synchronization. Continue?',
+                  'Continue',
+                  'Cancel'
+                );
+                if (proceed) {
                   setIsLocalMode(false);
                 }
               }}
@@ -3337,9 +3359,9 @@ const App: React.FC = () => {
 
     const myInviteCode = currentUser === 'A' ? 'US-A-72349' : 'US-B-98152';
 
-    const handleCopyCode = () => {
+    const handleCopyCode = async () => {
       navigator.clipboard.writeText(myInviteCode);
-      alert('Invite code copied to clipboard! Share it with your partner. 💖');
+      await showAlert('Code Copied', 'Invite code copied to clipboard! Share it with your partner. 💖');
     };
 
     const handleConnect = async (e: React.FormEvent) => {
@@ -3347,17 +3369,24 @@ const App: React.FC = () => {
       if (!partnerCodeInput.trim()) return;
       const success = await connectPartnerWithCode(partnerCodeInput);
       if (success) {
-        alert('Partner connected successfully! 🎉');
+        await showAlert('Success', 'Partner connected successfully! 🎉');
         setPartnerCodeInput('');
       } else {
-        alert('Invalid partner code. Code must start with "US-" (e.g. US-A-72349).');
+        await showAlert('Connection Error', 'Invalid partner code. Code must start with "US-" (e.g. US-A-72349).');
       }
     };
 
-    const handleUnlink = () => {
-      if (window.confirm('Are you sure you want to disconnect from your partner? This will unlink your shared timeline and budgets.')) {
+    const handleUnlink = async () => {
+      const confirm = await showConfirm(
+        'Disconnect Partner',
+        'Are you sure you want to disconnect from your partner? This will unlink your shared timeline and budgets.',
+        'Disconnect',
+        'Keep Connected',
+        true
+      );
+      if (confirm) {
         setPartnerInvited(false);
-        alert('Partner disconnected.');
+        await showAlert('Disconnected', 'Partner disconnected.');
       }
     };
 
@@ -4680,7 +4709,7 @@ const App: React.FC = () => {
               {settingsSubScreen === 'exchangeRates' ? (
                 <button
                   type="button"
-                  onClick={() => alert('Exchange Rates: Set custom conversion factors or sync real-time rates relative to your primary currency.')}
+                  onClick={async () => { await showAlert('Exchange Rates', 'Set custom conversion factors or sync real-time rates relative to your primary currency.'); }}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -4866,8 +4895,14 @@ const App: React.FC = () => {
                         <Share2 size={18} style={{ color: 'var(--primary)' }} />,
                         "Upgrade to Cloud Sync Mode",
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                        () => {
-                          if (confirm('This will switch you to Cloud Mode and redirect you to the login screen. You can log in or create an account to start pairing databases. Continue?')) {
+                        async () => {
+                          const proceed = await showConfirm(
+                            'Upgrade to Cloud Sync',
+                            'This will switch you to Cloud Mode and redirect you to the login screen. You can log in or create an account to start pairing databases. Continue?',
+                            'Upgrade',
+                            'Cancel'
+                          );
+                          if (proceed) {
                             setIsLocalMode(false);
                             setShowSettings(false);
                           }
@@ -4877,8 +4912,15 @@ const App: React.FC = () => {
                         <Lock size={18} style={{ color: 'var(--coral)' }} />,
                         "Switch to Device-Only Offline Mode",
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                        () => {
-                          if (confirm('WARNING: Switching to Device-Only Offline Mode will sign you out and disconnect cloud sync. Your data will remain stored in local storage on this device, but will no longer sync with your partner. Continue?')) {
+                        async () => {
+                          const proceed = await showConfirm(
+                            'Switch to Offline Mode',
+                            'WARNING: Switching to Device-Only Offline Mode will sign you out and disconnect cloud sync. Your data will remain stored in local storage on this device, but will no longer sync with your partner. Continue?',
+                            'Switch Offline',
+                            'Cancel',
+                            true
+                          );
+                          if (proceed) {
                             clearAllLocalData();
                             setIsLocalMode(true);
                             setShowSettings(false);
@@ -4915,17 +4957,30 @@ const App: React.FC = () => {
                               <Trash2 size={18} style={{ color: 'var(--coral)' }} />,
                               isDemoMode ? "Reset Demo Data" : "Delete Data & Reset App",
                               <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                              () => {
+                              async () => {
                                 if (isDemoMode) {
-                                  if (confirm('Restore all demo records & budgets to their initial state?')) {
+                                  const proceed = await showConfirm(
+                                    'Reset Demo Data',
+                                    'Restore all demo records & budgets to their initial state?',
+                                    'Reset Demo',
+                                    'Cancel'
+                                  );
+                                  if (proceed) {
                                     loadDemoData();
                                     setShowSettings(false);
                                     setActiveTab('dashboard');
                                     setActiveSubScreen(null);
-                                    alert('Demo data has been reset to its initial state.');
+                                    await showAlert('Demo Reset', 'Demo data has been reset to its initial state.');
                                   }
                                 } else {
-                                  if (confirm('WARNING: This will permanently delete all transactions, budgets, custom buckets, recurring obligations, and settings, reverting the application to default configurations. This action cannot be undone. Continue?')) {
+                                  const proceed = await showConfirm(
+                                    'Reset Application',
+                                    'WARNING: This will permanently delete all transactions, budgets, custom spaces, recurring obligations, and settings, reverting the application to default configurations. This action cannot be undone. Continue?',
+                                    'Delete Everything',
+                                    'Cancel',
+                                    true
+                                  );
+                                  if (proceed) {
                                     clearAllLocalData();
                                     setNameA('');
                                     setNameB('');
@@ -4938,7 +4993,7 @@ const App: React.FC = () => {
                                     setShowSettings(false);
                                     setActiveTab('dashboard');
                                     setActiveSubScreen(null);
-                                    alert('All application data has been deleted and configurations reset to defaults.');
+                                    await showAlert('Application Reset', 'All application data has been deleted and configurations reset to defaults.');
                                   }
                                 }
                               },
@@ -5311,74 +5366,91 @@ const App: React.FC = () => {
                               <RefreshCw size={16} style={{ color: 'var(--text-secondary)' }} />,
                               async () => {
                                 const ok = await fetchAndApplyExchangeRates(household.primaryCurrencyCode || 'INR');
-                                alert(ok ? 'Exchange rates successfully synchronized!' : 'Rates sync failed. Using fallback rates.');
+                                await showAlert('Rates Sync', ok ? 'Exchange rates successfully synchronized!' : 'Rates sync failed. Using fallback rates.');
                               },
                               "Fetch latest rates relative to your primary currency"
                             )
                           ])}
 
-                          {renderSettingsSection("Exchange Rates List", [
-                            renderSettingsRow(
-                              <Search size={18} style={{ color: 'var(--primary)' }} />,
-                              "Search Currencies",
-                              <div style={{ position: 'relative', width: '60%' }}>
-                                <input 
-                                  type="text" 
-                                  placeholder="Search..." 
-                                  value={rateSearchQuery}
-                                  onChange={(e) => setRateSearchQuery(e.target.value)}
-                                  className="search-rate-input"
-                                  style={{ 
-                                    width: '100%', 
-                                    padding: '0.35rem 1.85rem 0.35rem 0.75rem', 
-                                    background: 'var(--bg-opacity-04)', 
-                                    border: 'var(--border-weight, 1px) solid var(--border-color)', 
-                                    borderRadius: 'var(--radius-full)', 
-                                    color: 'var(--text-primary)', 
-                                    fontSize: '0.78rem', 
-                                    outline: 'none'
-                                  }}
-                                />
-                                <Search size={12} style={{ position: 'absolute', right: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', opacity: 0.8 }} />
-                              </div>
-                            )
-                          ])}
+                          {/* Search Bar */}
+                          <div style={{ position: 'relative', width: '100%' }}>
+                            <input 
+                              type="text" 
+                              placeholder="Search currencies..." 
+                              value={rateSearchQuery}
+                              onChange={(e) => setRateSearchQuery(e.target.value)}
+                              className="search-rate-input"
+                              style={{ 
+                                width: '100%', 
+                                padding: '0.65rem 2.5rem 0.65rem 1rem', 
+                                background: 'rgba(38, 48, 38, 0.35)', 
+                                border: 'var(--border-weight, 1px) solid var(--border-color)', 
+                                borderRadius: '8px', 
+                                color: 'var(--text-primary)', 
+                                fontSize: '0.85rem', 
+                                outline: 'none',
+                                boxSizing: 'border-box'
+                              }}
+                            />
+                            <Search 
+                              size={16} 
+                              style={{ 
+                                position: 'absolute', 
+                                right: '0.85rem', 
+                                top: '50%', 
+                                transform: 'translateY(-50%)', 
+                                color: 'var(--text-secondary)', 
+                                opacity: 0.8 
+                              }} 
+                            />
+                          </div>
 
-                          <div>
-                            <h4 style={{ color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em', marginBottom: '0.75rem', textTransform: 'uppercase', margin: '0 0 0.75rem 0' }}>
-                              Rates relative to 1 {household.primaryCurrencyCode || 'INR'}
-                            </h4>
+                          {/* Large Base Currency Header */}
+                          <div style={{ marginTop: '0.75rem', marginBottom: '0.25rem' }}>
+                            <h1 style={{ 
+                              margin: 0, 
+                              fontSize: '2.25rem', 
+                              fontWeight: 800, 
+                              fontFamily: 'monospace', 
+                              color: 'var(--text-primary)',
+                              letterSpacing: '-0.02em'
+                            }}>
+                              1 {household.primaryCurrencyCode || 'INR'}
+                            </h1>
+                          </div>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', background: 'transparent', maxHeight: '400px', overflowY: 'auto', gap: '0.5rem' }}>
-                              {Object.entries(household.exchangeRates || {})
-                                .filter(([code]) => code !== (household.primaryCurrencyCode || 'INR'))
-                                .filter(([code]) => {
-                                  if (!rateSearchQuery.trim()) return true;
-                                  return code.toLowerCase().includes(rateSearchQuery.trim().toLowerCase());
-                                })
-                                .sort((a, b) => a[0].localeCompare(b[0]))
-                                .map(([code, rate]) => {
-                                  return (
-                                    <div 
-                                      key={code}
-                                      onClick={() => {
-                                        setEditingRateCode(code);
-                                        setEditingRateValue(rate.toString());
-                                      }}
-                                      style={{ 
-                                        display: 'flex', 
-                                        alignItems: 'center', 
-                                        gap: '0.5rem', 
-                                        padding: '0.5rem', 
-                                        cursor: 'pointer', 
-                                        fontFamily: 'monospace', 
-                                        fontSize: '0.9rem', 
-                                        borderRadius: '8px',
-                                        transition: 'background 0.2s' 
-                                      }}
-                                      className="settings-hover-row"
-                                    >
-                                      <span style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>=</span>
+                          {/* Monospace List */}
+                          <div style={{ display: 'flex', flexDirection: 'column', background: 'transparent', maxHeight: '420px', overflowY: 'auto' }}>
+                            {Object.entries(household.exchangeRates || {})
+                              .filter(([code]) => code !== (household.primaryCurrencyCode || 'INR'))
+                              .filter(([code]) => {
+                                if (!rateSearchQuery.trim()) return true;
+                                return code.toLowerCase().includes(rateSearchQuery.trim().toLowerCase());
+                              })
+                              .sort((a, b) => a[0].localeCompare(b[0]))
+                              .map(([code, rate]) => {
+                                return (
+                                  <div 
+                                    key={code}
+                                    onClick={() => {
+                                      setEditingRateCode(code);
+                                      setEditingRateValue(rate.toString());
+                                    }}
+                                    style={{ 
+                                      display: 'flex', 
+                                      alignItems: 'center', 
+                                      justifyContent: 'space-between',
+                                      padding: '0.55rem 0.25rem', 
+                                      cursor: 'pointer', 
+                                      fontFamily: 'monospace', 
+                                      fontSize: '0.92rem', 
+                                      borderRadius: '6px',
+                                      transition: 'background 0.15s ease'
+                                    }}
+                                    className="settings-hover-row-api"
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                      <span style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>=</span>
                                       <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
                                         {(() => {
                                           let s = rate.toFixed(12);
@@ -5391,134 +5463,24 @@ const App: React.FC = () => {
                                           return s;
                                         })()}
                                       </span>
-                                      <span style={{ color: 'var(--primary)', fontWeight: 700, marginLeft: '0.25rem' }}>{code}</span>
                                     </div>
-                                  );
-                                })}
-                              {Object.entries(household.exchangeRates || {})
-                                .filter(([code]) => code !== (household.primaryCurrencyCode || 'INR'))
-                                .filter(([code]) => {
-                                  if (!rateSearchQuery.trim()) return true;
-                                  return code.toLowerCase().includes(rateSearchQuery.trim().toLowerCase());
-                                }).length === 0 && (
-                                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem' }}>
-                                    No currencies found matching query.
-                                  </p>
-                                )}
-                            </div>
+                                    <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{code}</span>
+                                  </div>
+                                );
+                              })}
+                            {Object.entries(household.exchangeRates || {})
+                              .filter(([code]) => code !== (household.primaryCurrencyCode || 'INR'))
+                              .filter(([code]) => {
+                                if (!rateSearchQuery.trim()) return true;
+                                return code.toLowerCase().includes(rateSearchQuery.trim().toLowerCase());
+                              }).length === 0 && (
+                                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem' }}>
+                                  No currencies found matching query.
+                                </p>
+                              )}
                           </div>
 
-                          {/* Manual Exchange Rate Override Dialog */}
-                          {editingRateCode && (
-                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
-                              <div className="glass-panel" style={{ width: '90%', maxWidth: '320px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}>
-                                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Override Exchange Rate</h4>
-                                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: 0 }}>
-                                  Set rate for 1 {household.primaryCurrencyCode || 'INR'}:
-                                </p>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-well)', padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>1 {household.primaryCurrencyCode || 'INR'} =</span>
-                                  <input 
-                                    type="number" 
-                                    step="any"
-                                    value={editingRateValue} 
-                                    onChange={(e) => setEditingRateValue(e.target.value)} 
-                                    style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.9rem', fontFamily: 'monospace' }}
-                                    autoFocus
-                                  />
-                                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)' }}>{editingRateCode}</span>
-                                </div>
-                                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => setEditingRateCode(null)} 
-                                    className="btn btn-secondary" 
-                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)' }}
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => {
-                                      const val = parseFloat(editingRateValue);
-                                      if (!isNaN(val) && val > 0) {
-                                        updateExchangeRate(editingRateCode, val);
-                                        setEditingRateCode(null);
-                                      } else {
-                                        alert('Please enter a valid rate greater than 0');
-                                      }
-                                    }} 
-                                    className="btn btn-primary" 
-                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--accent)' }}
-                                  >
-                                    Save
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
 
-                          {/* Add Custom Currency Dialog */}
-                          {isAddingCustomRate && (
-                            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
-                              <div className="glass-panel" style={{ width: '90%', maxWidth: '320px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-lg)' }}>
-                                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Add Custom Currency</h4>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                                  <label style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 600 }}>CURRENCY CODE (3 letter ISO)</label>
-                                  <input 
-                                    type="text" 
-                                    placeholder="e.g. THB" 
-                                    value={newRateCode} 
-                                    onChange={(e) => setNewRateCode(e.target.value.toUpperCase().slice(0, 3))}
-                                    style={{ background: 'var(--bg-well)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', color: 'var(--text-primary)', fontSize: '0.85rem', outline: 'none' }}
-                                  />
-                                </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                                  <label style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 600 }}>EXCHANGE RATE (relative to 1 {household.primaryCurrencyCode || 'INR'})</label>
-                                  <input 
-                                    type="number" 
-                                    step="any"
-                                    placeholder="e.g. 0.44"
-                                    value={newRateValue} 
-                                    onChange={(e) => setNewRateValue(e.target.value)}
-                                    style={{ background: 'var(--bg-well)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', color: 'var(--text-primary)', fontSize: '0.85rem', outline: 'none', fontFamily: 'monospace' }}
-                                  />
-                                </div>
-                                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => setIsAddingCustomRate(false)} 
-                                    className="btn btn-secondary" 
-                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)' }}
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button 
-                                    type="button" 
-                                    onClick={() => {
-                                      if (newRateCode.length !== 3) {
-                                        alert('Currency code must be exactly 3 characters.');
-                                        return;
-                                      }
-                                      const val = parseFloat(newRateValue);
-                                      if (isNaN(val) || val <= 0) {
-                                        alert('Please enter a valid rate greater than 0.');
-                                        return;
-                                      }
-                                      updateExchangeRate(newRateCode, val);
-                                      setIsAddingCustomRate(false);
-                                      setNewRateCode('');
-                                      setNewRateValue('');
-                                    }} 
-                                    className="btn btn-primary" 
-                                    style={{ padding: '0.4rem 0.8rem', fontSize: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'var(--accent)' }}
-                                  >
-                                    Add
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
                         </div>
                       )}
 
@@ -5591,7 +5553,7 @@ const App: React.FC = () => {
                                   const file = (e.target as HTMLInputElement).files?.[0];
                                   if (!file) return;
                                   const reader = new FileReader();
-                                  reader.onload = (event) => {
+                                  reader.onload = async (event) => {
                                     try {
                                       const imported = JSON.parse(event.target?.result as string);
                                       if (imported.expenses && imported.categories && imported.household) {
@@ -5601,13 +5563,13 @@ const App: React.FC = () => {
                                         if (imported.recurringExpenses) localStorage.setItem('us_finance_recurring', JSON.stringify(imported.recurringExpenses));
                                         if (imported.savingsGoals) localStorage.setItem('us_finance_savings_goals', JSON.stringify(imported.savingsGoals));
                                         
-                                        alert('Backup imported successfully! The page will now reload.');
+                                        await showAlert('Backup Imported', 'Backup imported successfully! The page will now reload.');
                                         window.location.reload();
                                       } else {
-                                        alert('Invalid backup file structure!');
+                                        await showAlert('Backup Error', 'Invalid backup file structure!');
                                       }
                                     } catch (err) {
-                                      alert('Error parsing backup file: ' + err);
+                                      await showAlert('Backup Error', 'Error parsing backup file: ' + err);
                                     }
                                   };
                                   reader.readAsText(file);
@@ -6708,8 +6670,14 @@ const App: React.FC = () => {
               <button
                 type="button"
                 className="btn"
-                onClick={() => {
-                  if (window.confirm(`Delete the recurring item "${selectedDetailRec.title}"?`)) {
+                onClick={async () => {
+                  const confirm = await showConfirm(
+                    'Delete Recurring Expense',
+                    `Delete the recurring item "${selectedDetailRec.title}"?`,
+                    'Delete',
+                    'Cancel'
+                  );
+                  if (confirm) {
                     deleteRecurringExpense(selectedDetailRec.id);
                     setSelectedDetailRec(null);
                   }
@@ -7394,12 +7362,12 @@ const App: React.FC = () => {
               <div
                 key={tab.id}
                 className={`customizer-item ${isSelected ? 'selected' : ''}`}
-                onClick={() => {
+                onClick={async () => {
                   if (isSelected) {
                     setTempPinnedTabs(prev => prev.filter(id => id !== tab.id));
                   } else {
                     if (tempPinnedTabs.length >= 4) {
-                      alert('You can select up to 4 items. Please unselect another item first.');
+                      await showAlert('Limit Reached', 'You can select up to 4 items. Please unselect another item first.');
                       return;
                     }
                     setTempPinnedTabs(prev => [...prev, tab.id]);
@@ -8098,6 +8066,121 @@ const App: React.FC = () => {
           </div>
         </div>
       </div>
+      {/* Custom Global overlays */}
+      {/* Manual Exchange Rate Override Dialog */}
+      {editingRateCode && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(12, 13, 18, 0.6)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
+          <div style={{ background: 'var(--bg-sheet)', width: '90%', maxWidth: '340px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', borderRadius: 'var(--radius-lg)', border: 'var(--border-weight, 1.5px) solid var(--border-color)', boxShadow: 'var(--shadow-lg)', animation: 'dialogReveal 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards' }}>
+            <h4 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>Override Exchange Rate</h4>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              Set exchange rate for 1 {household.primaryCurrencyCode || 'INR'}:
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', background: 'var(--bg-well)', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', border: 'var(--border-weight, 1px) solid var(--border-color)' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>1 {household.primaryCurrencyCode || 'INR'} =</span>
+              <input 
+                type="number" 
+                step="any"
+                value={editingRateValue} 
+                onChange={(e) => setEditingRateValue(e.target.value)} 
+                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.95rem', fontFamily: 'monospace', fontWeight: 600 }}
+                autoFocus
+              />
+              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)' }}>{editingRateCode}</span>
+            </div>
+            <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+              <button 
+                type="button" 
+                onClick={() => setEditingRateCode(null)} 
+                className="btn btn-secondary" 
+                style={{ padding: '0.6rem 1.25rem', fontSize: '0.82rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}
+              >
+                Cancel
+              </button>
+              <button 
+                type="button" 
+                onClick={async () => {
+                  const val = parseFloat(editingRateValue);
+                  if (!isNaN(val) && val > 0) {
+                    updateExchangeRate(editingRateCode, val);
+                    setEditingRateCode(null);
+                  } else {
+                    await showAlert('Validation Error', 'Please enter a valid rate greater than 0');
+                  }
+                }} 
+                className="btn btn-primary" 
+                style={{ padding: '0.6rem 1.25rem', fontSize: '0.82rem', borderRadius: 'var(--radius-md)', background: 'var(--accent)', fontWeight: 600 }}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Custom Currency Dialog */}
+      {isAddingCustomRate && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(12, 13, 18, 0.6)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
+          <div style={{ background: 'var(--bg-sheet)', width: '90%', maxWidth: '340px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', borderRadius: 'var(--radius-lg)', border: 'var(--border-weight, 1.5px) solid var(--border-color)', boxShadow: 'var(--shadow-lg)', animation: 'dialogReveal 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards' }}>
+            <h4 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>Add Custom Currency</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Currency Code (3 letter ISO)</label>
+              <input 
+                type="text" 
+                placeholder="e.g. THB" 
+                value={newRateCode} 
+                onChange={(e) => setNewRateCode(e.target.value.toUpperCase().slice(0, 3))}
+                style={{ background: 'var(--bg-well)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.85rem', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none' }}
+                autoFocus
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Exchange Rate (relative to 1 {household.primaryCurrencyCode || 'INR'})</label>
+              <input 
+                type="number" 
+                step="any"
+                placeholder="e.g. 0.44"
+                value={newRateValue} 
+                onChange={(e) => setNewRateValue(e.target.value)}
+                style={{ background: 'var(--bg-well)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.85rem', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none', fontFamily: 'monospace' }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+              <button 
+                type="button" 
+                onClick={() => setIsAddingCustomRate(false)} 
+                className="btn btn-secondary" 
+                style={{ padding: '0.6rem 1.25rem', fontSize: '0.82rem', borderRadius: 'var(--radius-md)', fontWeight: 600 }}
+              >
+                Cancel
+              </button>
+              <button 
+                type="button" 
+                onClick={async () => {
+                  if (newRateCode.length !== 3) {
+                    await showAlert('Validation Error', 'Currency code must be exactly 3 characters.');
+                    return;
+                  }
+                  const val = parseFloat(newRateValue);
+                  if (isNaN(val) || val <= 0) {
+                    await showAlert('Validation Error', 'Please enter a valid rate greater than 0.');
+                    return;
+                  }
+                  updateExchangeRate(newRateCode, val);
+                  setIsAddingCustomRate(false);
+                  setNewRateCode('');
+                  setNewRateValue('');
+                }} 
+                className="btn btn-primary" 
+                style={{ padding: '0.6rem 1.25rem', fontSize: '0.82rem', borderRadius: 'var(--radius-md)', background: 'var(--accent)', fontWeight: 600 }}
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <CustomDialog />
+      <DatePickerSheet />
     </div>
   );
 };
@@ -8116,6 +8199,7 @@ interface AuthScreenProps {
 }
 
 const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogle, setIsLocalMode, loadDemoData, clearAllLocalData }) => {
+  const { showAlert } = useApp();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -8137,7 +8221,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
         if (error) {
           setErrorMsg(error.message);
         } else if (data?.user && !data?.session) {
-          alert('Registration successful! Please check your email inbox and click the verification link to activate your account before logging in. ✉️');
+          await showAlert('Registration Successful', 'Please check your email inbox and click the verification link to activate your account before logging in. ✉️');
           setIsSignUp(false); // Switch to login view
         }
       } else {
@@ -8499,6 +8583,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
           </div>
         </div>
       </div>
+      {/* Custom Global overlays */}
+      <CustomDialog />
+      <DatePickerSheet />
     </div>
   );
 };
@@ -8515,6 +8602,7 @@ interface LinkingScreenProps {
 }
 
 const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWithCode, signOut, importLocalData }) => {
+  const { showAlert, showConfirm } = useApp();
   const [partnerCode, setPartnerCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -8540,16 +8628,22 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
     const success = await connectPartnerWithCode(partnerCode.trim().toUpperCase());
     setLinking(false);
     if (success) {
-      alert('Accounts connected successfully!');
+      await showAlert('Accounts Connected', 'Accounts connected successfully!');
     }
   };
 
   const handleImport = async () => {
-    if (confirm('This will copy your local spaces and transactions into Supabase. Proceed?')) {
+    const confirm = await showConfirm(
+      'Import Local Data',
+      'This will copy your local spaces and transactions into Supabase. Proceed?',
+      'Import',
+      'Cancel'
+    );
+    if (confirm) {
       await importLocalData();
       setHasImported(true);
       setHasLocalData(false);
-      alert('Local data imported successfully!');
+      await showAlert('Import Successful', 'Local data imported successfully!');
     }
   };
 
@@ -8707,6 +8801,9 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
       >
         Sign Out / Cancel
       </button>
+      {/* Custom Global overlays */}
+      <CustomDialog />
+      <DatePickerSheet />
     </div>
   );
 };
