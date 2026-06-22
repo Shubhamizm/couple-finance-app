@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ArrowLeft, Info, X, Calendar, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Info, X, Calendar, Users, User } from 'lucide-react';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
@@ -14,8 +14,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
   const { currentUser, budgets, expenses, categories, household } = useApp();
 
   const [selectedMonth, setSelectedMonth] = useState('2026-06');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'shared' | 'personal'>('all');
   const cSign = household.currency || '₹';
-  const activeCategories = categories.filter(c => !c.isArchived);
 
   // Dynamic list of unique months from shared transactions, always including '2026-06'
   const uniqueMonths = Array.from(
@@ -27,34 +27,29 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
     ])
   ).sort((a, b) => b.localeCompare(a)); // Sort descending (most recent first)
 
-  // Map month string to a readable format
-  const formatMonth = (mStr: string) => {
-    const [year, month] = mStr.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1, 1);
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  };
-
   // Filter budgets to only those active in the selected month
   const activeBudgets = budgets.filter(
     (b) => !b.endMonth || selectedMonth <= b.endMonth
   );
 
+  const filteredBudgets = activeBudgets.filter(b => {
+    if (typeFilter === 'all') return true;
+    return b.type === typeFilter;
+  });
+
   const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_budget_info_toggle') !== 'true');
 
   // Calculate actual spending per budgeted category
-  const budgetedCategories = activeBudgets.map((b) => {
+  const budgetedCategories = filteredBudgets.map((b) => {
     const catObj = categories.find(c => c.id === b.category);
     // Expenses in this category for the selected month
-    let actualSpent = 0;
-    if (b.type === 'shared') {
-      actualSpent = expenses
-        .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility === 'shared')
-        .reduce((sum, e) => sum + e.amount, 0);
-    } else {
-      actualSpent = expenses
-        .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility !== 'shared' && e.paidBy === currentUser)
-        .reduce((sum, e) => sum + e.amount, 0);
-    }
+    const actualSpent = b.type === 'shared'
+      ? expenses
+          .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility === 'shared')
+          .reduce((sum, e) => sum + e.amount, 0)
+      : expenses
+          .filter((e) => e.category === b.category && e.date.startsWith(selectedMonth) && e.visibility !== 'shared' && e.paidBy === currentUser)
+          .reduce((sum, e) => sum + e.amount, 0);
 
     const remaining = b.limit - actualSpent;
     const percent = b.limit > 0 ? (actualSpent / b.limit) * 100 : 0;
@@ -102,17 +97,6 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                 </button>
               )}
               <h2 style={{ fontSize: '1.45rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Budgets</h2>
-              <span className="badge" style={{ 
-                fontSize: '0.65rem', 
-                padding: '0.18rem 0.55rem', 
-                borderRadius: 'var(--radius-full)', 
-                fontWeight: 700,
-                borderColor: 'var(--accent)',
-                color: 'var(--accent)',
-                background: 'var(--accent-glow)'
-              }}>
-                {budgetedCategories.length} Active
-              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -139,63 +123,135 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                 <Info size={14} />
               </button>
             </div>
-            <button 
-              className="btn btn-primary"
-              style={{ 
-                padding: '0.45rem 1rem', 
-                fontSize: '0.72rem', 
-                borderRadius: 'var(--radius-full)', 
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                boxShadow: 'var(--shadow-sm)',
-                transition: 'transform 0.2s, background-color 0.2s'
-              }}
-              onClick={() => {
-                const firstUnbudgeted = activeCategories.find(
-                  (cat) => !activeBudgets.some((b) => b.category === cat.id && b.type === 'shared')
-                )?.id || '';
-                onOpenBudgetForm(firstUnbudgeted, 'shared', '', selectedMonth);
-              }}
-              onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.96)'}
-              onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-            >
-              Set Limit
-            </button>
           </div>
 
           {/* Row 2: Filters */}
-          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
-            {/* Styled Month Selector Capsule */}
+          <div style={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            flexWrap: 'wrap', 
+            gap: '0.5rem',
+            width: '100%',
+            marginBottom: '0.25rem'
+          }}>
+            {/* Filter Chips for Personal & Shared */}
             <div style={{ 
               display: 'flex', 
-              alignItems: 'center', 
-              gap: '0.35rem', 
-              background: 'var(--bg-opacity-04)', 
-              color: 'var(--text-primary)', 
-              padding: '0.35rem 0.85rem', 
-              borderRadius: 'var(--radius-full)', 
-              fontSize: '0.72rem', 
-              fontWeight: 700, 
-              fontFamily: 'var(--font-sans)',
-              position: 'relative', 
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              cursor: 'pointer',
-              boxShadow: 'var(--shadow-sm)',
-              transition: 'all 0.2s ease'
-            }} className="hover-scale">
-              <select 
-                value={selectedMonth} 
-                onChange={(e) => setSelectedMonth(e.target.value)} 
-                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+              gap: '0.45rem', 
+              alignItems: 'center'
+            }}>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('all')}
+                style={{
+                  padding: '0 0.75rem',
+                  fontSize: '0.7rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
+                  color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  height: '26px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  transition: 'all 0.2s ease'
+                }}
               >
-                {uniqueMonths.map(m => (
-                  <option key={m} value={m}>{formatMonth(m)}</option>
-                ))}
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('shared')}
+                style={{
+                  padding: '0 0.75rem',
+                  fontSize: '0.7rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
+                  color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  height: '26px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <Users size={11} />
+                <span>Shared</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('personal')}
+                style={{
+                  padding: '0 0.75rem',
+                  fontSize: '0.7rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
+                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
+                  color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  height: '26px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <User size={11} />
+                <span>Personal</span>
+              </button>
+            </div>
+
+            {/* Month Select Dropdown on the right */}
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <Calendar 
+                size={12} 
+                style={{ 
+                  position: 'absolute', 
+                  left: '0.75rem', 
+                  color: 'var(--accent)', 
+                  pointerEvents: 'none' 
+                }} 
+              />
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                style={{
+                  appearance: 'none',
+                  WebkitAppearance: 'none',
+                  padding: '0 1.75rem 0 1.85rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  borderRadius: 'var(--radius-full)',
+                  background: 'rgba(255,255,255,0.03)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  height: '32px',
+                  margin: 0,
+                  lineHeight: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {uniqueMonths.map(m => {
+                  const [year, month] = m.split('-');
+                  const date = new Date(parseInt(year), parseInt(month) - 1, 1);
+                  const shortLabel = date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+                  return (
+                    <option key={m} value={m}>{shortLabel}</option>
+                  );
+                })}
               </select>
-              <Calendar size={12} style={{ color: 'var(--text-secondary)', marginRight: '2px' }} />
-              <span>{formatMonth(selectedMonth)}</span>
-              <ChevronDown size={11} style={{ color: 'var(--text-secondary)', opacity: 0.8, marginLeft: '2px' }} />
+              <div style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.55rem' }}>▼</span>
+              </div>
             </div>
           </div>
         </div>
@@ -227,7 +283,9 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
         {/* Budgets List (Premium Style - matching Savings Goals style) */}
         {budgetedCategories.length === 0 ? (
           <div className="glass-panel" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-            No category budgets set yet. Set a budget limit to track household targets!
+            {budgets.length === 0 
+              ? "No category budgets set yet. Set a budget limit to track household targets!" 
+              : "No matching budgets found."}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>

@@ -18,7 +18,8 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     household, 
     addBucket, 
     editBucket, 
-    deleteBucket 
+    deleteBucket,
+    showConfirm
   } = useApp();
 
   const isEditing = !!bucketId;
@@ -95,8 +96,16 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     onClose();
   };
 
-  const handleDelete = () => {
-    if (bucketId && window.confirm(`Are you sure you want to delete this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category but lose their ${UI_TERMINOLOGY.bucketLower} link.`)) {
+  const handleDelete = async () => {
+    if (!bucketId) return;
+    const confirm = await showConfirm(
+      `Delete Space`,
+      `Are you sure you want to delete this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category but lose their ${UI_TERMINOLOGY.bucketLower} link.`,
+      'Delete',
+      'Cancel',
+      true
+    );
+    if (confirm) {
       deleteBucket(bucketId);
       onClose();
     }
@@ -248,7 +257,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                 margin: 0
               }}
               required
-              autoFocus
+              autoFocus={!isEditing}
             />
           </div>
         </div>
@@ -283,29 +292,37 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
           background: 'var(--bg-card)',
           border: 'var(--border-weight, 1px) solid var(--border-color)',
           borderRadius: 'var(--radius-md)',
-          padding: '0.15rem 0.85rem',
+          padding: '0.65rem 0.85rem',
           display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
+          flexDirection: 'column',
+          gap: '0.35rem'
         }}>
-          <input 
-            type="text" 
-            placeholder="Description (optional)" 
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Description
+            </span>
+            <MessageSquare size={13} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+          </div>
+          <textarea 
+            placeholder="Add notes, context, or goals for this space..." 
             value={bucketDesc} 
             onChange={(e) => setBucketDesc(e.target.value)} 
+            rows={4}
             style={{
-              flex: 1,
+              width: '100%',
               background: 'none',
               border: 'none',
               outline: 'none',
               color: 'var(--text-primary)',
               fontSize: '0.88rem',
               fontWeight: 500,
-              padding: '0.65rem 0',
-              fontFamily: 'var(--font-sans)'
+              padding: '0.2rem 0',
+              fontFamily: 'var(--font-sans)',
+              resize: 'none',
+              lineHeight: 1.5,
+              boxSizing: 'border-box'
             }}
           />
-          <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
         </div>
 
         {/* Scope (Shared vs Personal) selector */}
@@ -333,18 +350,45 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
           <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
             Currency
           </span>
-          <div style={chipRowStyle}>
-            {AVAILABLE_CURRENCIES.map(cur => (
-              <button
-                key={cur.code}
-                type="button"
-                onClick={() => setBucketCurrency(cur.code)}
-                style={chipStyle(bucketCurrency === cur.code)}
-              >
-                {bucketCurrency === cur.code && <Check size={12} />}
-                <span>{cur.label}</span>
-              </button>
-            ))}
+          <div style={{ flex: 1, position: 'relative' }}>
+            <select
+              value={bucketCurrency}
+              onChange={(e) => setBucketCurrency(e.target.value)}
+              style={{
+                width: '100%',
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                color: 'var(--text-primary)',
+                padding: '0.55rem 2rem 0.55rem 0.75rem',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                fontFamily: 'var(--font-sans)',
+                outline: 'none',
+                cursor: 'pointer',
+                appearance: 'none',
+                WebkitAppearance: 'none'
+              }}
+            >
+              {AVAILABLE_CURRENCIES.map(cur => (
+                <option key={cur.code} value={cur.code} style={{ background: 'var(--bg-sheet)', color: 'var(--text-primary)' }}>
+                  {cur.label}
+                </option>
+              ))}
+            </select>
+            <div style={{
+              position: 'absolute',
+              right: '0.75rem',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '0.55rem'
+            }}>
+              ▼
+            </div>
           </div>
         </div>
  

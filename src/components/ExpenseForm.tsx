@@ -20,7 +20,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     categories, 
     addExpense, 
     editExpense,
-    deleteExpense
+    deleteExpense,
+    showConfirm
   } = useApp();
 
   const isEditing = !!expenseId;
@@ -328,8 +329,16 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     onClose();
   };
 
-  const handleDelete = () => {
-    if (editingExpense && window.confirm('Are you sure you want to delete this expense?')) {
+  const handleDelete = async () => {
+    if (!editingExpense) return;
+    const confirm = await showConfirm(
+      'Delete Expense',
+      'Are you sure you want to delete this expense?',
+      'Delete',
+      'Cancel',
+      true
+    );
+    if (confirm) {
       deleteExpense(editingExpense.id);
       onClose();
     }
@@ -451,39 +460,63 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
         
-        {/* ═══ HEADER — Back + Title ═══ */}
+        {/* ═══ HEADER — Back + Title + Delete ═══ */}
         <div style={{ 
           display: 'flex', 
           alignItems: 'center', 
-          gap: '0.75rem',
+          justifyContent: 'space-between',
           marginBottom: '0.85rem'
         }}>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              padding: '0.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '50%'
-            }}
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h2 style={{ 
-            fontSize: '1.15rem', 
-            fontFamily: 'var(--font-title)', 
-            fontWeight: 700, 
-            margin: 0,
-            letterSpacing: '-0.02em'
-          }}>
-            {isEditing ? 'Edit Transaction' : 'Add Transaction'}
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                padding: '0.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '50%'
+              }}
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <h2 style={{ 
+              fontSize: '1.15rem', 
+              fontFamily: 'var(--font-title)', 
+              fontWeight: 700, 
+              margin: 0,
+              letterSpacing: '-0.02em'
+            }}>
+              {isEditing ? 'Edit Transaction' : 'Add Transaction'}
+            </h2>
+          </div>
+
+          {isEditing && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              title="Delete transaction"
+              style={{
+                background: 'var(--semantic-negative-bg)',
+                border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
+                color: 'var(--semantic-negative)',
+                cursor: 'pointer',
+                padding: '0.45rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 'var(--radius-md)',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
 
         {/* ═══ HERO SECTION — Category Color Gradient + Icon + Amount ═══ */}
@@ -569,7 +602,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   lineHeight: 1.1
                 }}
                 required
-                autoFocus
+                autoFocus={!isEditing}
               />
             </div>
             {isMultiCurrency && amount && !isNaN(parseFloat(amount)) && (
@@ -1011,7 +1044,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
             cursor: 'pointer',
-            position: 'relative'
+            position: 'relative',
+            marginBottom: '1.25rem'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
               <Paperclip size={16} style={{ color: receipt ? 'var(--primary)' : 'var(--text-muted)' }} />
@@ -1069,36 +1103,16 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           </div>
 
           {/* ── Action Buttons ── */}
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem', paddingBottom: '0.5rem' }}>
-            {isEditing && (
-              <button 
-                type="button" 
-                onClick={handleDelete}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-full)',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  background: 'var(--semantic-negative-bg)',
-                  border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
-                  color: 'var(--semantic-negative)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <Trash2 size={14} />
-                Delete
-              </button>
-            )}
+          <div style={{
+            display: 'flex',
+            paddingTop: '0.85rem',
+            paddingBottom: '0.85rem',
+            borderTop: 'var(--border-weight, 1px) solid var(--border-color)'
+          }}>
             <button 
               type="submit" 
               style={{
-                flex: 2,
+                width: '100%',
                 padding: '0.75rem',
                 borderRadius: 'var(--radius-full)',
                 fontSize: '0.88rem',

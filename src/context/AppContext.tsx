@@ -15,6 +15,27 @@ import type {
   AppNotification
 } from '../types';
 
+export interface ModalOptions {
+  type: 'alert' | 'confirm';
+  title?: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  isDangerous?: boolean;
+}
+
+export interface ModalConfig {
+  isOpen: boolean;
+  options: ModalOptions | null;
+  resolve: ((val: any) => void) | null;
+}
+
+export interface DatePickerConfig {
+  isOpen: boolean;
+  currentValue: string;
+  onSelect: ((date: string) => void) | null;
+}
+
 interface AppContextType {
   // Authentication & Household
   session: any;
@@ -142,6 +163,21 @@ interface AppContextType {
   isDemoMode: boolean;
   loadDemoData: () => void;
   clearAllLocalData: () => void;
+  
+  // Custom dialogs & date picker
+  modalConfig: ModalConfig;
+  showAlert: (title: string, message: string) => Promise<void>;
+  showConfirm: (
+    title: string,
+    message: string,
+    confirmText?: string,
+    cancelText?: string,
+    isDangerous?: boolean
+  ) => Promise<boolean>;
+  resolveModal: (value: any) => void;
+  datePickerConfig: DatePickerConfig;
+  showDatePicker: (initialValue: string) => Promise<string>;
+  closeDatePicker: (selectedDate?: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -386,6 +422,84 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [session, setSession] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  // Custom global Modal & DatePicker states
+  const [modalConfig, setModalConfig] = useState<ModalConfig>({
+    isOpen: false,
+    options: null,
+    resolve: null
+  });
+
+  const [datePickerConfig, setDatePickerConfig] = useState<DatePickerConfig>({
+    isOpen: false,
+    currentValue: '',
+    onSelect: null
+  });
+
+  const showAlert = (title: string, message: string) => {
+    return new Promise<void>((resolve) => {
+      setModalConfig({
+        isOpen: true,
+        options: { type: 'alert', title, message },
+        resolve
+      });
+    });
+  };
+
+  const showConfirm = (
+    title: string,
+    message: string,
+    confirmText?: string,
+    cancelText?: string,
+    isDangerous?: boolean
+  ) => {
+    return new Promise<boolean>((resolve) => {
+      setModalConfig({
+        isOpen: true,
+        options: {
+          type: 'confirm',
+          title,
+          message,
+          confirmText,
+          cancelText,
+          isDangerous
+        },
+        resolve
+      });
+    });
+  };
+
+  const resolveModal = (value: any) => {
+    if (modalConfig.resolve) {
+      modalConfig.resolve(value);
+    }
+    setModalConfig({
+      isOpen: false,
+      options: null,
+      resolve: null
+    });
+  };
+
+  const showDatePicker = (initialValue: string) => {
+    return new Promise<string>((resolve) => {
+      setDatePickerConfig({
+        isOpen: true,
+        currentValue: initialValue || new Date().toISOString().split('T')[0],
+        onSelect: resolve
+      });
+    });
+  };
+
+  const closeDatePicker = (selectedDate?: string) => {
+    if (datePickerConfig.onSelect) {
+      datePickerConfig.onSelect(selectedDate || datePickerConfig.currentValue);
+    }
+    setDatePickerConfig({
+      isOpen: false,
+      currentValue: '',
+      onSelect: null
+    });
+  };
 
   // Fallback Local States
   const [currentUser, setCurrentUser] = useState<'A' | 'B'>(() => {
@@ -2612,7 +2726,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsLocalMode,
       isDemoMode,
       loadDemoData,
-      clearAllLocalData
+      clearAllLocalData,
+      modalConfig,
+      showAlert,
+      showConfirm,
+      resolveModal,
+      datePickerConfig,
+      showDatePicker,
+      closeDatePicker
     }}>
       {children}
     </AppContext.Provider>

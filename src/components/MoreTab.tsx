@@ -50,7 +50,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   onOpenReports,
   onOpenSubscriptions
 }) => {
-  const { household, partnerInvited, session, profile, signOut, currentUser, setCurrentUser, isLocalMode, setIsLocalMode, isDemoMode, clearAllLocalData } = useApp();
+  const { household, partnerInvited, session, profile, signOut, currentUser, setCurrentUser, isLocalMode, setIsLocalMode, isDemoMode, clearAllLocalData, showConfirm } = useApp();
   const [showModeGuide, setShowModeGuide] = useState(false);
 
   const [showMenu, setShowMenu] = useState(false);
@@ -108,8 +108,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     localStorage.setItem('more_tiles_order', JSON.stringify(tileOrder));
   };
 
-  const handleResetOrder = () => {
-    if (window.confirm('Reset the More menu tiles to the default order?')) {
+  const handleResetOrder = async () => {
+    const confirm = await showConfirm(
+      'Reset Order',
+      'Reset the More menu tiles to the default order?',
+      'Reset',
+      'Cancel'
+    );
+    if (confirm) {
       localStorage.removeItem('more_tiles_order');
       setTileOrder(DEFAULT_TILE_ORDER);
       setShowMenu(false);
@@ -426,8 +432,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('Exit demo mode and start using Honeyly fresh? This will clear all sample data.')) {
+                  onClick={async () => {
+                    const confirm = await showConfirm(
+                      'Exit Demo',
+                      'Exit demo mode and start using Honeyly fresh? This will clear all sample data.',
+                      'Exit Demo',
+                      'Cancel',
+                      true
+                    );
+                    if (confirm) {
                       clearAllLocalData();
                       setIsLocalMode(false);
                     }
@@ -480,8 +493,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               {isLocalMode ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('Would you like to switch to Cloud Sync Mode? This will allow you to pair with a partner and sync data.')) {
+                  onClick={async () => {
+                    const confirm = await showConfirm(
+                      'Enable Cloud Sync',
+                      'Would you like to switch to Cloud Sync Mode? This will allow you to pair with a partner and sync data.',
+                      'Switch to Cloud',
+                      'Cancel'
+                    );
+                    if (confirm) {
                       setIsLocalMode(false);
                     }
                   }}
@@ -506,8 +525,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('Are you sure you want to log out?')) {
+                  onClick={async () => {
+                    const confirm = await showConfirm(
+                      'Log Out',
+                      'Are you sure you want to log out?',
+                      'Log Out',
+                      'Cancel',
+                      true
+                    );
+                    if (confirm) {
                       signOut();
                     }
                   }}

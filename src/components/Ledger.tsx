@@ -27,7 +27,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     categories,
     deleteExpense,
     formatMoney,
-    formatDate
+    formatDate,
+    showConfirm
   } = useApp();
 
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
@@ -139,10 +140,17 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     }
   };
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedExpenseIds.length === 0) return;
     const confirmMessage = `Are you sure you want to permanently delete these ${selectedExpenseIds.length} transactions? This will recalculate your shared balances.`;
-    if (window.confirm(confirmMessage)) {
+    const confirm = await showConfirm(
+      'Delete Transactions',
+      confirmMessage,
+      'Delete All',
+      'Cancel',
+      true
+    );
+    if (confirm) {
       selectedExpenseIds.forEach(id => {
         deleteExpense(id);
       });
@@ -1911,9 +1919,15 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                     <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginRight: '0.2rem' }}>{cSign}{re.amount.toLocaleString()}</span>
                                     <button
                                       type="button"
-                                      onClick={(e) => {
+                                      onClick={async (e) => {
                                         e.stopPropagation();
-                                        if (window.confirm(`Skip this upcoming bill for ${formatMonth(selectedMonth)}?`)) {
+                                        const confirm = await showConfirm(
+                                          'Skip Bill',
+                                          `Skip this upcoming bill for ${formatMonth(selectedMonth)}?`,
+                                          'Skip',
+                                          'Keep'
+                                        );
+                                        if (confirm) {
                                           skipRecurringExpenseForMonth(re.id, selectedMonth);
                                         }
                                       }}
@@ -2248,8 +2262,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
           {/* Bottom Summary & Date Range Capsule */}
           <div className="summary-capsule-row">
             <p className="summary-capsule-totals">
-              Total cash flow: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
-                -{formatMoney(totalCashFlow)}
+              Total spending: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
+                {formatMoney(totalCashFlow)}
               </span>
               {' • '}
               <span>{filteredExpenses.length} transactions</span>
@@ -3261,8 +3275,8 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   }}
                 >
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0, fontWeight: 700 }}>
-                    Total cash flow: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
-                      -{formatMoney(totalCashFlow)}
+                    Total spending: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
+                      {formatMoney(totalCashFlow)}
                     </span>
                   </p>
                   <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, fontWeight: 600 }}>

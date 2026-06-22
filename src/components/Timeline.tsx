@@ -31,7 +31,7 @@ interface TimelineProps {
 }
 
 export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAdding, setIsAdding: propSetIsAdding }) => {
-  const { milestones, addMilestone, deleteMilestone, expenses, categories } = useApp();
+  const { milestones, addMilestone, deleteMilestone, expenses, categories, showConfirm } = useApp();
 
   const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') !== 'true');
 
@@ -669,8 +669,15 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                       
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Are you sure you want to delete "${m.title}"?`)) {
+                        onClick={async () => {
+                          const confirm = await showConfirm(
+                            'Delete Milestone',
+                            `Are you sure you want to delete "${m.title}"?`,
+                            'Delete',
+                            'Cancel',
+                            true
+                          );
+                          if (confirm) {
                             deleteMilestone(m.id);
                           }
                         }}

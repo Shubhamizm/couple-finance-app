@@ -14,7 +14,7 @@ interface BudgetFormProps {
 }
 
 export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, config }) => {
-  const { budgets, updateBudget, deleteBudget, categories, household } = useApp();
+  const { budgets, updateBudget, deleteBudget, categories, household, showAlert, showConfirm } = useApp();
 
   const cSign = household.currency || '₹';
   const activeCategories = categories.filter(c => !c.isArchived);
@@ -47,11 +47,11 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
 
   const isEditing = activeBudgets.some(b => b.category === selectedCategory && b.type === budgetType);
 
-  const handleSaveBudget = (e: React.FormEvent) => {
+  const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     const lim = parseFloat(limit.replace(/,/g, ''));
     if (isNaN(lim) || lim <= 0) {
-      alert('Please enter a valid budget limit');
+      await showAlert('Invalid Limit', 'Please enter a valid budget limit');
       return;
     }
     updateBudget(selectedCategory, lim, budgetType);
@@ -59,8 +59,15 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
     onClose();
   };
 
-  const handleDeleteBudget = () => {
-    if (window.confirm('Are you sure you want to delete this budget? It will still be retained in history for past months.')) {
+  const handleDeleteBudget = async () => {
+    const confirm = await showConfirm(
+      'Delete Budget',
+      'Are you sure you want to delete this budget? It will still be retained in history for past months.',
+      'Delete',
+      'Cancel',
+      true
+    );
+    if (confirm) {
       deleteBudget(selectedCategory, selectedMonth, budgetType);
       setLimit('');
       onClose();

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { 
-  Plus,
   Info,
   X,
   ArrowLeft,
@@ -22,7 +21,6 @@ interface BucketsTabProps {
 
 export const BucketsTab: React.FC<BucketsTabProps> = ({ 
   onSelectBucket, 
-  setIsAdding, 
   onBack 
 }) => {
   const { 
@@ -136,17 +134,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   </button>
                 )}
                 <h2 style={{ fontSize: '1.45rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>{UI_TERMINOLOGY.bucketPlural}</h2>
-                <span className="badge" style={{ 
-                  fontSize: '0.65rem', 
-                  padding: '0.18rem 0.55rem', 
-                  borderRadius: 'var(--radius-full)', 
-                  fontWeight: 700,
-                  borderColor: 'var(--accent)',
-                  color: 'var(--accent)',
-                  background: 'var(--accent-glow)'
-                }}>
-                  {filteredBuckets.length} Active
-                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -173,16 +160,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   <Info size={14} />
                 </button>
               </div>
-
-              {/* Space-efficient New Bucket Button */}
-              <button 
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setIsAdding(true)}
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', display: 'flex', alignItems: 'center', gap: '0.3', fontWeight: 700 }}
-              >
-                <Plus size={13} /><span>New {UI_TERMINOLOGY.bucket}</span>
-              </button>
             </div>
 
             {/* Row 2: Unified Filter & Switcher Bar */}
