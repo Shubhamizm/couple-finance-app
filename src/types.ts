@@ -47,8 +47,11 @@ export interface Expense {
   splitMethod: SplitMethod;
   splitDetails: SplitDetails;
   isSettlement?: boolean; // flag to distinguish settlement logs
+  isRecurring?: boolean; // flag to identify if paid as part of recurring/subscription
+  recurringType?: 'Subscription' | 'Recurring'; // distinguishes sub from recurring bill
   bucketId: string; // references Bucket.id
   tags?: string[];
+  accountId?: string; // references Account.id
   originalAmount?: number;
   originalCurrency?: string;
   exchangeRate?: number;
@@ -157,4 +160,16 @@ export interface AppNotification {
     expenseId?: string;
     goalId?: string;
   };
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  type: 'credit' | 'debit' | 'cash' | 'upi' | 'other';
+  owner: 'A' | 'B' | 'joint';
+  limit?: number; // spending limit
+  color: string; // for UI matching
+  icon: string; // Emoji character, e.g. "💳"
+  status: 'active' | 'archived';
+  defaultForPayer?: 'A' | 'B' | null; // Indicates if it is the default card for A or B
 }

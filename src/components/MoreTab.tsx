@@ -17,8 +17,10 @@ import {
   X,
   Tag,
   Users,
+  User,
   GripVertical,
-  LogOut
+  LogOut,
+  CreditCard
 } from 'lucide-react';
 
 interface MoreTabProps {
@@ -35,6 +37,7 @@ const DEFAULT_TILE_ORDER = [
   'subscriptions',
   'budgets',
   'savings',
+  'accounts',
   'buckets',
   'timeline',
   'activityLog',
@@ -50,7 +53,21 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   onOpenReports,
   onOpenSubscriptions
 }) => {
-  const { household, partnerInvited, session, profile, signOut, currentUser, setCurrentUser, isLocalMode, setIsLocalMode, isDemoMode, clearAllLocalData, showConfirm } = useApp();
+  const { 
+    household, 
+    partnerInvited, 
+    session, 
+    profile, 
+    signOut, 
+    currentUser, 
+    setCurrentUser, 
+    isLocalMode, 
+    setIsLocalMode, 
+    isDemoMode, 
+    clearAllLocalData, 
+    showConfirm
+  } = useApp();
+  const isSolo = profile?.status === 'solo';
   const [showModeGuide, setShowModeGuide] = useState(false);
 
   const [showMenu, setShowMenu] = useState(false);
@@ -171,6 +188,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       color: '#10b981',
       onClick: () => onNavigateSubScreen('savings')
     },
+    accounts: {
+      label: 'Payment Accounts',
+      desc: 'Cards, checking accounts, and spending limits',
+      icon: CreditCard,
+      color: '#4f46e5',
+      onClick: () => onNavigateSubScreen('accounts')
+    },
     buckets: {
       label: UI_TERMINOLOGY.bucketPlural,
       desc: 'Separate trip accounts and general ledger',
@@ -201,9 +225,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       onClick: () => onNavigateSubScreen('partnerLink')
     },
     incomes: {
-      label: 'Partner Incomes',
-      desc: 'Profiles, incomes, and money sharing modes',
-      icon: Users,
+      label: isSolo ? 'Profile & Income' : 'Partner Incomes',
+      desc: isSolo ? 'Edit your name, income, and currency' : 'Profiles, incomes, and money sharing modes',
+      icon: isSolo ? User : Users,
       color: 'var(--accent)',
       onClick: () => onNavigateSubScreen('incomes')
     },
@@ -641,6 +665,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           })}
         </div>
       </div>
+
+
     </div>
   );
 };

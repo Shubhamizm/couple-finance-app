@@ -27,8 +27,11 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     toggleBucketStatus,
     categories,
     formatMoney,
-    formatDate
+    formatDate,
+    profile
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const getCategoryColor = (catId: string) => {
     return categories.find(c => c.id === catId)?.color || '#6b7280';
@@ -373,7 +376,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 )}
               </h3>
 
-              {detailBucket?.type !== 'personal' && (
+              {detailBucket?.type !== 'personal' && !isSolo && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', borderTop: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)', paddingTop: '1rem', marginTop: '0.4rem' }}>
                   {/* Payments Made Section */}
                   {(() => {

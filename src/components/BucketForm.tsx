@@ -19,8 +19,11 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     addBucket, 
     editBucket, 
     deleteBucket,
-    showConfirm
+    showConfirm,
+    profile
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const isEditing = !!bucketId;
 
@@ -326,74 +329,78 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
         </div>
 
         {/* Scope (Shared vs Personal) selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-            Scope
-          </span>
-          <div style={chipRowStyle}>
-            {(['shared', 'personal'] as const).map(t => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setBucketType(t)}
-                style={chipStyle(bucketType === t)}
-              >
-                {bucketType === t && <Check size={12} />}
-                <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Currency Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-            Currency
-          </span>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <select
-              value={bucketCurrency}
-              onChange={(e) => setBucketCurrency(e.target.value)}
-              style={{
-                width: '100%',
-                background: 'var(--bg-card)',
-                border: 'var(--border-weight, 1px) solid var(--border-color)',
-                borderRadius: 'var(--radius-md)',
-                color: 'var(--text-primary)',
-                padding: '0.55rem 2rem 0.55rem 0.75rem',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                fontFamily: 'var(--font-sans)',
-                outline: 'none',
-                cursor: 'pointer',
-                appearance: 'none',
-                WebkitAppearance: 'none'
-              }}
-            >
-              {AVAILABLE_CURRENCIES.map(cur => (
-                <option key={cur.code} value={cur.code} style={{ background: 'var(--bg-sheet)', color: 'var(--text-primary)' }}>
-                  {cur.label}
-                </option>
+        {!isSolo && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Scope
+            </span>
+            <div style={chipRowStyle}>
+              {(['shared', 'personal'] as const).map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setBucketType(t)}
+                  style={chipStyle(bucketType === t)}
+                >
+                  {bucketType === t && <Check size={12} />}
+                  <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
+                </button>
               ))}
-            </select>
-            <div style={{
-              position: 'absolute',
-              right: '0.75rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              color: 'var(--text-secondary)',
-              fontSize: '0.55rem'
-            }}>
-              ▼
             </div>
           </div>
-        </div>
+        )}
+
+        {/* Currency Selector */}
+        {bucketId !== 'b-1' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              Currency
+            </span>
+            <div style={{ flex: 1, position: 'relative' }}>
+              <select
+                value={bucketCurrency}
+                onChange={(e) => setBucketCurrency(e.target.value)}
+                style={{
+                  width: '100%',
+                  background: 'var(--bg-card)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--text-primary)',
+                  padding: '0.55rem 2rem 0.55rem 0.75rem',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  fontFamily: 'var(--font-sans)',
+                  outline: 'none',
+                  cursor: 'pointer',
+                  appearance: 'none',
+                  WebkitAppearance: 'none'
+                }}
+              >
+                {AVAILABLE_CURRENCIES.map(cur => (
+                  <option key={cur.code} value={cur.code} style={{ background: 'var(--bg-sheet)', color: 'var(--text-primary)' }}>
+                    {cur.label}
+                  </option>
+                ))}
+              </select>
+              <div style={{
+                position: 'absolute',
+                right: '0.75rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                pointerEvents: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                color: 'var(--text-secondary)',
+                fontSize: '0.55rem'
+              }}>
+                ▼
+              </div>
+            </div>
+          </div>
+        )}
  
         {/* Ownership Chip Row */}
-        {bucketType === 'shared' && (
+        {!isSolo && bucketType === 'shared' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
               Type
@@ -418,7 +425,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
         )}
  
         {/* Split selector chip row (only for ours) */}
-        {bucketOwnership === 'ours' && (
+        {!isSolo && bucketOwnership === 'ours' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
               Split

@@ -9,7 +9,8 @@ import {
   User,
   Calendar,
   Clock,
-  CheckCircle
+  CheckCircle,
+  MoreVertical
 } from 'lucide-react';
 
 interface BucketsTabProps {
@@ -17,18 +18,24 @@ interface BucketsTabProps {
   onEditBucket?: (id: string) => void;
   setIsAdding: (val: boolean) => void;
   onBack?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const BucketsTab: React.FC<BucketsTabProps> = ({ 
   onSelectBucket, 
-  onBack 
+  onBack,
+  onOpenSettings
 }) => {
   const { 
     currentUser,
     expenses, 
     buckets, 
-    household
+    household,
+    spaceArchiveRules,
+    profile
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const cSign = household.currency || '₹';
 
@@ -68,10 +75,28 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
+  const getSpaceInactiveDays = (bucketId: string): number => {
+    const bucketExpenses = expenses.filter(e => e.bucketId === bucketId && !e.isSettlement);
+    if (bucketExpenses.length === 0) return 0;
+    
+    const dates = bucketExpenses
+      .map(e => new Date(e.date).getTime())
+      .filter(t => !isNaN(t));
+      
+    if (dates.length === 0) return 0;
+    const latestTime = Math.max(...dates);
+    const diffTime = Date.now() - latestTime;
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  };
+
   // Filter buckets based on selected status (Active vs Past) & type (Shared vs Personal)
   // And ensure partner's personal buckets are hidden
   const filteredBuckets = buckets.filter(b => {
-    const isClosed = b.status === 'closed';
+    const archiveThreshold = b.id === 'b-1' ? 0 : (spaceArchiveRules[b.id] || 0);
+    const inactiveDays = getSpaceInactiveDays(b.id);
+    const isAutoArchived = b.id !== 'b-1' && archiveThreshold > 0 && inactiveDays >= archiveThreshold;
+
+    const isClosed = b.status === 'closed' || isAutoArchived;
     if (statusSegment === 'active' && isClosed) return false;
     if (statusSegment === 'past' && !isClosed) return false;
 
@@ -109,7 +134,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
           {/* Consolidated Header (2-Row Layout) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
             {/* Row 1: Title and Add Button */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 {onBack && (
                   <button 
@@ -160,6 +185,28 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   <Info size={14} />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                title="Page settings"
+              >
+                <MoreVertical size={20} />
+              </button>
             </div>
 
             {/* Row 2: Unified Filter & Switcher Bar */}
@@ -278,78 +325,80 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
             </div>
 
             {/* Row 3: Filter Chips for Personal & Shared */}
-            <div style={{ 
-              display: 'flex', 
-              gap: '0.45rem', 
-              alignItems: 'center', 
-              marginTop: '0.15rem',
-              marginBottom: '0.4rem'
-            }}>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('all')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
-                  color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('shared')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
-                  color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <Users size={11} />
-                <span>Shared</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('personal')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
-                  color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <User size={11} />
-                <span>Personal</span>
-              </button>
-            </div>
+            {!isSolo && (
+              <div style={{ 
+                display: 'flex', 
+                gap: '0.45rem', 
+                alignItems: 'center', 
+                marginTop: '0.15rem',
+                marginBottom: '0.4rem'
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('all')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
+                    color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('shared')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
+                    color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <Users size={11} />
+                  <span>Shared</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('personal')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
+                    color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <User size={11} />
+                  <span>Personal</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {showInfo && (
@@ -445,16 +494,28 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                       
                       {/* Title and Description */}
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <h3 style={{ 
-                          fontSize: '0.95rem', 
-                          fontWeight: 700, 
-                          color: 'var(--text-primary)', 
-                          margin: 0,
-                          fontFamily: 'var(--font-title)',
-                          letterSpacing: '-0.01em'
-                        }}>
-                          {b.name}
-                        </h3>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <h3 style={{ 
+                            fontSize: '0.95rem', 
+                            fontWeight: 700, 
+                            color: 'var(--text-primary)', 
+                            margin: 0,
+                            fontFamily: 'var(--font-title)',
+                            letterSpacing: '-0.01em'
+                          }}>
+                            {b.name}
+                          </h3>
+                          {!isSolo && (
+                            <span className={`badge badge-${(b.type || 'shared') === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.55rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
+                              {(b.type || 'shared') === 'shared' ? 'Shared' : 'Personal'}
+                            </span>
+                          )}
+                          {spaceArchiveRules[b.id] > 0 && (
+                            <span style={{ fontSize: '0.55rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }}>
+                              ⏳ {getSpaceInactiveDays(b.id)}d inactive / {spaceArchiveRules[b.id]}d max
+                            </span>
+                          )}
+                        </div>
                         {b.description && (
                           <p style={{ 
                             fontSize: '0.78rem', 
@@ -513,7 +574,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
             )}
           </div>
         </>
-
-    </div>
+      </div>
   );
 };

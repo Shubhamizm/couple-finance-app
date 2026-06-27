@@ -14,7 +14,9 @@ interface BudgetFormProps {
 }
 
 export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, config }) => {
-  const { budgets, updateBudget, deleteBudget, categories, household, showAlert, showConfirm } = useApp();
+  const { budgets, updateBudget, deleteBudget, categories, household, showAlert, showConfirm, profile } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const cSign = household.currency || '₹';
   const activeCategories = categories.filter(c => !c.isArchived);
@@ -162,22 +164,24 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
       {/* Budget Limit Setup Form */}
       <form onSubmit={handleSaveBudget} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
         {/* Type Switcher */}
-        <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
-          <button
-            type="button"
-            className={`segment-tab ${budgetType === 'shared' ? 'active' : ''}`}
-            onClick={() => setBudgetType('shared')}
-          >
-            Shared Budget
-          </button>
-          <button
-            type="button"
-            className={`segment-tab ${budgetType === 'personal' ? 'active' : ''}`}
-            onClick={() => setBudgetType('personal')}
-          >
-            Personal Budget
-          </button>
-        </div>
+        {!isSolo && (
+          <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
+            <button
+              type="button"
+              className={`segment-tab ${budgetType === 'shared' ? 'active' : ''}`}
+              onClick={() => setBudgetType('shared')}
+            >
+              Shared Budget
+            </button>
+            <button
+              type="button"
+              className={`segment-tab ${budgetType === 'personal' ? 'active' : ''}`}
+              onClick={() => setBudgetType('personal')}
+            >
+              Personal Budget
+            </button>
+          </div>
+        )}
         
         {/* Hero Area: Category Icon & Limit Amount */}
         <div style={{ 

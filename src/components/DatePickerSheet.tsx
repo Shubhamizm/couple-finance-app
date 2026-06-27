@@ -135,10 +135,10 @@ export const DatePickerSheet: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.1rem' }}>
           <div>
             <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Select Date
+              {datePickerConfig.title || 'Select Date'}
             </h3>
             <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
-              Choose a specific date for transactions
+              {datePickerConfig.subtitle || 'Choose a specific date for transactions'}
             </p>
           </div>
           <button

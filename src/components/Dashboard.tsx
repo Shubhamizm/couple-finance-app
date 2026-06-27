@@ -30,6 +30,8 @@ interface DashboardProps {
   onLogUpcomingPrefilled?: (data: any) => void;
   onOpenNotifications?: () => void;
   unreadCount?: number;
+  selectedMonth?: string;
+  onSelectMonth?: (month: string) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ 
@@ -56,7 +58,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onAddRecurring: _onAddRecurring,
   onLogUpcomingPrefilled,
   onOpenNotifications,
-  unreadCount = 0
+  unreadCount = 0,
+  selectedMonth: propSelectedMonth,
+  onSelectMonth: propOnSelectMonth
 }) => {
   const { 
     currentUser, 
@@ -68,8 +72,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
     recurringExpenses,
     categories,
     buckets,
-    formatMoney
+    formatMoney,
+    focusGoalId,
+    profile
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const getCategoryColor = (catId: string) => {
     return categories.find(c => c.id === catId)?.color || '#6b7280';
@@ -106,12 +114,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
   ).sort((a, b) => b.localeCompare(a));
 
   // Month navigation state: defaults to current month
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+  const [localSelectedMonth, setLocalSelectedMonth] = useState<string>(() => {
     const latestMonth = expenses.reduce((latest, e) => {
       return e.date && e.date.substring(0, 7) > latest ? e.date.substring(0, 7) : latest;
     }, '2026-06');
     return latestMonth;
   });
+
+  const selectedMonth = propSelectedMonth || localSelectedMonth;
+  const setSelectedMonth = propOnSelectMonth || setLocalSelectedMonth;
 
   const [expandedUpcoming, setExpandedUpcoming] = useState(false);
   const [expandedLabels, setExpandedLabels] = useState(false);
@@ -467,8 +478,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {visibleWidgets.map((widgetId) => {
-        switch (widgetId) {
+      {(() => {
+        const activeWidgets = isSolo
+          ? visibleWidgets.filter(w => w !== 'netBalances' && w !== 'spendingSplit')
+          : visibleWidgets;
+        return activeWidgets.map((widgetId) => {
+          switch (widgetId) {
           case 'monthlyHighlights': {
             const currentMonthStr = new Date().toISOString().substring(0, 7);
             const currentMonthExpenses = expenses.filter(
@@ -728,25 +743,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             }}>
                               {household.nameA ? household.nameA[0] : 'A'}
                             </div>
-                            <div style={{
-                              width: '36px',
-                              height: '36px',
-                              borderRadius: '50%',
-                              background: 'var(--text-primary)',
-                              color: '#faf7f2',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 700,
-                              fontSize: '0.85rem',
-                              border: '2px solid var(--bg-card)',
-                              boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
-                              marginLeft: '-12px',
-                              position: 'relative',
-                              zIndex: 1
-                            }}>
-                              {household.nameB ? household.nameB[0] : 'B'}
-                            </div>
+                            {!isSolo && (
+                              <div style={{
+                                width: '36px',
+                                height: '36px',
+                                borderRadius: '50%',
+                                background: 'var(--text-primary)',
+                                color: '#faf7f2',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.85rem',
+                                border: '2px solid var(--bg-card)',
+                                boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                                marginLeft: '-12px',
+                                position: 'relative',
+                                zIndex: 1
+                              }}>
+                                {household.nameB ? household.nameB[0] : 'B'}
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -763,9 +780,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                               {formatMoney(myTotalSpending, 0)}
                             </strong>
-                            <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                              {formatMoney(mySharedShare, 0)} ours + {formatMoney(myPersonalSpentThisMonth, 0)} mine
-                            </span>
+                            {!isSolo && (
+                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
+                                {formatMoney(mySharedShare, 0)} ours + {formatMoney(myPersonalSpentThisMonth, 0)} mine
+                              </span>
+                            )}
                           </div>
 
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: 'var(--border-weight, 1px) solid var(--border-color)', paddingLeft: '0.75rem' }}>
@@ -773,24 +792,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--primary)' }}>
                               {formatMoney(totalSavingsThisMonth, 0)}
                             </strong>
-                            <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                              You saved {formatMoney(mySavingsThisMonth, 0)}
-                            </span>
+                            {!isSolo && (
+                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
+                                You saved {formatMoney(mySavingsThisMonth, 0)}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
                     );
                   })()}
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '0.65rem', marginTop: '0.85rem' }}>
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ padding: '0.45rem 1rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
-                      onClick={() => onNavigate('ledger')}
-                    >
-                      Settle Ledger
-                    </button>
-                  </div>
+                  {!isSolo && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '0.65rem', marginTop: '0.85rem' }}>
+                      <button 
+                        className="btn btn-secondary" 
+                        style={{ padding: '0.45rem 1rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
+                        onClick={() => onNavigate('ledger')}
+                      >
+                        Settle Ledger
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -1067,7 +1090,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             return (
               <div key="recentSharedExpenses" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>Recent Shared Expenses</h4>
+                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+                    {isSolo ? 'Recent Expenses' : 'Recent Shared Expenses'}
+                  </h4>
                   <button 
                     className="btn btn-secondary" 
                     style={{ padding: '0.25rem 0.6rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
@@ -1098,18 +1123,50 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           }}
                         >
                           <div>
-                            <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{expense.title}</p>
-                            <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
-                              {whoPaid} paid
+                            <p style={{ 
+                              fontSize: '0.85rem', 
+                              fontWeight: 700, 
+                              color: 'var(--text-primary)', 
+                              margin: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.35rem'
+                            }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {expense.title}
+                              </span>
+                              {expense.isRecurring && (
+                                <span title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'} style={{
+                                  fontSize: '0.55rem',
+                                  fontWeight: 800,
+                                  textTransform: 'uppercase',
+                                  padding: '0.1rem 0.35rem',
+                                  borderRadius: '6px',
+                                  background: expense.recurringType === 'Subscription' ? 'rgb(236, 72, 153)' : 'rgb(59, 130, 246)',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  flexShrink: 0,
+                                  lineHeight: 1
+                                }}>
+                                  {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
+                                </span>
+                              )}
                             </p>
+                            {!isSolo && (
+                              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
+                                {whoPaid} paid
+                              </p>
+                            )}
                           </div>
                           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
                             <p style={{ fontSize: '0.85rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>
                               {formatMoney(expense.amount, 0)}
                             </p>
-                            <span className={`badge ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`} style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', margin: 0 }}>
-                              {expense.ownership}
-                            </span>
+                            {!isSolo && (
+                              <span className={`badge ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`} style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', margin: 0 }}>
+                                {expense.ownership}
+                              </span>
+                            )}
                           </div>
                         </div>
                       );
@@ -1303,38 +1360,48 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {savingsGoals.slice(0, 2).map((goal) => {
-                    const pct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
-                    return (
-                      <div 
-                        key={goal.id} 
-                        onClick={(e) => {
-                          if (onNavigateToGoal) {
-                            e.stopPropagation();
-                            onNavigateToGoal(goal.id);
-                          }
-                        }}
-                        style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                          <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{goal.name}</span>
-                          {progressBarStyle !== 'simple' && (
-                            <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
-                              {Math.round(pct)}%
+                  {(() => {
+                    const focusGoal = savingsGoals.find(g => g.id === focusGoalId);
+                    const remainingGoals = savingsGoals.filter(g => g.id !== focusGoalId);
+                    const goalsToRender = focusGoal ? [focusGoal, ...remainingGoals].slice(0, 2) : savingsGoals.slice(0, 2);
+                    return goalsToRender.map((goal) => {
+                      const pct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
+                      const isFocus = goal.id === focusGoalId;
+                      return (
+                        <div 
+                          key={goal.id} 
+                          onClick={(e) => {
+                            if (onNavigateToGoal) {
+                              e.stopPropagation();
+                              onNavigateToGoal(goal.id);
+                            }
+                          }}
+                          style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: isFocus ? 700 : 500, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                              {isFocus && <span style={{ color: 'var(--accent)', fontSize: '0.7rem' }}>⭐</span>}
+                              {goal.name}
                             </span>
-                          )}
+                            {progressBarStyle !== 'simple' && (
+                              <span style={{ color: isFocus ? 'var(--accent)' : 'var(--text-secondary)', fontWeight: 700 }}>
+                                {Math.round(pct)}%
+                              </span>
+                            )}
+                          </div>
+                          <div className="progress-container" style={{ height: '6px' }}>
+                            <div 
+                              className="progress-bar" 
+                              style={{ 
+                                width: `${pct}%`,
+                                background: isFocus ? 'var(--accent)' : undefined
+                              }} 
+                            />
+                          </div>
                         </div>
-                        <div className="progress-container" style={{ height: '6px' }}>
-                          <div 
-                            className="progress-bar" 
-                            style={{ 
-                              width: `${pct}%`
-                            }} 
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             );
@@ -1372,7 +1439,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               splitMethod: re.splitMethod,
                               splitDetails: re.splitDetails,
                               bucketId: re.bucketId || 'b-1',
-                              tags: re.tags
+                              tags: re.tags,
+                              isRecurring: true,
+                              recurringType: re.type || 'Recurring'
                             });
                           }
                         }}
@@ -1389,7 +1458,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <div>
                           <p style={{ fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{re.title}</p>
                           <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.15rem' }}>
-                            Due {getFormattedDueDateText(re.dueDateDay)} • {re.type} • {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
+                            Due {getFormattedDueDateText(re.dueDateDay)} • {re.type}{!isSolo ? ` • ${re.paidBy === 'A' ? household.nameA : household.nameB} Pays` : ''}
                           </p>
                         </div>
                         <span style={{ fontWeight: 700 }}>{formatMoney(re.amount, 0)}</span>
@@ -1436,7 +1505,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           default:
             return null;
         }
-      })}
+      });
+      })()}
     </div>
   );
 };

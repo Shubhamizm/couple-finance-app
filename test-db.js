@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 
@@ -49,6 +48,17 @@ async function checkDb() {
   console.log("Transactions count:", transactions?.length);
   if (transactions && transactions.length > 0) {
     console.log("Sample Transaction:", transactions[0]);
+  }
+
+  // Let's get notifications
+  const { data: notifications, error: notifErr } = await supabase.from('notifications').select('*');
+  if (notifErr) {
+    console.error("Error fetching notifications:", notifErr);
+    return;
+  }
+  console.log("Notifications count:", notifications?.length);
+  if (notifications && notifications.length > 0) {
+    console.log("Sample Notification:", notifications[0]);
   }
 }
 

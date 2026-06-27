@@ -11,11 +11,21 @@ import { formatNumberString, handleNumberInputChange } from '../utils/numberHelp
 
 interface LedgerProps {
   onEditExpense: (id: string) => void;
-  onLogUpcomingPrefilled: (data: any) => void;  // eslint-disable-line @typescript-eslint/no-unused-vars
+  onLogUpcomingPrefilled: (data: any) => void;
   onBack?: () => void;
+  onOpenSettings?: () => void;
+  selectedMonth?: string;
+  onSelectMonth?: (month: string) => void;
 }
 
-export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPrefilled, onBack }) => {
+export const Ledger: React.FC<LedgerProps> = ({ 
+  onEditExpense, 
+  onLogUpcomingPrefilled, 
+  onBack, 
+  onOpenSettings,
+  selectedMonth: propSelectedMonth,
+  onSelectMonth: propOnSelectMonth
+}) => {
   const { 
     currentUser, 
     household, 
@@ -28,8 +38,13 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     deleteExpense,
     formatMoney,
     formatDate,
-    showConfirm
+    showConfirm,
+    showDatePicker: globalShowDatePicker,
+    accounts,
+    profile
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
   const cSign = household.currency || '₹';
@@ -41,12 +56,15 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     setIsMounted(true);
   }, []);
   // Month navigation state: defaults to current month
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+  const [localSelectedMonth, setLocalSelectedMonth] = useState<string>(() => {
     const latestMonth = expenses.reduce((latest, e) => {
       return e.date && e.date.substring(0, 7) > latest ? e.date.substring(0, 7) : latest;
     }, '2026-06');
     return latestMonth;
   });
+
+  const selectedMonth = propSelectedMonth || localSelectedMonth;
+  const setSelectedMonth = propOnSelectMonth || setLocalSelectedMonth;
 
   // Search & filter states for detailed transaction list (multi-select)
   const [search, setSearch] = useState('');
@@ -55,6 +73,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
   const [selectedBucketIds, setSelectedBucketIds] = useState<string[]>([]);
   const [selectedPaidBys, setSelectedPaidBys] = useState<string[]>(['all']);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
 
   // Multi-select & Bulk Deletion States
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -189,6 +208,19 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
         setSelectedBucketIds(next);
       } else {
         setSelectedBucketIds([...selectedBucketIds, bucketId]);
+      }
+    }
+  };
+
+  const toggleAccountFilter = (accountId: string | null) => {
+    if (accountId === null) {
+      setSelectedAccountIds([]);
+    } else {
+      if (selectedAccountIds.includes(accountId)) {
+        const next = selectedAccountIds.filter(id => id !== accountId);
+        setSelectedAccountIds(next);
+      } else {
+        setSelectedAccountIds([...selectedAccountIds, accountId]);
       }
     }
   };
@@ -635,6 +667,13 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
     }
     if (!matchesTags) return false;
 
+    // 8. Account filter
+    let matchesAccount = true;
+    if (selectedAccountIds.length > 0) {
+      matchesAccount = expense.accountId !== undefined && selectedAccountIds.includes(expense.accountId);
+    }
+    if (!matchesAccount) return false;
+
     return true;
   });
 
@@ -863,29 +902,31 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
           </p>
 
           {/* Segment Tab Selector */}
-          <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
-            <button
-              type="button"
-              className={`segment-tab ${detailTab === 'all' ? 'active' : ''}`}
-              onClick={() => setDetailTab('all')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={`segment-tab ${detailTab === 'shared' ? 'active' : ''}`}
-              onClick={() => setDetailTab('shared')}
-            >
-              Shared
-            </button>
-            <button
-              type="button"
-              className={`segment-tab ${detailTab === 'personal' ? 'active' : ''}`}
-              onClick={() => setDetailTab('personal')}
-            >
-              Personal
-            </button>
-          </div>
+          {!isSolo && (
+            <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
+              <button
+                type="button"
+                className={`segment-tab ${detailTab === 'all' ? 'active' : ''}`}
+                onClick={() => setDetailTab('all')}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                className={`segment-tab ${detailTab === 'shared' ? 'active' : ''}`}
+                onClick={() => setDetailTab('shared')}
+              >
+                Shared
+              </button>
+              <button
+                type="button"
+                className={`segment-tab ${detailTab === 'personal' ? 'active' : ''}`}
+                onClick={() => setDetailTab('personal')}
+              >
+                Personal
+              </button>
+            </div>
+          )}
 
           {/* Render detail view content based on active tab */}
           {(() => {
@@ -897,6 +938,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                 if (e.date && !e.date.startsWith(selectedMonth)) return false;
               }
               if (selectedBucketIds.length > 0 && (!e.bucketId || !selectedBucketIds.includes(e.bucketId))) return false;
+              if (selectedAccountIds.length > 0 && (!e.accountId || !selectedAccountIds.includes(e.accountId))) return false;
               return true;
             });
 
@@ -975,7 +1017,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     {cSign}{Math.round(totalAmount).toLocaleString()}
                   </span>
-                  {detailTab === 'all' && (
+                  {detailTab === 'all' && !isSolo && (
                     <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: 'var(--border-weight, 1px) solid var(--border-color)' }}>
                       <div>
                         <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', display: 'block' }}>Shared Part</span>
@@ -1681,20 +1723,29 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   Spent this month
                 </span>
                 <ChevronRight size={14} style={{ position: 'absolute', right: '1.25rem', top: '1.5rem', color: 'var(--text-muted)', opacity: 0.6 }} />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
-                  <div>
-                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Shared</span>
-                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalSharedExpenses).toLocaleString()}</span>
+                {isSolo ? (
+                  <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Spent</span>
+                    <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {cSign}{Math.round(monthlyBalances.totalSharedExpenses + monthlyBalances.totalPersonalExpenses).toLocaleString()}
+                    </span>
                   </div>
-                  <div>
-                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Your Personal</span>
-                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalPersonalExpenses).toLocaleString()}</span>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
+                    <div>
+                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Shared</span>
+                      <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalSharedExpenses).toLocaleString()}</span>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Your Personal</span>
+                      <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalPersonalExpenses).toLocaleString()}</span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
  
               {/* Card 2: Settlement Card (hidden when filtering personal only) */}
-              {!(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine') && (() => {
+              {!isSolo && !(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine') && (() => {
                 const totalOwed = allTimeBalances.totalOwed;
                 const isSettled = Math.abs(totalOwed) < 1;
                 const youAreOwed = totalOwed > 0;
@@ -1881,7 +1932,9 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                       splitMethod: re.splitMethod,
                                       splitDetails: re.splitDetails,
                                       bucketId: re.bucketId || 'b-1',
-                                      tags: re.tags
+                                      tags: re.tags,
+                                      isRecurring: true,
+                                      recurringType: re.type || 'Recurring'
                                     });
                                   }}
                                   style={{ 
@@ -1910,8 +1963,12 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                           {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
                                           {re.type === 'Subscription' ? 'Subscription' : 'Bill'}
                                         </span>
-                                        <span>•</span>
-                                        <span>{re.paidBy === 'A' ? household.nameA : household.nameB}</span>
+                                        {!isSolo && (
+                                          <>
+                                            <span>•</span>
+                                            <span>{re.paidBy === 'A' ? household.nameA : household.nameB}</span>
+                                          </>
+                                        )}
                                       </div>
                                     </div>
                                   </div>
@@ -1962,7 +2019,9 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                           splitMethod: re.splitMethod,
                                           splitDetails: re.splitDetails,
                                           bucketId: re.bucketId || 'b-1',
-                                          tags: re.tags
+                                          tags: re.tags,
+                                          isRecurring: true,
+                                          recurringType: re.type || 'Recurring'
                                         });
                                       }}
                                       className="btn btn-primary"
@@ -2122,10 +2181,39 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                           
                           {/* Title and simplified details row */}
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
-                              {isSettlement 
-                                ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
-                                : expense.title}
+                            <h4 style={{ 
+                              fontSize: '0.9rem', 
+                              fontWeight: 700, 
+                              color: 'var(--text-primary)', 
+                              whiteSpace: 'nowrap', 
+                              overflow: 'hidden', 
+                              textOverflow: 'ellipsis', 
+                              letterSpacing: '-0.01em',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.35rem'
+                            }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {isSettlement 
+                                  ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
+                                  : expense.title}
+                              </span>
+                              {expense.isRecurring && (
+                                <span title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'} style={{
+                                  fontSize: '0.55rem',
+                                  fontWeight: 800,
+                                  textTransform: 'uppercase',
+                                  padding: '0.1rem 0.35rem',
+                                  borderRadius: '6px',
+                                  background: expense.recurringType === 'Subscription' ? 'rgb(236, 72, 153)' : 'rgb(59, 130, 246)',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  flexShrink: 0,
+                                  lineHeight: 1
+                                }}>
+                                  {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
+                                </span>
+                              )}
                             </h4>
                             
                             <div style={{ marginTop: '0.25rem' }}>
@@ -2144,23 +2232,27 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                       {bucketObj.icon} {bucketObj.name}
                                     </span>
                                   )}
-                                  <span className="tag-pill" style={{ 
-                                    fontSize: '0.62rem', 
-                                    color: 'var(--text-secondary)',
-                                    background: 'var(--bg-opacity-05)',
-                                    borderColor: 'var(--border-color)'
-                                  }}>
-                                    {expense.paidBy === currentUser ? 'You' : partnerName}
-                                  </span>
-                                  <span className="tag-pill" style={{ 
-                                    fontSize: '0.62rem', 
-                                    background: expense.ownership === 'mine' ? 'var(--bg-opacity-03)' : 'var(--accent-light)',
-                                    borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
-                                    color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
-                                    fontWeight: expense.ownership === 'mine' ? 400 : 700
-                                  }}>
-                                    {getSplitLabel(expense)}
-                                  </span>
+                                  {!isSolo && (
+                                    <>
+                                      <span className="tag-pill" style={{ 
+                                        fontSize: '0.62rem', 
+                                        color: 'var(--text-secondary)',
+                                        background: 'var(--bg-opacity-05)',
+                                        borderColor: 'var(--border-color)'
+                                      }}>
+                                        {expense.paidBy === currentUser ? 'You' : partnerName}
+                                      </span>
+                                      <span className="tag-pill" style={{ 
+                                        fontSize: '0.62rem', 
+                                        background: expense.ownership === 'mine' ? 'var(--bg-opacity-03)' : 'var(--accent-light)',
+                                        borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
+                                        color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
+                                        fontWeight: expense.ownership === 'mine' ? 400 : 700
+                                      }}>
+                                        {getSplitLabel(expense)}
+                                      </span>
+                                    </>
+                                  )}
                                   {expense.tags && expense.tags.map(tag => (
                                     <span key={tag} className="tag-pill" style={{ 
                                       background: getTagColor(tag), 
@@ -2172,6 +2264,27 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                       #{tag}
                                     </span>
                                   ))}
+                                  {expense.accountId && (
+                                    (() => {
+                                      const acc = accounts.find(a => a.id === expense.accountId);
+                                      if (!acc) return null;
+                                      return (
+                                        <span className="tag-pill" style={{
+                                          fontSize: '0.62rem',
+                                          background: `${acc.color}12`,
+                                          borderColor: `${acc.color}35`,
+                                          color: acc.color,
+                                          fontWeight: 600,
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '0.15rem'
+                                        }}>
+                                          <span>{acc.icon}</span>
+                                          <span>{acc.name}</span>
+                                        </span>
+                                      );
+                                    })()
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -2309,9 +2422,22 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               </div>
             </div>
             
-            <div style={{ display: 'flex', color: 'var(--text-muted)' }}>
+            <button 
+              type="button"
+              onClick={onOpenSettings}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                padding: '0.25rem'
+              }}
+              title="Transactions Settings"
+            >
               <Settings size={15} />
-            </div>
+            </button>
           </div>
 
           {/* SVG Chart Card */}
@@ -2637,72 +2763,120 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Select range</h3>
-                  <Calendar size={16} style={{ color: 'var(--accent)' }} />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const selectedStart = await globalShowDatePicker(tempStartDate, 'Select Start Date', 'Choose the beginning of your search range');
+                      if (selectedStart) {
+                        setTempStartDate(selectedStart);
+                        const selectedEnd = await globalShowDatePicker(tempEndDate || selectedStart, 'Select End Date', 'Choose the end of your search range');
+                        if (selectedEnd) {
+                          setTempEndDate(selectedEnd);
+                        }
+                      }
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: '4px',
+                      color: 'var(--accent)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '6px'
+                    }}
+                    title="Select range from calendar"
+                  >
+                    <Calendar size={16} />
+                  </button>
                 </div>
 
                 <div className="date-range-display" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', margin: '0.5rem 0' }}>
-                  <div className="date-input-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1, position: 'relative' }}>
+                  <div 
+                    onClick={async () => {
+                      const selectedStart = await globalShowDatePicker(tempStartDate, 'Select Start Date', 'Choose the beginning of your search range');
+                      if (selectedStart) {
+                        setTempStartDate(selectedStart);
+                        const selectedEnd = await globalShowDatePicker(tempEndDate || selectedStart, 'Select End Date', 'Choose the end of your search range');
+                        if (selectedEnd) {
+                          setTempEndDate(selectedEnd);
+                        }
+                      }
+                    }}
+                    className="date-input-field" 
+                    style={{ 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      gap: '0.35rem', 
+                      flex: 1, 
+                      position: 'relative',
+                      cursor: 'pointer'
+                    }}
+                  >
                     <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>Start Date</span>
-                    <input
-                      type="date"
-                      value={tempStartDate}
-                      onChange={(e) => setTempStartDate(e.target.value)}
-                      onClick={(e) => {
-                        try {
-                          e.currentTarget.showPicker();
-                        } catch (err) {}
-                      }}
-                      style={{
-                        background: 'var(--bg-opacity-02)',
-                        border: 'none',
-                        borderBottom: '2px solid var(--bg-opacity-10)',
-                        borderRadius: '4px 4px 0 0',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'var(--font-title)',
-                        fontSize: '0.95rem',
-                        fontWeight: 700,
-                        padding: '0.5rem 0.25rem',
-                        textAlign: 'center',
-                        width: '100%',
-                        outline: 'none',
-                        cursor: 'pointer',
-                        WebkitAppearance: 'none',
-                        appearance: 'none'
-                      }}
-                    />
+                    <div style={{
+                      background: 'var(--bg-opacity-02)',
+                      borderBottom: '2px solid var(--bg-opacity-10)',
+                      borderRadius: '4px 4px 0 0',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'var(--font-title)',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      padding: '0.5rem 0.25rem',
+                      textAlign: 'center',
+                      minHeight: '28px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.35rem'
+                    }}>
+                      <Calendar size={13} style={{ color: 'var(--accent)', opacity: 0.8 }} />
+                      <span>
+                        {tempStartDate ? new Date(tempStartDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select'}
+                      </span>
+                    </div>
                   </div>
 
                   <ArrowRight size={16} style={{ color: 'var(--text-muted)', marginTop: '1.1rem', flexShrink: 0 }} />
 
-                  <div className="date-input-field" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1, position: 'relative' }}>
+                  <div 
+                    onClick={async () => {
+                      const selected = await globalShowDatePicker(tempEndDate, 'Select End Date', 'Choose the end of your search range');
+                      if (selected) setTempEndDate(selected);
+                    }}
+                    className="date-input-field" 
+                    style={{ 
+                      display: 'flex', 
+                      flexDirection: 'column', 
+                      gap: '0.35rem', 
+                      flex: 1, 
+                      position: 'relative',
+                      cursor: 'pointer'
+                    }}
+                  >
                     <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>End Date</span>
-                    <input
-                      type="date"
-                      value={tempEndDate}
-                      onChange={(e) => setTempEndDate(e.target.value)}
-                      onClick={(e) => {
-                        try {
-                          e.currentTarget.showPicker();
-                        } catch (err) {}
-                      }}
-                      style={{
-                        background: 'var(--bg-opacity-02)',
-                        border: 'none',
-                        borderBottom: '2px solid var(--bg-opacity-10)',
-                        borderRadius: '4px 4px 0 0',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'var(--font-title)',
-                        fontSize: '0.95rem',
-                        fontWeight: 700,
-                        padding: '0.5rem 0.25rem',
-                        textAlign: 'center',
-                        width: '100%',
-                        outline: 'none',
-                        cursor: 'pointer',
-                        WebkitAppearance: 'none',
-                        appearance: 'none'
-                      }}
-                    />
+                    <div style={{
+                      background: 'var(--bg-opacity-02)',
+                      borderBottom: '2px solid var(--bg-opacity-10)',
+                      borderRadius: '4px 4px 0 0',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'var(--font-title)',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      padding: '0.5rem 0.25rem',
+                      textAlign: 'center',
+                      minHeight: '28px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.35rem'
+                    }}>
+                      <Calendar size={13} style={{ color: 'var(--accent)', opacity: 0.8 }} />
+                      <span>
+                        {tempEndDate ? new Date(tempEndDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select'}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -2840,52 +3014,85 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   </div>
                 </div>
 
-                <div className="filter-option-section">
-                  <span className="form-label" style={{ fontSize: '0.65rem' }}>Ownership</span>
-                  <div className="filter-chips-deck">
-                    {(['all', 'ours', 'mine', 'partner'] as const).map((tab) => {
-                      const isActive = selectedOwnerships.includes(tab);
-                      const label = tab === 'all' ? 'All' : tab === 'ours' ? 'Shared' : tab === 'mine' ? 'Mine' : 'Gift/Surprise';
-                      return (
-                        <button
-                          key={tab}
-                          type="button"
-                          onClick={() => toggleOwnershipFilter(tab)}
-                          className={`filter-chip-item ${isActive ? 'active' : ''}`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                {!isSolo && (
+                  <>
+                    <div className="filter-option-section">
+                      <span className="form-label" style={{ fontSize: '0.65rem' }}>Ownership</span>
+                      <div className="filter-chips-deck">
+                        {(['all', 'ours', 'mine', 'partner'] as const).map((tab) => {
+                          const isActive = selectedOwnerships.includes(tab);
+                          const label = tab === 'all' ? 'All' : tab === 'ours' ? 'Shared' : tab === 'mine' ? 'Mine' : 'Gift/Surprise';
+                          return (
+                            <button
+                              key={tab}
+                              type="button"
+                              onClick={() => toggleOwnershipFilter(tab)}
+                              className={`filter-chip-item ${isActive ? 'active' : ''}`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                <div className="filter-option-section">
-                  <span className="form-label" style={{ fontSize: '0.65rem' }}>Paid By</span>
-                  <div className="filter-chips-deck">
-                    <button
-                      type="button"
-                      onClick={() => togglePaidByFilter('all')}
-                      className={`filter-chip-item ${selectedPaidBys.includes('all') ? 'active' : ''}`}
-                    >
-                      All Transactions
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePaidByFilter('A')}
-                      className={`filter-chip-item ${selectedPaidBys.includes('A') ? 'active' : ''}`}
-                    >
-                      Paid by {household.nameA}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePaidByFilter('B')}
-                      className={`filter-chip-item ${selectedPaidBys.includes('B') ? 'active' : ''}`}
-                    >
-                      Paid by {household.nameB}
-                    </button>
+                    <div className="filter-option-section">
+                      <span className="form-label" style={{ fontSize: '0.65rem' }}>Paid By</span>
+                      <div className="filter-chips-deck">
+                        <button
+                          type="button"
+                          onClick={() => togglePaidByFilter('all')}
+                          className={`filter-chip-item ${selectedPaidBys.includes('all') ? 'active' : ''}`}
+                        >
+                          All Transactions
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => togglePaidByFilter('A')}
+                          className={`filter-chip-item ${selectedPaidBys.includes('A') ? 'active' : ''}`}
+                        >
+                          Paid by {household.nameA}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => togglePaidByFilter('B')}
+                          className={`filter-chip-item ${selectedPaidBys.includes('B') ? 'active' : ''}`}
+                        >
+                          Paid by {household.nameB}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {accounts.length > 0 && (
+                  <div className="filter-option-section">
+                    <span className="form-label" style={{ fontSize: '0.65rem' }}>Account</span>
+                    <div className="filter-chips-deck">
+                      <button
+                        type="button"
+                        onClick={() => toggleAccountFilter(null)}
+                        className={`filter-chip-item ${selectedAccountIds.length === 0 ? 'active' : ''}`}
+                      >
+                        All Accounts
+                      </button>
+                      {accounts.map((acc) => {
+                        const isActive = selectedAccountIds.includes(acc.id);
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            onClick={() => toggleAccountFilter(acc.id)}
+                            className={`filter-chip-item ${isActive ? 'active' : ''}`}
+                            style={{ borderColor: isActive ? acc.color : 'var(--border-color)' }}
+                          >
+                            {acc.icon} {acc.name}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {uniqueTags.length > 0 && (
                   <div className="filter-option-section">
@@ -2924,6 +3131,7 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                     setSelectedOwnerships(['all']);
                     setSelectedPaidBys(['all']);
                     setSelectedTags([]);
+                    setSelectedAccountIds([]);
                   }}
                   className="btn btn-secondary"
                   style={{ flex: 1, padding: '0.65rem', fontSize: '0.8rem' }}
@@ -3127,11 +3335,40 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                 )}
                               </div>
 
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>
-                                  {isSettlement 
-                                    ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
-                                    : expense.title}
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <h4 style={{ 
+                                  fontSize: '0.9rem', 
+                                  fontWeight: 700, 
+                                  color: 'var(--text-primary)', 
+                                  whiteSpace: 'nowrap', 
+                                  overflow: 'hidden', 
+                                  textOverflow: 'ellipsis', 
+                                  letterSpacing: '-0.01em',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.35rem'
+                                }}>
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {isSettlement 
+                                      ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
+                                      : expense.title}
+                                  </span>
+                                  {expense.isRecurring && (
+                                    <span title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'} style={{
+                                      fontSize: '0.55rem',
+                                      fontWeight: 800,
+                                      textTransform: 'uppercase',
+                                      padding: '0.1rem 0.35rem',
+                                      borderRadius: '6px',
+                                      background: expense.recurringType === 'Subscription' ? 'rgb(236, 72, 153)' : 'rgb(59, 130, 246)',
+                                      color: '#ffffff',
+                                      border: 'none',
+                                      flexShrink: 0,
+                                      lineHeight: 1
+                                    }}>
+                                      {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
+                                    </span>
+                                  )}
                                 </h4>
                                 <div style={{ marginTop: '0.25rem' }}>
                                   {isSettlement ? (
@@ -3149,23 +3386,27 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                           {bucketObj.icon} {bucketObj.name}
                                         </span>
                                       )}
-                                      <span className="tag-pill" style={{ 
-                                        fontSize: '0.62rem', 
-                                        color: 'var(--text-secondary)',
-                                        background: 'var(--bg-opacity-05)',
-                                        borderColor: 'var(--border-color)'
-                                      }}>
-                                        {expense.paidBy === currentUser ? 'You' : partnerName}
-                                      </span>
-                                      <span className="tag-pill" style={{ 
-                                        fontSize: '0.62rem', 
-                                        background: expense.ownership === 'mine' ? 'var(--bg-opacity-03)' : 'var(--accent-light)',
-                                        borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
-                                        color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
-                                        fontWeight: expense.ownership === 'mine' ? 400 : 700
-                                      }}>
-                                        {getSplitLabel(expense)}
-                                      </span>
+                                      {!isSolo && (
+                                        <>
+                                          <span className="tag-pill" style={{ 
+                                            fontSize: '0.62rem', 
+                                            color: 'var(--text-secondary)',
+                                            background: 'var(--bg-opacity-05)',
+                                            borderColor: 'var(--border-color)'
+                                          }}>
+                                            {expense.paidBy === currentUser ? 'You' : partnerName}
+                                          </span>
+                                          <span className="tag-pill" style={{ 
+                                            fontSize: '0.62rem', 
+                                            background: expense.ownership === 'mine' ? 'var(--bg-opacity-03)' : 'var(--accent-light)',
+                                            borderColor: expense.ownership === 'mine' ? 'var(--border-color)' : 'var(--accent)',
+                                            color: expense.ownership === 'mine' ? 'var(--text-secondary)' : 'var(--accent)',
+                                            fontWeight: expense.ownership === 'mine' ? 400 : 700
+                                          }}>
+                                            {getSplitLabel(expense)}
+                                          </span>
+                                        </>
+                                      )}
                                       {expense.tags && expense.tags.map(tag => (
                                         <span key={tag} className="tag-pill" style={{ 
                                           background: getTagColor(tag), 
@@ -3177,6 +3418,27 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                                           #{tag}
                                         </span>
                                       ))}
+                                      {expense.accountId && (
+                                        (() => {
+                                          const acc = accounts.find(a => a.id === expense.accountId);
+                                          if (!acc) return null;
+                                          return (
+                                            <span className="tag-pill" style={{
+                                              fontSize: '0.62rem',
+                                              background: `${acc.color}12`,
+                                              borderColor: `${acc.color}35`,
+                                              color: acc.color,
+                                              fontWeight: 600,
+                                              display: 'inline-flex',
+                                              alignItems: 'center',
+                                              gap: '0.15rem'
+                                            }}>
+                                              <span>{acc.icon}</span>
+                                              <span>{acc.name}</span>
+                                            </span>
+                                          );
+                                        })()
+                                      )}
                                     </div>
                                   )}
                                 </div>
@@ -3440,46 +3702,30 @@ export const Ledger: React.FC<LedgerProps> = ({ onEditExpense, onLogUpcomingPref
                   {/* Date field */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                     <span className="form-label" style={{ fontSize: '0.65rem' }}>Date</span>
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'space-between',
-                      padding: '0.5rem 0.75rem',
-                      background: 'var(--bg-card)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                      position: 'relative',
-                      height: '34px'
-                    }}>
+                    <div 
+                      onClick={async () => {
+                        const selected = await globalShowDatePicker(settleDate);
+                        if (selected) setSettleDate(selected);
+                      }}
+                      style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'space-between',
+                        padding: '0.5rem 0.75rem',
+                        background: 'var(--bg-card)',
+                        border: 'var(--border-weight, 1px) solid var(--border-color)',
+                        borderRadius: 'var(--radius-md)',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        height: '34px'
+                      }}
+                    >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflow: 'hidden' }}>
                         <Calendar size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                         <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-                          {settleDate}
+                          {settleDate ? new Date(settleDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select Date'}
                         </span>
                       </div>
-                      <input 
-                        type="date" 
-                        value={settleDate} 
-                        onChange={(e) => setSettleDate(e.target.value)} 
-                        onClick={(e) => {
-                          try {
-                            e.currentTarget.showPicker();
-                          } catch (err) {
-                            console.error(err);
-                          }
-                        }}
-                        required
-                        style={{ 
-                          position: 'absolute',
-                          inset: 0,
-                          opacity: 0,
-                          cursor: 'pointer',
-                          width: '100%',
-                          height: '100%',
-                          zIndex: 10
-                        }}
-                      />
                     </div>
                   </div>
 

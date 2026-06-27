@@ -74,7 +74,24 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
   };
 
   return (
-    <div className="date-picker-overlay active" style={{ zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }} onClick={onClose}>
+    <div 
+      className="date-picker-overlay show" 
+      style={{ 
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 2000, 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'center', 
+        padding: '16px',
+        opacity: 1,
+        pointerEvents: 'auto'
+      }} 
+      onClick={onClose}
+    >
       <div 
         className="date-picker-modal glass-panel" 
         style={{ 

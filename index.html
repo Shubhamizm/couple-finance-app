@@ -206,9 +206,73 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
-            .then((reg) => console.log('Service Worker registered successfully:', reg.scope))
+            .then((reg) => {
+              console.log('Service Worker registered successfully:', reg.scope);
+              
+              // Detect updates to service worker
+              reg.onupdatefound = () => {
+                const installingWorker = reg.installing;
+                if (installingWorker) {
+                  installingWorker.onstatechange = () => {
+                    if (installingWorker.state === 'installed') {
+                      if (navigator.serviceWorker.controller) {
+                        // New update available, reload page automatically to apply
+                        console.log('New content is available; please refresh.');
+                        window.location.reload();
+                      }
+                    }
+                  };
+                }
+              };
+            })
             .catch((err) => console.log('Service Worker registration failed:', err));
         });
+      }
+
+      // Safety timeout: If app is stuck on splash screen for 7 seconds, offer a manual refresh and force cache clear
+      setTimeout(() => {
+        const splash = document.getElementById('pwa-splash');
+        if (splash && !splash.classList.contains('fade-out')) {
+          const helperText = document.createElement('div');
+          helperText.id = 'pwa-timeout-troubleshoot';
+          helperText.innerHTML = `
+            <div style="margin-top: 1.5rem; text-align: center; font-family: sans-serif; font-size: 0.85rem; color: #d49527; animation: fade-pulse 2s infinite ease-in-out;">
+              Taking longer than usual? 
+              <button onclick="forceCleanReload()" style="
+                background: none;
+                border: none;
+                text-decoration: underline;
+                color: #d49527;
+                font-weight: 600;
+                cursor: pointer;
+                padding: 0;
+                font-size: 0.85rem;
+              ">Refresh App</button>
+            </div>
+          `;
+          splash.appendChild(helperText);
+        }
+      }, 7000);
+
+      function forceCleanReload() {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            for (let reg of registrations) {
+              reg.unregister();
+            }
+            if ('caches' in window) {
+              caches.keys().then((names) => {
+                return Promise.all(names.map(name => caches.delete(name)));
+              }).then(() => {
+                window.location.reload(true);
+              });
+            } else {
+              window.location.reload(true);
+            }
+          });
+        } else {
+          window.location.reload(true);
+        }
       }
     </script>
   </body>

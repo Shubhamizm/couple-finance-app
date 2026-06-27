@@ -2,6 +2,13 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as Lucide from 'lucide-react';
 import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { supabase } from '../utils/supabaseClient';
+import { generateUUID } from '../utils/uuid';
+import { 
+  getPushSubscription, 
+  subscribeToPush, 
+  unsubscribeFromPush, 
+  updatePushPreferences 
+} from '../utils/pushNotifications';
 import type { 
   Expense, 
   Budget, 
@@ -12,7 +19,8 @@ import type {
   RecurringExpense,
   Category,
   ActivityLogEntry,
-  AppNotification
+  AppNotification,
+  Account
 } from '../types';
 
 export interface ModalOptions {
@@ -34,6 +42,8 @@ export interface DatePickerConfig {
   isOpen: boolean;
   currentValue: string;
   onSelect: ((date: string) => void) | null;
+  title?: string;
+  subtitle?: string;
 }
 
 interface AppContextType {
@@ -46,6 +56,7 @@ interface AppContextType {
   signOut: () => Promise<void>;
   importLocalData: () => Promise<void>;
   connectPartnerWithCode: (code: string) => Promise<boolean>;
+  startSoloMode: () => Promise<boolean>;
   loading: boolean;
   currentUser: 'A' | 'B';
   setCurrentUser: (user: 'A' | 'B') => void;
@@ -83,6 +94,12 @@ interface AppContextType {
   editBucket: (id: string, updated: Omit<Bucket, 'id'>) => void;
   deleteBucket: (id: string) => void;
   toggleBucketStatus: (id: string) => void;
+
+  // Accounts
+  accounts: Account[];
+  addAccount: (account: Omit<Account, 'id'>) => void;
+  editAccount: (id: string, updated: Partial<Account>) => void;
+  archiveAccount: (id: string) => void;
   
   // Budgets
   budgets: Budget[];
@@ -139,7 +156,8 @@ interface AppContextType {
   clearAllNotifications: () => void;
 
   // Helper functions
-  resetData: () => void;
+  resetData: () => Promise<void>;
+  uploadReceipt: (file: File) => Promise<string>;
 
   // Localization & Formatting Settings
   dateFormat: string;
@@ -156,6 +174,18 @@ interface AppContextType {
   setAutoPayRecurring: (val: boolean) => void;
   recurringPaidDateType: 'current' | 'due';
   setRecurringPaidDateType: (val: 'current' | 'due') => void;
+  useCollapsibleLayout: boolean;
+  setUseCollapsibleLayout: (val: boolean) => void;
+  showFormNotes: boolean;
+  setShowFormNotes: (val: boolean) => void;
+  showFormTags: boolean;
+  setShowFormTags: (val: boolean) => void;
+  showFormReceipts: boolean;
+  setShowFormReceipts: (val: boolean) => void;
+  showFormSplits: boolean;
+  setShowFormSplits: (val: boolean) => void;
+  showFormDatePayer: boolean;
+  setShowFormDatePayer: (val: boolean) => void;
   formatMoney: (amount: number, overridePrecision?: number, customSymbol?: string) => string;
   formatDate: (dateStr: string) => string;
   isLocalMode: boolean;
@@ -176,8 +206,38 @@ interface AppContextType {
   ) => Promise<boolean>;
   resolveModal: (value: any) => void;
   datePickerConfig: DatePickerConfig;
-  showDatePicker: (initialValue: string) => Promise<string>;
+  showDatePicker: (initialValue: string, title?: string, subtitle?: string) => Promise<string>;
   closeDatePicker: (selectedDate?: string) => void;
+
+  // Contextual Page & Preference Settings
+  focusGoalId: string | null;
+  setFocusGoalId: (val: string | null) => void;
+  autoSplitContributions: boolean;
+  setAutoSplitContributions: (val: boolean) => void;
+  billingCycleStartDay: number;
+  setBillingCycleStartDay: (val: number) => void;
+  budgetWarningThreshold: number;
+  setBudgetWarningThreshold: (val: number) => void;
+  accountsWarningThreshold: number;
+  setAccountsWarningThreshold: (val: number) => void;
+  accountsAutoSelect: boolean;
+  setAccountsAutoSelect: (val: boolean) => void;
+  budgetRolloverEnabled: boolean;
+  setBudgetRolloverEnabled: (val: boolean) => void;
+  milestoneAnimationsEnabled: boolean;
+  setMilestoneAnimationsEnabled: (val: boolean) => void;
+  collaborativeGatingEnabled: boolean;
+  setCollaborativeGatingEnabled: (val: boolean) => void;
+  spaceArchiveRules: Record<string, number>;
+  setSpaceArchiveRule: (spaceId: string, days: number) => void;
+  jointGatingConfig: any;
+  setJointGatingConfig: (val: any) => void;
+  isPushSubscribed: boolean;
+  loadingPush: boolean;
+  notificationPreferences: Record<string, boolean>;
+  subscribeToPushNotifications: () => Promise<void>;
+  unsubscribeFromPushNotifications: () => Promise<void>;
+  updateNotificationPreference: (type: string, value: boolean) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -281,6 +341,51 @@ const INITIAL_GOALS: SavingsGoal[] = [
       { id: 'c-3', amount: 50000, date: '2026-04-01', contributor: 'A' },
       { id: 'c-4', amount: 35000, date: '2026-04-01', contributor: 'B' }
     ]
+  }
+];
+
+const INITIAL_ACCOUNTS: Account[] = [
+  {
+    id: '78e2db5c-2041-4770-bc66-50d4ff105260',
+    name: 'Joint Checking (Chase)',
+    type: 'debit',
+    owner: 'joint',
+    limit: 150000,
+    color: '#4f46e5',
+    icon: '🏦',
+    status: 'active',
+    defaultForPayer: null
+  },
+  {
+    id: '48b11116-24e0-47b8-80f4-8a4db95c6ad9',
+    name: 'Amex Gold Card',
+    type: 'credit',
+    owner: 'A',
+    limit: 50000,
+    color: '#d97706',
+    icon: '💳',
+    status: 'active',
+    defaultForPayer: 'A'
+  },
+  {
+    id: 'a93b4821-6c24-4f81-8012-70b925b74681',
+    name: 'Cash Wallet',
+    type: 'cash',
+    owner: 'B',
+    color: '#059669',
+    icon: '💵',
+    status: 'active',
+    defaultForPayer: 'B'
+  },
+  {
+    id: '45e0d4a1-06b2-4d2b-aa55-66778899aabb',
+    name: 'HDFC (UPI)',
+    type: 'upi',
+    owner: 'joint',
+    color: '#06b6d4',
+    icon: '📱',
+    status: 'active',
+    defaultForPayer: null
   }
 ];
 
@@ -480,12 +585,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const showDatePicker = (initialValue: string) => {
+  const showDatePicker = (initialValue: string, title?: string, subtitle?: string) => {
     return new Promise<string>((resolve) => {
       setDatePickerConfig({
         isOpen: true,
         currentValue: initialValue || new Date().toISOString().split('T')[0],
-        onSelect: resolve
+        onSelect: resolve,
+        title,
+        subtitle
       });
     });
   };
@@ -525,7 +632,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [partnerInvited, setPartnerInvited] = useState<boolean>(() => {
     const saved = localStorage.getItem('us_finance_partner_invited');
-    return saved ? JSON.parse(saved) : true;
+    return saved ? JSON.parse(saved) : false;
   });
 
   const [isLocalMode, setIsLocalModeState] = useState<boolean>(() => {
@@ -547,7 +654,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed.map((e: any) => ({ ...e, category: OLD_TO_NEW_CATEGORY_MAP[e.category] || e.category }));
+          return parsed.map((e: any) => {
+            const cat = OLD_TO_NEW_CATEGORY_MAP[e.category] || e.category;
+            let details = e.splitDetails;
+            // Clean up any corrupted percentage split details stored as amounts instead of percentages
+            if (e.splitMethod === 'percentage' && details && e.amount > 0) {
+              const sum = (details.A || 0) + (details.B || 0);
+              if (Math.abs(sum - e.amount) < 1.0) {
+                details = {
+                  A: Math.round(((details.A || 0) / e.amount) * 10000) / 100,
+                  B: Math.round(((details.B || 0) / e.amount) * 10000) / 100
+                };
+              }
+            }
+            return {
+              ...e,
+              category: cat,
+              splitDetails: details
+            };
+          });
         }
       } catch (err) {
         console.error("Error parsing expenses", err);
@@ -622,6 +747,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
   });
 
+  const [accounts, setAccounts] = useState<Account[]>(() => {
+    const saved = localStorage.getItem('us_finance_accounts');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (err) {
+        console.error("Error parsing accounts", err);
+      }
+    }
+    return INITIAL_ACCOUNTS;
+  });
+
   const inviteCode = profile?.invite_code || 'US-000000';
 
   // Localization States
@@ -642,6 +779,157 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setAutoPayRecurring = (val: boolean) => { setAutoPayRecurringState(val); localStorage.setItem('us_finance_auto_pay_recurring', String(val)); };
   const setRecurringPaidDateType = (val: 'current' | 'due') => { setRecurringPaidDateTypeState(val); localStorage.setItem('us_finance_recurring_paid_date_type', val); };
+
+  const [useCollapsibleLayout, setUseCollapsibleLayoutState] = useState<boolean>(() => localStorage.getItem('us_finance_use_collapsible_layout') !== 'false');
+  const [showFormNotes, setShowFormNotesState] = useState<boolean>(() => localStorage.getItem('us_finance_show_form_notes') !== 'false');
+  const [showFormTags, setShowFormTagsState] = useState<boolean>(() => localStorage.getItem('us_finance_show_form_tags') !== 'false');
+  const [showFormReceipts, setShowFormReceiptsState] = useState<boolean>(() => localStorage.getItem('us_finance_show_form_receipts') !== 'false');
+  const [showFormSplits, setShowFormSplitsState] = useState<boolean>(() => localStorage.getItem('us_finance_show_form_splits') !== 'false');
+  const [showFormDatePayer, setShowFormDatePayerState] = useState<boolean>(() => localStorage.getItem('us_finance_show_form_date_payer') !== 'false');
+
+  const setUseCollapsibleLayout = (val: boolean) => { setUseCollapsibleLayoutState(val); localStorage.setItem('us_finance_use_collapsible_layout', String(val)); };
+  const setShowFormNotes = (val: boolean) => { setShowFormNotesState(val); localStorage.setItem('us_finance_show_form_notes', String(val)); };
+  const setShowFormTags = (val: boolean) => { setShowFormTagsState(val); localStorage.setItem('us_finance_show_form_tags', String(val)); };
+  const setShowFormReceipts = (val: boolean) => { setShowFormReceiptsState(val); localStorage.setItem('us_finance_show_form_receipts', String(val)); };
+  const setShowFormSplits = (val: boolean) => { setShowFormSplitsState(val); localStorage.setItem('us_finance_show_form_splits', String(val)); };
+  const setShowFormDatePayer = (val: boolean) => { setShowFormDatePayerState(val); localStorage.setItem('us_finance_show_form_date_payer', String(val)); };
+
+  // Contextual Page & Preference Settings
+  const [focusGoalId, setFocusGoalIdState] = useState<string | null>(() => localStorage.getItem('us_finance_focus_goal_id') || null);
+  const [autoSplitContributions, setAutoSplitContributionsState] = useState<boolean>(() => localStorage.getItem('us_finance_auto_split_contributions') !== 'false');
+  const [billingCycleStartDay, setBillingCycleStartDayState] = useState<number>(() => parseInt(localStorage.getItem('us_finance_billing_cycle_start_day') || '1', 10));
+  const [budgetWarningThreshold, setBudgetWarningThresholdState] = useState<number>(() => parseInt(localStorage.getItem('us_finance_budget_warning_threshold') || '80', 10));
+  const [accountsWarningThreshold, setAccountsWarningThresholdState] = useState<number>(() => parseInt(localStorage.getItem('us_finance_accounts_warning_threshold') || '80', 10));
+  const [accountsAutoSelect, setAccountsAutoSelectState] = useState<boolean>(() => localStorage.getItem('us_finance_accounts_auto_select') !== 'false');
+  const [budgetRolloverEnabled, setBudgetRolloverEnabledState] = useState<boolean>(() => localStorage.getItem('us_finance_budget_rollover_enabled') === 'true');
+  const [milestoneAnimationsEnabled, setMilestoneAnimationsEnabledState] = useState<boolean>(() => localStorage.getItem('us_finance_milestone_animations_enabled') !== 'false');
+  const [collaborativeGatingEnabled, setCollaborativeGatingEnabledState] = useState<boolean>(() => localStorage.getItem('us_finance_collaborative_gating_enabled') === 'true');
+  const [spaceArchiveRules, setSpaceArchiveRulesState] = useState<Record<string, number>>(() => {
+    const saved = localStorage.getItem('us_finance_space_archive_rules');
+    return saved ? JSON.parse(saved) : {};
+  });
+  const [isPushSubscribed, setIsPushSubscribed] = useState<boolean>(false);
+  const [loadingPush, setLoadingPush] = useState<boolean>(false);
+  const [notificationPreferences, setNotificationPreferences] = useState<Record<string, boolean>>(() => {
+    const saved = localStorage.getItem('us_finance_notification_preferences');
+    return saved ? JSON.parse(saved) : {
+      expense: true,
+      budget_alert: true,
+      savings: true,
+      recurring: true,
+      system: true
+    };
+  });
+
+  const setFocusGoalId = (val: string | null) => {
+    setFocusGoalIdState(val);
+    if (val) localStorage.setItem('us_finance_focus_goal_id', val);
+    else localStorage.removeItem('us_finance_focus_goal_id');
+  };
+  const setAutoSplitContributions = (val: boolean) => {
+    setAutoSplitContributionsState(val);
+    localStorage.setItem('us_finance_auto_split_contributions', String(val));
+  };
+  const setBillingCycleStartDay = (val: number) => {
+    setBillingCycleStartDayState(val);
+    localStorage.setItem('us_finance_billing_cycle_start_day', val.toString());
+  };
+  const setBudgetWarningThreshold = (val: number) => {
+    setBudgetWarningThresholdState(val);
+    localStorage.setItem('us_finance_budget_warning_threshold', val.toString());
+  };
+  const setAccountsWarningThreshold = (val: number) => {
+    setAccountsWarningThresholdState(val);
+    localStorage.setItem('us_finance_accounts_warning_threshold', val.toString());
+  };
+  const setAccountsAutoSelect = (val: boolean) => {
+    setAccountsAutoSelectState(val);
+    localStorage.setItem('us_finance_accounts_auto_select', String(val));
+  };
+  const setBudgetRolloverEnabled = (val: boolean) => {
+    setBudgetRolloverEnabledState(val);
+    localStorage.setItem('us_finance_budget_rollover_enabled', String(val));
+  };
+  const setMilestoneAnimationsEnabled = (val: boolean) => {
+    setMilestoneAnimationsEnabledState(val);
+    localStorage.setItem('us_finance_milestone_animations_enabled', String(val));
+  };
+  const setCollaborativeGatingEnabled = (val: boolean) => {
+    setCollaborativeGatingEnabledState(val);
+    localStorage.setItem('us_finance_collaborative_gating_enabled', String(val));
+  };
+  const setSpaceArchiveRule = (spaceId: string, days: number) => {
+    const updated = { ...spaceArchiveRules, [spaceId]: days };
+    setSpaceArchiveRulesState(updated);
+    localStorage.setItem('us_finance_space_archive_rules', JSON.stringify(updated));
+  };
+  // Synchronize Service Worker subscription state on mount and fetch database preferences
+  useEffect(() => {
+    getPushSubscription().then(async (sub) => {
+      setIsPushSubscribed(!!sub);
+      if (sub && session?.user?.id) {
+        try {
+          const { data } = await supabase
+            .from('push_subscriptions')
+            .select('preferences')
+            .eq('endpoint', sub.endpoint)
+            .single();
+          if (data && data.preferences) {
+            setNotificationPreferences(data.preferences as Record<string, boolean>);
+            localStorage.setItem('us_finance_notification_preferences', JSON.stringify(data.preferences));
+          }
+        } catch (err) {
+          console.error('Error synchronizing push preferences on mount:', err);
+        }
+      }
+    });
+  }, [session]);
+
+  const subscribeToPushNotifications = async () => {
+    if (!session?.user?.id) return;
+    setLoadingPush(true);
+    try {
+      const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
+      if (!publicKey) {
+        throw new Error('VITE_VAPID_PUBLIC_KEY is not defined in the environment.');
+      }
+      await subscribeToPush(session.user.id, publicKey, notificationPreferences);
+      setIsPushSubscribed(true);
+    } catch (err) {
+      console.error('Error subscribing to push notifications:', err);
+      throw err;
+    } finally {
+      setLoadingPush(false);
+    }
+  };
+
+  const unsubscribeFromPushNotifications = async () => {
+    setLoadingPush(true);
+    try {
+      await unsubscribeFromPush();
+      setIsPushSubscribed(false);
+    } catch (err) {
+      console.error('Error unsubscribing from push notifications:', err);
+      throw err;
+    } finally {
+      setLoadingPush(false);
+    }
+  };
+
+  const updateNotificationPreference = async (type: string, value: boolean) => {
+    const newPrefs = { ...notificationPreferences, [type]: value };
+    setNotificationPreferences(newPrefs);
+    localStorage.setItem('us_finance_notification_preferences', JSON.stringify(newPrefs));
+    if (isPushSubscribed) {
+      try {
+        await updatePushPreferences(newPrefs);
+      } catch (err) {
+        console.error('Failed to sync preferences to Supabase:', err);
+      }
+    }
+  };
+
+  const [jointGatingConfig, setJointGatingConfig] = useState<any>(null);
 
   // ==========================================
   // SUPABASE AUTH METHODS
@@ -710,6 +998,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const startSoloMode = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.rpc('create_solo_household');
+      if (error) {
+        alert(error.message);
+        setLoading(false);
+        return false;
+      }
+      await reloadProfile();
+      setLoading(false);
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'Error setting up solo mode');
+      setLoading(false);
+      return false;
+    }
+  };
+
   const reloadProfile = async () => {
     if (!session?.user?.id) return;
     const { data } = await supabase
@@ -720,7 +1027,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (data) {
       setProfile(data);
       if (data.household_id) {
-        setPartnerInvited(true);
+        setPartnerInvited(data.status === 'linked');
         const { data: members } = await supabase
           .from('profiles')
           .select('*')
@@ -749,7 +1056,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recsRes,
         mlsRes,
         logsRes,
-        notifsRes
+        notifsRes,
+        accsRes
       ] = await Promise.all([
         supabase.from('households').select('*').eq('id', hId).single(),
         membersList ? Promise.resolve({ data: membersList }) : supabase.from('profiles').select('*').eq('household_id', hId),
@@ -761,7 +1069,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         supabase.from('recurring_expenses').select('*').eq('household_id', hId),
         supabase.from('milestones').select('*').eq('household_id', hId),
         supabase.from('activity_logs').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(100),
-        supabase.from('notifications').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(50)
+        supabase.from('notifications').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(50),
+        supabase.from('accounts').select('*').eq('household_id', hId)
       ]);
 
       const hh = hhRes.data;
@@ -848,7 +1157,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           defaultOwnership: b.default_ownership as any,
           defaultSplitMethod: b.default_split_method as any,
           defaultSplitDetails: b.default_split_details,
-          status: b.status as any
+          status: b.status as any,
+          currency: b.currency
+        })));
+      }
+
+      // 3.5. Accounts
+      let dbAccs = accsRes.data;
+      if (!dbAccs || dbAccs.length === 0) {
+        const seedAccounts = INITIAL_ACCOUNTS.map(a => ({
+          id: generateUUID(),
+          household_id: hId,
+          name: a.name,
+          type: a.type,
+          owner: a.owner,
+          limit_amount: a.limit || null,
+          color: a.color,
+          icon: a.icon,
+          status: a.status || 'active',
+          default_for_payer: a.defaultForPayer || null
+        }));
+        const { data: newAccs } = await supabase.from('accounts').insert(seedAccounts).select();
+        dbAccs = newAccs || [];
+      }
+
+      if (dbAccs) {
+        setAccounts(dbAccs.map(a => ({
+          id: a.id,
+          name: a.name,
+          type: a.type as any,
+          owner: a.owner as any,
+          limit: a.limit_amount ? parseFloat(a.limit_amount) : undefined,
+          color: a.color,
+          icon: a.icon,
+          status: a.status as any,
+          defaultForPayer: a.default_for_payer as any
         })));
       }
 
@@ -869,7 +1212,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           notes: e.notes || undefined,
           receipt: e.receipt || undefined,
           isSettlement: e.is_settlement,
+          isRecurring: e.is_recurring || false,
+          recurringType: e.recurring_type || undefined,
           tags: e.tags || [],
+          accountId: e.account_id || undefined,
           createdAt: e.created_at
         })));
       }
@@ -1001,11 +1347,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const savedGoals = localStorage.getItem('us_finance_goals');
     const savedRecurring = localStorage.getItem('us_finance_recurring_expenses');
     const savedMilestones = localStorage.getItem('us_finance_milestones');
+    const savedAccounts = localStorage.getItem('us_finance_accounts');
 
     try {
       const catIdMap: Record<string, string> = {};
       const bucketIdMap: Record<string, string> = {};
       const goalIdMap: Record<string, string> = {};
+      const accountIdMap: Record<string, string> = {};
 
       // 1. Categories
       let cats = INITIAL_CATEGORIES;
@@ -1013,7 +1361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       
       const mappedCats = cats.map(c => {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id);
-        const newId = isUuid ? c.id : crypto.randomUUID();
+        const newId = isUuid ? c.id : generateUUID();
         catIdMap[c.id] = newId;
         return {
           id: newId,
@@ -1044,7 +1392,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           newId = hId;
         } else {
           const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.id);
-          newId = isUuid ? b.id : crypto.randomUUID();
+          newId = isUuid ? b.id : generateUUID();
         }
         bucketIdMap[b.id] = newId;
         return {
@@ -1058,7 +1406,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           default_ownership: b.defaultOwnership || 'ours',
           default_split_method: b.defaultSplitMethod || 'equal',
           default_split_details: b.defaultSplitDetails || null,
-          status: b.status || 'active'
+          status: b.status || 'active',
+          currency: b.currency
         };
       });
 
@@ -1072,16 +1421,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw bckErr;
       }
 
+      // 2.5. Accounts
+      let accs = INITIAL_ACCOUNTS;
+      if (savedAccounts) accs = JSON.parse(savedAccounts);
+
+      const mappedAccs = accs.map(a => {
+        const newId = generateUUID();
+        accountIdMap[a.id] = newId;
+        return {
+          id: newId,
+          household_id: hId,
+          name: a.name,
+          type: a.type,
+          owner: a.owner,
+          limit_amount: a.limit || null,
+          color: a.color,
+          icon: a.icon,
+          status: a.status || 'active',
+          default_for_payer: a.defaultForPayer || null
+        };
+      });
+
+      const { error: accErr } = await supabase.from('accounts').insert(mappedAccs);
+      if (accErr) {
+        console.error("Migration accounts insert failed:", accErr);
+        throw accErr;
+      }
+
       // 3. Transactions
       if (savedExpenses) {
         const exps = JSON.parse(savedExpenses);
         if (exps.length > 0) {
           const mappedExps = exps.map((e: any) => {
             const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e.id);
-            const newId = isUuid ? e.id : crypto.randomUUID();
+            const newId = isUuid ? e.id : generateUUID();
             
             const newCat = catIdMap[e.category] || e.category;
             const newBucket = bucketIdMap[e.bucketId] || (e.bucketId === 'b-1' ? hId : e.bucketId);
+            const newAcc = e.accountId ? (accountIdMap[e.accountId] || e.accountId) : null;
 
             return {
               id: newId,
@@ -1100,7 +1477,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               split_details: e.splitDetails || { A: e.amount * 0.5, B: e.amount * 0.5 },
               is_settlement: e.isSettlement || false,
               tags: e.tags || [],
-              created_by: uId
+              created_by: uId,
+              account_id: newAcc
             };
           });
 
@@ -1135,7 +1513,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const goals = JSON.parse(savedGoals);
         for (const g of goals) {
           const isGoalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(g.id);
-          const newGoalId = isGoalUuid ? g.id : crypto.randomUUID();
+          const newGoalId = isGoalUuid ? g.id : generateUUID();
           goalIdMap[g.id] = newGoalId;
 
           const { error: goalErr } = await supabase.from('savings_goals').insert({
@@ -1156,7 +1534,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (g.contributions && g.contributions.length > 0) {
             const mappedContribs = g.contributions.map((c: any) => {
               const isContribUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c.id);
-              const newContribId = isContribUuid ? c.id : crypto.randomUUID();
+              const newContribId = isContribUuid ? c.id : generateUUID();
               return {
                 id: newContribId,
                 goal_id: newGoalId,
@@ -1181,7 +1559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const mappedRecs = recs.map(re => {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(re.id);
-        const newId = isUuid ? re.id : crypto.randomUUID();
+        const newId = isUuid ? re.id : generateUUID();
 
         const newCat = catIdMap[re.category] || re.category;
         const newBucket = bucketIdMap[re.bucketId] || (re.bucketId === 'b-1' ? hId : re.bucketId);
@@ -1220,7 +1598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const mappedMilestones = mls.map(m => {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(m.id);
-        const newId = isUuid ? m.id : crypto.randomUUID();
+        const newId = isUuid ? m.id : generateUUID();
         return {
           id: newId,
           household_id: hId,
@@ -1292,6 +1670,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'accounts', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
       .subscribe();
 
     return () => {
@@ -1322,6 +1701,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('us_finance_buckets', JSON.stringify(buckets));
   }, [buckets]);
+
+  useEffect(() => {
+    localStorage.setItem('us_finance_accounts', JSON.stringify(accounts));
+  }, [accounts]);
 
   useEffect(() => {
     localStorage.setItem('us_finance_categories', JSON.stringify(categories));
@@ -1396,7 +1779,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             splitMethod: re.splitMethod,
             splitDetails: re.splitDetails,
             bucketId: re.bucketId || 'b-1',
-            tags: re.tags || []
+            tags: re.tags || [],
+            isRecurring: true,
+            recurringType: re.type || 'Recurring'
           });
         }
       }
@@ -1434,6 +1819,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ==========================================
   // MUTATION METHOD IMPLEMENTATIONS (DB SCALED)
   // ==========================================
+
+  const safeSupabaseCall = async <T,>(
+    fn: () => PromiseLike<{ data: T | null; error: any }>,
+    retries = 2,
+    delayMs = 1000
+  ): Promise<{ data: T | null; error: any }> => {
+    let lastError: any = null;
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const res = await fn();
+        if (!res.error) return res;
+        lastError = res.error;
+        // If it's a database constraint or client error (4xx), don't retry
+        if (res.error.status && res.error.status >= 400 && res.error.status < 500) {
+          return res;
+        }
+      } catch (err: any) {
+        lastError = err;
+      }
+      if (i < retries) {
+        await new Promise(resolve => setTimeout(resolve, delayMs * Math.pow(2, i)));
+      }
+    }
+    return { data: null, error: lastError || { message: 'Unknown network error' } };
+  };
 
   const logActivity = async (
     action: 'create' | 'update' | 'delete' | 'settings_change',
@@ -1625,7 +2035,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addExpense = async (expense: Omit<Expense, 'id'>) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     const newExpense: Expense = {
       ...expense,
       id: newId,
@@ -1639,29 +2049,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       checkBudgetAlerts(nextExpenses, expense.category, expense.date, newId);
 
       (async () => {
-        const { error } = await supabase.from('transactions').insert({
-          id: newId,
-          household_id: profile.household_id,
-          amount: expense.amount,
-          title: expense.title,
-          category: expense.category,
-          bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
-          date: expense.date,
-          notes: expense.notes,
-          receipt: expense.receipt,
-          paid_by: expense.paidBy,
-          ownership: expense.ownership,
-          visibility: expense.visibility,
-          split_method: expense.splitMethod,
-          split_details: expense.splitDetails,
-          is_settlement: expense.isSettlement || false,
-          tags: expense.tags,
-          created_by: session.user.id
-        });
+        const { error } = await safeSupabaseCall(() =>
+          supabase.from('transactions').insert({
+            id: newId,
+            household_id: profile.household_id,
+            amount: expense.amount,
+            title: expense.title,
+            category: expense.category,
+            bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
+            date: expense.date,
+            notes: expense.notes,
+            receipt: expense.receipt,
+            paid_by: expense.paidBy,
+            ownership: expense.ownership,
+            visibility: expense.visibility,
+            split_method: expense.splitMethod,
+            split_details: expense.splitDetails,
+            is_settlement: expense.isSettlement || false,
+            is_recurring: expense.isRecurring || false,
+            recurring_type: expense.recurringType || null,
+            tags: expense.tags,
+            created_by: session.user.id,
+            account_id: expense.accountId
+          })
+        );
 
         if (error) {
           console.error("Error inserting transaction:", error);
-          alert("Failed to save transaction to cloud. Reverting changes. Error: " + error.message);
+          let msg = error.message;
+          if (msg.includes("Load Failed") || msg.includes("Failed to fetch") || msg.toLowerCase().includes("load failed")) {
+            msg += "\n\nTip: This error can occur due to cellular network glitches or browser ad-blockers/content blockers blocking requests to the 'transactions' endpoint. Try checking your connection or disabling blockers for Honeyly.";
+          }
+          alert("Failed to save transaction to cloud. Reverting changes. Error: " + msg);
           setExpenses(prevExpenses);
           return;
         }
@@ -1726,7 +2145,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const updatedExpense: Expense = {
       ...updated,
       id,
-      createdAt: oldExpense?.createdAt
+      createdAt: oldExpense?.createdAt,
+      isRecurring: updated.isRecurring !== undefined ? updated.isRecurring : oldExpense?.isRecurring,
+      recurringType: updated.recurringType !== undefined ? updated.recurringType : oldExpense?.recurringType
     };
 
     if (profile?.household_id) {
@@ -1734,26 +2155,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setExpenses(nextExpenses);
 
       (async () => {
-        const { error } = await supabase.from('transactions').update({
-          amount: updated.amount,
-          title: updated.title,
-          category: updated.category,
-          bucket_id: updated.bucketId === 'b-1' ? profile.household_id : updated.bucketId,
-          date: updated.date,
-          notes: updated.notes,
-          receipt: updated.receipt,
-          paid_by: updated.paidBy,
-          ownership: updated.ownership,
-          visibility: updated.visibility,
-          split_method: updated.splitMethod,
-          split_details: updated.splitDetails,
-          is_settlement: updated.isSettlement || false,
-          tags: updated.tags
-        }).eq('id', id);
+        const { error } = await safeSupabaseCall(() =>
+          supabase.from('transactions').update({
+            amount: updated.amount,
+            title: updated.title,
+            category: updated.category,
+            bucket_id: updated.bucketId === 'b-1' ? profile.household_id : updated.bucketId,
+            date: updated.date,
+            notes: updated.notes,
+            receipt: updated.receipt,
+            paid_by: updated.paidBy,
+            ownership: updated.ownership,
+            visibility: updated.visibility,
+            split_method: updated.splitMethod,
+            split_details: updated.splitDetails,
+            is_settlement: updated.isSettlement || false,
+            is_recurring: updatedExpense.isRecurring || false,
+            recurring_type: updatedExpense.recurringType || null,
+            tags: updated.tags,
+            account_id: updated.accountId
+          }).eq('id', id)
+        );
 
         if (error) {
           console.error("Error updating transaction:", error);
-          alert("Failed to update transaction. Reverting changes. Error: " + error.message);
+          let msg = error.message;
+          if (msg.includes("Load Failed") || msg.includes("Failed to fetch") || msg.toLowerCase().includes("load failed")) {
+            msg += "\n\nTip: This error can occur due to cellular network glitches or browser ad-blockers/content blockers blocking requests to the 'transactions' endpoint. Try checking your connection or disabling blockers for Honeyly.";
+          }
+          alert("Failed to update transaction. Reverting changes. Error: " + msg);
           setExpenses(prevExpenses);
           return;
         }
@@ -1851,10 +2281,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setExpenses(nextExpenses);
 
       (async () => {
-        const { error } = await supabase.from('transactions').delete().eq('id', id);
+        const { error } = await safeSupabaseCall(() =>
+          supabase.from('transactions').delete().eq('id', id)
+        );
         if (error) {
           console.error("Error deleting transaction:", error);
-          alert("Failed to delete transaction. Reverting changes. Error: " + error.message);
+          let msg = error.message;
+          if (msg.includes("Load Failed") || msg.includes("Failed to fetch") || msg.toLowerCase().includes("load failed")) {
+            msg += "\n\nTip: This error can occur due to cellular network glitches or browser ad-blockers/content blockers blocking requests to the 'transactions' endpoint. Try checking your connection or disabling blockers for Honeyly.";
+          }
+          alert("Failed to delete transaction. Reverting changes. Error: " + msg);
           setExpenses(prevExpenses);
           return;
         }
@@ -1890,7 +2326,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCategory = async (category: { name: string; icon: string; color: string }) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     if (profile?.household_id) {
       await supabase.from('categories').insert({
         id: newId,
@@ -1936,7 +2372,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addBucket = async (bucket: Omit<Bucket, 'id'>) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     if (profile?.household_id) {
       await supabase.from('buckets').insert({
         id: newId,
@@ -1949,7 +2385,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         default_ownership: bucket.defaultOwnership,
         default_split_method: bucket.defaultSplitMethod,
         default_split_details: bucket.defaultSplitDetails,
-        status: bucket.status
+        status: bucket.status,
+        currency: bucket.currency
       });
       await fetchHouseholdData(profile.household_id);
     } else {
@@ -1971,7 +2408,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         default_ownership: updated.defaultOwnership,
         default_split_method: updated.defaultSplitMethod,
         default_split_details: updated.defaultSplitDetails,
-        status: updated.status
+        status: updated.status,
+        currency: updated.currency
       }).eq('id', dbId);
       await fetchHouseholdData(profile.household_id);
     } else {
@@ -1994,8 +2432,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const deleteBucket = async (id: string) => {
+  const deleteBucket = async (id: string, bypassGating = false) => {
     const oldBucket = buckets.find(b => b.id === id);
+    if (!bypassGating && collaborativeGatingEnabled && oldBucket && oldBucket.type !== 'personal') {
+      return new Promise<void>((resolve) => {
+        setJointGatingConfig({
+          type: 'delete',
+          targetId: id,
+          targetName: oldBucket.name,
+          onApprove: async () => {
+            setJointGatingConfig(null);
+            await deleteBucket(id, true);
+            resolve();
+          },
+          onCancel: () => {
+            setJointGatingConfig(null);
+            resolve();
+          }
+        });
+      });
+    }
+
     const dbId = id === 'b-1' ? profile.household_id : id;
     if (profile?.household_id) {
       await supabase.from('buckets').delete().eq('id', dbId);
@@ -2006,12 +2463,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (oldBucket) logActivity('delete', 'bucket', id, `Deleted ${UI_TERMINOLOGY.bucketLower}: ${oldBucket.name}`);
   };
 
-  const toggleBucketStatus = async (id: string) => {
+  const toggleBucketStatus = async (id: string, bypassGating = false) => {
     const b = buckets.find(x => x.id === id);
     if (!b) return;
     const nextStatus = b.status === 'active' ? 'closed' : 'active';
-    const dbId = id === 'b-1' ? profile.household_id : id;
 
+    if (!bypassGating && collaborativeGatingEnabled && nextStatus === 'closed' && b.type !== 'personal') {
+      return new Promise<void>((resolve) => {
+        setJointGatingConfig({
+          type: 'archive',
+          targetId: id,
+          targetName: b.name,
+          onApprove: async () => {
+            setJointGatingConfig(null);
+            await toggleBucketStatus(id, true);
+            resolve();
+          },
+          onCancel: () => {
+            setJointGatingConfig(null);
+            resolve();
+          }
+        });
+      });
+    }
+
+    const dbId = id === 'b-1' ? profile.household_id : id;
     if (profile?.household_id) {
       await supabase.from('buckets').update({ status: nextStatus }).eq('id', dbId);
       await fetchHouseholdData(profile.household_id);
@@ -2019,6 +2495,122 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBuckets(prev => prev.map(x => x.id === id ? { ...x, status: nextStatus } : x));
     }
     logActivity('update', 'bucket', id, `${nextStatus === 'active' ? 'Reopened' : 'Closed'} ${UI_TERMINOLOGY.bucketLower}: ${b.name}`);
+  };
+
+  const addAccount = async (account: Omit<Account, 'id'>) => {
+    const newId = generateUUID();
+    const newAccount = { ...account, id: newId };
+    
+    if (profile?.household_id) {
+      if (account.defaultForPayer) {
+        await supabase
+          .from('accounts')
+          .update({ default_for_payer: null })
+          .eq('household_id', profile.household_id)
+          .eq('default_for_payer', account.defaultForPayer);
+      }
+
+      const { error } = await supabase.from('accounts').insert({
+        id: newId,
+        household_id: profile.household_id,
+        name: account.name,
+        type: account.type,
+        owner: account.owner,
+        limit_amount: account.limit,
+        color: account.color,
+        icon: account.icon,
+        status: account.status,
+        default_for_payer: account.defaultForPayer
+      });
+
+      if (error) {
+        console.error("Error adding account:", error);
+        alert("Failed to save account to cloud: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      let updatedAccounts = [...accounts];
+      if (account.defaultForPayer) {
+        updatedAccounts = updatedAccounts.map(a => {
+          if (a.defaultForPayer === account.defaultForPayer) {
+            return { ...a, defaultForPayer: null };
+          }
+          return a;
+        });
+      }
+      setAccounts([...updatedAccounts, newAccount]);
+    }
+    logActivity('create', 'household', newId, `Created payment account: ${account.name}`);
+  };
+
+  const editAccount = async (id: string, updated: Partial<Account>) => {
+    if (profile?.household_id) {
+      if (updated.defaultForPayer) {
+        await supabase
+          .from('accounts')
+          .update({ default_for_payer: null })
+          .eq('household_id', profile.household_id)
+          .eq('default_for_payer', updated.defaultForPayer);
+      }
+
+      const payload: any = {};
+      if (updated.name !== undefined) payload.name = updated.name;
+      if (updated.type !== undefined) payload.type = updated.type;
+      if (updated.owner !== undefined) payload.owner = updated.owner;
+      if ('limit' in updated) payload.limit_amount = (updated.limit === undefined || updated.limit === null) ? null : updated.limit;
+      if (updated.color !== undefined) payload.color = updated.color;
+      if (updated.icon !== undefined) payload.icon = updated.icon;
+      if (updated.status !== undefined) payload.status = updated.status;
+      if (updated.defaultForPayer !== undefined) payload.default_for_payer = updated.defaultForPayer;
+
+      const { error } = await supabase
+        .from('accounts')
+        .update(payload)
+        .eq('id', id);
+
+      if (error) {
+        console.error("Error editing account:", error);
+        alert("Failed to edit account on cloud: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      let updatedAccounts = [...accounts];
+      if (updated.defaultForPayer) {
+        updatedAccounts = updatedAccounts.map(a => {
+          if (a.defaultForPayer === updated.defaultForPayer && a.id !== id) {
+            return { ...a, defaultForPayer: null };
+          }
+          return a;
+        });
+      }
+      setAccounts(updatedAccounts.map(a => a.id === id ? { ...a, ...updated } : a));
+    }
+    logActivity('update', 'household', id, `Updated payment account: ${updated.name || accounts.find(x => x.id === id)?.name}`);
+  };
+
+  const archiveAccount = async (id: string) => {
+    const acc = accounts.find(a => a.id === id);
+    if (!acc) return;
+    const nextStatus = acc.status === 'active' ? 'archived' : 'active';
+    
+    if (profile?.household_id) {
+      const { error } = await supabase
+        .from('accounts')
+        .update({ status: nextStatus })
+        .eq('id', id);
+
+      if (error) {
+        console.error("Error archiving account:", error);
+        alert("Failed to archive account on cloud: " + error.message);
+        return;
+      }
+      await fetchHouseholdData(profile.household_id);
+    } else {
+      setAccounts(prev => prev.map(a => a.id === id ? { ...a, status: nextStatus } : a));
+    }
+    logActivity('update', 'household', id, `${nextStatus === 'archived' ? 'Archived' : 'Restored'} payment account: ${acc.name}`);
   };
 
   const updateBudget = async (category: string, limit: number, type: 'shared' | 'personal' = 'shared') => {
@@ -2070,7 +2662,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addSavingsGoal = async (goal: Omit<SavingsGoal, 'id' | 'contributions'>) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     if (profile?.household_id) {
       const { error } = await supabase.from('savings_goals').insert({
         id: newId,
@@ -2108,7 +2700,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!goal) return;
 
     if (profile?.household_id) {
-      const newContribId = crypto.randomUUID();
+      const newContribId = generateUUID();
       const { error: contribErr } = await supabase.from('savings_contributions').insert({
         id: newContribId,
         goal_id: goalId,
@@ -2176,7 +2768,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addMilestone = async (milestone: Omit<Milestone, 'id'>) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     if (profile?.household_id) {
       const { error } = await supabase.from('milestones').insert({
         id: newId,
@@ -2216,29 +2808,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addRecurringExpense = async (expense: Omit<RecurringExpense, 'id' | 'isActive'>) => {
-    const newId = crypto.randomUUID();
+    const newId = generateUUID();
     if (profile?.household_id) {
-      const { error } = await supabase.from('recurring_expenses').insert({
-        id: newId,
-        household_id: profile.household_id,
-        title: expense.title,
-        amount: expense.amount,
-        category_id: expense.category,
-        frequency: expense.frequency,
-        due_date_day: expense.dueDateDay,
-        paid_by: expense.paidBy,
-        ownership: expense.ownership,
-        split_method: expense.splitMethod,
-        split_details: expense.splitDetails,
-        bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
-        is_active: true,
-        type: expense.type,
-        skipped_months: [],
-        status: 'active'
-      });
+      const { error } = await safeSupabaseCall(() =>
+        supabase.from('recurring_expenses').insert({
+          id: newId,
+          household_id: profile.household_id,
+          title: expense.title,
+          amount: expense.amount,
+          category_id: expense.category,
+          frequency: expense.frequency,
+          due_date_day: expense.dueDateDay,
+          paid_by: expense.paidBy,
+          ownership: expense.ownership,
+          split_method: expense.splitMethod,
+          split_details: expense.splitDetails,
+          bucket_id: expense.bucketId === 'b-1' ? profile.household_id : expense.bucketId,
+          is_active: true,
+          type: expense.type,
+          skipped_months: [],
+          status: 'active'
+        })
+      );
       if (error) {
         console.error("Error inserting recurring expense:", error);
-        alert("Failed to add recurring plan: " + error.message);
+        let msg = error.message;
+        if (msg.includes("Load Failed") || msg.includes("Failed to fetch") || msg.toLowerCase().includes("load failed")) {
+          msg += "\n\nTip: This error can occur due to cellular network glitches or browser ad-blockers/content blockers (like Safari Content Blockers or AdGuard) blocking requests to the 'recurring_expenses' table. Try disabling blockers for Honeyly or checking your connection.";
+        }
+        alert("Failed to add recurring plan: " + msg);
         return;
       }
       await fetchHouseholdData(profile.household_id);
@@ -2251,7 +2849,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteRecurringExpense = async (id: string) => {
     const oldRE = recurringExpenses.find(r => r.id === id);
     if (profile?.household_id) {
-      const { error } = await supabase.from('recurring_expenses').delete().eq('id', id);
+      const { error } = await safeSupabaseCall(() =>
+        supabase.from('recurring_expenses').delete().eq('id', id)
+      );
       if (error) {
         console.error("Error deleting recurring expense:", error);
         alert("Failed to delete recurring plan: " + error.message);
@@ -2281,8 +2881,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.isActive !== undefined) payload.is_active = updated.isActive;
       if (updated.status) payload.status = updated.status;
       if (updated.pausedAt) payload.paused_at = updated.pausedAt;
+      if (updated.type) payload.type = updated.type;
 
-      const { error } = await supabase.from('recurring_expenses').update(payload).eq('id', id);
+      const { error } = await safeSupabaseCall(() =>
+        supabase.from('recurring_expenses').update(payload).eq('id', id)
+      );
       if (error) {
         console.error("Error updating recurring expense:", error);
         alert("Failed to update recurring plan: " + error.message);
@@ -2306,6 +2909,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (updated.status && updated.status !== oldRE.status) changes.push(`status: ${oldRE.status} ➔ ${updated.status}`);
       if (updated.isActive !== undefined && updated.isActive !== oldRE.isActive) changes.push(`active: ${oldRE.isActive ? 'yes' : 'no'} ➔ ${updated.isActive ? 'yes' : 'no'}`);
+      if (updated.type && updated.type !== oldRE.type) changes.push(`type: "${oldRE.type}" ➔ "${updated.type}"`);
 
       let desc = `Updated recurring plan: ${updated.title || oldRE.title}`;
       if (changes.length > 0) desc += ` (${changes.join(', ')})`;
@@ -2320,7 +2924,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!skipped.includes(month)) {
       const nextSkipped = [...skipped, month];
       if (profile?.household_id) {
-        const { error } = await supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id);
+        const { error } = await safeSupabaseCall(() =>
+          supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id)
+        );
         if (error) {
           console.error("Error skipping recurring expense:", error);
           alert("Failed to skip recurring expense: " + error.message);
@@ -2340,7 +2946,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (skipped.includes(month)) {
       const nextSkipped = skipped.filter(m => m !== month);
       if (profile?.household_id) {
-        const { error } = await supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id);
+        const { error } = await safeSupabaseCall(() =>
+          supabase.from('recurring_expenses').update({ skipped_months: nextSkipped }).eq('id', id)
+        );
         if (error) {
           console.error("Error unskipping recurring expense:", error);
           alert("Failed to unskip recurring expense: " + error.message);
@@ -2367,7 +2975,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       splitMethod: re.splitMethod,
       splitDetails: re.splitDetails,
       bucketId: re.bucketId || 'b-1',
-      tags: re.tags
+      tags: re.tags,
+      isRecurring: true,
+      recurringType: re.type || 'Recurring'
     });
   };
 
@@ -2380,37 +2990,178 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markAllNotificationsAsRead = async () => {
+    setNotifications(prev => prev.map(n => n.recipientId === currentUser ? { ...n, status: 'read' } : n));
     if (profile?.household_id) {
-      await supabase.from('notifications').update({ status: 'read' }).eq('household_id', profile.household_id).eq('recipient_id', currentUser);
-    } else {
-      setNotifications(prev => prev.map(n => n.recipientId === currentUser ? { ...n, status: 'read' } : n));
+      const { error } = await supabase
+        .from('notifications')
+        .update({ status: 'read' })
+        .eq('household_id', profile.household_id)
+        .eq('recipient_id', currentUser);
+      if (error) {
+        console.error("Error marking notifications as read:", error);
+      }
     }
   };
 
   const clearAllNotifications = async () => {
+    setNotifications(prev => prev.filter(n => n.recipientId !== currentUser));
     if (profile?.household_id) {
-      await supabase.from('notifications').delete().eq('household_id', profile.household_id).eq('recipient_id', currentUser);
-    } else {
-      setNotifications(prev => prev.filter(n => n.recipientId !== currentUser));
+      const { error } = await supabase
+        .from('notifications')
+        .delete()
+        .eq('household_id', profile.household_id)
+        .eq('recipient_id', currentUser);
+      if (error) {
+        console.error("Error deleting notifications:", error);
+      }
     }
   };
 
   const resetData = async () => {
-    if (profile?.household_id) {
-      await signOut();
+    if (!isLocalMode && profile?.household_id) {
+      const hId = profile.household_id;
+
+      // 1. Delete savings_contributions first (by querying savings_goals.id first)
+      const { data: goals, error: fetchGoalsErr } = await supabase
+        .from('savings_goals')
+        .select('id')
+        .eq('household_id', hId);
+      
+      if (fetchGoalsErr) {
+        console.error("Error fetching savings goals for reset:", fetchGoalsErr);
+      }
+
+      if (goals && goals.length > 0) {
+        const goalIds = goals.map(g => g.id);
+        const { error: contribErr } = await supabase
+          .from('savings_contributions')
+          .delete()
+          .in('goal_id', goalIds);
+        if (contribErr) {
+          console.error("Error deleting savings contributions for reset:", contribErr);
+        }
+      }
+
+      // 2. Delete all other household-specific data
+      const tablesToDelete = [
+        'transactions',
+        'budgets',
+        'savings_goals',
+        'recurring_expenses',
+        'milestones',
+        'activity_logs',
+        'notifications',
+        'accounts',
+        'buckets',
+        'categories'
+      ];
+
+      for (const table of tablesToDelete) {
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .eq('household_id', hId);
+        if (error) {
+          console.error(`Error deleting from table ${table} for reset:`, error);
+        }
+      }
+
+      // 3. Reset the household config settings
+      const isSolo = profile?.status === 'solo';
+      const { error: hhErr } = await supabase
+        .from('households')
+        .update({
+          split_mode: 'fully-shared',
+          income_a: 0,
+          income_b: 0,
+          fixed_a: 0,
+          fixed_b: 0,
+          name_a: isSolo ? (profile?.display_name || 'You') : 'Partner A',
+          name_b: 'Partner B',
+          currency: isSolo ? '₹' : '$',
+          primary_currency_code: isSolo ? 'INR' : 'USD',
+          exchange_rates: INITIAL_HOUSEHOLD.exchangeRates
+        })
+        .eq('id', hId);
+
+      if (hhErr) {
+        console.error("Error resetting household settings in DB:", hhErr);
+      }
+
+      // 4. Update the display names in profiles table
+      const { data: members, error: mErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('household_id', hId);
+      
+      if (mErr) {
+        console.error("Error fetching profiles for name reset:", mErr);
+      } else if (members && members.length > 0) {
+        const sorted = [...members].sort((x, y) => x.id.localeCompare(y.id));
+        if (sorted[0]) {
+          const { error: nameAErr } = await supabase.from('profiles').update({ display_name: 'Partner A' }).eq('id', sorted[0].id);
+          if (nameAErr) console.error("Error resetting profile name A in DB:", nameAErr);
+        }
+        if (sorted[1]) {
+          const { error: nameBErr } = await supabase.from('profiles').update({ display_name: 'Partner B' }).eq('id', sorted[1].id);
+          if (nameBErr) console.error("Error resetting profile name B in DB:", nameBErr);
+        }
+      }
+
+      // 5. Re-seed default categories, spaces, and accounts, and load/refresh household data
+      await fetchHouseholdData(hId, members || undefined);
     } else {
-      setExpenses(INITIAL_EXPENSES);
-      setBuckets(INITIAL_BUCKETS);
-      setBudgets(INITIAL_BUDGETS);
-      setSavingsGoals(INITIAL_GOALS);
-      setMilestones(INITIAL_MILESTONES);
-      setHousehold(INITIAL_HOUSEHOLD);
-      setPartnerInvited(true);
-      setCategories(INITIAL_CATEGORIES);
-      setRecurringExpenses(INITIAL_RECURRING);
-      setActivityLogs(INITIAL_LOGS);
-      setNotifications(INITIAL_NOTIFICATIONS);
+      clearAllLocalData();
     }
+  };
+
+  const uploadReceipt = async (file: File): Promise<string> => {
+    if (!profile?.household_id) throw new Error("No active household session");
+    const hId = profile.household_id;
+    const fileExt = file.name.split('.').pop() || 'jpg';
+    const fileName = `${hId}/${generateUUID()}.${fileExt}`;
+
+    // Upload to 'receipts' bucket in Supabase Storage
+    const { error } = await supabase.storage
+      .from('receipts')
+      .upload(fileName, file, {
+        cacheControl: '3600',
+        upsert: true
+      });
+
+    if (error) {
+      const errMsg = error.message ? error.message.toLowerCase() : '';
+      const isBucketNotFound = errMsg.includes('bucket_not_found') || 
+                               errMsg.includes('does not exist') || 
+                               errMsg.includes('bucket not found') || 
+                               (error as any).statusCode === '404' || 
+                               (error as any).status === 404;
+      if (isBucketNotFound) {
+        // Try creating public 'receipts' bucket dynamically
+        const { error: bucketErr } = await supabase.storage.createBucket('receipts', {
+          public: true
+        });
+        if (bucketErr) {
+          throw new Error(`Failed to create receipts bucket: ${bucketErr.message}`);
+        }
+        // Retry file upload
+        const { error: retryErr } = await supabase.storage
+          .from('receipts')
+          .upload(fileName, file, {
+            cacheControl: '3600',
+            upsert: true
+          });
+        if (retryErr) throw retryErr;
+      } else {
+        throw error;
+      }
+    }
+
+    const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(fileName);
+    if (!urlData || !urlData.publicUrl) {
+      throw new Error("Failed to get public URL of the uploaded receipt");
+    }
+    return urlData.publicUrl;
   };
 
   const loadDemoData = () => {
@@ -2423,6 +3174,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('us_finance_recurring_expenses', JSON.stringify(INITIAL_RECURRING));
     localStorage.setItem('us_finance_activity_logs', JSON.stringify(INITIAL_LOGS));
     localStorage.setItem('us_finance_notifications', JSON.stringify(INITIAL_NOTIFICATIONS));
+    localStorage.setItem('us_finance_accounts', JSON.stringify(INITIAL_ACCOUNTS));
     localStorage.setItem('us_finance_is_demo_mode', 'true');
 
     const demoHousehold = {
@@ -2445,6 +3197,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRecurringExpenses(INITIAL_RECURRING);
     setActivityLogs(INITIAL_LOGS);
     setNotifications(INITIAL_NOTIFICATIONS);
+    setAccounts(INITIAL_ACCOUNTS);
     setHousehold(demoHousehold);
     setPartnerInvited(true);
     setIsDemoMode(true);
@@ -2460,6 +3213,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('us_finance_recurring_expenses');
     localStorage.removeItem('us_finance_activity_logs');
     localStorage.removeItem('us_finance_notifications');
+    localStorage.removeItem('us_finance_accounts');
     localStorage.removeItem('us_finance_household');
     localStorage.removeItem('us_finance_partner_invited');
     localStorage.removeItem('us_finance_is_demo_mode');
@@ -2469,6 +3223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBudgets([]);
     setSavingsGoals([]);
     setMilestones([]);
+    setAccounts([]);
     setCategories(INITIAL_CATEGORIES);
     setRecurringExpenses([]);
     setActivityLogs([]);
@@ -2555,8 +3310,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    const netOwedA = paidA - shareA + settlementsB - settlementsA;
-    const netOwedB = paidB - shareB + settlementsA - settlementsB;
+    const netOwedA = paidA - shareA + settlementsA - settlementsB;
+    const netOwedB = paidB - shareB + settlementsB - settlementsA;
 
     let totalOwed = 0;
     if (currentUser === 'A') totalOwed = netOwedA;
@@ -2658,6 +3413,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       signOut,
       importLocalData,
       connectPartnerWithCode,
+      startSoloMode,
       loading,
       currentUser,
       setCurrentUser,
@@ -2701,13 +3457,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unskipRecurringExpenseForMonth,
       getBalances,
       resetData,
+      uploadReceipt,
       notifications,
       addNotification,
       markNotificationAsRead,
       markAllNotificationsAsRead,
       clearAllNotifications,
+      accounts,
+      addAccount,
+      editAccount,
+      archiveAccount,
       dateFormat,
       setDateFormat,
+      useCollapsibleLayout,
+      setUseCollapsibleLayout,
+      showFormNotes,
+      setShowFormNotes,
+      showFormTags,
+      setShowFormTags,
+      showFormReceipts,
+      setShowFormReceipts,
+      showFormSplits,
+      setShowFormSplits,
+      showFormDatePayer,
+      setShowFormDatePayer,
       firstWeekday,
       setFirstWeekday,
       numberFormatStyle,
@@ -2733,7 +3506,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       resolveModal,
       datePickerConfig,
       showDatePicker,
-      closeDatePicker
+      closeDatePicker,
+      focusGoalId,
+      setFocusGoalId,
+      autoSplitContributions,
+      setAutoSplitContributions,
+      billingCycleStartDay,
+      setBillingCycleStartDay,
+      budgetWarningThreshold,
+      setBudgetWarningThreshold,
+      accountsWarningThreshold,
+      setAccountsWarningThreshold,
+      accountsAutoSelect,
+      setAccountsAutoSelect,
+      budgetRolloverEnabled,
+      setBudgetRolloverEnabled,
+      milestoneAnimationsEnabled,
+      setMilestoneAnimationsEnabled,
+      collaborativeGatingEnabled,
+      setCollaborativeGatingEnabled,
+      spaceArchiveRules,
+      setSpaceArchiveRule,
+      jointGatingConfig,
+      setJointGatingConfig,
+      isPushSubscribed,
+      loadingPush,
+      notificationPreferences,
+      subscribeToPushNotifications,
+      unsubscribeFromPushNotifications,
+      updateNotificationPreference
     }}>
       {children}
     </AppContext.Provider>

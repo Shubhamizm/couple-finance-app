@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Calendar, Check, ArrowLeft, Info, X, Type, MessageSquare, CreditCard, Users, User } from 'lucide-react';
+import { Calendar, Check, ArrowLeft, Info, X, Type, MessageSquare, CreditCard, Users, User, MoreVertical } from 'lucide-react';
 import { handleNumberInputChange } from '../utils/numberHelpers';
 
 interface SavingsProps {
@@ -11,10 +11,20 @@ interface SavingsProps {
   setIsAddingGoal: (val: boolean) => void;
   onBack?: () => void;
   progressBarStyle?: 'simple' | 'detailed';
+  onOpenSettings?: () => void;
 }
 
-export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, setIsAddingGoal, onBack, progressBarStyle = 'detailed' }) => {
-  const { savingsGoals, addSavingsGoal, household } = useApp();
+export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, setIsAddingGoal, onBack, progressBarStyle = 'detailed', onOpenSettings }) => {
+  const { 
+    savingsGoals, 
+    addSavingsGoal, 
+    household,
+    focusGoalId,
+    showDatePicker,
+    profile
+  } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const [typeFilter, setTypeFilter] = useState<'all' | 'shared' | 'personal'>('all');
 
@@ -167,24 +177,26 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
           {/* Goal creation Form */}
           <form onSubmit={handleCreateGoal} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {/* Scope (Shared vs Personal) selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.2rem' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                Scope
-              </span>
-              <div style={chipRowStyle}>
-                {(['shared', 'personal'] as const).map(t => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setGoalType(t)}
-                    style={chipStyle(goalType === t)}
-                  >
-                    {goalType === t && <Check size={12} />}
-                    <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
-                  </button>
-                ))}
+            {!isSolo && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.2rem' }}>
+                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                  Scope
+                </span>
+                <div style={chipRowStyle}>
+                  {(['shared', 'personal'] as const).map(t => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setGoalType(t)}
+                      style={chipStyle(goalType === t)}
+                    >
+                      {goalType === t && <Check size={12} />}
+                      <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Goal Name Input Card */}
             <div style={{
@@ -252,45 +264,29 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               </div>
 
               {/* Target Date Picker Card */}
-              <div style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'space-between',
-                padding: '0.65rem 0.85rem',
-                background: 'var(--bg-card)',
-                border: 'var(--border-weight, 1px) solid var(--border-color)',
-                borderRadius: 'var(--radius-md)',
-                cursor: 'pointer',
-                position: 'relative'
-              }}>
+              <div 
+                onClick={async () => {
+                  const selected = await showDatePicker(targetDate);
+                  if (selected) setTargetDate(selected);
+                }}
+                style={{ 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'space-between',
+                  padding: '0.65rem 0.85rem',
+                  background: 'var(--bg-card)',
+                  border: 'var(--border-weight, 1px) solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  cursor: 'pointer',
+                  position: 'relative'
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', overflow: 'hidden' }}>
                   <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                   <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
                     {targetDate ? targetDate : 'Target Date'}
                   </span>
                 </div>
-                <input 
-                  type="date" 
-                  value={targetDate} 
-                  onChange={(e) => setTargetDate(e.target.value)} 
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker();
-                    } catch (err) {
-                      console.error(err);
-                    }
-                  }}
-                  required
-                  style={{ 
-                    position: 'absolute',
-                    inset: 0,
-                    opacity: 0,
-                    cursor: 'pointer',
-                    width: '100%',
-                    height: '100%',
-                    zIndex: 10
-                  }}
-                />
               </div>
             </div>
 
@@ -336,7 +332,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
           {/* Consolidated Header (Redesigned Dashboard Card Layout) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.2rem' }}>
             {/* Row 1: Title and Actions */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 {onBack && (
                   <button 
@@ -387,81 +383,105 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   <Info size={14} />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
+                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                title="Page settings"
+              >
+                <MoreVertical size={20} />
+              </button>
             </div>
 
             {/* Row 1.5: Filter Chips for Personal & Shared */}
-            <div style={{ 
-              display: 'flex', 
-              gap: '0.45rem', 
-              alignItems: 'center',
-              marginTop: '-0.25rem',
-              marginBottom: '0.15rem'
-            }}>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('all')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
-                  color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('shared')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
-                  color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <Users size={11} />
-                <span>Shared</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTypeFilter('personal')}
-                style={{
-                  padding: '0 0.75rem',
-                  fontSize: '0.7rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
-                  border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
-                  color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <User size={11} />
-                <span>Personal</span>
-              </button>
-            </div>
+            {!isSolo && (
+              <div style={{ 
+                display: 'flex', 
+                gap: '0.45rem', 
+                alignItems: 'center',
+                marginTop: '-0.25rem',
+                marginBottom: '0.15rem'
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('all')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
+                    color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('shared')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
+                    color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <Users size={11} />
+                  <span>Shared</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter('personal')}
+                  style={{
+                    padding: '0 0.75rem',
+                    fontSize: '0.7rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
+                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
+                    color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    height: '26px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <User size={11} />
+                  <span>Personal</span>
+                </button>
+              </div>
+            )}
 
             {/* Row 2: Redesigned Premium Summary Stats Card */}
             {savingsGoals.length > 0 && (() => {
@@ -643,13 +663,15 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-                          <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.name}</h3>
-                          <span 
-                            className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
-                            style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
-                          >
-                            {goal.type === 'personal' ? '👤 Personal Goal' : '👥 Shared Goal'}
-                          </span>
+                          <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.id === focusGoalId ? '⭐ ' : ''}{goal.name}</h3>
+                          {!isSolo && (
+                            <span 
+                              className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
+                              style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+                            >
+                              {goal.type === 'personal' ? '👤 Personal Goal' : '👥 Shared Goal'}
+                            </span>
+                          )}
                         </div>
                         {goal.description && (
                           <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', margin: 0 }}>{goal.description}</p>
@@ -693,6 +715,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
           </div>
         </>
       )}
+
     </div>
   );
 };

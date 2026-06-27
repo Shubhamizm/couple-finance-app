@@ -16,7 +16,7 @@ import { BucketForm } from './components/BucketForm';
 import { BudgetForm } from './components/BudgetForm';
 import { CustomDialog } from './components/CustomDialog';
 import { DatePickerSheet } from './components/DatePickerSheet';
-import type { RecurringExpense } from './types';
+import type { RecurringExpense, Account } from './types';
 import {
   PiggyBank,
   Compass,
@@ -228,8 +228,18 @@ const App: React.FC = () => {
     loadDemoData,
     clearAllLocalData,
     showAlert,
-    showConfirm
+    showConfirm,
+    accounts,
+    addAccount,
+    editAccount,
+    archiveAccount,
+    accountsWarningThreshold,
+    setAccountsWarningThreshold,
+    accountsAutoSelect,
+    setAccountsAutoSelect
   } = useApp();
+
+  const isSolo = profile?.status === 'solo';
 
   const userNotifications = notifications.filter(n => n.recipientId === currentUser);
   const unreadCount = userNotifications.filter(n => n.status === 'unread').length;
@@ -248,6 +258,18 @@ const App: React.FC = () => {
   const [selectedSavingsGoalId, setSelectedSavingsGoalId] = useState<string | null>(null);
   const [triggerCelebration, setTriggerCelebration] = useState(false);
   const [activeSubScreen, setActiveSubScreen] = useState<string | null>(null);
+  
+  // Account Form states
+  const [showAccountForm, setShowAccountForm] = useState(false);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [accName, setAccName] = useState('');
+  const [accType, setAccType] = useState<'credit' | 'debit' | 'cash' | 'upi' | 'other'>('debit');
+  const [accOwner, setAccOwner] = useState<'A' | 'B' | 'joint'>('A');
+  const [accLimit, setAccLimit] = useState('');
+  const [accColor, setAccColor] = useState('#4f46e5');
+  const [accIcon, setAccIcon] = useState('🏦');
+  const [accDefaultForPayer, setAccDefaultForPayer] = useState<'A' | 'B' | null>(null);
+
   const [pinnedTabs, setPinnedTabs] = useState<string[]>(() => {
     const saved = localStorage.getItem('us_finance_pinned_tabs');
     return saved ? JSON.parse(saved) : ['dashboard', 'ledger', 'subscriptions'];
@@ -1144,7 +1166,9 @@ const App: React.FC = () => {
     }
 
     let splitDetails = { A: 50, B: 50 };
-    if (recSplitMethod === 'income') {
+    if (isSolo) {
+      splitDetails = { A: 100, B: 0 };
+    } else if (recSplitMethod === 'income') {
       const totalIncome = household.incomeA + household.incomeB;
       const pctA = totalIncome > 0 ? Math.round((household.incomeA / totalIncome) * 100) : 50;
       splitDetails = { A: pctA, B: 100 - pctA };
@@ -1158,9 +1182,9 @@ const App: React.FC = () => {
       category: recCategory,
       frequency: recFrequency,
       dueDateDay: day,
-      paidBy: recPaidBy,
-      ownership: 'ours' as const,
-      splitMethod: recSplitMethod,
+      paidBy: isSolo ? 'A' : recPaidBy,
+      ownership: isSolo ? ('mine' as const) : ('ours' as const),
+      splitMethod: isSolo ? 'percentage' : recSplitMethod,
       splitDetails,
       bucketId: 'b-1', // Default General Household
       type: recType,
@@ -1484,8 +1508,12 @@ const App: React.FC = () => {
                             {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
                             {re.type === 'Subscription' ? 'Subscription' : 'Bill'}
                           </span>
-                          <span>•</span>
-                          <span>{re.paidBy === 'A' ? household.nameA : household.nameB} pays</span>
+                          {!isSolo && (
+                            <>
+                              <span>•</span>
+                              <span>{re.paidBy === 'A' ? household.nameA : household.nameB} pays</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1635,20 +1663,22 @@ const App: React.FC = () => {
                   <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-muted)' }}>{periodSuffix}</span>
                 </h3>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.75rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)' }} />
-                    <span style={{ color: 'var(--text-secondary)' }}>{household.nameA}:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareA).toLocaleString()}</strong>
-                    <span style={{ color: 'var(--text-muted)' }}>({recSharePctA}%)</span>
+                {!isSolo && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem' }}>
+                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)' }} />
+                      <span style={{ color: 'var(--text-secondary)' }}>{household.nameA}:</span>
+                      <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareA).toLocaleString()}</strong>
+                      <span style={{ color: 'var(--text-muted)' }}>({recSharePctA}%)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem' }}>
+                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
+                      <span style={{ color: 'var(--text-secondary)' }}>{household.nameB}:</span>
+                      <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareB).toLocaleString()}</strong>
+                      <span style={{ color: 'var(--text-muted)' }}>({recSharePctB}%)</span>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
-                    <span style={{ color: 'var(--text-secondary)' }}>{household.nameB}:</span>
-                    <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareB).toLocaleString()}</strong>
-                    <span style={{ color: 'var(--text-muted)' }}>({recSharePctB}%)</span>
-                  </div>
-                </div>
+                )}
               </div>
 
             </div>
@@ -1964,15 +1994,17 @@ const App: React.FC = () => {
                                 }}>
                                   {currency}{re.amount.toLocaleString()}
                                 </span>
-                                <span style={{
-                                  fontSize: '0.65rem',
-                                  fontWeight: 700,
-                                  color: payerColor,
-                                  letterSpacing: '0.02em',
-                                  lineHeight: 1.1
-                                }}>
-                                  {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
-                                </span>
+                                {!isSolo && (
+                                  <span style={{
+                                    fontSize: '0.65rem',
+                                    fontWeight: 700,
+                                    color: payerColor,
+                                    letterSpacing: '0.02em',
+                                    lineHeight: 1.1
+                                  }}>
+                                    {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2119,15 +2151,17 @@ const App: React.FC = () => {
                                 }}>
                                   {currency}{re.amount.toLocaleString()}
                                 </span>
-                                <span style={{
-                                  fontSize: '0.65rem',
-                                  fontWeight: 700,
-                                  color: payerColor,
-                                  letterSpacing: '0.02em',
-                                  lineHeight: 1.1
-                                }}>
-                                  {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
-                                </span>
+                                {!isSolo && (
+                                  <span style={{
+                                    fontSize: '0.65rem',
+                                    fontWeight: 700,
+                                    color: payerColor,
+                                    letterSpacing: '0.02em',
+                                    lineHeight: 1.1
+                                  }}>
+                                    {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -2282,15 +2316,17 @@ const App: React.FC = () => {
                             }}>
                               {currency}{re.amount.toLocaleString()}
                             </span>
-                            <span style={{
-                              fontSize: '0.65rem',
-                              fontWeight: 700,
-                              color: 'var(--text-muted)',
-                              letterSpacing: '0.02em',
-                              lineHeight: 1.1
-                            }}>
-                              {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
-                            </span>
+                            {!isSolo && (
+                              <span style={{
+                                fontSize: '0.65rem',
+                                fontWeight: 700,
+                                color: 'var(--text-muted)',
+                                letterSpacing: '0.02em',
+                                lineHeight: 1.1
+                              }}>
+                                {re.paidBy === 'A' ? household.nameA : household.nameB} Pays
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -3533,10 +3569,478 @@ const App: React.FC = () => {
     );
   };
 
+  const renderAccountsScreen = () => {
+    const isEditMode = editingAccountId !== null;
 
+    const handleSaveAccountForm = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!accName.trim()) {
+        await showAlert('Validation Error', 'Please enter a name for the account.');
+        return;
+      }
+      
+      const limitVal = parseFloat(accLimit.replace(/,/g, ''));
+      const parsedLimit = isNaN(limitVal) || limitVal <= 0 ? undefined : limitVal;
 
+      const payload = {
+        name: accName.trim(),
+        type: accType,
+        owner: isSolo ? 'A' : accOwner,
+        limit: parsedLimit,
+        color: accColor,
+        icon: accIcon,
+        status: 'active' as const,
+        defaultForPayer: isSolo ? null : accDefaultForPayer
+      };
 
+      if (isEditMode && editingAccountId) {
+        await editAccount(editingAccountId, payload);
+      } else {
+        await addAccount(payload);
+      }
 
+      await showAlert('Account Saved', `Account "${payload.name}" saved successfully!`);
+      setShowAccountForm(false);
+      setEditingAccountId(null);
+      setAccName('');
+      setAccType('debit');
+      setAccOwner('A');
+      setAccLimit('');
+      setAccColor('#4f46e5');
+      setAccIcon('🏦');
+      setAccDefaultForPayer(null);
+    };
+
+    const triggerEditAccount = (acc: Account) => {
+      setEditingAccountId(acc.id);
+      setAccName(acc.name);
+      setAccType(acc.type);
+      setAccOwner(acc.owner);
+      setAccLimit(acc.limit ? acc.limit.toLocaleString() : '');
+      setAccColor(acc.color);
+      setAccIcon(acc.icon || '🏦');
+      setAccDefaultForPayer(acc.defaultForPayer || null);
+      setShowAccountForm(true);
+    };
+
+    const triggerArchiveAccount = async (accId: string, accName: string) => {
+      const confirm = await showConfirm(
+        'Archive Account',
+        `Are you sure you want to archive "${accName}"? It will no longer be selectable for new transactions, but history will be preserved.`,
+        'Archive',
+        'Cancel'
+      );
+      if (confirm) {
+        await archiveAccount(accId);
+        await showAlert('Account Archived', `Account "${accName}" archived successfully.`);
+      }
+    };
+
+    return (
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (showAccountForm) {
+                  setShowAccountForm(false);
+                  setEditingAccountId(null);
+                } else {
+                  setActiveSubScreen(null);
+                }
+              }}
+              style={{
+                background: 'none', border: 'none', color: 'var(--text-primary)',
+                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
+              }}
+            >
+              <ArrowLeft size={20} />
+            </button>
+            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
+              {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
+            </h2>
+          </div>
+          {!showAccountForm && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingAccountId(null);
+                setAccName('');
+                setAccType('debit');
+                setAccOwner('A');
+                setAccLimit('');
+                setAccColor('#4f46e5');
+                setAccIcon('🏦');
+                setAccDefaultForPayer(null);
+                setShowAccountForm(true);
+              }}
+              style={{
+                background: 'rgba(16, 185, 129, 0.12)',
+                border: 'var(--border-weight, 1px) solid rgba(16, 185, 129, 0.25)',
+                color: 'var(--primary)',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
+                padding: '0.3rem 0.65rem', borderRadius: 'var(--radius-sm)',
+                fontSize: '0.72rem', fontWeight: 700, transition: 'all 0.2s ease'
+              }}
+            >
+              <Plus size={13} />
+              <span>Add</span>
+            </button>
+          )}
+        </div>
+
+        {showAccountForm ? (
+          <form onSubmit={handleSaveAccountForm} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Name</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Chase Freedom Card, UPI Wallet"
+                  value={accName}
+                  onChange={(e) => setAccName(e.target.value)}
+                  style={{
+                    padding: '0.55rem 0.75rem',
+                    background: 'var(--bg-well)',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--text-primary)',
+                    outline: 'none',
+                    fontSize: '0.85rem'
+                  }}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Type</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.45rem' }}>
+                  {(['debit', 'credit', 'cash', 'upi', 'other'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setAccType(t);
+                        if (t === 'credit' && accIcon === '🏦') setAccIcon('💳');
+                        else if (t === 'cash' && accIcon === '🏦') setAccIcon('💵');
+                        else if (t === 'upi' && accIcon === '🏦') setAccIcon('📱');
+                        else if (t === 'debit' && (accIcon === '💳' || accIcon === '💵' || accIcon === '📱')) setAccIcon('🏦');
+                      }}
+                      style={{
+                        padding: '0.45rem',
+                        fontSize: '0.72rem',
+                        borderRadius: 'var(--radius-md)',
+                        border: accType === t ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
+                        background: accType === t ? 'var(--primary-glow)' : 'var(--bg-card)',
+                        color: accType === t ? 'var(--primary)' : 'var(--text-secondary)',
+                        textTransform: 'capitalize',
+                        fontWeight: 700
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Icon (Emoji)</label>
+                  <input
+                    type="text"
+                    value={accIcon}
+                    onChange={(e) => setAccIcon(e.target.value)}
+                    style={{
+                      padding: '0.55rem 0.75rem',
+                      background: 'var(--bg-well)',
+                      border: 'var(--border-weight, 1px) solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      color: 'var(--text-primary)',
+                      outline: 'none',
+                      fontSize: '0.85rem',
+                      textAlign: 'center'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Label Color</label>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                    {CURATED_COLORS.slice(0, 6).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setAccColor(c)}
+                        style={{
+                          width: '20px', height: '20px', borderRadius: '50%',
+                          background: c, border: accColor === c ? '2px solid var(--text-primary)' : 'none',
+                          cursor: 'pointer', transition: 'all 0.15s'
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+                  Spending Limit / Credit Limit (Optional)
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span style={{ position: 'absolute', left: '0.75rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>{currency}</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. 50,000 (0 for no limit)"
+                    value={accLimit}
+                    onChange={(e) => setAccLimit(formatNumberString(e.target.value))}
+                    style={{
+                      padding: '0.55rem 0.75rem 0.55rem 1.65rem',
+                      background: 'var(--bg-well)',
+                      border: 'var(--border-weight, 1px) solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      color: 'var(--text-primary)',
+                      outline: 'none',
+                      fontSize: '0.85rem',
+                      width: '100%'
+                    }}
+                  />
+                </div>
+              </div>
+
+              {!isSolo && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Owner</label>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    {(['A', 'B', 'joint'] as const).map((owner) => {
+                      const label = owner === 'A' ? household.nameA : owner === 'B' ? household.nameB : 'Joint / Shared';
+                      return (
+                        <button
+                          key={owner}
+                          type="button"
+                          onClick={() => setAccOwner(owner)}
+                          style={{
+                            padding: '0.45rem',
+                            fontSize: '0.72rem',
+                            borderRadius: 'var(--radius-md)',
+                            border: accOwner === owner ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
+                            background: accOwner === owner ? 'var(--primary-glow)' : 'var(--bg-card)',
+                            color: accOwner === owner ? 'var(--primary)' : 'var(--text-secondary)',
+                            flex: 1,
+                            fontWeight: 700
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {!isSolo && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginTop: '0.25rem' }}>
+                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Auto-Select Defaults</label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                      <input
+                        type="checkbox"
+                        checked={accDefaultForPayer === 'A'}
+                        onChange={(e) => setAccDefaultForPayer(e.target.checked ? 'A' : null)}
+                        style={{ accentColor: 'var(--primary)' }}
+                      />
+                      <span>Set as default card when paid by {household.nameA}</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
+                      <input
+                        type="checkbox"
+                        checked={accDefaultForPayer === 'B'}
+                        onChange={(e) => setAccDefaultForPayer(e.target.checked ? 'B' : null)}
+                        style={{ accentColor: 'var(--primary)' }}
+                      />
+                      <span>Set as default card when paid by {household.nameB}</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '0.55rem', marginTop: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAccountForm(false);
+                  setEditingAccountId(null);
+                }}
+                className="btn btn-secondary"
+                style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
+              >
+                {isEditMode ? 'Save Changes' : 'Create Account'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <h4 style={{ fontSize: '0.78rem', color: 'var(--accent)', fontWeight: 700, margin: 0, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                Account Preferences
+              </h4>
+              
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Auto-select default account in ledger forms</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setAccountsAutoSelect(!accountsAutoSelect)}
+                    className="btn btn-secondary"
+                    style={{
+                      padding: '0.2rem 0.55rem', fontSize: '0.65rem', borderRadius: 'var(--radius-sm)',
+                      background: accountsAutoSelect ? 'var(--primary-glow)' : 'var(--bg-opacity-05)',
+                      borderColor: accountsAutoSelect ? 'var(--primary-border)' : 'var(--border-color)',
+                      color: accountsAutoSelect ? 'var(--primary)' : 'var(--text-secondary)'
+                    }}
+                  >
+                    {accountsAutoSelect ? 'Enabled' : 'Disabled'}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.15rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                  <span style={{ color: 'var(--text-secondary)' }}>Credit Limit Warning Alert Threshold</span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{accountsWarningThreshold}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min="50"
+                  max="100"
+                  step="5"
+                  value={accountsWarningThreshold}
+                  onChange={(e) => setAccountsWarningThreshold(parseInt(e.target.value, 10))}
+                  style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginTop: '0.15rem' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Active Accounts
+              </span>
+              
+              {accounts.filter(a => a.status !== 'archived').length === 0 ? (
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
+                  No payment accounts configured yet. Click Add to create one.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {accounts.filter(a => a.status !== 'archived').map((acc) => {
+                    const limit = acc.limit || 0;
+                    const hasLimit = limit > 0;
+                    const spent = expenses
+                      .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
+                      .reduce((sum, e) => sum + e.amount, 0);
+                    const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
+                    const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+
+                    return (
+                      <div
+                        key={acc.id}
+                        className="glass-panel"
+                        style={{
+                          padding: '0.95rem 1rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.65rem',
+                          borderLeft: `3.5px solid ${acc.color || 'var(--border-color)'}`
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                            <span style={{ fontSize: '1.25rem' }}>{acc.icon || '🏦'}</span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
+                              <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                                {acc.name}
+                              </h4>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem' }}>
+                                  {acc.type}
+                                </span>
+                                {!isSolo && (
+                                  <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem', background: 'var(--bg-opacity-05)' }}>
+                                    {acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB}
+                                  </span>
+                                )}
+                                {!isSolo && acc.defaultForPayer && (
+                                  <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem', color: 'var(--primary)', borderColor: 'var(--primary-border)' }}>
+                                    Default ({acc.defaultForPayer === 'A' ? household.nameA : household.nameB})
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', gap: '0.35rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => triggerEditAccount(acc)}
+                              className="btn btn-secondary"
+                              style={{ padding: '0.25rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                              title="Edit account details"
+                            >
+                              <Edit2 size={13} style={{ color: 'var(--text-secondary)' }} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => triggerArchiveAccount(acc.id, acc.name)}
+                              className="btn btn-secondary"
+                              style={{ padding: '0.25rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                              title="Archive account"
+                            >
+                              <Trash2 size={13} style={{ color: 'var(--coral)' }} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {hasLimit && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.15rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                              <span>This month limit utilization</span>
+                              <strong style={{ color: isHighUtil ? 'var(--coral)' : 'var(--text-primary)' }}>
+                                {currency}{Math.round(spent).toLocaleString()} / {currency}{limit.toLocaleString()} ({pct}% )
+                              </strong>
+                            </div>
+                            <div style={{ width: '100%', height: '5px', borderRadius: '99px', background: 'var(--bg-opacity-08)', overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  width: `${pct}%`,
+                                  height: '100%',
+                                  background: isHighUtil ? 'var(--coral)' : acc.color || 'var(--primary)',
+                                  borderRadius: '99px',
+                                  transition: 'width 0.3s ease'
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
 
   const triggerAddExpense = () => {
     setEditExpenseId(undefined);
@@ -4497,83 +5001,87 @@ const App: React.FC = () => {
                     </div>
 
                     {/* Paid By Chip Row */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Paid by
-                      </span>
-                      <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
-                        <button 
-                          type="button" 
-                          onClick={() => setRecPaidBy('A')} 
-                          style={{
-                            ...appChipStyle(recPaidBy === 'A', 'var(--primary)'),
-                            flex: 1,
-                            textAlign: 'center'
-                          }}
-                        >
-                          {recPaidBy === 'A' && <Check size={12} />}
-                          {household.nameA}
-                        </button>
-                        <button 
-                          type="button" 
-                          onClick={() => setRecPaidBy('B')} 
-                          style={{
-                            ...appChipStyle(recPaidBy === 'B', 'var(--accent)'),
-                            flex: 1,
-                            textAlign: 'center'
-                          }}
-                        >
-                          {recPaidBy === 'B' && <Check size={12} />}
-                          {household.nameB}
-                        </button>
+                    {!isSolo && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                          Paid by
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
+                          <button 
+                            type="button" 
+                            onClick={() => setRecPaidBy('A')} 
+                            style={{
+                              ...appChipStyle(recPaidBy === 'A', 'var(--primary)'),
+                              flex: 1,
+                              textAlign: 'center'
+                            }}
+                          >
+                            {recPaidBy === 'A' && <Check size={12} />}
+                            {household.nameA}
+                          </button>
+                          <button 
+                            type="button" 
+                            onClick={() => setRecPaidBy('B')} 
+                            style={{
+                              ...appChipStyle(recPaidBy === 'B', 'var(--accent)'),
+                              flex: 1,
+                              textAlign: 'center'
+                            }}
+                          >
+                            {recPaidBy === 'B' && <Check size={12} />}
+                            {household.nameB}
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   {/* Split Method */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                      Split
-                    </span>
-                    <div style={{
-                      display: 'flex',
-                      gap: '0.4rem',
-                      overflowX: 'auto',
-                      paddingBottom: '0.15rem',
-                      scrollbarWidth: 'none',
-                      WebkitOverflowScrolling: 'touch',
-                      flex: 1
-                    }}>
-                      <button 
-                        type="button" 
-                        onClick={() => setRecSplitMethod('equal')} 
-                        style={appChipStyle(recSplitMethod === 'equal')}
-                      >
-                        {recSplitMethod === 'equal' && <Check size={12} />}
-                        50/50
-                      </button>
-                      <button 
-                        type="button" 
-                        onClick={() => setRecSplitMethod('income')} 
-                        disabled={household.incomeA === 0 || household.incomeB === 0}
-                        style={{
-                          ...appChipStyle(recSplitMethod === 'income'),
-                          opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : (recSplitMethod === 'income' ? 1 : 0.6)
-                        }}
-                      >
-                        {recSplitMethod === 'income' && <Check size={12} />}
-                        Income Share
-                      </button>
-                      <button 
-                        type="button" 
-                        onClick={() => setRecSplitMethod('percentage')} 
-                        style={appChipStyle(recSplitMethod === 'percentage')}
-                      >
-                        {recSplitMethod === 'percentage' && <Check size={12} />}
-                        No Split (100% Payer)
-                      </button>
+                  {!isSolo && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                        Split
+                      </span>
+                      <div style={{
+                        display: 'flex',
+                        gap: '0.4rem',
+                        overflowX: 'auto',
+                        paddingBottom: '0.15rem',
+                        scrollbarWidth: 'none',
+                        WebkitOverflowScrolling: 'touch',
+                        flex: 1
+                      }}>
+                        <button 
+                          type="button" 
+                          onClick={() => setRecSplitMethod('equal')} 
+                          style={appChipStyle(recSplitMethod === 'equal')}
+                        >
+                          {recSplitMethod === 'equal' && <Check size={12} />}
+                          50/50
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={() => setRecSplitMethod('income')} 
+                          disabled={household.incomeA === 0 || household.incomeB === 0}
+                          style={{
+                            ...appChipStyle(recSplitMethod === 'income'),
+                            opacity: (household.incomeA === 0 || household.incomeB === 0) ? 0.4 : (recSplitMethod === 'income' ? 1 : 0.6)
+                          }}
+                        >
+                          {recSplitMethod === 'income' && <Check size={12} />}
+                          Income Share
+                        </button>
+                        <button 
+                          type="button" 
+                          onClick={() => setRecSplitMethod('percentage')} 
+                          style={appChipStyle(recSplitMethod === 'percentage')}
+                        >
+                          {recSplitMethod === 'percentage' && <Check size={12} />}
+                          No Split (100% Payer)
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Tags/Labels Input Card */}
                   <div style={{
@@ -6020,6 +6528,9 @@ const App: React.FC = () => {
                         onBack={() => setActiveSubScreen(null)}
                       />
                     )}
+                    {activeSubScreen === 'accounts' && (
+                      renderAccountsScreen()
+                    )}
                     {activeSubScreen === 'incomes' && (
                       <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
@@ -6167,7 +6678,7 @@ const App: React.FC = () => {
       </div>
 
       {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog'].includes(activeSubScreen || activeTab) && (
+      {!showSettings && !showExpenseForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
         <div 
           className="fab-container"
           style={{
@@ -6564,28 +7075,32 @@ const App: React.FC = () => {
               </div>
 
               {/* Split Type */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Split Method</span>
-                <span style={{ 
-                  fontWeight: 700, 
-                  color: 'var(--accent)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem'
-                }}>
-                  <GitFork size={12} />
-                  {selectedDetailRec.splitMethod === 'equal' ? 'Equal' :
-                    selectedDetailRec.splitMethod === 'income' ? 'Income-Based' : 'Custom'}
-                </span>
-              </div>
+              {!isSolo && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Split Method</span>
+                  <span style={{ 
+                    fontWeight: 700, 
+                    color: 'var(--accent)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem'
+                  }}>
+                    <GitFork size={12} />
+                    {selectedDetailRec.splitMethod === 'equal' ? 'Equal' :
+                      selectedDetailRec.splitMethod === 'income' ? 'Income-Based' : 'Custom'}
+                  </span>
+                </div>
+              )}
 
               {/* Who Pays */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Who Pays</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {selectedDetailRec.paidBy === 'A' ? household.nameA : household.nameB} Pays
-                </span>
-              </div>
+              {!isSolo && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Who Pays</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {selectedDetailRec.paidBy === 'A' ? household.nameA : household.nameB} Pays
+                  </span>
+                </div>
+              )}
 
               {/* Due Date */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>

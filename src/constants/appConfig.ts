@@ -7,7 +7,8 @@ import {
   Wallet,
   FolderHeart,
   Compass,
-  Tag
+  Tag,
+  CreditCard
 } from 'lucide-react';
 
 export const UI_TERMINOLOGY = {
@@ -45,7 +46,8 @@ export const tabMetadata: Record<string, { label: string; icon: React.ComponentT
   budgets: { label: 'Budgets', icon: Wallet },
   buckets: { label: UI_TERMINOLOGY.bucketPlural, icon: FolderHeart },
   timeline: { label: 'Timeline', icon: Compass },
-  categories: { label: 'Categories', icon: Tag }
+  categories: { label: 'Categories', icon: Tag },
+  accounts: { label: 'Accounts', icon: CreditCard }
 };
 
 export const AVAILABLE_CURRENCIES = [

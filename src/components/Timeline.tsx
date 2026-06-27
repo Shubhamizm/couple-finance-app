@@ -31,7 +31,7 @@ interface TimelineProps {
 }
 
 export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAdding, setIsAdding: propSetIsAdding }) => {
-  const { milestones, addMilestone, deleteMilestone, expenses, categories, showConfirm } = useApp();
+  const { milestones, addMilestone, deleteMilestone, expenses, categories, showConfirm, showDatePicker } = useApp();
 
   const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') !== 'true');
 
@@ -409,38 +409,29 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
             </div>
 
             {/* Date Input Card */}
-            <div style={{
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              borderRadius: 'var(--radius-md)',
-              padding: '0.15rem 0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <input 
-                type="date" 
-                value={date} 
-                onChange={(e) => setDate(e.target.value)} 
-                onClick={(e) => {
-                  try {
-                    e.currentTarget.showPicker();
-                  } catch (err) {}
-                }}
-                style={{
-                  flex: 1,
-                  background: 'none',
-                  border: 'none',
-                  outline: 'none',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.88rem',
-                  fontWeight: 500,
-                  padding: '0.65rem 0',
-                  fontFamily: 'var(--font-sans)'
-                }}
-                required
-              />
-              <Calendar size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+            <div 
+              onClick={async () => {
+                const selected = await showDatePicker(date);
+                if (selected) setDate(selected);
+              }}
+              style={{
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.65rem 0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                flex: 1
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  {date ? new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select Date'}
+                </span>
+              </div>
             </div>
 
             {/* Event Type Chip Row */}
