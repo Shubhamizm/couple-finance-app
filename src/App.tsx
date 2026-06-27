@@ -68,7 +68,9 @@ import {
   User,
   Activity,
   FileUp,
-  Lock
+  Lock,
+  Link,
+  LogOut
 } from 'lucide-react';
 
 
@@ -221,6 +223,7 @@ const App: React.FC = () => {
     signInWithGoogle,
     signOut,
     importLocalData,
+    startSoloMode,
     loading: authLoading,
     isLocalMode,
     setIsLocalMode,
@@ -236,7 +239,17 @@ const App: React.FC = () => {
     accountsWarningThreshold,
     setAccountsWarningThreshold,
     accountsAutoSelect,
-    setAccountsAutoSelect
+    setAccountsAutoSelect,
+    spaceArchiveRules,
+    setSpaceArchiveRule,
+    autoSplitContributions,
+    setAutoSplitContributions,
+    focusGoalId,
+    setFocusGoalId,
+    budgetWarningThreshold,
+    setBudgetWarningThreshold,
+    budgetRolloverEnabled,
+    setBudgetRolloverEnabled
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
@@ -261,6 +274,10 @@ const App: React.FC = () => {
   
   // Account Form states
   const [showAccountForm, setShowAccountForm] = useState(false);
+  const [showAccountsSettingsSheet, setShowAccountsSettingsSheet] = useState(false);
+  const [showSpacesSettingsSheet, setShowSpacesSettingsSheet] = useState(false);
+  const [showSavingsSettingsSheet, setShowSavingsSettingsSheet] = useState(false);
+  const [showBudgetsSettingsSheet, setShowBudgetsSettingsSheet] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<'credit' | 'debit' | 'cash' | 'upi' | 'other'>('debit');
@@ -374,6 +391,7 @@ const App: React.FC = () => {
   const [showCategoriesInfo, setShowCategoriesInfo] = useState<boolean>(() => localStorage.getItem('hide_categories_info_toggle') !== 'true');
   const [showSubscriptionsInfo, setShowSubscriptionsInfo] = useState<boolean>(() => localStorage.getItem('hide_subscriptions_info_toggle') !== 'true');
   const [showIncomesInfo, setShowIncomesInfo] = useState<boolean>(() => localStorage.getItem('hide_incomes_info_toggle') !== 'true');
+  const [showAccountsInfo, setShowAccountsInfo] = useState<boolean>(() => localStorage.getItem('hide_accounts_info_toggle') !== 'true');
   const [showPartnerLinkInfo, setShowPartnerLinkInfo] = useState<boolean>(() => localStorage.getItem('hide_partnerLink_info_toggle') !== 'true');
 
   // Helper for chip styling in settings and recurring forms
@@ -448,6 +466,11 @@ const App: React.FC = () => {
     const nextVal = !showIncomesInfo;
     setShowIncomesInfo(nextVal);
     localStorage.setItem('hide_incomes_info_toggle', nextVal ? 'false' : 'true');
+  };
+  const toggleAccountsInfo = () => {
+    const nextVal = !showAccountsInfo;
+    setShowAccountsInfo(nextVal);
+    localStorage.setItem('hide_accounts_info_toggle', nextVal ? 'false' : 'true');
   };
   const togglePartnerLinkInfo = () => {
     const nextVal = !showPartnerLinkInfo;
@@ -982,6 +1005,125 @@ const App: React.FC = () => {
       setTriggerCelebration(false);
     }
   }, [selectedSavingsGoalId, savingsGoals]);
+
+  // Global drag-to-close gesture handler for all bottom sheet panels
+  useEffect(() => {
+    let startY = 0;
+    let currentY = 0;
+    let activePanel: HTMLElement | null = null;
+    let activeBackdrop: HTMLElement | null = null;
+    let isDragging = false;
+
+    const getClientY = (e: TouchEvent | MouseEvent) => {
+      return 'touches' in e && e.touches && e.touches.length > 0 ? e.touches[0].clientY : (e as MouseEvent).clientY;
+    };
+
+    const onStart = (e: TouchEvent | MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName) || target.closest('button') || target.closest('input')) {
+        return;
+      }
+      const panel = target.closest('.bottom-sheet-panel') as HTMLElement;
+      if (!panel || !panel.classList.contains('show')) return;
+
+      const isGrab = target.classList.contains('bottom-sheet-grab') || !!target.closest('.bottom-sheet-grab');
+      if (isGrab || panel.scrollTop <= 0) {
+        startY = getClientY(e);
+        currentY = startY;
+        activePanel = panel;
+        isDragging = false;
+
+        const prev = panel.previousElementSibling as HTMLElement;
+        if (prev && prev.classList.contains('bottom-sheet-backdrop')) {
+          activeBackdrop = prev;
+        } else {
+          const backdrops = document.querySelectorAll('.bottom-sheet-backdrop.show');
+          activeBackdrop = backdrops.length > 0 ? (backdrops[backdrops.length - 1] as HTMLElement) : null;
+        }
+      }
+    };
+
+    const onMove = (e: TouchEvent | MouseEvent) => {
+      if (!activePanel) return;
+      const clientY = getClientY(e);
+      const deltaY = clientY - startY;
+
+      if (deltaY > 0 && activePanel.scrollTop <= 0) {
+        isDragging = true;
+        currentY = clientY;
+        activePanel.style.transform = `translateY(${deltaY}px)`;
+        activePanel.style.transition = 'none';
+        if (activeBackdrop) {
+          const opacity = Math.max(0, 1 - deltaY / 350);
+          activeBackdrop.style.opacity = opacity.toString();
+          activeBackdrop.style.transition = 'none';
+        }
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+
+    const onEnd = () => {
+      if (!activePanel) return;
+      const deltaY = currentY - startY;
+
+      if (isDragging && deltaY > 70) {
+        if (activeBackdrop) {
+          activeBackdrop.click();
+        }
+        const panelRef = activePanel;
+        const backdropRef = activeBackdrop;
+        setTimeout(() => {
+          if (panelRef) {
+            panelRef.style.transform = '';
+            panelRef.style.transition = '';
+          }
+          if (backdropRef) {
+            backdropRef.style.opacity = '';
+            backdropRef.style.transition = '';
+          }
+        }, 300);
+      } else {
+        activePanel.style.transition = 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)';
+        activePanel.style.transform = '';
+        if (activeBackdrop) {
+          activeBackdrop.style.transition = 'opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1)';
+          activeBackdrop.style.opacity = '';
+        }
+        const panelRef = activePanel;
+        const backdropRef = activeBackdrop;
+        setTimeout(() => {
+          if (panelRef) panelRef.style.transition = '';
+          if (backdropRef) backdropRef.style.transition = '';
+        }, 250);
+      }
+
+      activePanel = null;
+      activeBackdrop = null;
+      isDragging = false;
+      startY = 0;
+      currentY = 0;
+    };
+
+    document.addEventListener('touchstart', onStart, { passive: true });
+    document.addEventListener('touchmove', onMove, { passive: false });
+    document.addEventListener('touchend', onEnd, { passive: true });
+    document.addEventListener('touchcancel', onEnd, { passive: true });
+
+    document.addEventListener('mousedown', onStart);
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+
+    return () => {
+      document.removeEventListener('touchstart', onStart);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onEnd);
+      document.removeEventListener('touchcancel', onEnd);
+
+      document.removeEventListener('mousedown', onStart);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onEnd);
+    };
+  }, []);
 
 
 
@@ -3050,25 +3192,114 @@ const App: React.FC = () => {
     const handleSubmitIncomes = async (e: React.FormEvent) => {
       e.preventDefault();
       const incA = parsedIncA;
-      const incB = parsedIncB;
+      const incB = isSolo ? 0 : parsedIncB;
       let targetMode = mode;
 
-      if ((incA === 0 || incB === 0) && mode === 'income-based') {
+      if (!isSolo && (incA === 0 || incB === 0) && mode === 'income-based') {
         targetMode = 'fully-shared';
         await showAlert('Configuration Notice', 'Since one or both partners configured 0 income, Global Split Mode has been reverted to Fully Shared.');
       }
 
       updateHousehold({
-        nameA: nameA.trim() || 'Partner A',
-        nameB: nameB.trim() || 'Partner B',
+        nameA: nameA.trim() || (isSolo ? 'User' : 'Partner A'),
+        nameB: isSolo ? '' : (nameB.trim() || 'Partner B'),
         incomeA: incA,
         incomeB: incB,
-        mode: targetMode,
+        mode: isSolo ? 'fully-shared' : targetMode,
         currency
       });
-      await showAlert('Profiles Saved', 'Partner profiles and incomes saved successfully! 💖');
+      await showAlert(
+        isSolo ? 'Profile Saved' : 'Profiles Saved',
+        isSolo ? 'Profile and income saved successfully! 💖' : 'Partner profiles and incomes saved successfully! 💖'
+      );
       setActiveSubScreen(null); // return to More Tab
     };
+
+    if (isSolo) {
+      return (
+        <form onSubmit={handleSubmitIncomes} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', background: 'var(--bg-card)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Your Profile
+            </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem', width: '100%', minWidth: 0 }}>
+              {/* Name Input */}
+              <div style={{
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.15rem 0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                minWidth: 0
+              }}>
+                <input
+                  type="text"
+                  value={nameA}
+                  onChange={(e) => setNameA(e.target.value)}
+                  style={{
+                    flex: 1,
+                    width: '100%',
+                    minWidth: 0,
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.85rem',
+                    fontWeight: 500,
+                    padding: '0.65rem 0',
+                    fontFamily: 'var(--font-sans)'
+                  }}
+                  placeholder="Your Name"
+                  required
+                />
+                <User size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+              </div>
+
+              {/* Income Input */}
+              <div style={{
+                background: 'var(--bg-card)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                borderRadius: 'var(--radius-md)',
+                padding: '0.15rem 0.85rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                minWidth: 0
+              }}>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={incomeA}
+                  onChange={(e) => handleNumberInputChange(e, setIncomeA)}
+                  style={{
+                    flex: 1,
+                    width: '100%',
+                    minWidth: 0,
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.85rem',
+                    fontWeight: 500,
+                    padding: '0.65rem 0',
+                    fontFamily: 'var(--font-sans)'
+                  }}
+                  placeholder={`Income (${currency})`}
+                  required
+                />
+                <CreditCard size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', fontWeight: 700, marginTop: '0.25rem', borderRadius: 'var(--radius-full)' }}>
+            Save Profile & Income
+          </button>
+        </form>
+      );
+    }
 
     return (
       <form onSubmit={handleSubmitIncomes} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', background: 'var(--bg-card)' }}>
@@ -3590,7 +3821,7 @@ const App: React.FC = () => {
         color: accColor,
         icon: accIcon,
         status: 'active' as const,
-        defaultForPayer: isSolo ? null : accDefaultForPayer
+        defaultForPayer: accDefaultForPayer
       };
 
       if (isEditMode && editingAccountId) {
@@ -3633,13 +3864,15 @@ const App: React.FC = () => {
       if (confirm) {
         await archiveAccount(accId);
         await showAlert('Account Archived', `Account "${accName}" archived successfully.`);
+        setShowAccountForm(false);
+        setEditingAccountId(null);
       }
     };
 
     return (
       <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
             <button
               type="button"
               onClick={() => {
@@ -3652,72 +3885,135 @@ const App: React.FC = () => {
               }}
               style={{
                 background: 'none', border: 'none', color: 'var(--text-primary)',
-                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
+                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%',
+                marginTop: '0.15rem'
               }}
             >
               <ArrowLeft size={20} />
             </button>
-            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
-              {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
-            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+              <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
+                {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
+              </h2>
+              {!showAccountForm && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    Cards, checking accounts, and monthly limits
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleAccountsInfo}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: showAccountsInfo ? 'var(--accent)' : 'var(--text-muted)',
+                      cursor: 'pointer',
+                      padding: '2px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '4px',
+                      transition: 'all 0.2s'
+                    }}
+                    title="Toggle help information"
+                  >
+                    <Info size={13} />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
           {!showAccountForm && (
             <button
               type="button"
               onClick={() => {
-                setEditingAccountId(null);
-                setAccName('');
-                setAccType('debit');
-                setAccOwner('A');
-                setAccLimit('');
-                setAccColor('#4f46e5');
-                setAccIcon('🏦');
-                setAccDefaultForPayer(null);
-                setShowAccountForm(true);
+                setShowAccountsSettingsSheet(true);
               }}
               style={{
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: 'var(--border-weight, 1px) solid rgba(16, 185, 129, 0.25)',
-                color: 'var(--primary)',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
-                padding: '0.3rem 0.65rem', borderRadius: 'var(--radius-sm)',
-                fontSize: '0.72rem', fontWeight: 700, transition: 'all 0.2s ease'
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-primary)',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                padding: '0.35rem',
+                marginTop: '0.15rem',
+                transition: 'opacity 0.2s ease'
               }}
+              title="Accounts Settings"
             >
-              <Plus size={13} />
-              <span>Add</span>
+              <MoreVertical size={18} />
             </button>
           )}
         </div>
 
-        {showAccountForm ? (
-          <form onSubmit={handleSaveAccountForm} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Chase Freedom Card, UPI Wallet"
-                  value={accName}
-                  onChange={(e) => setAccName(e.target.value)}
-                  style={{
-                    padding: '0.55rem 0.75rem',
-                    background: 'var(--bg-well)',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    borderRadius: 'var(--radius-md)',
-                    color: 'var(--text-primary)',
-                    outline: 'none',
-                    fontSize: '0.85rem'
-                  }}
-                  required
-                />
+        {!showAccountForm && showAccountsInfo && (
+          <div className="info-banner-card animate-fade-in" style={{ marginTop: '-0.25rem' }}>
+            <div className="info-banner-header">
+              <div className="info-banner-title">
+                <Info size={16} style={{ color: 'var(--accent)' }} />
+                <span>Payment Accounts</span>
               </div>
+              <button 
+                type="button" 
+                className="info-banner-close"
+                onClick={toggleAccountsInfo}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p className="info-banner-body">
+              Configure your credit cards, checking/debit accounts, and cash wallets. You can associate expenses with specific accounts to track balances, enforce credit card limits, and set auto-selection options so transactions assign to the right payment method automatically.
+            </p>
+          </div>
+        )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Type</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.45rem' }}>
-                  {(['debit', 'credit', 'cash', 'upi', 'other'] as const).map((t) => (
+        {showAccountForm ? (
+          <form onSubmit={handleSaveAccountForm} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <hr style={{ border: 'none', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', margin: '0 0 -0.25rem 0' }} />
+
+            <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+              <div style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: 'var(--radius-md)',
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: `1.5px solid ${accColor || 'var(--accent)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '2rem',
+                flexShrink: 0
+              }}>
+                {accIcon || '🏦'}
+              </div>
+              <input
+                type="text"
+                placeholder="Account Name (e.g. Amex Gold, Checking)"
+                value={accName}
+                onChange={(e) => setAccName(e.target.value)}
+                style={{
+                  padding: '0.75rem 1rem',
+                  background: 'none',
+                  border: 'var(--border-weight, 1.5px) solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--text-primary)',
+                  outline: 'none',
+                  fontSize: '0.95rem',
+                  flex: 1,
+                  fontFamily: 'var(--font-sans)'
+                }}
+                required
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                Account Type
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.45rem' }}>
+                {(['credit', 'debit', 'cash', 'upi', 'other'] as const).map((t) => {
+                  const isSelected = accType === t;
+                  const icon = t === 'credit' ? '💳' : t === 'debit' ? '🏦' : t === 'cash' ? '💵' : t === 'upi' ? '📱' : '🪙';
+                  return (
                     <button
                       key={t}
                       type="button"
@@ -3726,317 +4022,446 @@ const App: React.FC = () => {
                         if (t === 'credit' && accIcon === '🏦') setAccIcon('💳');
                         else if (t === 'cash' && accIcon === '🏦') setAccIcon('💵');
                         else if (t === 'upi' && accIcon === '🏦') setAccIcon('📱');
-                        else if (t === 'debit' && (accIcon === '💳' || accIcon === '💵' || accIcon === '📱')) setAccIcon('🏦');
+                        else if (t === 'other' && accIcon === '🏦') setAccIcon('🪙');
+                        else if (t === 'debit' && (accIcon === '💳' || accIcon === '💵' || accIcon === '📱' || accIcon === '🪙')) setAccIcon('🏦');
                       }}
                       style={{
-                        padding: '0.45rem',
-                        fontSize: '0.72rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.35rem',
+                        padding: '0.65rem 0.35rem',
+                        fontSize: '0.75rem',
                         borderRadius: 'var(--radius-md)',
-                        border: accType === t ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                        background: accType === t ? 'var(--primary-glow)' : 'var(--bg-card)',
-                        color: accType === t ? 'var(--primary)' : 'var(--text-secondary)',
-                        textTransform: 'capitalize',
-                        fontWeight: 700
+                        border: isSelected ? '1.5px solid var(--accent)' : '1.5px solid var(--border-color)',
+                        background: isSelected ? 'rgba(212, 149, 39, 0.05)' : 'none',
+                        color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                        fontWeight: isSelected ? 700 : 500,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                        outline: 'none'
                       }}
                     >
-                      {t}
+                      <span style={{ fontSize: '1.25rem' }}>{icon}</span>
+                      <span style={{ textTransform: 'capitalize', fontSize: '0.7rem' }}>{t}</span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Icon (Emoji)</label>
-                  <input
-                    type="text"
-                    value={accIcon}
-                    onChange={(e) => setAccIcon(e.target.value)}
-                    style={{
-                      padding: '0.55rem 0.75rem',
-                      background: 'var(--bg-well)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      fontSize: '0.85rem',
-                      textAlign: 'center'
-                    }}
-                  />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Label Color</label>
-                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
-                    {CURATED_COLORS.slice(0, 6).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setAccColor(c)}
-                        style={{
-                          width: '20px', height: '20px', borderRadius: '50%',
-                          background: c, border: accColor === c ? '2px solid var(--text-primary)' : 'none',
-                          cursor: 'pointer', transition: 'all 0.15s'
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                  Spending Limit / Credit Limit (Optional)
+            {!isSolo && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                  Account Owner
                 </label>
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                  <span style={{ position: 'absolute', left: '0.75rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>{currency}</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. 50,000 (0 for no limit)"
-                    value={accLimit}
-                    onChange={(e) => setAccLimit(formatNumberString(e.target.value))}
-                    style={{
-                      padding: '0.55rem 0.75rem 0.55rem 1.65rem',
-                      background: 'var(--bg-well)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      fontSize: '0.85rem',
-                      width: '100%'
-                    }}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
+                  {(['joint', 'A', 'B'] as const).map((owner) => {
+                    const isSelected = accOwner === owner;
+                    const label = owner === 'joint' ? 'Joint' : owner === 'A' ? household.nameA : household.nameB;
+                    return (
+                      <button
+                        key={owner}
+                        type="button"
+                        onClick={() => setAccOwner(owner)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.45rem',
+                          padding: '0.65rem 0.5rem',
+                          fontSize: '0.78rem',
+                          borderRadius: 'var(--radius-md)',
+                          border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
+                          background: isSelected ? 'rgba(212, 149, 39, 0.05)' : 'none',
+                          color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                          fontWeight: isSelected ? 700 : 500,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          outline: 'none'
+                        }}
+                      >
+                        {owner === 'joint' ? <Users size={14} /> : <User size={14} />}
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+            )}
 
-              {!isSolo && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Account Owner</label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    {(['A', 'B', 'joint'] as const).map((owner) => {
-                      const label = owner === 'A' ? household.nameA : owner === 'B' ? household.nameB : 'Joint / Shared';
-                      return (
-                        <button
-                          key={owner}
-                          type="button"
-                          onClick={() => setAccOwner(owner)}
-                          style={{
-                            padding: '0.45rem',
-                            fontSize: '0.72rem',
-                            borderRadius: 'var(--radius-md)',
-                            border: accOwner === owner ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
-                            background: accOwner === owner ? 'var(--primary-glow)' : 'var(--bg-card)',
-                            color: accOwner === owner ? 'var(--primary)' : 'var(--text-secondary)',
-                            flex: 1,
-                            fontWeight: 700
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {!isSolo && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginTop: '0.25rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Auto-Select Defaults</label>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-                      <input
-                        type="checkbox"
-                        checked={accDefaultForPayer === 'A'}
-                        onChange={(e) => setAccDefaultForPayer(e.target.checked ? 'A' : null)}
-                        style={{ accentColor: 'var(--primary)' }}
-                      />
-                      <span>Set as default card when paid by {household.nameA}</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-                      <input
-                        type="checkbox"
-                        checked={accDefaultForPayer === 'B'}
-                        onChange={(e) => setAccDefaultForPayer(e.target.checked ? 'B' : null)}
-                        style={{ accentColor: 'var(--primary)' }}
-                      />
-                      <span>Set as default card when paid by {household.nameB}</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '0.55rem', marginTop: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAccountForm(false);
-                  setEditingAccountId(null);
-                }}
-                className="btn btn-secondary"
-                style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800 }}
-              >
-                {isEditMode ? 'Save Changes' : 'Create Account'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <>
-            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <h4 style={{ fontSize: '0.78rem', color: 'var(--accent)', fontWeight: 700, margin: 0, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                Account Preferences
-              </h4>
-              
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Auto-select default account in ledger forms</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => setAccountsAutoSelect(!accountsAutoSelect)}
-                    className="btn btn-secondary"
-                    style={{
-                      padding: '0.2rem 0.55rem', fontSize: '0.65rem', borderRadius: 'var(--radius-sm)',
-                      background: accountsAutoSelect ? 'var(--primary-glow)' : 'var(--bg-opacity-05)',
-                      borderColor: accountsAutoSelect ? 'var(--primary-border)' : 'var(--border-color)',
-                      color: accountsAutoSelect ? 'var(--primary)' : 'var(--text-secondary)'
-                    }}
-                  >
-                    {accountsAutoSelect ? 'Enabled' : 'Disabled'}
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '0.75rem', marginTop: '0.15rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Credit Limit Warning Alert Threshold</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{accountsWarningThreshold}%</strong>
-                </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                Monthly Spending Limit (Optional)
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <span style={{ position: 'absolute', left: '1rem', fontSize: '0.95rem', color: 'var(--text-muted)' }}>{currency}</span>
                 <input
-                  type="range"
-                  min="50"
-                  max="100"
-                  step="5"
-                  value={accountsWarningThreshold}
-                  onChange={(e) => setAccountsWarningThreshold(parseInt(e.target.value, 10))}
-                  style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginTop: '0.15rem' }}
+                  type="text"
+                  placeholder="No limit"
+                  value={accLimit}
+                  onChange={(e) => setAccLimit(formatNumberString(e.target.value))}
+                  style={{
+                    padding: '0.75rem 1rem 0.75rem 2rem',
+                    background: 'none',
+                    border: 'var(--border-weight, 1.5px) solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--text-primary)',
+                    outline: 'none',
+                    fontSize: '0.95rem',
+                    width: '100%',
+                    fontFamily: 'var(--font-sans)'
+                  }}
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Active Accounts
-              </span>
-              
-              {accounts.filter(a => a.status !== 'archived').length === 0 ? (
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
-                  No payment accounts configured yet. Click Add to create one.
-                </p>
-              ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                Select Card Icon
+              </label>
+              <div style={{ display: 'flex', gap: '0.55rem', overflowX: 'auto', padding: '0.1rem 0', scrollbarWidth: 'none' }}>
+                {['💳', '🏦', '💵', '👛', '🪙', '🛍️', '🐷', '💼'].map((emo) => {
+                  const isSelected = accIcon === emo;
+                  return (
+                    <button
+                      key={emo}
+                      type="button"
+                      onClick={() => setAccIcon(emo)}
+                      style={{
+                        fontSize: '1.25rem',
+                        padding: 0,
+                        borderRadius: '50%',
+                        border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
+                        background: isSelected ? 'rgba(212, 149, 39, 0.05)' : 'none',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '38px',
+                        height: '38px',
+                        transition: 'all 0.15s ease',
+                        outline: 'none',
+                        boxShadow: isSelected ? '0 0 6px rgba(212, 149, 39, 0.2)' : 'none'
+                      }}
+                    >
+                      {emo}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                Select Card Color
+              </label>
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                {['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'].map((c) => {
+                  const isSelected = accColor === c;
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAccColor(c)}
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: c,
+                        border: 'none',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 0,
+                        outline: 'none'
+                      }}
+                    >
+                      {isSelected && (
+                        <div style={{
+                          width: '18px',
+                          height: '18px',
+                          borderRadius: '50%',
+                          border: '1.5px solid #fff',
+                          background: 'transparent'
+                        }} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {isSolo ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.85rem', cursor: 'pointer', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                  <div style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '4px',
+                    border: accDefaultForPayer === 'A' ? '1.5px solid var(--accent)' : '1.5px solid var(--border-color)',
+                    background: accDefaultForPayer === 'A' ? 'var(--accent)' : 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.15s ease',
+                    flexShrink: 0
+                  }} onClick={() => setAccDefaultForPayer(accDefaultForPayer === 'A' ? null : 'A')}>
+                    {accDefaultForPayer === 'A' && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
+                  </div>
+                  <span>Set as default payment account</span>
+                </label>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                  Payer Auto-Select Defaults
+                </label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  {accounts.filter(a => a.status !== 'archived').map((acc) => {
-                    const limit = acc.limit || 0;
-                    const hasLimit = limit > 0;
-                    const spent = expenses
-                      .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
-                      .reduce((sum, e) => sum + e.amount, 0);
-                    const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
-                    const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.85rem', cursor: 'pointer', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      border: accDefaultForPayer === 'A' ? '1.5px solid var(--accent)' : '1.5px solid var(--border-color)',
+                      background: accDefaultForPayer === 'A' ? 'var(--accent)' : 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.15s ease',
+                      flexShrink: 0
+                    }} onClick={() => setAccDefaultForPayer(accDefaultForPayer === 'A' ? null : 'A')}>
+                      {accDefaultForPayer === 'A' && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
+                    </div>
+                    <span>Set as default card for {household.nameA}</span>
+                  </label>
+                  
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.85rem', cursor: 'pointer', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                    <div style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '4px',
+                      border: accDefaultForPayer === 'B' ? '1.5px solid var(--accent)' : '1.5px solid var(--border-color)',
+                      background: accDefaultForPayer === 'B' ? 'var(--accent)' : 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.15s ease',
+                      flexShrink: 0
+                    }} onClick={() => setAccDefaultForPayer(accDefaultForPayer === 'B' ? null : 'B')}>
+                      {accDefaultForPayer === 'B' && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
+                    </div>
+                    <span>Set as default card for {household.nameB}</span>
+                  </label>
+                </div>
+              </div>
+            )}
 
-                    return (
-                      <div
-                        key={acc.id}
-                        className="glass-panel"
-                        style={{
-                          padding: '0.95rem 1rem',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '0.65rem',
-                          borderLeft: `3.5px solid ${acc.color || 'var(--border-color)'}`
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                            <span style={{ fontSize: '1.25rem' }}>{acc.icon || '🏦'}</span>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                              <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                                {acc.name}
-                              </h4>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem' }}>
-                                  {acc.type}
-                                </span>
-                                {!isSolo && (
-                                  <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem', background: 'var(--bg-opacity-05)' }}>
-                                    {acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB}
-                                  </span>
-                                )}
-                                {!isSolo && acc.defaultForPayer && (
-                                  <span className="tag-pill" style={{ fontSize: '0.55rem', textTransform: 'uppercase', padding: '0.05rem 0.25rem', color: 'var(--primary)', borderColor: 'var(--primary-border)' }}>
-                                    Default ({acc.defaultForPayer === 'A' ? household.nameA : household.nameB})
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '0.5rem' }}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{
+                  width: '100%',
+                  padding: '0.85rem',
+                  borderRadius: 'var(--radius-full)',
+                  background: 'var(--accent)',
+                  border: 'none',
+                  color: '#faf7f2',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-mono)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  boxShadow: 'none'
+                }}
+              >
+                {isEditMode ? 'Save Changes' : 'Create Account'}
+              </button>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: isEditMode ? '1fr 1fr' : '1fr', gap: '0.55rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccountForm(false);
+                    setEditingAccountId(null);
+                  }}
+                  className="btn btn-secondary"
+                  style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800, width: '100%' }}
+                >
+                  Cancel
+                </button>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingAccountId) {
+                        triggerArchiveAccount(editingAccountId, accName);
+                      }
+                    }}
+                    className="btn btn-danger"
+                    style={{ padding: '0.55rem', borderRadius: 'var(--radius-full)', fontWeight: 800, width: '100%' }}
+                  >
+                    Archive
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {accounts.filter(a => a.status !== 'archived').length === 0 ? (
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
+                No payment accounts configured yet. Tap the + button to create one.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {accounts.filter(a => a.status !== 'archived').map((acc) => {
+                  const limit = acc.limit || 0;
+                  const hasLimit = limit > 0;
+                  const spent = expenses
+                    .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
+                    .reduce((sum, e) => sum + e.amount, 0);
+                  const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
+                  const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+
+                  // Render Owner pill text
+                  const ownerName = acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB;
+
+                  return (
+                    <div
+                      key={acc.id}
+                      className="glass-panel clickable"
+                      onClick={() => triggerEditAccount(acc)}
+                      style={{
+                        padding: '1.1rem 1.2rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.8rem',
+                        borderLeft: `3px solid ${acc.color || 'var(--border-color)'}`,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                          <div style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '10px',
+                            background: 'var(--bg-well)',
+                            border: 'var(--border-weight, 1.5px) solid var(--border-color)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '1.25rem',
+                            flexShrink: 0
+                          }}>
+                            {acc.icon || '🏦'}
                           </div>
-
-                          <div style={{ display: 'flex', gap: '0.35rem' }}>
-                            <button
-                              type="button"
-                              onClick={() => triggerEditAccount(acc)}
-                              className="btn btn-secondary"
-                              style={{ padding: '0.25rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              title="Edit account details"
-                            >
-                              <Edit2 size={13} style={{ color: 'var(--text-secondary)' }} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => triggerArchiveAccount(acc.id, acc.name)}
-                              className="btn btn-secondary"
-                              style={{ padding: '0.25rem', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              title="Archive account"
-                            >
-                              <Trash2 size={13} style={{ color: 'var(--coral)' }} />
-                            </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                            <h4 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, fontFamily: 'var(--font-title)' }}>
+                              {acc.name}
+                            </h4>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {!isSolo && (
+                                <span 
+                                  style={{ 
+                                    fontSize: '0.62rem', 
+                                    padding: '2px 8px', 
+                                    borderRadius: 'var(--radius-full)', 
+                                    textTransform: 'capitalize', 
+                                    fontWeight: 600, 
+                                    background: 'rgba(255, 255, 255, 0.08)', 
+                                    border: 'var(--border-weight, 1px) solid var(--border-color)', 
+                                    color: 'var(--text-secondary)' 
+                                  }}
+                                >
+                                  {ownerName}
+                                </span>
+                              )}
+                              <span 
+                                style={{ 
+                                  fontSize: '0.62rem', 
+                                  padding: '2px 8px', 
+                                  borderRadius: 'var(--radius-full)', 
+                                  textTransform: 'capitalize', 
+                                  fontWeight: 600, 
+                                  background: 'rgba(255, 255, 255, 0.08)', 
+                                  border: 'var(--border-weight, 1px) solid var(--border-color)', 
+                                  color: 'var(--text-primary)' 
+                                }}
+                              >
+                                {acc.type}
+                              </span>
+                              {acc.defaultForPayer && (
+                                <span 
+                                  style={{ 
+                                    fontSize: '0.62rem', 
+                                    padding: '2px 8px', 
+                                    borderRadius: 'var(--radius-full)', 
+                                    fontWeight: 700, 
+                                    background: 'var(--primary-badge-bg)', 
+                                    border: 'var(--border-weight, 1px) solid var(--primary-glow)', 
+                                    color: 'var(--primary)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.2rem'
+                                  }}
+                                >
+                                  ⭐ {isSolo ? 'Default Account' : `${acc.defaultForPayer === 'A' ? household.nameA : household.nameB}'s default`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
 
-                        {hasLimit && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginTop: '0.15rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-                              <span>This month limit utilization</span>
-                              <strong style={{ color: isHighUtil ? 'var(--coral)' : 'var(--text-primary)' }}>
-                                {currency}{Math.round(spent).toLocaleString()} / {currency}{limit.toLocaleString()} ({pct}% )
-                              </strong>
-                            </div>
-                            <div style={{ width: '100%', height: '5px', borderRadius: '99px', background: 'var(--bg-opacity-08)', overflow: 'hidden' }}>
-                              <div
-                                style={{
-                                  width: `${pct}%`,
-                                  height: '100%',
-                                  background: isHighUtil ? 'var(--coral)' : acc.color || 'var(--primary)',
-                                  borderRadius: '99px',
-                                  transition: 'width 0.3s ease'
-                                }}
-                              />
-                            </div>
+                        {hasLimit ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
+                            <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
+                              {currency}{Math.round(spent).toLocaleString()}
+                            </strong>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              of {currency}{limit.toLocaleString()}
+                            </span>
                           </div>
+                        ) : (
+                          <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 700, fontFamily: 'var(--font-sans)' }}>
+                            {currency}{Math.round(spent).toLocaleString()}
+                          </strong>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </>
+
+                      {hasLimit && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginTop: '0.1rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                            <span>Utilization: {pct}%</span>
+                            <strong style={{ color: isHighUtil ? 'var(--coral)' : 'var(--text-secondary)', fontWeight: 600 }}>
+                              {currency}{Math.round(limit - spent).toLocaleString()} remaining
+                            </strong>
+                          </div>
+                          <div style={{ width: '100%', height: '4px', borderRadius: '99px', background: 'var(--bg-opacity-08)', overflow: 'hidden' }}>
+                            <div
+                              style={{
+                                width: `${pct}%`,
+                                height: '100%',
+                                background: isHighUtil ? 'var(--coral)' : acc.color || 'var(--accent)',
+                                borderRadius: '99px',
+                                transition: 'width 0.3s ease'
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
       </div>
     );
@@ -4079,6 +4504,16 @@ const App: React.FC = () => {
       setIsAddingCategory(true);
       setCategorySearchQuery('');
       setShowFullColorGrid(false);
+    } else if (currentScreen === 'accounts') {
+      setEditingAccountId(null);
+      setAccName('');
+      setAccType('debit');
+      setAccOwner('A');
+      setAccLimit('');
+      setAccColor('#4f46e5');
+      setAccIcon('🏦');
+      setAccDefaultForPayer(null);
+      setShowAccountForm(true);
     } else {
       triggerAddExpense();
     }
@@ -4177,13 +4612,20 @@ const App: React.FC = () => {
         signInWithGoogle={signInWithGoogle} 
         setIsLocalMode={setIsLocalMode}
         loadDemoData={loadDemoData}
-        clearAllLocalData={clearAllLocalData}
       />
     );
   }
 
   if (profile && profile.status === 'unlinked') {
-    return <LinkingScreen profile={profile} connectPartnerWithCode={connectPartnerWithCode} signOut={signOut} importLocalData={importLocalData} />;
+    return (
+      <LinkingScreen 
+        profile={profile} 
+        connectPartnerWithCode={connectPartnerWithCode} 
+        signOut={signOut} 
+        importLocalData={importLocalData} 
+        startSoloMode={startSoloMode}
+      />
+    );
   }
 
   return (
@@ -6238,6 +6680,7 @@ const App: React.FC = () => {
                   setIsAddingBudget(true);
                 }}
                 progressBarStyle={progressBarStyle}
+                onOpenSettings={() => setShowBudgetsSettingsSheet(true)}
               />
             )}
             {activeTab === 'savings' && (
@@ -6246,6 +6689,7 @@ const App: React.FC = () => {
                 isAddingGoal={isAddingSavingsGoal}
                 setIsAddingGoal={setIsAddingSavingsGoal}
                 progressBarStyle={progressBarStyle}
+                onOpenSettings={() => setShowSavingsSettingsSheet(true)}
               />
             )}
             {activeTab === 'timeline' && (
@@ -6260,6 +6704,7 @@ const App: React.FC = () => {
                   setSelectedDetailBucketId(id);
                 }}
                 setIsAdding={setIsAddingBucket}
+                onOpenSettings={() => setShowSpacesSettingsSheet(true)}
               />
             )}
             {activeTab === 'more' && (
@@ -6498,6 +6943,7 @@ const App: React.FC = () => {
                         }}
                         onBack={() => setActiveSubScreen(null)}
                         progressBarStyle={progressBarStyle}
+                        onOpenSettings={() => setShowBudgetsSettingsSheet(true)}
                       />
                     )}
                     {activeSubScreen === 'savings' && (
@@ -6507,6 +6953,7 @@ const App: React.FC = () => {
                         setIsAddingGoal={setIsAddingSavingsGoal}
                         onBack={() => setActiveSubScreen(null)}
                         progressBarStyle={progressBarStyle}
+                        onOpenSettings={() => setShowSavingsSettingsSheet(true)}
                       />
                     )}
                     {activeSubScreen === 'timeline' && (
@@ -6526,6 +6973,7 @@ const App: React.FC = () => {
                         onSelectBucket={setSelectedDetailBucketId} 
                         setIsAdding={setIsAddingBucket}
                         onBack={() => setActiveSubScreen(null)}
+                        onOpenSettings={() => setShowSpacesSettingsSheet(true)}
                       />
                     )}
                     {activeSubScreen === 'accounts' && (
@@ -6552,32 +7000,38 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Partner Incomes</h2>
+                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>
+                              {isSolo ? 'Profile & Income' : 'Partner Incomes'}
+                            </h2>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Profiles, incomes, and money sharing modes</p>
-                            <button
-                              type="button"
-                              onClick={toggleIncomesInfo}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: showIncomesInfo ? 'var(--accent)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '2px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                                transition: 'all 0.2s'
-                              }}
-                              title="Toggle help information"
-                            >
-                              <Info size={14} />
-                            </button>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
+                              {isSolo ? 'Update your name, monthly income, and default currency' : 'Profiles, incomes, and money sharing modes'}
+                            </p>
+                            {!isSolo && (
+                              <button
+                                type="button"
+                                onClick={toggleIncomesInfo}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: showIncomesInfo ? 'var(--accent)' : 'var(--text-muted)',
+                                  cursor: 'pointer',
+                                  padding: '2px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  borderRadius: '4px',
+                                  transition: 'all 0.2s'
+                                }}
+                                title="Toggle help information"
+                              >
+                                <Info size={14} />
+                              </button>
+                            )}
                           </div>
                         </div>
-                        {showIncomesInfo && (
+                        {!isSolo && showIncomesInfo && (
                           <div className="info-banner-card animate-fade-in">
                             <div className="info-banner-header">
                               <div className="info-banner-title">
@@ -6678,7 +7132,7 @@ const App: React.FC = () => {
       </div>
 
       {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
+      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
         <div 
           className="fab-container"
           style={{
@@ -6729,6 +7183,443 @@ const App: React.FC = () => {
               </button>
             </div>
             <Reports />
+          </div>
+        )}
+      </div>
+
+      {/* ACCOUNTS SETTINGS BOTTOM SHEET */}
+      <div
+        className={`bottom-sheet-backdrop ${showAccountsSettingsSheet ? 'show' : ''}`}
+        onClick={() => setShowAccountsSettingsSheet(false)}
+        style={{ zIndex: 990 }}
+      />
+      <div className={`bottom-sheet-panel ${showAccountsSettingsSheet ? 'show' : ''}`} style={{ maxHeight: '85%', zIndex: 991 }}>
+        <div className="bottom-sheet-grab" />
+        {showAccountsSettingsSheet && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
+                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  Accounts Settings
+                </h3>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
+                  Configure warning limits and card preferences
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccountsSettingsSheet(false)}
+                className="btn btn-secondary"
+                style={{
+                  padding: '0.4rem 0.95rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-mono)',
+                  borderRadius: 'var(--radius-full)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  cursor: 'pointer'
+                }}
+              >
+                Done
+              </button>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.2rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                    Global Warning Threshold
+                  </h4>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
+                    Warn when account spending exceeds this limit percentage
+                  </span>
+                </div>
+                <strong style={{ fontSize: '1rem', color: 'var(--coral)', fontFamily: 'var(--font-mono)' }}>
+                  {accountsWarningThreshold}%
+                </strong>
+              </div>
+              
+              <div style={{ position: 'relative', marginTop: '0.5rem', marginBottom: '0.25rem' }}>
+                <input
+                  type="range"
+                  min="50"
+                  max="95"
+                  step="5"
+                  value={accountsWarningThreshold}
+                  onChange={(e) => setAccountsWarningThreshold(parseInt(e.target.value, 10))}
+                  style={{
+                    width: '100%',
+                    accentColor: 'var(--accent)',
+                    cursor: 'pointer',
+                    height: '6px',
+                    borderRadius: '99px',
+                    outline: 'none'
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.35rem', padding: '0 0.1rem' }}>
+                  <span>50%</span>
+                  <span>75%</span>
+                  <span>95%</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.2rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                  Auto-Select Default Accounts
+                </h4>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
+                  Pre-select payer's default account when recording new transactions
+                </span>
+              </div>
+              <label style={{
+                position: 'relative',
+                display: 'inline-block',
+                width: '42px',
+                height: '24px',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}>
+                <input
+                  type="checkbox"
+                  checked={accountsAutoSelect}
+                  onChange={() => setAccountsAutoSelect(!accountsAutoSelect)}
+                  style={{ opacity: 0, width: 0, height: 0 }}
+                />
+                <span style={{
+                  position: 'absolute',
+                  cursor: 'pointer',
+                  top: 0, left: 0, right: 0, bottom: 0,
+                  backgroundColor: accountsAutoSelect ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
+                  transition: '.25s ease',
+                  borderRadius: '24px',
+                  border: 'var(--border-weight, 1.5px) solid var(--border-color)'
+                }}>
+                  <span style={{
+                    position: 'absolute',
+                    content: '""',
+                    height: '14px',
+                    width: '14px',
+                    left: accountsAutoSelect ? '22px' : '4px',
+                    bottom: '3px',
+                    backgroundColor: '#fff',
+                    transition: '.25s ease',
+                    borderRadius: '50%',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.4)'
+                  }} />
+                </span>
+              </label>
+            </div>
+
+          </div>
+        )}
+      </div>
+
+      {/* SPACES SETTINGS BOTTOM SHEET */}
+      <div
+        className={`bottom-sheet-backdrop ${showSpacesSettingsSheet ? 'show' : ''}`}
+        onClick={() => setShowSpacesSettingsSheet(false)}
+        style={{ zIndex: 990 }}
+      />
+      <div className={`bottom-sheet-panel ${showSpacesSettingsSheet ? 'show' : ''}`} style={{ maxHeight: '85%', zIndex: 991 }}>
+        <div className="bottom-sheet-grab" />
+        {showSpacesSettingsSheet && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
+                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  Spaces Settings
+                </h3>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
+                  Configure auto-archive rules for spaces
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSpacesSettingsSheet(false)}
+                className="btn btn-secondary"
+                style={{
+                  padding: '0.4rem 0.95rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-mono)',
+                  borderRadius: 'var(--radius-full)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  cursor: 'pointer'
+                }}
+              >
+                Done
+              </button>
+            </div>
+
+            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              Auto-Archive Inactive Spaces
+            </label>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {(() => {
+                const configurableSpaces = buckets.filter(b => b.id !== 'b-1' && !b.name.toLowerCase().includes('general'));
+                if (configurableSpaces.length === 0) {
+                  return <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No custom spaces created yet. (General space is default and cannot be archived)</p>;
+                }
+                return configurableSpaces.map((b) => {
+                  const currentRule = spaceArchiveRules[b.id] || 0;
+                  return (
+                    <div key={b.id} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem 1.15rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <h4 style={{ fontSize: '0.92rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                          {b.name}
+                        </h4>
+                        {!isSolo && (
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {b.type === 'personal' ? 'Personal Space' : 'Shared Space'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="segment-tabs" style={{ width: '100%' }}>
+                        {[
+                          { label: 'Never', value: 0 },
+                          { label: '30 Days', value: 30 },
+                          { label: '60 Days', value: 60 },
+                          { label: '90 Days', value: 90 },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`segment-tab ${currentRule === opt.value ? 'active' : ''}`}
+                            onClick={() => setSpaceArchiveRule(b.id, opt.value)}
+                            style={{ fontSize: '0.7rem', padding: '0.35rem' }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* SAVINGS SETTINGS BOTTOM SHEET */}
+      <div
+        className={`bottom-sheet-backdrop ${showSavingsSettingsSheet ? 'show' : ''}`}
+        onClick={() => setShowSavingsSettingsSheet(false)}
+        style={{ zIndex: 990 }}
+      />
+      <div className={`bottom-sheet-panel ${showSavingsSettingsSheet ? 'show' : ''}`} style={{ maxHeight: '85%', zIndex: 991 }}>
+        <div className="bottom-sheet-grab" />
+        {showSavingsSettingsSheet && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
+                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  Savings Settings
+                </h3>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
+                  Configure goals preferences
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSavingsSettingsSheet(false)}
+                className="btn btn-secondary"
+                style={{
+                  padding: '0.4rem 0.95rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-mono)',
+                  borderRadius: 'var(--radius-full)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  cursor: 'pointer'
+                }}
+              >
+                Done
+              </button>
+            </div>
+
+            {!isSolo && (
+              <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.2rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                    Auto-Split Deposits
+                  </h4>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
+                    Automatically split deposits to joint goals based on income ratio
+                  </span>
+                </div>
+                <label style={{ position: 'relative', display: 'inline-block', width: '42px', height: '24px', cursor: 'pointer', flexShrink: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={autoSplitContributions}
+                    onChange={() => setAutoSplitContributions(!autoSplitContributions)}
+                    style={{ opacity: 0, width: 0, height: 0 }}
+                  />
+                  <span style={{
+                    position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
+                    backgroundColor: autoSplitContributions ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
+                    transition: '.25s ease', borderRadius: '24px', border: 'var(--border-weight, 1.5px) solid var(--border-color)'
+                  }}>
+                    <span style={{
+                      position: 'absolute', content: '""', height: '14px', width: '14px',
+                      left: autoSplitContributions ? '22px' : '4px', bottom: '3px',
+                      backgroundColor: '#fff', transition: '.25s ease', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.4)'
+                    }} />
+                  </span>
+                </label>
+              </div>
+            )}
+
+            <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+              Pin Focus Goal (Show on Home & Dashboard)
+            </label>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {savingsGoals.length === 0 ? (
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.5rem 0' }}>No savings goals created yet.</p>
+              ) : (
+                savingsGoals.map((g) => {
+                  const isPinned = focusGoalId === g.id;
+                  return (
+                    <div
+                      key={g.id}
+                      className="glass-panel"
+                      onClick={() => setFocusGoalId(isPinned ? null : g.id)}
+                      style={{
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.95rem 1.15rem',
+                        cursor: 'pointer', border: isPinned ? '1.5px solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
+                        background: isPinned ? 'var(--accent-light)' : 'var(--bg-card)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '1rem' }}>🎯</span>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>{g.name}</span>
+                      </div>
+                      <div style={{
+                        width: '20px', height: '20px', borderRadius: '50%',
+                        border: isPinned ? '1.5px solid var(--accent)' : '1.5px solid var(--border-color)',
+                        background: isPinned ? 'var(--accent)' : 'none',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}>
+                        {isPinned && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* BUDGETS SETTINGS BOTTOM SHEET */}
+      <div
+        className={`bottom-sheet-backdrop ${showBudgetsSettingsSheet ? 'show' : ''}`}
+        onClick={() => setShowBudgetsSettingsSheet(false)}
+        style={{ zIndex: 990 }}
+      />
+      <div className={`bottom-sheet-panel ${showBudgetsSettingsSheet ? 'show' : ''}`} style={{ maxHeight: '85%', zIndex: 991 }}>
+        <div className="bottom-sheet-grab" />
+        {showBudgetsSettingsSheet && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
+                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  Budgets Settings
+                </h3>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
+                  Configure budget rollover & warning limits
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBudgetsSettingsSheet(false)}
+                className="btn btn-secondary"
+                style={{
+                  padding: '0.4rem 0.95rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-mono)',
+                  borderRadius: 'var(--radius-full)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  cursor: 'pointer'
+                }}
+              >
+                Done
+              </button>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.2rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
+                  <h4 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                    Budget Warning Threshold
+                  </h4>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
+                    Warn when budget category spending reaches this percentage
+                  </span>
+                </div>
+                <strong style={{ fontSize: '1rem', color: 'var(--coral)', fontFamily: 'var(--font-mono)' }}>
+                  {budgetWarningThreshold}%
+                </strong>
+              </div>
+              
+              <div style={{ position: 'relative', marginTop: '0.5rem', marginBottom: '0.25rem' }}>
+                <input
+                  type="range"
+                  min="50"
+                  max="95"
+                  step="5"
+                  value={budgetWarningThreshold}
+                  onChange={(e) => setBudgetWarningThreshold(parseInt(e.target.value, 10))}
+                  style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer', height: '6px', borderRadius: '99px', outline: 'none' }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginTop: '0.35rem', padding: '0 0.1rem' }}>
+                  <span>50%</span>
+                  <span>75%</span>
+                  <span>95%</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.2rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
+                  Budget Rollover
+                </h4>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
+                  Automatically roll over unspent monthly budget balances to next month
+                </span>
+              </div>
+              <label style={{ position: 'relative', display: 'inline-block', width: '42px', height: '24px', cursor: 'pointer', flexShrink: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={budgetRolloverEnabled}
+                  onChange={() => setBudgetRolloverEnabled(!budgetRolloverEnabled)}
+                  style={{ opacity: 0, width: 0, height: 0 }}
+                />
+                <span style={{
+                  position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
+                  backgroundColor: budgetRolloverEnabled ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
+                  transition: '.25s ease', borderRadius: '24px', border: 'var(--border-weight, 1.5px) solid var(--border-color)'
+                }}>
+                  <span style={{
+                    position: 'absolute', content: '""', height: '14px', width: '14px',
+                    left: budgetRolloverEnabled ? '22px' : '4px', bottom: '3px',
+                    backgroundColor: '#fff', transition: '.25s ease', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.4)'
+                  }} />
+                </span>
+              </label>
+            </div>
+
           </div>
         )}
       </div>
@@ -6826,7 +7717,7 @@ const App: React.FC = () => {
             </div>
 
             {/* Share contribution analysis */}
-            {selectedGoal.type !== 'personal' && (
+            {!isSolo && selectedGoal.type !== 'personal' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Contributions Split</span>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
@@ -6904,7 +7795,7 @@ const App: React.FC = () => {
                     </div>
 
                     {/* Contributor Chip Row */}
-                    {selectedGoal.type !== 'personal' && (
+                    {!isSolo && selectedGoal.type !== 'personal' && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                         <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '64px', flexShrink: 0 }}>
                           By Partner
@@ -7274,165 +8165,220 @@ const App: React.FC = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginTop: '0.25rem' }}>
             {/* Active Widgets Section */}
-            <div>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.45rem' }}>
-                Active Widgets (Order & Arrange)
-              </span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                {visibleWidgets.map((widgetId, index) => {
-                  const widget = DASHBOARD_WIDGETS_CONFIG.find(w => w.id === widgetId);
-                  if (!widget) return null;
-                  return (
-                    <div
-                      key={widget.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.75rem 0.85rem',
-                        background: 'var(--bg-opacity-01)',
-                        border: 'var(--border-weight, 1px) solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        transition: 'all 0.2s ease'
-                      }}
-                    >
-                      <div 
-                        onClick={() => {
-                          setVisibleWidgets(prev => prev.filter(id => id !== widget.id));
-                        }}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, cursor: 'pointer', paddingRight: '0.5rem' }}
-                      >
-                        <div style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: 'var(--radius-sm)',
-                          border: 'var(--border-weight, 1px) solid var(--primary)',
-                          background: 'var(--primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0
-                        }}>
-                          <Check size={12} style={{ color: '#0c0d12', strokeWidth: 4 }} />
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            {widget.label}
-                          </span>
-                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                            {widget.desc}
-                          </span>
-                        </div>
-                      </div>
+            {(() => {
+              const isCoupleWidget = (id: string) => id === 'spendingSplit' || id === 'monthlyHighlights' || id === 'netBalances';
+              const filteredActiveWidgets = visibleWidgets.filter(wId => !(isSolo && isCoupleWidget(wId)));
+              const filteredHiddenWidgets = DASHBOARD_WIDGETS_CONFIG.filter(
+                w => !visibleWidgets.includes(w.id) || (isSolo && isCoupleWidget(w.id))
+              );
 
-                      {/* Rearrange buttons */}
-                      <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', borderLeft: 'var(--border-weight, 1px) solid var(--border-color)', paddingLeft: '0.5rem' }}>
-                        <button
-                          type="button"
-                          disabled={index === 0}
-                          onClick={() => {
-                            setVisibleWidgets(prev => {
-                              const next = [...prev];
-                              const temp = next[index];
-                              next[index] = next[index - 1];
-                              next[index - 1] = temp;
-                              return next;
-                            });
-                          }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: index === 0 ? 'var(--text-muted)' : 'var(--text-secondary)',
-                            opacity: index === 0 ? 0.3 : 1,
-                            cursor: index === 0 ? 'default' : 'pointer',
-                            padding: '0.25rem',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}
-                        >
-                          <ChevronUp size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === visibleWidgets.length - 1}
-                          onClick={() => {
-                            setVisibleWidgets(prev => {
-                              const next = [...prev];
-                              const temp = next[index];
-                              next[index] = next[index + 1];
-                              next[index + 1] = temp;
-                              return next;
-                            });
-                          }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: index === visibleWidgets.length - 1 ? 'var(--text-muted)' : 'var(--text-secondary)',
-                            opacity: index === visibleWidgets.length - 1 ? 0.3 : 1,
-                            cursor: index === visibleWidgets.length - 1 ? 'default' : 'pointer',
-                            padding: '0.25rem',
-                            display: 'flex',
-                            alignItems: 'center'
-                          }}
-                        >
-                          <ChevronDown size={16} />
-                        </button>
+              return (
+                <>
+                  <div>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.45rem' }}>
+                      Active Widgets (Order & Arrange)
+                    </span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      {filteredActiveWidgets.length === 0 ? (
+                        <div style={{ padding: '1rem', textTransform: 'uppercase', fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', border: '1px dashed var(--border-color)', borderRadius: 'var(--radius-md)' }}>
+                          No active widgets
+                        </div>
+                      ) : (
+                        filteredActiveWidgets.map((widgetId, index) => {
+                          const widget = DASHBOARD_WIDGETS_CONFIG.find(w => w.id === widgetId);
+                          if (!widget) return null;
+                          return (
+                            <div
+                              key={widget.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '0.75rem 0.85rem',
+                                background: 'var(--bg-opacity-01)',
+                                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                                borderRadius: 'var(--radius-md)',
+                                transition: 'all 0.2s ease'
+                              }}
+                            >
+                              <div 
+                                onClick={() => {
+                                  setVisibleWidgets(prev => prev.filter(id => id !== widget.id));
+                                }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, cursor: 'pointer', paddingRight: '0.5rem' }}
+                              >
+                                <div style={{
+                                  width: '18px',
+                                  height: '18px',
+                                  borderRadius: 'var(--radius-sm)',
+                                  border: 'var(--border-weight, 1px) solid var(--primary)',
+                                  background: 'var(--primary)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0
+                                }}>
+                                  <Check size={12} style={{ color: '#0c0d12', strokeWidth: 4 }} />
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                    {widget.label}
+                                  </span>
+                                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                                    {widget.desc}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Rearrange buttons */}
+                              <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', borderLeft: 'var(--border-weight, 1px) solid var(--border-color)', paddingLeft: '0.5rem' }}>
+                                <button
+                                  type="button"
+                                  disabled={index === 0}
+                                  onClick={() => {
+                                    setVisibleWidgets(prev => {
+                                      const next = [...prev];
+                                      const actualIdx = next.indexOf(widget.id);
+                                      const visualPrevId = filteredActiveWidgets[index - 1];
+                                      const actualPrevIdx = next.indexOf(visualPrevId);
+                                      if (actualIdx !== -1 && actualPrevIdx !== -1) {
+                                        const temp = next[actualIdx];
+                                        next[actualIdx] = next[actualPrevIdx];
+                                        next[actualPrevIdx] = temp;
+                                      }
+                                      return next;
+                                    });
+                                  }}
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: index === 0 ? 'var(--text-muted)' : 'var(--text-secondary)',
+                                    opacity: index === 0 ? 0.3 : 1,
+                                    cursor: index === 0 ? 'default' : 'pointer',
+                                    padding: '0.25rem',
+                                    display: 'flex',
+                                    alignItems: 'center'
+                                  }}
+                                >
+                                  <ChevronUp size={16} />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={index === filteredActiveWidgets.length - 1}
+                                  onClick={() => {
+                                    setVisibleWidgets(prev => {
+                                      const next = [...prev];
+                                      const actualIdx = next.indexOf(widget.id);
+                                      const visualNextId = filteredActiveWidgets[index + 1];
+                                      const actualNextIdx = next.indexOf(visualNextId);
+                                      if (actualIdx !== -1 && actualNextIdx !== -1) {
+                                        const temp = next[actualIdx];
+                                        next[actualIdx] = next[actualNextIdx];
+                                        next[actualNextIdx] = temp;
+                                      }
+                                      return next;
+                                    });
+                                  }}
+                                  style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: index === filteredActiveWidgets.length - 1 ? 'var(--text-muted)' : 'var(--text-secondary)',
+                                    opacity: index === filteredActiveWidgets.length - 1 ? 0.3 : 1,
+                                    cursor: index === filteredActiveWidgets.length - 1 ? 'default' : 'pointer',
+                                    padding: '0.25rem',
+                                    display: 'flex',
+                                    alignItems: 'center'
+                                  }}
+                                >
+                                  <ChevronDown size={16} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Hidden Widgets Section */}
+                  {filteredHiddenWidgets.length > 0 && (
+                    <div style={{ marginTop: '1.25rem' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.45rem' }}>
+                        Hidden Widgets (Tap to Enable)
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                        {filteredHiddenWidgets.map(widget => {
+                          const isLocked = isSolo && isCoupleWidget(widget.id);
+                          return (
+                            <div
+                              key={widget.id}
+                              onClick={() => {
+                                if (isLocked) return;
+                                setVisibleWidgets(prev => {
+                                  // If it's already in the raw array, don't double add
+                                  if (prev.includes(widget.id)) return prev;
+                                  return [...prev, widget.id];
+                                });
+                              }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                padding: '0.75rem 0.85rem',
+                                background: 'var(--bg-opacity-01)',
+                                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                                borderRadius: 'var(--radius-md)',
+                                cursor: isLocked ? 'not-allowed' : 'pointer',
+                                transition: 'all 0.2s ease',
+                                opacity: isLocked ? 0.45 : 0.65
+                              }}
+                            >
+                              <div style={{
+                                width: '18px',
+                                height: '18px',
+                                borderRadius: 'var(--radius-sm)',
+                                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                                background: 'none',
+                                marginRight: '0.5rem',
+                                flexShrink: 0,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}>
+                                {isLocked && <Lock size={10} style={{ color: 'var(--text-muted)' }} />}
+                              </div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isLocked ? 'var(--text-muted)' : 'var(--text-secondary)' }}>
+                                    {widget.label}
+                                  </span>
+                                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                                    {widget.desc} {isLocked && ' (Couples only)'}
+                                  </span>
+                                </div>
+                                {isLocked && (
+                                  <span className="badge badge-ours" style={{
+                                    fontSize: '0.6rem',
+                                    padding: '0.15rem 0.45rem',
+                                    borderRadius: 'var(--radius-full)',
+                                    background: 'var(--bg-opacity-08)',
+                                    color: 'var(--accent)',
+                                    border: 'var(--border-weight, 1px) solid var(--accent)',
+                                    marginLeft: '0.5rem',
+                                    flexShrink: 0
+                                  }}>
+                                    Couples Only
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Hidden Widgets Section */}
-            {DASHBOARD_WIDGETS_CONFIG.filter(w => !visibleWidgets.includes(w.id)).length > 0 && (
-              <div>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.45rem' }}>
-                  Hidden Widgets (Tap to Enable)
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  {DASHBOARD_WIDGETS_CONFIG.filter(w => !visibleWidgets.includes(w.id)).map(widget => {
-                    return (
-                      <div
-                        key={widget.id}
-                        onClick={() => {
-                          setVisibleWidgets(prev => [...prev, widget.id]);
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          padding: '0.75rem 0.85rem',
-                          background: 'var(--bg-opacity-01)',
-                          border: 'var(--border-weight, 1px) solid var(--border-color)',
-                          borderRadius: 'var(--radius-md)',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease',
-                          opacity: 0.65
-                        }}
-                      >
-                        <div style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: 'var(--radius-sm)',
-                          border: 'var(--border-weight, 1px) solid var(--border-color)',
-                          background: 'none',
-                          marginRight: '0.5rem',
-                          flexShrink: 0
-                        }} />
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                            {widget.label}
-                          </span>
-                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                            {widget.desc}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -8710,10 +9656,9 @@ interface AuthScreenProps {
   signInWithGoogle: () => Promise<{ error: any }>;
   setIsLocalMode: (val: boolean) => void;
   loadDemoData: () => void;
-  clearAllLocalData: () => void;
 }
 
-const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogle, setIsLocalMode, loadDemoData, clearAllLocalData }) => {
+const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogle, setIsLocalMode, loadDemoData }) => {
   const { showAlert } = useApp();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
@@ -8726,7 +9671,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
     e.preventDefault();
     setErrorMsg(null);
     if (!email || !password || (isSignUp && !displayName)) {
-      setErrorMsg('Please fill in all required fields.');
+      const msg = 'Please fill in all required fields.';
+      setErrorMsg(msg);
+      await showAlert('Validation Error', msg);
       return;
     }
     setLoading(true);
@@ -8735,16 +9682,22 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
         const { data, error } = await signUp(email, password, displayName);
         if (error) {
           setErrorMsg(error.message);
+          await showAlert('Registration Failed', error.message || 'An error occurred during registration.');
         } else if (data?.user && !data?.session) {
           await showAlert('Registration Successful', 'Please check your email inbox and click the verification link to activate your account before logging in. ✉️');
           setIsSignUp(false); // Switch to login view
         }
       } else {
         const { error } = await signIn(email, password);
-        if (error) setErrorMsg(error.message);
+        if (error) {
+          setErrorMsg(error.message);
+          await showAlert('Login Failed', error.message || 'Invalid credentials or connection error.');
+        }
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Authentication failed.');
+      const errMsg = err.message || 'Authentication failed.';
+      setErrorMsg(errMsg);
+      await showAlert('Error', errMsg);
     } finally {
       setLoading(false);
     }
@@ -8755,9 +9708,14 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
     setLoading(true);
     try {
       const { error } = await signInWithGoogle();
-      if (error) setErrorMsg(error.message);
+      if (error) {
+        setErrorMsg(error.message);
+        await showAlert('Google Login Failed', error.message || 'An error occurred during Google authentication.');
+      }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Google login failed.');
+      const errMsg = err.message || 'Google login failed.';
+      setErrorMsg(errMsg);
+      await showAlert('Error', errMsg);
     } finally {
       setLoading(false);
     }
@@ -8980,68 +9938,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
       </div>
 
       <div style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '0.75rem',
         width: '100%',
         marginTop: '1.25rem'
       }}>
-        {/* Left Card: Device-Only Mode */}
-        <div 
-          onClick={() => {
-            clearAllLocalData();
-            setIsLocalMode(true);
-          }}
-          style={{
-            background: 'var(--bg-card)',
-            border: 'var(--border-weight, 1px) solid var(--border-color)',
-            borderRadius: 'var(--radius-md)',
-            padding: '0.85rem 0.75rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s',
-            textAlign: 'left',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.45rem',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)'
-          }}
-          className="privacy-card"
-        >
-          <div style={{
-            width: '28px',
-            height: '28px',
-            borderRadius: '50%',
-            backgroundColor: 'var(--bg-opacity-04)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '0.85rem',
-            flexShrink: 0
-          }}>
-            💾
-          </div>
-          <div>
-            <h4 style={{ margin: '0 0 0.15rem 0', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>Device-Only Mode</h4>
-            <p style={{ margin: 0, fontSize: '0.58rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>100% private. All data stays securely on your device. No cloud storage, no account required.</p>
-          </div>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.2rem',
-            fontSize: '0.62rem',
-            color: 'var(--text-primary)',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            marginTop: 'auto',
-            paddingTop: '0.45rem'
-          }}>
-            <span>Start Offline</span>
-            <ChevronRight size={10} style={{ opacity: 0.8 }} />
-          </div>
-        </div>
-
         {/* Right Card: Demo Sandbox */}
         <div 
           onClick={() => {
@@ -9090,7 +9989,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.04em',
-            marginTop: 'auto',
+            marginTop: '0.45rem',
             paddingTop: '0.45rem'
           }}>
             <span>Explore Sandbox</span>
@@ -9114,13 +10013,16 @@ interface LinkingScreenProps {
   connectPartnerWithCode: (code: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   importLocalData: () => Promise<void>;
+  startSoloMode: () => Promise<boolean>;
 }
 
-const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWithCode, signOut, importLocalData }) => {
+const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWithCode, signOut, importLocalData, startSoloMode }) => {
   const { showAlert, showConfirm } = useApp();
   const [partnerCode, setPartnerCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [onboardingSubScreen, setOnboardingSubScreen] = useState<'gate' | 'connect'>('gate');
+  const [loading, setLoading] = useState(false);
   const [hasImported, setHasImported] = useState(false);
   const [hasLocalData, setHasLocalData] = useState(() => {
     return !!(
@@ -9147,6 +10049,15 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
     }
   };
 
+  const handleStartSolo = async () => {
+    setLoading(true);
+    const success = await startSoloMode();
+    setLoading(false);
+    if (success) {
+      await showAlert('Solo Mode Activated', 'Welcome to Honeyly! You are using the app in solo cloud mode.');
+    }
+  };
+
   const handleImport = async () => {
     const confirm = await showConfirm(
       'Import Local Data',
@@ -9162,16 +10073,242 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
     }
   };
 
+  if (onboardingSubScreen === 'gate') {
+    return (
+      <div className="mobile-shell" style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '1.5rem 1.5rem 2.5rem 1.5rem',
+        backgroundColor: 'var(--bg-app)',
+        minHeight: '100dvh'
+      }}>
+        {/* Header */}
+        <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <img src="/favicon.png" alt="Honeyly Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
+            <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+              Honeyly
+            </span>
+          </div>
+          <button 
+            type="button"
+            onClick={async () => {
+              setLoading(true);
+              await signOut();
+              setLoading(false);
+            }}
+            disabled={loading}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '0.78rem',
+              fontFamily: "var(--font-sans)",
+              fontWeight: 500,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              outline: 'none',
+              transition: 'color 0.15s ease'
+            }}
+            className="hover-bright"
+          >
+            <LogOut size={14} />
+            <span>Log out</span>
+          </button>
+        </div>
+
+        {/* Illustration */}
+        <div style={{
+          width: '100%',
+          height: '220px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '1rem 0'
+        }}>
+          <svg width="280" viewBox="0 0 280 200" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ maxHeight: '200px', width: '100%' }}>
+            <defs>
+              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#d97706" />
+              </linearGradient>
+              <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="6" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+
+            {/* Glowing background aura */}
+            <circle cx="140" cy="100" r="50" fill="url(#goldGrad)" opacity="0.15" filter="url(#glow)" />
+
+            {/* Dotted Connection swoop lines */}
+            <path d="M 30,120 C 70,160 100,160 130,140" stroke="var(--border-color)" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+            <path d="M 250,120 C 210,160 180,160 150,140" stroke="var(--border-color)" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+
+            {/* Floating Sparkles */}
+            <path d="M 60,50 L 63,57 L 70,60 L 63,63 L 60,70 L 57,63 L 50,60 L 57,57 Z" fill="#fbbf24" opacity="0.8" />
+            <path d="M 220,60 L 222,65 L 227,67 L 222,69 L 220,74 L 218,69 L 213,67 L 218,65 Z" fill="#fbbf24" opacity="0.8" />
+            <path d="M 95,120 L 97,123 L 100,124 L 97,125 L 95,128 L 93,125 L 90,124 L 93,123 Z" fill="#f59e0b" opacity="0.9" />
+            <path d="M 185,90 L 187,93 L 190,94 L 187,95 L 185,98 L 183,95 L 180,94 L 183,93 Z" fill="#f59e0b" opacity="0.9" />
+
+            {/* Partner A (Man on Left) */}
+            {/* Torso */}
+            <path d="M 75,120 C 75,98 90,95 105,95 C 112,98 112,118 108,140 L 78,140 Z" fill="#334155" />
+            {/* Head */}
+            <circle cx="94" cy="78" r="9" fill="#fdb374" />
+            {/* Hair */}
+            <path d="M 86,75 Q 94,66 102,74 Q 98,77 94,75 Z" fill="#0f172a" />
+            {/* Arm holding coin */}
+            <path d="M 98,105 C 112,108 122,105 130,102" stroke="#fdb374" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            {/* Pants */}
+            <path d="M 78,140 L 108,140 L 105,175 L 85,175 Z" fill="#475569" />
+
+            {/* Partner B (Woman on Right) */}
+            {/* Torso */}
+            <path d="M 175,120 C 175,98 190,95 205,95 C 212,98 212,118 208,140 L 178,140 Z" fill="#f59e0b" />
+            {/* Head */}
+            <circle cx="186" cy="78" r="9" fill="#ffedd5" />
+            {/* Hair */}
+            <circle cx="186" cy="74" r="12" fill="#78350f" />
+            <circle cx="194" cy="80" r="8" fill="#78350f" />
+            {/* Arm holding coin */}
+            <path d="M 182,105 C 168,108 158,105 150,102" stroke="#ffedd5" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            {/* Pants */}
+            <path d="M 178,140 L 208,140 L 202,175 L 182,175 Z" fill="#1e3a8a" />
+
+            {/* Golden Honeycomb Coin (Center) */}
+            <circle cx="140" cy="100" r="26" fill="url(#goldGrad)" stroke="#92400e" strokeWidth="3" filter="drop-shadow(0px 4px 10px rgba(245, 158, 11, 0.3))" />
+            <circle cx="140" cy="100" r="22" fill="none" stroke="#fef08a" strokeWidth="1" strokeDasharray="3 1.5" />
+            <path d="M 140,88 L 150,94 L 150,106 L 140,112 L 130,106 L 130,94 Z" fill="none" stroke="#fef08a" strokeWidth="2.5" strokeLinejoin="round" />
+            <circle cx="140" cy="100" r="3" fill="#fef08a" />
+          </svg>
+        </div>
+
+        {/* Text Content */}
+        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0 0.5rem' }}>
+          <h2 style={{
+            margin: 0,
+            fontFamily: "'Playfair Display', Georgia, serif",
+            fontSize: '1.85rem',
+            fontWeight: 800,
+            color: 'var(--text-primary)',
+            lineHeight: 1.2
+          }}>
+            Honeyly is better together
+          </h2>
+          <p style={{
+            margin: 0,
+            fontSize: '0.82rem',
+            color: 'var(--text-muted)',
+            lineHeight: 1.5,
+            fontFamily: "'Source Serif 4', Georgia, serif"
+          }}>
+            Share budgets, split bills, and sync savings with your partner in real-time. Or start solo and invite them later.
+          </p>
+        </div>
+
+        {/* Action Buttons */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', marginTop: '1.5rem' }}>
+          <button
+            type="button"
+            onClick={() => setOnboardingSubScreen('connect')}
+            disabled={loading}
+            className="btn btn-primary"
+            style={{
+              width: '100%',
+              padding: '0.85rem',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--accent)',
+              border: 'none',
+              color: '#faf7f2',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              fontFamily: "'IBM Plex Mono', monospace",
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem',
+              boxShadow: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Link size={15} />
+            <span>Connect Partner</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleStartSolo}
+            disabled={loading}
+            style={{
+              width: '100%',
+              padding: '0.85rem',
+              borderRadius: 'var(--radius-full)',
+              background: 'none',
+              border: '1.5px solid var(--border-color)',
+              color: 'var(--text-primary)',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              fontFamily: "'IBM Plex Mono', monospace",
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: 'none',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            {loading ? 'Initializing...' : 'Use Solo for Now'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mobile-shell" style={{
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem',
+      justifyContent: 'flex-start',
+      padding: '1.5rem 1.5rem 2.5rem 1.5rem',
       backgroundColor: 'var(--bg-app)',
       minHeight: '100dvh'
     }}>
+      {/* Header with Back button */}
+      <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+        <button
+          type="button"
+          onClick={() => setOnboardingSubScreen('gate')}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'var(--text-muted)',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.25rem',
+            borderRadius: '50%',
+            outline: 'none'
+          }}
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <span style={{ fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          Link Partner
+        </span>
+        <div style={{ width: '20px' }}></div> {/* Spacer */}
+      </div>
+
       <div style={{
         display: 'flex',
         flexDirection: 'column',

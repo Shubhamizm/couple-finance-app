@@ -2636,20 +2636,22 @@ export const Ledger: React.FC<LedgerProps> = ({
                 {cSign}{Math.round(yearlyOutflows).toLocaleString()}
               </h3>
 
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '2.5rem', borderTop: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)', paddingTop: '0.75rem', marginTop: '0.35rem' }}>
-                <div>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}>
-                    {cSign}{yearlyPaidByA.toLocaleString()}
-                  </span>
+              {!isSolo && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '2.5rem', borderTop: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)', paddingTop: '0.75rem', marginTop: '0.35rem' }}>
+                  <div>
+                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameA}</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--primary)' }}>
+                      {cSign}{yearlyPaidByA.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)' }}>
+                      {cSign}{yearlyPaidByB.toLocaleString()}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>{household.nameB}</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)' }}>
-                    {cSign}{yearlyPaidByB.toLocaleString()}
-                  </span>
-                </div>
-              </div>
+              )}
 
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.2rem' }}>
                 {yearlyOutflowsCount} transactions in {selectedYear}

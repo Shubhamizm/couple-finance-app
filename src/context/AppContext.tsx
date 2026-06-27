@@ -756,7 +756,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.error("Error parsing accounts", err);
       }
     }
-    return INITIAL_ACCOUNTS;
+    return [];
   });
 
   const inviteCode = profile?.invite_code || 'US-000000';
@@ -1163,23 +1163,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // 3.5. Accounts
-      let dbAccs = accsRes.data;
-      if (!dbAccs || dbAccs.length === 0) {
-        const seedAccounts = INITIAL_ACCOUNTS.map(a => ({
-          id: generateUUID(),
-          household_id: hId,
-          name: a.name,
-          type: a.type,
-          owner: a.owner,
-          limit_amount: a.limit || null,
-          color: a.color,
-          icon: a.icon,
-          status: a.status || 'active',
-          default_for_payer: a.defaultForPayer || null
-        }));
-        const { data: newAccs } = await supabase.from('accounts').insert(seedAccounts).select();
-        dbAccs = newAccs || [];
-      }
+      const dbAccs = accsRes.data || [];
 
       if (dbAccs) {
         setAccounts(dbAccs.map(a => ({
@@ -1422,7 +1406,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // 2.5. Accounts
-      let accs = INITIAL_ACCOUNTS;
+      let accs: Account[] = [];
       if (savedAccounts) accs = JSON.parse(savedAccounts);
 
       const mappedAccs = accs.map(a => {

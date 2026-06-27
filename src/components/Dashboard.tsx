@@ -480,7 +480,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {(() => {
         const activeWidgets = isSolo
-          ? visibleWidgets.filter(w => w !== 'netBalances' && w !== 'spendingSplit')
+          ? visibleWidgets.filter(w => w !== 'netBalances' && w !== 'spendingSplit' && w !== 'monthlyHighlights')
           : visibleWidgets;
         return activeWidgets.map((widgetId) => {
           switch (widgetId) {
@@ -1356,7 +1356,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             return (
               <div key="savingsGoals" className="glass-panel glass-panel-hover" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Shared Goals progress</h4>
+                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    {isSolo ? 'Goals progress' : 'Shared Goals progress'}
+                  </h4>
                   <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
