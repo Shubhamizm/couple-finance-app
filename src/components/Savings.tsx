@@ -14,7 +14,7 @@ interface SavingsProps {
   onOpenSettings?: () => void;
 }
 
-export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, setIsAddingGoal, onBack, progressBarStyle = 'detailed', onOpenSettings }) => {
+export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, setIsAddingGoal, onBack, onOpenSettings }) => {
   const { 
     savingsGoals, 
     addSavingsGoal, 
@@ -640,74 +640,152 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   : "No matching savings goals found."}
               </div>
             ) : (
-              filteredGoals.map((goal) => {
+              [...filteredGoals].sort((x, y) => x.name.localeCompare(y.name)).map((goal) => {
                 const percent = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
                 const isComplete = percent >= 100;
                 const accentColor = isComplete ? 'var(--primary)' : 'var(--accent)';
+
+                // Calculate trajectory status
+                const today = new Date();
+                const targetDate = new Date(goal.targetDate);
+                const msRemaining = targetDate.getTime() - today.getTime();
+                const daysRemaining = Math.max(0, Math.ceil(msRemaining / (1000 * 60 * 60 * 24)));
+                
+                let velocity = 0;
+                if (goal.contributions && goal.contributions.length > 0) {
+                  const sortedContribs = [...goal.contributions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+                  const firstDate = new Date(sortedContribs[0].date);
+                  const msElapsed = today.getTime() - firstDate.getTime();
+                  const daysElapsed = Math.ceil(msElapsed / (1000 * 60 * 60 * 24));
+                  if (daysElapsed > 0) {
+                    velocity = goal.currentAmount / daysElapsed;
+                  } else {
+                    velocity = goal.currentAmount;
+                  }
+                }
+                const velocityPerMonth = velocity * 30;
+                const remainingAmount = Math.max(0, goal.targetAmount - goal.currentAmount);
+                const projectedDays = velocity > 0 ? remainingAmount / velocity : Infinity;
+
+                let isOnTrack = true;
+                if (remainingAmount > 0) {
+                  if (daysRemaining <= 0) {
+                    isOnTrack = false;
+                  } else if (velocity > 0) {
+                    isOnTrack = projectedDays <= daysRemaining;
+                  } else {
+                    isOnTrack = true;
+                  }
+                }
+
+                // SVG Circular Calculations
+                const radius = 22;
+                const circumference = 2 * Math.PI * radius;
+                const strokeDashoffset = circumference * (1 - Math.min(percent, 100) / 100);
 
                 return (
                   <div 
                     key={goal.id} 
                     className="premium-card"
                     style={{ 
-                      padding: '1.1rem 1.25rem',
+                      padding: '1rem 1.15rem',
                       border: `var(--border-weight, 1px) solid ${accentColor}25`,
                       '--card-tint': `${accentColor}12`,
                       '--card-border-hover': `${accentColor}60`,
                       '--card-shadow-hover': `${accentColor}15`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '1rem',
+                      cursor: 'pointer'
                     } as React.CSSProperties}
                     onClick={() => {
                       onGoalClick(goal.id);
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-                          <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>🎯 {goal.id === focusGoalId ? '⭐ ' : ''}{goal.name}</h3>
-                          {!isSolo && (
-                            <span 
-                              className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
-                              style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
-                            >
-                              {goal.type === 'personal' ? '👤 Personal Goal' : '👥 Shared Goal'}
-                            </span>
+                    {/* Left: SVG Circular progress */}
+                    <div style={{ position: 'relative', width: '52px', height: '52px', flexShrink: 0 }}>
+                      <svg width="52" height="52" viewBox="0 0 52 52">
+                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke="var(--border-color)" strokeWidth="3.5" />
+                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke={accentColor} strokeWidth="3.5"
+                                strokeDasharray={circumference}
+                                strokeDashoffset={strokeDashoffset}
+                                strokeLinecap="round"
+                                transform="rotate(-90 26 26)"
+                                style={{ transition: 'stroke-dashoffset 0.4s ease-in-out' }} />
+                      </svg>
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '0.65rem',
+                        fontWeight: 800,
+                        color: 'var(--text-primary)',
+                        fontFamily: 'monospace'
+                      }}>
+                        {Math.round(percent)}%
+                      </div>
+                    </div>
+
+                    {/* Right: Content panel */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <h3 style={{ fontSize: '0.92rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+                              🎯 {goal.id === focusGoalId ? '⭐ ' : ''}{goal.name}
+                            </h3>
+                            {!isSolo && (
+                              <span 
+                                className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
+                                style={{ fontSize: '0.55rem', padding: '0.08rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+                              >
+                                {goal.type === 'personal' ? '👤 Personal' : '👥 Shared'}
+                              </span>
+                            )}
+                            {percent < 100 && (
+                              <span 
+                                style={{ 
+                                  fontSize: '0.52rem', 
+                                  padding: '0.08rem 0.35rem', 
+                                  borderRadius: 'var(--radius-full)', 
+                                  fontWeight: 700,
+                                  border: `1px solid ${isOnTrack ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
+                                  background: isOnTrack ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)',
+                                  color: isOnTrack ? '#10b981' : '#f87171'
+                                }}
+                              >
+                                {isOnTrack ? 'On Track' : 'Behind'}
+                              </span>
+                            )}
+                          </div>
+                          {goal.description && (
+                            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.1rem', margin: 0 }}>{goal.description}</p>
                           )}
                         </div>
-                        {goal.description && (
-                          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem', margin: 0 }}>{goal.description}</p>
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <span style={{ fontSize: '1rem', fontWeight: 700, color: isComplete ? 'var(--primary)' : 'var(--text-primary)' }}>
+                            {cSign}{goal.currentAmount.toLocaleString()}
+                          </span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
+                            of {cSign}{goal.targetAmount.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Timeline status info line */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem', color: 'var(--text-secondary)', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.2rem', marginTop: '0.1rem' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <Calendar size={11} style={{ color: 'var(--accent)' }} /> Target: {goal.targetDate}
+                        </span>
+                        {percent < 100 && velocityPerMonth > 0 && (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.65rem' }}>
+                            Saving {cSign}{Math.round(velocityPerMonth).toLocaleString()}/mo avg
+                          </span>
                         )}
                       </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.02rem', fontWeight: 700, color: isComplete ? 'var(--primary)' : 'var(--text-primary)' }}>
-                          {cSign}{goal.currentAmount.toLocaleString()}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.1rem' }}>
-                          of {cSign}{goal.targetAmount.toLocaleString()}
-                        </span>
-                      </div>
                     </div>
-
-                    {/* Progress bar */}
-                    <div className="progress-container" style={{ height: '6px' }}>
-                      <div 
-                        className="progress-bar" 
-                        style={{ 
-                          width: `${Math.min(percent, 100)}%`,
-                          background: isComplete ? 'var(--primary)' : undefined
-                        }} 
-                      />
-                    </div>
-
-                    {progressBarStyle !== 'simple' && (
-                      <div className="premium-card-well">
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.68rem', fontWeight: 700 }}>
-                          <Calendar size={12} style={{ color: 'var(--accent)' }} /> Target: {goal.targetDate}
-                        </span>
-                        <span style={{ color: accentColor, fontWeight: 700, fontSize: '0.72rem' }}>
-                          {Math.round(percent)}% Complete
-                        </span>
-                      </div>
-                    )}
                   </div>
                 );
               })

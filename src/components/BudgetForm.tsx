@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { Check, X, Trash2 } from 'lucide-react';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 
@@ -19,12 +19,12 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
   const isSolo = profile?.status === 'solo';
 
   const cSign = household.currency || '₹';
-  const activeCategories = categories.filter(c => !c.isArchived);
+  const activeCategories = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
 
   // Form states
   const [selectedCategory, setSelectedCategory] = useState(() => {
-    const activeCategories = categories.filter(c => !c.isArchived);
-    return activeCategories[0]?.id || '';
+    const activeCats = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
+    return activeCats[0]?.id || '';
   });
   const [budgetType, setBudgetType] = useState<'shared' | 'personal'>('shared');
   const [limit, setLimit] = useState('');
@@ -206,7 +206,7 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
             fontSize: '1.75rem',
             flexShrink: 0
           }}>
-            {selectedCategoryObj?.icon || '❓'}
+            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={28} />
           </div>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Budget Limit ({cSign})</span>
@@ -243,7 +243,13 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
             Category
           </span>
           <div style={chipRowStyle}>
-            {activeCategories.map(cat => (
+            {[...activeCategories].sort((x, y) => {
+              const isSelectedX = selectedCategory === x.id;
+              const isSelectedY = selectedCategory === y.id;
+              if (isSelectedX) return -1;
+              if (isSelectedY) return 1;
+              return x.name.localeCompare(y.name);
+            }).map(cat => (
               <button
                 key={cat.id}
                 type="button"
@@ -251,7 +257,7 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
                 style={chipStyle(selectedCategory === cat.id, cat.color)}
               >
                 {selectedCategory === cat.id && <Check size={12} />}
-                <span>{cat.icon}</span>
+                <CategoryIcon icon={cat.icon} size={14} />
                 <span>{cat.name}</span>
               </button>
             ))}

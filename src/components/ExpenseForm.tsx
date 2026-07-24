@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, getTagColor } from '../context/AppContext';
+import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
 import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
+import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
   prefilledData?: Partial<Expense>; // If creating from template
   onClose: () => void;
+  triggerHaptic?: (type?: 'light' | 'medium' | 'heavy') => void;
 }
 
-export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose }) => {
+export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose, triggerHaptic }) => {
   const { 
     currentUser, 
     household, 
@@ -36,7 +38,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     accountsAutoSelect,
     isLocalMode,
     uploadReceipt,
-    profile
+    profile,
+    recurringExpenses
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
@@ -49,12 +52,19 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const [amount, setAmount] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [category, setCategory] = useState<string>(() => {
+    if (prefilledData && prefilledData.category) {
+      const matched = categories.find(c => 
+        c.id === prefilledData.category || 
+        c.name.toLowerCase() === prefilledData.category!.toLowerCase()
+      );
+      if (matched) return matched.id;
+    }
     const defaultCat = categories.find(c => !c.isArchived && c.name.toLowerCase() === 'groceries')
       || categories.find(c => !c.isArchived)
       || categories[0];
     return defaultCat ? defaultCat.id : 'cat-groceries';
   });
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(getLocalDateString());
   const [notes, setNotes] = useState<string>('');
   const [receipt, setReceipt] = useState<string>('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
@@ -81,6 +91,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const [shellElement, setShellElement] = useState<Element | null>(null);
   const [isAdditionalDetailsOpen, setIsAdditionalDetailsOpen] = useState<boolean>(isEditing);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [selectedRecurringId, setSelectedRecurringId] = useState<string>(
+    prefilledData?.recurringExpenseId || editingExpense?.recurringExpenseId || ''
+  );
+  const [isRecurringBill, setIsRecurringBill] = useState<boolean>(
+    !!(prefilledData?.recurringExpenseId || editingExpense?.recurringExpenseId)
+  );
 
   // Set initial default account on creation mode
   useEffect(() => {
@@ -156,6 +172,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   };
 
   const handleNumPadPress = (key: string) => {
+    if (triggerHaptic) {
+      if (['⌫', 'clear', '='].includes(key)) {
+        triggerHaptic('medium');
+      } else {
+        triggerHaptic('light');
+      }
+    }
     const input = amountInputRef.current;
     
     // Handle Arithmetic Evaluation key
@@ -338,6 +361,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const selectedBucketObj = buckets.find(b => b.id === bucketId);
   const isPersonalBucket = selectedBucketObj?.type === 'personal';
   const selectedCategoryObj = categories.find(c => c.id === category);
+  const activeRecurring = recurringExpenses ? recurringExpenses.filter(re => re.isActive) : [];
 
   const bucketCurrency = selectedBucketObj?.currency || household.primaryCurrencyCode || 'INR';
   const isMultiCurrency = bucketCurrency !== (household.primaryCurrencyCode || 'INR');
@@ -384,7 +408,17 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setAmount(formatNumberString(prefilledData.amount.toString()));
       }
       if (prefilledData.title) setTitle(prefilledData.title);
-      if (prefilledData.category) setCategory(prefilledData.category);
+      if (prefilledData.category) {
+        const matched = categories.find(c =>
+          c.id === prefilledData.category ||
+          c.name.toLowerCase() === prefilledData.category!.toLowerCase()
+        );
+        if (matched) {
+          setCategory(matched.id);
+        } else {
+          setCategory(prefilledData.category);
+        }
+      }
       if (prefilledData.date) setDate(prefilledData.date);
       if (prefilledData.paidBy) setPaidBy(prefilledData.paidBy);
       if (prefilledData.ownership) setOwnership(prefilledData.ownership);
@@ -475,6 +509,27 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   const handleOwnershipChange = (o: OwnershipType) => {
     setOwnership(o);
+    
+    // Auto-select a valid bucket for the new ownership type
+    let nextBucketId = bucketId;
+    if (o === 'ours') {
+      // Shared transaction -> show shared buckets. Switch if currently a personal bucket is selected.
+      const currentBucket = buckets.find(b => b.id === bucketId);
+      if (!currentBucket || currentBucket.type === 'personal') {
+        const firstShared = buckets.find(b => b.type !== 'personal' && b.status === 'active');
+        nextBucketId = firstShared ? firstShared.id : 'b-1';
+      }
+    } else {
+      // Personal transaction -> both personal and shared buckets are valid.
+      const currentBucket = buckets.find(b => b.id === bucketId);
+      if (!currentBucket) {
+        const firstPersonal = buckets.find(b => b.type === 'personal' && b.status === 'active');
+        const firstShared = buckets.find(b => b.type !== 'personal' && b.status === 'active');
+        nextBucketId = firstPersonal ? firstPersonal.id : (firstShared ? firstShared.id : 'b-1');
+      }
+    }
+    setBucketId(nextBucketId);
+
     if (o === 'mine') {
       setVisibility('private');
       setPaidBy(currentUser);
@@ -485,19 +540,28 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       setSplitMethod('exact');
     } else {
       setVisibility('shared');
-      const selectedBucket = buckets.find(b => b.id === bucketId);
+      const selectedBucket = buckets.find(b => b.id === nextBucketId);
       if (selectedBucket) {
         let method = selectedBucket.defaultSplitMethod;
         if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
           method = 'equal';
         }
         setSplitMethod(method);
+        if (selectedBucket.defaultSplitDetails) {
+          setSplitA(selectedBucket.defaultSplitDetails.A.toString());
+          setSplitB(selectedBucket.defaultSplitDetails.B.toString());
+        } else {
+          setSplitA('50');
+          setSplitB('50');
+        }
       } else {
         setSplitMethod(
           household.mode === 'income-based' && household.incomeA > 0 && household.incomeB > 0
             ? 'income'
             : 'equal'
         );
+        setSplitA('50');
+        setSplitB('50');
       }
     }
   };
@@ -573,6 +637,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         }
         // Convert split values to primary currency
         details = { A: valA / safeRate, B: valB / safeRate };
+      } else if (finalSplitMethod === 'none') {
+        if (finalPaidBy === 'A') {
+          details = { A: convertedAmt, B: 0 };
+        } else {
+          details = { A: 0, B: convertedAmt };
+        }
       }
     }
 
@@ -610,8 +680,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       bucketId,
       accountId: selectedAccountId ? selectedAccountId : undefined,
       tags: tags.length > 0 ? tags : undefined,
-      isRecurring: isEditing ? (editingExpense?.isRecurring || false) : (prefilledData?.isRecurring || false),
-      recurringType: isEditing ? (editingExpense?.recurringType || undefined) : (prefilledData?.recurringType || undefined),
+      isRecurring: !!selectedRecurringId || (isEditing ? (editingExpense?.isRecurring || false) : (prefilledData?.isRecurring || false)),
+      recurringType: selectedRecurringId ? (recurringExpenses.find(re => re.id === selectedRecurringId)?.type || 'Recurring') : (isEditing ? (editingExpense?.recurringType || undefined) : (prefilledData?.recurringType || undefined)),
+      recurringExpenseId: selectedRecurringId || undefined,
       ...(isMultiCurrency ? {
         originalAmount: amt,
         originalCurrency: bucketCurrency,
@@ -644,8 +715,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   // Format date for display
   const formatDateLabel = (dateStr: string) => {
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const today = getLocalDateString();
+    const yesterday = getYesterdayLocalDateString();
     if (dateStr === today) return 'Today';
     if (dateStr === yesterday) return 'Yesterday';
     const d = new Date(dateStr + 'T00:00:00');
@@ -862,7 +933,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             flexShrink: 0,
             position: 'relative'
           }}>
-            {selectedCategoryObj?.icon || '❓'}
+            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={32} />
           </div>
 
           {/* Amount + Category Name */}
@@ -981,11 +1052,22 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             <div style={chipRowStyle} className="no-scrollbar">
               {(() => {
                 const filteredBuckets = buckets.filter(b => {
-                  if (b.type === 'personal') {
-                    return b.createdBy === currentUser;
+                  if (b.status !== 'active' && b.id !== bucketId) return false;
+                  if (ownership === 'ours') {
+                    // Shared transaction -> show only shared spaces
+                    return b.type !== 'personal';
+                  } else {
+                    // Personal transaction -> both personal and shared spaces are valid
+                    return true;
                   }
-                  return true;
                 });
+                if (filteredBuckets.length === 0) {
+                   return (
+                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.25rem 0' }}>
+                       No personal spaces found. Create one in Spaces!
+                     </span>
+                   );
+                }
                 const sortedBuckets = [...filteredBuckets].sort((x, y) => (x.id === bucketId ? -1 : y.id === bucketId ? 1 : 0));
                 return sortedBuckets.map(b => (
                   <button
@@ -995,7 +1077,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     style={chipStyle(bucketId === b.id, b.color)}
                   >
                     {bucketId === b.id && <Check size={12} />}
-                    <span>{b.icon}</span>
+                    <CategoryIcon icon={b.icon} size={14} />
                     <span>{b.name}</span>
                   </button>
                 ));
@@ -1011,7 +1093,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             <div style={chipRowStyle} className="no-scrollbar">
               {(() => {
                 const filteredCategories = categories.filter(c => !c.isArchived || c.id === category);
-                const sortedCategories = [...filteredCategories].sort((x, y) => (x.id === category ? -1 : y.id === category ? 1 : 0));
+                const sortedCategories = [...filteredCategories].sort((x, y) => {
+                  const isSelectedX = category === x.id;
+                  const isSelectedY = category === y.id;
+                  if (isSelectedX) return -1;
+                  if (isSelectedY) return 1;
+                  return x.name.localeCompare(y.name);
+                });
                 return sortedCategories.map(cat => (
                   <button
                     key={cat.id}
@@ -1020,13 +1108,39 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     style={chipStyle(category === cat.id, cat.color)}
                   >
                     {category === cat.id && <Check size={12} />}
-                    <span>{cat.icon}</span>
+                    <CategoryIcon icon={cat.icon} size={14} />
                     <span>{cat.name}</span>
                   </button>
                 ));
               })()}
             </div>
           </div>
+
+          {/* ── Type (Ownership) Chip Row (Core) ── */}
+          {!isSolo && showFormSplits && !isPersonalBucket && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                Type
+              </span>
+              <div style={chipRowStyle}>
+                {(() => {
+                  const ownerships = ['mine', 'ours', 'partner'] as const;
+                  const sortedOwnerships = [...ownerships].sort((x, y) => (x === ownership ? -1 : y === ownership ? 1 : 0));
+                  return sortedOwnerships.map(o => (
+                    <button 
+                      key={o}
+                      type="button" 
+                      onClick={() => handleOwnershipChange(o)}
+                      style={chipStyle(ownership === o)}
+                    >
+                      {ownership === o && <Check size={12} />}
+                      <span>{o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}</span>
+                    </button>
+                  ));
+                })()}
+              </div>
+            </div>
+          )}
 
           {/* ── Title Input Card (Core) ── */}
           <div style={{
@@ -1164,7 +1278,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       const sortedAccounts = [...filteredAccounts].sort((x, y) => {
                         const isSelectedX = selectedAccountId === x.id;
                         const isSelectedY = selectedAccountId === y.id;
-                        return isSelectedX ? -1 : isSelectedY ? 1 : 0;
+                        if (isSelectedX) return -1;
+                        if (isSelectedY) return 1;
+                        return x.name.localeCompare(y.name);
                       });
                       return sortedAccounts.map(acc => {
                         const isSelected = selectedAccountId === acc.id;
@@ -1196,7 +1312,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                               transition: 'all 0.18s'
                             }}
                           >
-                            <span>{acc.icon}</span>
+                            <CategoryIcon icon={acc.icon} size={14} />
                             <span>{acc.name}</span>
                             {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
                           </button>
@@ -1210,30 +1326,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               {/* Ownership Chip Row (Type) & Splits */}
               {!isSolo && showFormSplits && (
                 <>
-                  {!isPersonalBucket && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Type
-                      </span>
-                      <div style={chipRowStyle}>
-                        {(() => {
-                          const ownerships = ['mine', 'ours', 'partner'] as const;
-                          const sortedOwnerships = [...ownerships].sort((x, y) => (x === ownership ? -1 : y === ownership ? 1 : 0));
-                          return sortedOwnerships.map(o => (
-                            <button 
-                              key={o}
-                              type="button" 
-                              onClick={() => handleOwnershipChange(o)}
-                              style={chipStyle(ownership === o)}
-                            >
-                              {ownership === o && <Check size={12} />}
-                              <span>{o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}</span>
-                            </button>
-                          ));
-                        })()}
-                      </div>
-                    </div>
-                  )}
 
                   {ownership === 'ours' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -1246,7 +1338,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                             { key: 'equal', label: '50/50', disabled: false },
                             { key: 'income', label: 'Income', disabled: household.incomeA === 0 || household.incomeB === 0 },
                             { key: 'percentage', label: '% Custom', disabled: false },
-                            { key: 'exact', label: 'Exact', disabled: false }
+                            { key: 'exact', label: 'Exact', disabled: false },
+                            { key: 'none', label: 'No Split', disabled: false }
                           ];
                           const sortedMethods = [...methods].sort((x, y) => (x.key === splitMethod ? -1 : y.key === splitMethod ? 1 : 0));
                           return sortedMethods.map(m => (
@@ -1462,6 +1555,73 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 </div>
               )}
 
+              {/* Optional: Link to Recurring Bill Dropdown */}
+              {activeRecurring.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', userSelect: 'none', paddingLeft: '0.2rem' }}>
+                    <input
+                      type="checkbox"
+                      id="isRecurringBillCheckbox"
+                      checked={isRecurringBill}
+                      onChange={(e) => {
+                        setIsRecurringBill(e.target.checked);
+                        if (!e.target.checked) setSelectedRecurringId('');
+                      }}
+                      style={{ cursor: 'pointer', width: '14px', height: '14px' }}
+                    />
+                    <label 
+                      htmlFor="isRecurringBillCheckbox" 
+                      style={{ 
+                        fontSize: '0.8rem', 
+                        fontWeight: 600, 
+                        color: 'var(--text-secondary)', 
+                        cursor: 'pointer' 
+                      }}
+                    >
+                      Paid a recurring bill?
+                    </label>
+                  </div>
+
+                  {isRecurringBill && (
+                    <div style={{
+                      background: 'var(--bg-card)',
+                      border: 'var(--border-weight, 1px) solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '0.65rem 0.85rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.65rem'
+                    }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                        Link Bill
+                      </span>
+                      <select
+                        value={selectedRecurringId}
+                        onChange={(e) => setSelectedRecurringId(e.target.value)}
+                        style={{
+                          flex: 1,
+                          background: 'none',
+                          border: 'none',
+                          outline: 'none',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.82rem',
+                          fontWeight: 500,
+                          fontFamily: 'var(--font-sans)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <option value="">-- Select Recurring Bill to Link --</option>
+                        {activeRecurring.map(re => (
+                          <option key={re.id} value={re.id}>
+                            {re.title} ({re.type || 'Bill'} - {cSign}{re.amount.toLocaleString()})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Receipt / Attachment Row */}
               {showFormReceipts && (
                 <div 
@@ -1609,7 +1769,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 const sortedAccounts = [...filteredAccounts].sort((x, y) => {
                   const isSelectedX = selectedAccountId === x.id;
                   const isSelectedY = selectedAccountId === y.id;
-                  return isSelectedX ? -1 : isSelectedY ? 1 : 0;
+                  if (isSelectedX) return -1;
+                  if (isSelectedY) return 1;
+                  return x.name.localeCompare(y.name);
                 });
                 return sortedAccounts.map(acc => {
                   const isSelected = selectedAccountId === acc.id;
@@ -1624,7 +1786,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     <button
                       key={acc.id}
                       type="button"
-                      onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
+                      onClick={() => {
+                        setSelectedAccountId(isSelected ? '' : acc.id);
+                        triggerHaptic?.('light');
+                      }}
                       style={{
                         flexShrink: 0,
                         padding: '0.3rem 0.6rem',
@@ -1641,7 +1806,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         transition: 'all 0.15s'
                       }}
                     >
-                      <span>{acc.icon}</span>
+                      <CategoryIcon icon={acc.icon} size={14} />
                       <span>{acc.name}</span>
                       {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
                     </button>

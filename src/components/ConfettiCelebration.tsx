@@ -3,9 +3,10 @@ import React, { useEffect, useRef } from 'react';
 interface ConfettiCelebrationProps {
   active: boolean;
   onComplete?: () => void;
+  intensity?: 'full' | 'mini';
 }
 
-export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active, onComplete }) => {
+export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active, onComplete, intensity = 'full' }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -54,12 +55,12 @@ export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active
       constructor() {
         this.x = canvas!.width / 2 + (Math.random() - 0.5) * 60;
         this.y = canvas!.height + 20;
-        this.size = Math.random() * 8 + 6;
+        this.size = intensity === 'mini' ? Math.random() * 5 + 4 : Math.random() * 8 + 6;
         this.color = colors[Math.floor(Math.random() * colors.length)];
 
         // Shoot upwards and outwards
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.9;
-        const speed = Math.random() * 14 + 11;
+        const speed = intensity === 'mini' ? Math.random() * 8 + 5 : Math.random() * 14 + 11;
         this.speedX = Math.cos(angle) * speed;
         this.speedY = Math.sin(angle) * speed;
 
@@ -67,7 +68,7 @@ export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active
         this.rotation = Math.random() * 360;
         this.rotationSpeed = (Math.random() - 0.5) * 6;
         this.opacity = 1;
-        this.decay = Math.random() * 0.012 + 0.007;
+        this.decay = intensity === 'mini' ? Math.random() * 0.022 + 0.015 : Math.random() * 0.012 + 0.007;
 
         const shapes = ['circle', 'square', 'star'] as const;
         this.shape = shapes[Math.floor(Math.random() * shapes.length)];
@@ -118,16 +119,20 @@ export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active
     const particles: Particle[] = [];
 
     // Spawn burst
-    for (let i = 0; i < 150; i++) {
+    const count = intensity === 'mini' ? 35 : 150;
+    for (let i = 0; i < count; i++) {
       particles.push(new Particle());
     }
 
-    // Spawn a second wave
-    const timeoutId = setTimeout(() => {
-      for (let i = 0; i < 75; i++) {
-        particles.push(new Particle());
-      }
-    }, 250);
+    // Spawn a second wave (only for full)
+    let timeoutId: any = null;
+    if (intensity !== 'mini') {
+      timeoutId = setTimeout(() => {
+        for (let i = 0; i < 75; i++) {
+          particles.push(new Particle());
+        }
+      }, 250);
+    }
 
     const animate = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -154,9 +159,9 @@ export const ConfettiCelebration: React.FC<ConfettiCelebrationProps> = ({ active
     return () => {
       window.removeEventListener('resize', resizeCanvas);
       cancelAnimationFrame(animationFrameId);
-      clearTimeout(timeoutId);
+      if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [active, onComplete]);
+  }, [active, onComplete, intensity]);
 
   if (!active) return null;
 

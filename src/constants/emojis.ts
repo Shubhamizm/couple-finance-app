@@ -16,6 +16,17 @@ export const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
   { char: '👶', tags: ['baby', 'kid', 'child', 'infant', 'newborn', 'family'] },
   { char: '🧸', tags: ['toy', 'bear', 'kid', 'child', 'gift', 'lifestyle'] },
   
+  // People & Silhouettes
+  { char: '🧑', tags: ['person', 'people', 'human', 'family', 'guy', 'girl', 'boy', 'man', 'woman'] },
+  { char: '👨', tags: ['man', 'person', 'male', 'people', 'family', 'husband', 'father', 'guy'] },
+  { char: '👩', tags: ['woman', 'person', 'female', 'people', 'family', 'wife', 'mother', 'lady', 'girl'] },
+  { char: '👦', tags: ['boy', 'kid', 'child', 'son', 'male', 'people', 'family'] },
+  { char: '👧', tags: ['girl', 'kid', 'child', 'daughter', 'female', 'people', 'family'] },
+  { char: '👥', tags: ['people', 'group', 'crowd', 'friends', 'team', 'family', 'partnership'] },
+  { char: '👫', tags: ['couple', 'relationship', 'love', 'people', 'man', 'woman', 'family', 'partnership', 'husband', 'wife'] },
+  { char: '💑', tags: ['couple', 'love', 'relationship', 'heart', 'romance', 'people', 'man', 'woman', 'family', 'husband', 'wife'] },
+  { char: '👨‍👩‍👧‍👦', tags: ['family', 'people', 'group', 'home', 'children', 'parenting'] },
+  
   // Food & Baking
   { char: '🧁', tags: ['cupcake', 'cake', 'dessert', 'sweet', 'food', 'bakery', 'dining'] },
   { char: '🍞', tags: ['bread', 'food', 'bakery', 'breakfast', 'toast'] },
@@ -114,7 +125,12 @@ export const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
   { char: '💍', tags: ['ring', 'wedding', 'marriage', 'anniversary', 'jewelry', 'gift', 'proposal'] },
   { char: '💒', tags: ['wedding', 'marriage', 'church', 'ceremony', 'love', 'anniversary'] },
   { char: '🎟️', tags: ['ticket', 'movie', 'show', 'entertainment', 'event'] },
-  { char: '🎬', tags: ['movie', 'cinema', 'entertainment', 'film'] },
+  { char: '🎬', tags: ['movie', 'cinema', 'entertainment', 'film', 'netflix', 'prime', 'ott', 'streaming', 'show', 'video'] },
+  { char: '📺', tags: ['television', 'tv', 'show', 'screen', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'hulu', 'disney', 'hbo', 'utilities', 'video'] },
+  { char: '🎞️', tags: ['film', 'movie', 'cinema', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'video'] },
+  { char: '▶️', tags: ['play', 'video', 'netflix', 'prime', 'ott', 'streaming', 'media', 'start', 'show'] },
+  { char: 'netflix', tags: ['netflix', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand'] },
+  { char: 'prime', tags: ['prime', 'amazon', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand'] },
 
   // Nature & Weather
   { char: '🌱', tags: ['plant', 'sprout', 'nature', 'garden', 'grow'] },
@@ -240,7 +256,76 @@ export const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
   { char: '💡', tags: ['idea', 'lightbulb', 'inspiration', 'education'] },
   { char: '🏷️', tags: ['tag', 'label', 'education'] },
   { char: '✉️', tags: ['envelope', 'mail', 'education'] },
-  { char: '📮', tags: ['mailbox', 'mail', 'education'] }
+  { char: '📮', tags: ['mailbox', 'mail', 'education'] },
+  
+  // Professions
+  { char: '🧑‍🍳', tags: ['cook', 'chef', 'cooking', 'profession', 'food', 'dining'] },
+  { char: '👨‍🍳', tags: ['cook', 'chef', 'cooking', 'profession', 'food', 'dining', 'man'] },
+  { char: '👩‍🍳', tags: ['cook', 'chef', 'cooking', 'profession', 'food', 'dining', 'woman'] },
+  { char: '🧑‍💻', tags: ['coder', 'developer', 'computer', 'tech', 'software', 'profession'] },
+  { char: '👨‍💻', tags: ['coder', 'developer', 'computer', 'tech', 'software', 'profession', 'man'] },
+  { char: '👩‍💻', tags: ['coder', 'developer', 'computer', 'tech', 'software', 'profession', 'woman'] },
+  { char: '🧑‍✈️', tags: ['pilot', 'driver', 'travel', 'airplane', 'fly', 'profession'] },
+  { char: '👨‍✈️', tags: ['pilot', 'driver', 'travel', 'airplane', 'fly', 'profession', 'man'] },
+  { char: '👩‍✈️', tags: ['pilot', 'driver', 'travel', 'airplane', 'fly', 'profession', 'woman'] },
+  { char: '🧑‍⚕️', tags: ['doctor', 'nurse', 'health', 'medical', 'hospital', 'profession'] },
+  { char: '👨‍⚕️', tags: ['doctor', 'nurse', 'health', 'medical', 'hospital', 'profession', 'man'] },
+  { char: '👩‍⚕️', tags: ['doctor', 'nurse', 'health', 'medical', 'hospital', 'profession', 'woman'] },
+  { char: '🧑‍🏫', tags: ['teacher', 'professor', 'school', 'education', 'learning', 'profession'] },
+  { char: '👨‍🏫', tags: ['teacher', 'professor', 'school', 'education', 'learning', 'profession', 'man'] },
+  { char: '👩‍🏫', tags: ['teacher', 'professor', 'school', 'education', 'learning', 'profession', 'woman'] },
+  { char: '🧑‍🎨', tags: ['artist', 'painter', 'creative', 'art', 'profession'] },
+  { char: '👨‍🎨', tags: ['artist', 'painter', 'creative', 'art', 'profession', 'man'] },
+  { char: '👩‍🎨', tags: ['artist', 'painter', 'creative', 'art', 'profession', 'woman'] },
+  { char: '🧑‍🎤', tags: ['singer', 'musician', 'music', 'entertainment', 'profession'] },
+  { char: '👨‍🎤', tags: ['singer', 'musician', 'music', 'entertainment', 'profession', 'man'] },
+  { char: '👩‍🎤', tags: ['singer', 'musician', 'music', 'entertainment', 'profession', 'woman'] },
+  { char: '👮', tags: ['police', 'cop', 'law', 'security', 'profession'] },
+  { char: '🕵️', tags: ['detective', 'investigate', 'search', 'profession'] },
+  { char: '👷', tags: ['construction', 'builder', 'worker', 'profession'] },
+  { char: '🧑‍🌾', tags: ['farmer', 'agriculture', 'nature', 'profession'] },
+  { char: '🧑‍🚒', tags: ['firefighter', 'fire', 'emergency', 'profession'] },
+  { char: '🧑‍🚀', tags: ['astronaut', 'space', 'profession'] },
+  { char: '🧑‍⚖️', tags: ['judge', 'law', 'legal', 'profession'] },
+
+  // More Entertainment
+  { char: '🍿', tags: ['popcorn', 'movie', 'cinema', 'snack', 'food', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'show'] },
+  { char: '🎥', tags: ['camera', 'movie', 'cinema', 'video', 'entertainment'] },
+  { char: '📽️', tags: ['projector', 'movie', 'cinema', 'video', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'show'] },
+  { char: '🎮', tags: ['game', 'controller', 'play', 'gaming', 'entertainment'] },
+  { char: '🕹️', tags: ['joystick', 'game', 'gaming', 'play', 'entertainment'] },
+  { char: '👾', tags: ['alien', 'game', 'monster', 'gaming', 'entertainment'] },
+  { char: '🎲', tags: ['dice', 'game', 'boardgame', 'play', 'entertainment'] },
+  { char: '🎯', tags: ['darts', 'target', 'bullseye', 'game', 'entertainment'] },
+  { char: '🎳', tags: ['bowling', 'ball', 'pins', 'game', 'entertainment'] },
+  { char: '🎵', tags: ['music', 'note', 'song', 'entertainment'] },
+  { char: '🎶', tags: ['music', 'notes', 'song', 'melody', 'entertainment'] },
+  { char: '🪗', tags: ['accordion', 'music', 'instrument', 'entertainment'] },
+  { char: '🥁', tags: ['drum', 'music', 'instrument', 'entertainment'] },
+  { char: '🥳', tags: ['party', 'celebrate', 'fun', 'happy', 'entertainment'] },
+  { char: '🎪', tags: ['circus', 'tent', 'show', 'fun', 'entertainment'] },
+  { char: '🎡', tags: ['ferris', 'wheel', 'amusement', 'fun', 'entertainment'] },
+  { char: '🎢', tags: ['coaster', 'rollercoaster', 'amusement', 'fun', 'entertainment'] },
+  { char: '🎰', tags: ['slot', 'casino', 'gamble', 'game', 'entertainment'] },
+
+  // Utilities & Tech
+  { char: '🛜', tags: ['wifi', 'internet', 'wireless', 'network', 'utilities', 'tech'] },
+  { char: '🌐', tags: ['internet', 'web', 'browser', 'utilities', 'tech'] },
+  { char: '📡', tags: ['satellite', 'dish', 'internet', 'tv', 'utilities'] },
+  { char: '🚰', tags: ['tap', 'water', 'utilities', 'sink'] },
+  { char: '🗑️', tags: ['trash', 'waste', 'garbage', 'bin', 'utilities'] },
+
+  // Travel, Mountains & Vacations
+  { char: '🏔️', tags: ['mountain', 'snow', 'travel', 'nature', 'vacation', 'hiking'] },
+  { char: '⛰️', tags: ['mountain', 'hill', 'travel', 'nature', 'vacation', 'hiking'] },
+  { char: '🌋', tags: ['volcano', 'lava', 'fire', 'travel', 'nature', 'vacation'] },
+  { char: '🏕️', tags: ['camping', 'outdoor', 'nature', 'vacation', 'travel'] },
+  { char: '🗺️', tags: ['map', 'travel', 'navigation', 'vacation'] },
+
+  // Fuel, Tickets & Hotels
+  { char: '⛽', tags: ['fuel', 'gas', 'petrol', 'diesel', 'car', 'pump', 'travel', 'utilities'] },
+  { char: '🎫', tags: ['ticket', 'admission', 'pass', 'coupon', 'entertainment', 'event', 'travel'] },
+  { char: '🏩', tags: ['motel', 'hotel', 'stay', 'travel', 'accommodation', 'lodging'] }
 ];
 
 export const EMOJI_CATEGORIES = {
@@ -250,7 +335,10 @@ export const EMOJI_CATEGORIES = {
     '😎', '🥸', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😣', '😖', '😫', 
     '😩', '🥺', '😢', '😭', '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😈', 
     '👿', '💩', '👻', '👽', '👾', '🤖', '😸', '😻', '❤️', '🧡', '💛', '💚', '💙', '💜', 
-    '🖤', '🤍', '🤎', '💖', '🌟', '✨', '🔥', '💥', '💯', '👍', '👎', '👏', '🙌', '🤝'
+    '🖤', '🤍', '🤎', '💖', '🌟', '✨', '🔥', '💥', '💯', '👍', '👎', '👏', '🙌', '🤝',
+    '🧑‍🍳', '👨‍🍳', '👩‍🍳', '🧑‍💻', '👨‍💻', '👩‍💻', '🧑‍✈️', '👨‍✈️', '👩‍✈️', '🧑‍⚕️', '👨‍⚕️', '👩‍⚕️', 
+    '🧑‍🏫', '👨‍🏫', '👩‍🏫', '🧑‍🎨', '👨‍🎨', '👩‍🎨', '🧑‍🎤', '👨‍🎤', '👩‍🎤', '👮', '🕵️', '👷', 
+    '🧑‍🌾', '🧑‍🚒', '🧑‍🚀', '🧑‍⚖️', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦'
   ],
   food: [
     '🍏', '🍎', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍒', '🍑', '🥭', '🍍', '🥥', 
@@ -265,20 +353,24 @@ export const EMOJI_CATEGORIES = {
     '🛵', '🏍️', '🛺', '🚲', '🛴', '🛹', '🗺️', '🧭', '🏔️', '🏕️', '🏖️', '🏜️', '🏝️', '🏞️', 
     '🏟️', '🏛️', '🏠', '🏡', '🏢', '🏣', '🏤', '🏥', '🏦', '🏨', '🏪', '🏫', '🏬', '🏭', 
     '💒', '🗼', '🗽', '⛪', '🕌', '🛕', '🕍', '⛩️', '🚂', '🚇', '✈️', '🛫', '🛬', '🚁', 
-    '🛶', '⛵', '🚤', '🛳️', '🚢', '⚓', '⛽', '🚧', '🚨', '🚥', '🚦', '🎢', '🎡', '🧳'
+    '🛶', '⛵', '🚤', '🛳️', '🚢', '⚓', '⛽', '🚧', '🚨', '🚥', '🚦', '🎢', '🎡', '🧳',
+    '⛰️', '🌋', '🏩'
   ],
   activities: [
     '⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🥏', '🎱', '🪀', '🏓', '🏸', '🏒', 
     '🏏', '🥅', '⛳', '🪁', '🏹', '🎣', '🥊', '🥋', '🛹', '🛼', '⛷️', '🏋️', '🤼', '🤸', 
     '⛹️', '🧗', '🏇', '🏌️', '🏄', '🏊', '🚴', '🏆', '🥇', '🥈', '🥉', '🏅', '🎟️', '🎬', 
-    '🎨', '🎹', '🥁', '🎷', '🎺', '🎸', '🎻', '🎮', '🎰', '🧩', '🎤', '🎧', '🎼', '🎭'
+    '🎨', '🎹', '🥁', '🎷', '🎺', '🎸', '🎻', '🎮', '🎰', '🧩', '🎤', '🎧', '🎼', '🎭',
+    '🍿', '🎥', '📽️', '🕹️', '👾', '🎲', '🎯', '🎳', '🎵', '🎶', '🪗', '🥁', '🥳', '🎪', 
+    '🎡', '🎢', '🎫', '📺', '🎞️', '▶️', 'netflix', 'prime'
   ],
   objects: [
     '⌚', '📱', '💻', '🖥️', '🖨️', '💿', '📀', '🎥', '📞', '📺', '📻', '🎙️', '⏱️', '⏰', 
     '🔔', '✉️', '📦', '🏷️', '💸', '💵', '🪙', '💰', '💳', '💎', '⚖️', '🧰', '🔧', '🔨', 
     '🛠️', '⚙️', '💈', '🔭', '📡', '💉', '💊', '🩹', '🩺', '🔑', '🗝️', '🚪', '🪞', '🛏️', 
     '🛋️', '🪑', '🚽', '🚿', '🛁', '🧹', '🧼', '🧯', '🛒', '💡', '🔦', '🕯️', '🧳', '☂️', 
-    '🎈', '🎀', '🪄', '🔮', '🧸', '🪡', '🧵', '🪛', '🧲', '🪜', '🪣', '🧺', '🧻', '🛡️'
+    '🎈', '🎀', '🪄', '🔮', '🧸', '🪡', '🧵', '🪛', '🧲', '🪜', '🪣', '🧺', '🧻', '🛡️',
+    '🛜', '🌐', '🗑️', '🎞️', '▶️', 'netflix', 'prime'
   ],
   finance: [
     '💰', '💵', '💶', '💷', '💴', '🪙', '💳', '💸', '📈', '📉', '🏦', '🧾', '💎', '⚖️', 
@@ -290,13 +382,15 @@ export const EMOJI_CATEGORIES = {
     '🔌', '⚡', '💧', '🔥', '🚗', '🛵', '🚲', '✈️', '🛒', '🛍️', '🎁', '🎈', '🎉', '🧸', 
     '🐱', '🐶', '🐾', '🪴', '🌸', '🍷', '🍻', '🍺', '☕', '🍿', '🎬', '🎟️', '🎮', '🧩', 
     '💍', '👗', '👟', '🕶️', '💇', '💈', '🍼', '👶', '🛹', '🧴', '🪒', '🚪', '🪟', '🌻', 
-    '🌹', '🌷', '💐', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '💄', '👜'
+    '🌹', '🌷', '💐', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '💄', '👜',
+    '🧑‍🍳', '🧑‍💻', '🧑‍✈️', '🧑‍⚕️', '🎲', '🥳', '🛜', '🌐', '📡', '🏔️', '⛰️', '🌋', '🏕️', '🗺️', '🗑️',
+    '🎫', '🏩', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦', '📺', '🎞️', '▶️', 'netflix', 'prime'
   ],
   nature: [
     '🌱', '🌲', '🌳', '🌴', '🌵', '🌿', '☘️', '🍀', '🍁', '🍂', '🍃', '🍄', '🐚', '🪨', 
     '🌾', '💐', '🌷', '🌹', '🥀', '🌺', '🌸', '🌼', '🌻', '🌞', '🌝', '🌙', '🪐', '💫', 
     '⭐️', '🌟', '✨', '⚡️', '☄️', '💥', '🔥', '🌈', '☀️', '🌤️', '⛅️', '🌥️', '☁️', '🌦️', 
-    '🌧️', '⛈️', '🌩️', '🌨️', '❄️', '☃️', '🌪️', '🌫️', '🌬️', '🌊', '💧', '🫧'
+    '🌧️', '⛈️', '🌩️', '🌨️', '❄️', '☃️', '🌪️', '🌫️', '🌬️', '🌊', '💧', '🫧', '🏔️', '⛰️', '🌋', '🏕️'
   ],
   wellness: [
     '🧘', '🧘‍♀️', '🧘‍♂️', '💆', '💆‍♀️', '💆‍♂️', '🧖', '🧖‍♀️', '🧖‍♂️', '🛌', '🏋️', '🏋️‍♀️', '🏋️‍♂️', 

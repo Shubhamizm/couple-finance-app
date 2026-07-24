@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon, getTagColor } from '../context/AppContext';
+import { getLocalDateString } from '../utils/dateHelpers';
 import { 
   ChevronLeft,
   ChevronRight, 
@@ -14,7 +15,7 @@ import {
   Bell
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
-import { UI_TERMINOLOGY } from '../constants/appConfig';
+import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 
 interface DashboardProps {
   onNavigate: (tab: string) => void;
@@ -104,21 +105,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
     return true; // shared
   });
 
+  const todayStr = getLocalDateString();
+  const currentCalendarMonth = todayStr.substring(0, 7);
+
   // Extract all unique months from visible expenses (descending)
   const uniqueMonths = Array.from(
     new Set([
+      currentCalendarMonth,
       '2026-06',
       '2026-05',
       ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 7))
     ])
   ).sort((a, b) => b.localeCompare(a));
 
-  // Month navigation state: defaults to current month
+  // Month navigation state: defaults to current calendar month or latest expense month, whichever is newer
   const [localSelectedMonth, setLocalSelectedMonth] = useState<string>(() => {
     const latestMonth = expenses.reduce((latest, e) => {
       return e.date && e.date.substring(0, 7) > latest ? e.date.substring(0, 7) : latest;
-    }, '2026-06');
-    return latestMonth;
+    }, currentCalendarMonth);
+    return latestMonth > currentCalendarMonth ? latestMonth : currentCalendarMonth;
   });
 
   const selectedMonth = propSelectedMonth || localSelectedMonth;
@@ -194,7 +199,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .slice(0, 3);
 
   // Total budget limit sum
-  const totalBudgetLimit = budgets.reduce((sum, b) => sum + b.limit, 0);
+  const activeBudgets = budgets.filter(b => !b.endMonth || selectedMonth <= b.endMonth);
+  const totalBudgetLimit = activeBudgets.reduce((sum, b) => sum + b.limit, 0);
   const totalSpentAgainstBudgets = totalSharedSpent + myPersonalSpentThisMonth;
 
   const remainingBudget = totalBudgetLimit - totalSpentAgainstBudgets;
@@ -212,7 +218,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       : 'var(--primary)';
 
   // Budget warnings (categories close to or exceeding budget)
-  const budgetStatus = budgets.map(b => {
+  const budgetStatus = activeBudgets.map(b => {
     let spent = 0;
     if (b.type === 'shared') {
       spent = visibleExpenses
@@ -241,17 +247,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
     .reduce((sum, e) => sum + e.amount, 0);
 
   // Spending Split Gauge calculations
-  const spentA = visibleExpenses
+  const monthlySettlements = monthExpenses.filter(e => e.isSettlement);
+  const settlementsA = monthlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
+  const settlementsB = monthlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
+
+  const spentA_raw = visibleExpenses
     .filter(e => e.date.startsWith(selectedMonth) && !e.isSettlement && e.visibility === 'shared' && e.paidBy === 'A')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const spentB = visibleExpenses
+  const spentB_raw = visibleExpenses
     .filter(e => e.date.startsWith(selectedMonth) && !e.isSettlement && e.visibility === 'shared' && e.paidBy === 'B')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalSpentBoth = spentA + spentB;
-  const pctA = totalSpentBoth > 0 ? (spentA / totalSpentBoth) * 100 : 50;
-  const pctB = totalSpentBoth > 0 ? (spentB / totalSpentBoth) * 100 : 50;
+  const spentA = spentA_raw + settlementsA - settlementsB;
+  const spentB = spentB_raw + settlementsB - settlementsA;
+
+  const spentA_clamped = Math.max(0, spentA);
+  const spentB_clamped = Math.max(0, spentB);
+  const totalSpentBoth = spentA_clamped + spentB_clamped;
+  const pctA = totalSpentBoth > 0 ? (spentA_clamped / totalSpentBoth) * 100 : 50;
+  const pctB = totalSpentBoth > 0 ? (spentB_clamped / totalSpentBoth) * 100 : 50;
 
   const categorySpentMap: Record<string, number> = {};
   const categoryCountMap: Record<string, number> = {};
@@ -347,7 +362,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Filter buckets to only include user's personal buckets or shared buckets
   const visibleBuckets = buckets.filter(b => {
     if (b.type === 'personal') {
-      return b.createdBy === currentUser;
+      return !b.createdBy || b.createdBy === currentUser;
     }
     return true;
   });
@@ -485,14 +500,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
         return activeWidgets.map((widgetId) => {
           switch (widgetId) {
           case 'monthlyHighlights': {
-            const currentMonthStr = new Date().toISOString().substring(0, 7);
             const currentMonthExpenses = expenses.filter(
-              (e) => e.date && e.date.startsWith(currentMonthStr) && !e.isSettlement
+              (e) => e.date && e.date.startsWith(selectedMonth) && !e.isSettlement
             );
 
-            const diningCatId = categories.find(c => c.name.toLowerCase() === 'dining out')?.id || 'cat-dining';
-            const travelCatId = categories.find(c => c.name.toLowerCase() === 'travel')?.id || 'cat-travel';
-            const entCatId = categories.find(c => c.name.toLowerCase() === 'entertainment')?.id || 'cat-ent';
+            const diningCat = categories.find(c => {
+              const n = c.name.toLowerCase();
+              return n.includes('dining') || n.includes('restaurant') || n.includes('food') || n.includes('cafe');
+            });
+            const diningCatId = diningCat?.id || 'cat-dining';
+
+            const travelCat = categories.find(c => {
+              const n = c.name.toLowerCase();
+              return n.includes('travel') || n.includes('trip') || n.includes('flight') || n.includes('vacation');
+            });
+            const travelCatId = travelCat?.id || 'cat-travel';
+
+            const entCat = categories.find(c => {
+              const n = c.name.toLowerCase();
+              return n.includes('entertainment') || n.includes('fun') || n.includes('movie') || n.includes('show') || n.includes('leisure');
+            });
+            const entCatId = entCat?.id || 'cat-ent';
 
             const dinnerDates = currentMonthExpenses.filter(e => e.category === diningCatId || e.category === 'cat-dining').length;
             const trips = currentMonthExpenses.filter(e => e.category === travelCatId || e.category === 'cat-travel').length;
@@ -1162,8 +1190,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <p style={{ fontSize: '0.85rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>
                               {formatMoney(expense.amount, 0)}
                             </p>
+                            {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
+                              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: 0 }}>
+                                {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                              </p>
+                            )}
                             {!isSolo && (
-                              <span className={`badge ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`} style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', margin: 0 }}>
+                              <span className={`badge ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`} style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', margin: 0, marginTop: '0.15rem' }}>
                                 {expense.ownership}
                               </span>
                             )}
@@ -1443,7 +1476,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               bucketId: re.bucketId || 'b-1',
                               tags: re.tags,
                               isRecurring: true,
-                              recurringType: re.type || 'Recurring'
+                              recurringType: re.type || 'Recurring',
+                              recurringExpenseId: re.id
                             });
                           }
                         }}

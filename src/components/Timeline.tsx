@@ -46,6 +46,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
   const [selectedIcon, setSelectedIcon] = useState('💖');
   const [customEmoji, setCustomEmoji] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'life' | 'financial'>('all');
+  const [selectedYear, setSelectedYear] = useState<string>('all');
 
   const handleCreateMilestone = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,10 +86,29 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
   // All-time relationship highlights calculations based on ledger expenses
   const nonSettlementExpenses = expenses.filter(e => !e.isSettlement);
 
-  const diningCatId = categories.find(c => c.name.toLowerCase() === 'dining out')?.id || 'cat-dining';
-  const travelCatId = categories.find(c => c.name.toLowerCase() === 'travel')?.id || 'cat-travel';
-  const entCatId = categories.find(c => c.name.toLowerCase() === 'entertainment')?.id || 'cat-ent';
-  const groceriesCatId = categories.find(c => c.name.toLowerCase() === 'groceries')?.id || 'cat-groceries';
+  const diningCat = categories.find(c => {
+    const n = c.name.toLowerCase();
+    return n.includes('dining') || n.includes('restaurant') || n.includes('food') || n.includes('cafe');
+  });
+  const diningCatId = diningCat?.id || 'cat-dining';
+
+  const travelCat = categories.find(c => {
+    const n = c.name.toLowerCase();
+    return n.includes('travel') || n.includes('trip') || n.includes('flight') || n.includes('vacation');
+  });
+  const travelCatId = travelCat?.id || 'cat-travel';
+
+  const entCat = categories.find(c => {
+    const n = c.name.toLowerCase();
+    return n.includes('entertainment') || n.includes('fun') || n.includes('movie') || n.includes('show') || n.includes('leisure');
+  });
+  const entCatId = entCat?.id || 'cat-ent';
+
+  const groceriesCat = categories.find(c => {
+    const n = c.name.toLowerCase();
+    return n.includes('groceries') || n.includes('grocery') || n.includes('supermarket') || n.includes('supplies');
+  });
+  const groceriesCatId = groceriesCat?.id || 'cat-groceries';
 
   const dinnerCount = nonSettlementExpenses.filter(e => e.category === diningCatId || e.category === 'cat-dining').length;
   const travelCount = nonSettlementExpenses.filter(e => e.category === travelCatId || e.category === 'cat-travel').length;
@@ -100,11 +120,26 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
   const groceryCount = nonSettlementExpenses.filter(e => e.category === groceriesCatId || e.category === 'cat-groceries').length;
   const totalAllTimeHighlights = dinnerCount + travelCount + coffeeCount + funCount + groceryCount;
 
-  // Filter milestones based on segment selector
+  // Get all unique years from milestones (sorted descending)
+  const availableYears = Array.from(
+    new Set(milestones.map(m => m.date.substring(0, 4)))
+  ).sort().reverse();
+
+  // Filter milestones based on segment selector and year filter
   const filteredMilestones = milestones.filter(m => {
-    if (activeFilter === 'all') return true;
-    return m.type === activeFilter;
+    const matchesFilter = activeFilter === 'all' || m.type === activeFilter;
+    const matchesYear = selectedYear === 'all' || m.date.startsWith(selectedYear);
+    return matchesFilter && matchesYear;
   });
+
+  const resolveDescription = (desc: string) => {
+    if (!desc) return '';
+    const uuidRegex = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+    return desc.replace(uuidRegex, (match) => {
+      const cat = categories.find(c => c.id === match);
+      return cat ? `"${cat.name}"` : match;
+    });
+  };
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -588,6 +623,64 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
         </button>
       </div>
 
+      {/* Year Filter Row */}
+      {availableYears.length > 1 && (
+        <div style={{ 
+          display: 'flex', 
+          gap: '0.45rem', 
+          overflowX: 'auto', 
+          paddingBottom: '0.35rem', 
+          marginTop: '-0.25rem',
+          marginBottom: '0.5rem',
+          WebkitOverflowScrolling: 'touch'
+        }} className="no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setSelectedYear('all')}
+            style={{
+              padding: '0.35rem 0.8rem',
+              borderRadius: 'var(--radius-full)',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              border: 'var(--border-weight, 1px) solid ' + (selectedYear === 'all' ? 'var(--accent-border)' : 'var(--border-color)'),
+              background: selectedYear === 'all' ? 'var(--accent-light)' : 'var(--bg-card)',
+              color: selectedYear === 'all' ? 'var(--accent)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: 'all 0.2s ease',
+              outline: 'none'
+            }}
+          >
+            All Years
+          </button>
+          {availableYears.map(year => {
+            const isActive = selectedYear === year;
+            return (
+              <button
+                key={year}
+                type="button"
+                onClick={() => setSelectedYear(year)}
+                style={{
+                  padding: '0.35rem 0.8rem',
+                  borderRadius: 'var(--radius-full)',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  border: 'var(--border-weight, 1px) solid ' + (isActive ? 'var(--accent-border)' : 'var(--border-color)'),
+                  background: isActive ? 'var(--accent-light)' : 'var(--bg-card)',
+                  color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.2s ease',
+                  outline: 'none'
+                }}
+              >
+                {year}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Vertical Timeline Tree */}
       <div style={{ position: 'relative', paddingLeft: '2.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         
@@ -608,7 +701,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
               : `No ${activeFilter} milestones found.`}
           </p>
         ) : (
-          filteredMilestones.map((m) => {
+          [...filteredMilestones].sort((a, b) => b.date.localeCompare(a.date)).map((m) => {
             const isFinancial = m.type === 'financial';
 
             return (
@@ -694,7 +787,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                   </div>
 
                   <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: '1.4', margin: 0 }}>
-                    {m.description}
+                    {resolveDescription(m.description)}
                   </p>
                   
                   <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.15rem' }}>

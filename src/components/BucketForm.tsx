@@ -1,7 +1,8 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
+import { type SplitMethod } from '../types';
 import { UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { MessageSquare, Check } from 'lucide-react';
 
@@ -33,10 +34,27 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
   const [bucketColor, setBucketColor] = useState('#10b981');
   const [bucketType, setBucketType] = useState<'shared' | 'personal'>('shared');
   const [bucketOwnership, setBucketOwnership] = useState<'mine' | 'ours' | 'partner'>('ours');
-  const [bucketSplitMethod, setBucketSplitMethod] = useState<'equal' | 'income' | 'percentage' | 'exact'>('equal');
+  const [bucketSplitMethod, setBucketSplitMethod] = useState<SplitMethod>('equal');
   const [bucketIcon, setBucketIcon] = useState('🏠');
   const [bucketStatus, setBucketStatus] = useState<'active' | 'closed'>('active');
   const [bucketCurrency, setBucketCurrency] = useState(household.primaryCurrencyCode || 'INR');
+  const [splitA, setSplitA] = useState<string>('50');
+  const [splitB, setSplitB] = useState<string>('50');
+
+  const handleSplitAChange = (val: string) => {
+    setSplitA(val);
+    const parsed = parseFloat(val);
+    if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
+      setSplitB(String(Math.round((100 - parsed) * 100) / 100));
+    }
+  };
+  const handleSplitBChange = (val: string) => {
+    setSplitB(val);
+    const parsed = parseFloat(val);
+    if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
+      setSplitA(String(Math.round((100 - parsed) * 100) / 100));
+    }
+  };
 
 
   // Load existing bucket details if editing
@@ -59,6 +77,13 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
         setBucketIcon(bucket.icon || '🏠');
         setBucketStatus(bucket.status || 'active');
         setBucketCurrency(bucket.currency || household.primaryCurrencyCode || 'INR');
+        if (bucket.defaultSplitDetails) {
+          setSplitA(String(bucket.defaultSplitDetails.A));
+          setSplitB(String(bucket.defaultSplitDetails.B));
+        } else {
+          setSplitA('50');
+          setSplitB('50');
+        }
       }
     }
   }, [bucketId, buckets, household.incomeA, household.incomeB]);
@@ -78,12 +103,22 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     const existingBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
     const createdBy = existingBucket?.createdBy || currentUser;
 
+    const pctA = parseFloat(splitA);
+    const pctB = parseFloat(splitB);
+    if (bucketSplitMethod === 'percentage') {
+      if (isNaN(pctA) || isNaN(pctB) || Math.round(pctA + pctB) !== 100) {
+        alert('Percentages must sum to 100%');
+        return;
+      }
+    }
+
     const payload = {
       name: bucketName.trim(),
       description: bucketDesc.trim() || undefined,
       color: bucketColor,
       defaultOwnership: bucketOwnership,
       defaultSplitMethod: bucketSplitMethod,
+      defaultSplitDetails: bucketSplitMethod === 'percentage' ? { A: pctA, B: pctB } : undefined,
       icon: bucketIcon,
       status: bucketStatus,
       type: bucketType,
@@ -102,9 +137,9 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
   const handleDelete = async () => {
     if (!bucketId) return;
     const confirm = await showConfirm(
-      `Delete Space`,
-      `Are you sure you want to delete this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category but lose their ${UI_TERMINOLOGY.bucketLower} link.`,
-      'Delete',
+      `Archive Space`,
+      `Are you sure you want to archive this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category history but lose their ${UI_TERMINOLOGY.bucketLower} link.`,
+      'Archive',
       'Cancel',
       true
     );
@@ -185,6 +220,14 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
       {/* Bucket Setup Form */}
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
         
+        {bucketId === 'b-1' && (
+          <div className="info-banner-card" style={{ padding: '0.65rem 0.85rem', marginBottom: '0.2rem' }}>
+            <p className="info-banner-body" style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              🔒 <strong>Default Space:</strong> This is your primary household space. It cannot be deleted or archived, and its type is locked to Shared.
+            </p>
+          </div>
+        )}
+        
         {/* Hero Area: Bucket Icon & Name */}
         <div style={{ 
           display: 'flex', 
@@ -221,7 +264,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
             }}
             className="hover-scale"
           >
-            {bucketIcon || '🏠'}
+            <CategoryIcon icon={bucketIcon || '🏠'} size={28} />
             <div style={{
               position: 'absolute',
               bottom: '-4px',
@@ -458,6 +501,78 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
             </div>
           </div>
         )}
+
+        {!isSolo && bucketOwnership === 'ours' && bucketSplitMethod === 'percentage' && (
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.45rem',
+            padding: '0.75rem 0.85rem',
+            background: 'var(--bg-opacity-02)',
+            border: 'var(--border-weight, 1px) solid var(--border-color)',
+            borderRadius: 'var(--radius-md)',
+            marginTop: '-0.25rem',
+            marginBottom: '0.2rem',
+            animation: 'scale-up 0.18s ease'
+          }}>
+            <span style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700 }}>
+              Default Custom Split Ratio (%)
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>{household.nameA} (%)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value={splitA}
+                  onChange={(e) => handleSplitAChange(e.target.value)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    background: 'var(--bg-card)',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '0.35rem 0.65rem',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    outline: 'none',
+                    textAlign: 'center',
+                    fontFamily: 'var(--font-sans)'
+                  }}
+                />
+              </div>
+              <div style={{ alignSelf: 'center', marginTop: '0.85rem', fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 700 }}>:</div>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textAlign: 'right' }}>{household.nameB} (%)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="any"
+                  value={splitB}
+                  onChange={(e) => handleSplitBChange(e.target.value)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    background: 'var(--bg-card)',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '0.35rem 0.65rem',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    outline: 'none',
+                    textAlign: 'center',
+                    fontFamily: 'var(--font-sans)'
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
  
         {/* Status selector (only shown when editing) */}
         {isEditing && (
@@ -482,40 +597,72 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
         )}
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem' }}>
-          <button 
-            type="button" 
-            onClick={onClose}
-            className="btn btn-secondary" 
-            style={{ flex: 1, padding: '0.5rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.75rem' }}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            style={{
+              width: '100%',
+              padding: '0.75rem',
+              borderRadius: 'var(--radius-full)',
+              background: 'var(--accent)',
+              border: 'none',
+              color: '#faf7f2',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              fontFamily: 'var(--font-mono)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              boxShadow: 'none'
+            }}
           >
-            Cancel
+            {isEditing ? 'Save Changes' : 'Create Space'}
           </button>
-          {isEditing && bucketId !== 'b-1' && (
-            <button 
-              type="button" 
-              onClick={handleDelete}
-              className="btn btn-secondary" 
-              style={{ 
-                flex: 1, 
-                padding: '0.5rem', 
-                fontSize: '0.75rem', 
-                borderRadius: 'var(--radius-full)', 
-                color: 'var(--coral)', 
-                border: 'var(--border-weight, 1px) solid rgba(244,63,94,0.15)', 
-                background: 'rgba(244,63,94,0.02)' 
+          
+          <div style={{ display: 'grid', gridTemplateColumns: (isEditing && bucketId !== 'b-1') ? '1fr 1fr' : '1fr', gap: '0.65rem' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn btn-secondary"
+              style={{
+                padding: '0.75rem',
+                borderRadius: 'var(--radius-full)',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                width: '100%',
+                background: 'var(--bg-opacity-06)',
+                border: 'var(--border-weight, 1px) solid var(--border-color)',
+                color: 'var(--text-secondary)'
               }}
             >
-              Delete
+              Cancel
             </button>
-          )}
-          <button 
-            type="submit" 
-            className="btn btn-primary" 
-            style={{ flex: 1.5, padding: '0.5rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
-          >
-            Save
-          </button>
+            {isEditing && bucketId !== 'b-1' && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="btn btn-secondary"
+                style={{
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-full)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  width: '100%',
+                  color: 'var(--coral)',
+                  border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
+                  background: 'var(--semantic-negative-bg)'
+                }}
+              >
+                Archive
+              </button>
+            )}
+          </div>
         </div>
 
       </form>

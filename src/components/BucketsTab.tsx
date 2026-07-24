@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { 
   Info,
@@ -10,7 +10,8 @@ import {
   Calendar,
   Clock,
   CheckCircle,
-  MoreVertical
+  MoreVertical,
+  ChevronRight
 } from 'lucide-react';
 
 interface BucketsTabProps {
@@ -432,145 +433,185 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                 No {typeFilter !== 'all' ? `${typeFilter} ` : ''}{statusSegment} {UI_TERMINOLOGY.bucketPluralLower} found. Create one above or modify filters.
               </div>
             ) : (
-              filteredBuckets.map((b) => {
+              [...filteredBuckets].sort((x, y) => {
+                if (x.id === 'b-1') return -1;
+                if (y.id === 'b-1') return 1;
+                return x.name.localeCompare(y.name);
+              }).map((b) => {
                 const totalSpent = getBucketTotalSpent(b.id, selectedMonth);
                 const txCount = getBucketTransactionsCount(b.id, selectedMonth);
 
                 return (
-                  <div 
-                    key={b.id} 
-                    onClick={() => onSelectBucket(b.id)}
-                    className="glass-panel"
-                    style={{ 
-                      padding: '1.25rem 1.25rem 1.25rem 1.75rem',
-                      borderRadius: 'var(--radius-lg)',
-                      background: 'var(--bg-card)',
-                      border: 'var(--border-weight, 1.5px) solid var(--border-color)',
-                      position: 'relative',
-                      overflow: 'hidden',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '1rem',
-                      transition: 'all 0.2s ease',
-                      boxShadow: 'var(--shadow-sm)'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--bg-card)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                    }}
-                  >
-                    {/* Left vertical color bar */}
-                    <div style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: '6px',
-                      backgroundColor: b.color
-                    }} />
-
-                    {/* Top Section: Icon + Title & Description */}
-                    <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-                      {/* Rounded Square Icon Container */}
-                      <div style={{
-                        width: '56px',
-                        height: '56px',
-                        borderRadius: 'var(--radius-md)',
-                        backgroundColor: `${b.color}15`,
-                        border: `1.5px solid ${b.color}25`,
+                    <div 
+                      key={b.id} 
+                      onClick={() => onSelectBucket(b.id)}
+                      className="glass-panel space-card"
+                      style={{ 
+                        padding: '1.35rem 1.35rem 1.25rem 1.85rem',
+                        borderRadius: 'var(--radius-lg)',
+                        background: b.id === 'b-1'
+                          ? 'linear-gradient(135deg, var(--bg-card) 30%, rgba(59, 130, 246, 0.04) 100%)'
+                          : 'var(--bg-card)',
+                        border: b.id === 'b-1'
+                          ? 'var(--border-weight, 1.5px) solid rgba(59, 130, 246, 0.35)'
+                          : 'var(--border-weight, 1.5px) solid var(--border-color)',
+                        position: 'relative',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.75rem',
-                        flexShrink: 0
-                      }}>
-                        {b.icon || '📂'}
-                      </div>
-                      
-                      {/* Title and Description */}
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <h3 style={{ 
-                            fontSize: '0.95rem', 
+                        flexDirection: 'column',
+                        gap: '0.95rem',
+                        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                        boxShadow: b.id === 'b-1'
+                          ? '0 8px 24px -6px rgba(0,0,0,0.35), 0 0 12px -4px rgba(59, 130, 246, 0.15)'
+                          : 'var(--shadow-sm)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = b.id === 'b-1' ? 'rgba(255, 255, 255, 0.02)' : 'var(--bg-card-hover)';
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.borderColor = b.id === 'b-1' ? 'rgba(59, 130, 246, 0.6)' : `${b.color}60`;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = b.id === 'b-1' ? 'rgba(255, 255, 255, 0.01)' : 'var(--bg-card)';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.borderColor = b.id === 'b-1' ? 'rgba(59, 130, 246, 0.35)' : 'var(--border-color)';
+                      }}
+                    >
+                      {/* Left vertical color bar */}
+                      <div style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: '6px',
+                        backgroundColor: b.color
+                      }} />
+
+                      {/* Header Section: Icon + Space Name & Badges */}
+                      <div className="space-card-header" style={{ display: 'flex', gap: '0.9rem', alignItems: 'center' }}>
+                        <div className="space-card-icon-container" style={{
+                          width: '52px',
+                          height: '52px',
+                          borderRadius: '14px',
+                          backgroundColor: `${b.color}15`,
+                          border: `1.5px solid ${b.color}35`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '1.75rem',
+                          flexShrink: 0,
+                          boxShadow: `0 2px 8px ${b.color}20`
+                        }}>
+                          <CategoryIcon icon={b.icon || '📂'} size={28} />
+                        </div>
+                        
+                        <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          <h3 className="space-card-title" style={{ 
+                            fontSize: '1.15rem', 
                             fontWeight: 700, 
                             color: 'var(--text-primary)', 
                             margin: 0,
                             fontFamily: 'var(--font-title)',
-                            letterSpacing: '-0.01em'
+                            letterSpacing: '0.01em',
+                            lineHeight: 1.2
                           }}>
                             {b.name}
                           </h3>
-                          {!isSolo && (
-                            <span className={`badge badge-${(b.type || 'shared') === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.55rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                              {(b.type || 'shared') === 'shared' ? 'Shared' : 'Personal'}
-                            </span>
-                          )}
-                          {spaceArchiveRules[b.id] > 0 && (
-                            <span style={{ fontSize: '0.55rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700, background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }}>
-                              ⏳ {getSpaceInactiveDays(b.id)}d inactive / {spaceArchiveRules[b.id]}d max
-                            </span>
-                          )}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            {!isSolo && (
+                              <span className={`badge badge-${(b.type || 'shared') === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.58rem', padding: '0.12rem 0.5rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
+                                {(b.type || 'shared') === 'shared' ? 'Shared Space' : 'Personal Space'}
+                              </span>
+                            )}
+                            {spaceArchiveRules[b.id] > 0 && (
+                              <span style={{ fontSize: '0.58rem', padding: '0.12rem 0.5rem', borderRadius: 'var(--radius-full)', fontWeight: 700, background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
+                                ⏳ {getSpaceInactiveDays(b.id)}d / {spaceArchiveRules[b.id]}d max
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        {b.description && (
-                          <p style={{ 
-                            fontSize: '0.78rem', 
-                            color: 'var(--text-secondary)', 
-                            marginTop: '0.2rem', 
-                            margin: 0,
-                            lineHeight: '1.4'
-                          }}>
-                            {b.description}
-                          </p>
-                        )}
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                          {b.id === 'b-1' && (
+                            <span style={{ 
+                              fontSize: '0.6rem', 
+                              fontWeight: 700, 
+                              textTransform: 'uppercase', 
+                              letterSpacing: '0.05em', 
+                              color: 'var(--accent)', 
+                              background: 'var(--accent-light)',
+                              padding: '0.15rem 0.45rem',
+                              borderRadius: '4px',
+                              marginRight: '0.25rem' 
+                            }}>
+                              Default
+                            </span>
+                          )}
+                          <ChevronRight size={18} style={{ color: 'var(--text-muted)', opacity: 0.7 }} />
+                        </div>
+                      </div>
+
+                      {/* Description Callout Block */}
+                      <div className="space-card-desc-block" style={{
+                        background: 'var(--bg-well)',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '0.65rem 0.9rem',
+                        border: 'var(--border-weight, 1px) solid var(--border-color)'
+                      }}>
+                        <p style={{ 
+                          fontSize: '0.82rem', 
+                          color: (b.description || b.id === 'b-1') ? 'var(--text-secondary)' : 'var(--text-muted)', 
+                          margin: 0,
+                          lineHeight: '1.4',
+                          fontStyle: (b.description || b.id === 'b-1') ? 'normal' : 'italic'
+                        }}>
+                          {b.id === 'b-1' 
+                            ? 'Primary household ledger. Automatically handles default allocations and cannot be deleted or archived.'
+                            : (b.description || 'General expense tracking micro-ledger.')}
+                        </p>
+                      </div>
+
+                      {/* Bottom Status Block */}
+                      <div className="space-card-status-block" style={{
+                        background: `${b.color}08`,
+                        border: `var(--border-weight, 1.5px) solid ${b.color}18`,
+                        borderRadius: 'var(--radius-md)',
+                        padding: '0.65rem 1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '1rem'
+                      }}>
+                        {/* Left: Spent */}
+                        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em', fontFamily: 'var(--font-mono)', marginBottom: '0.15rem' }}>
+                            Spent ({selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)})
+                          </span>
+                          <strong className="space-card-status-value" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                            {cSign}{totalSpent.toLocaleString()}
+                          </strong>
+                        </div>
+
+                        {/* Thin Vertical Separator */}
+                        <div style={{ 
+                          width: '1px', 
+                          height: '24px', 
+                          backgroundColor: `${b.color}30` 
+                        }} />
+
+                        {/* Right: Transactions */}
+                        <div style={{ flex: 1, paddingLeft: '0.5rem', display: 'flex', flexDirection: 'column' }}>
+                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.04em', fontFamily: 'var(--font-mono)', marginBottom: '0.15rem' }}>
+                            Transactions
+                          </span>
+                          <strong className="space-card-status-count" style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>
+                            {txCount} {txCount === 1 ? 'record' : 'records'}
+                          </strong>
+                        </div>
                       </div>
                     </div>
-
-                    {/* Bottom Status Block */}
-                    <div style={{
-                      background: `${b.color}08`,
-                      border: `var(--border-weight, 1.5px) solid ${b.color}15`,
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 1.25rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '1rem'
-                    }}>
-                      {/* Left: Spent */}
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.02em', marginBottom: '0.15rem' }}>
-                          Spent ({selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)})
-                        </span>
-                        <strong style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {cSign}{totalSpent.toLocaleString()}
-                        </strong>
-                      </div>
-
-                      {/* Thin Vertical Separator */}
-                      <div style={{ 
-                        width: '1px', 
-                        height: '24px', 
-                        backgroundColor: `${b.color}25` 
-                      }} />
-
-                      {/* Right: Transactions */}
-                      <div style={{ flex: 1, paddingLeft: '1rem', display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.02em', marginBottom: '0.15rem' }}>
-                          Transactions
-                        </span>
-                        <strong style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {txCount} {txCount === 1 ? 'record' : 'records'}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+                  );
+                })
             )}
           </div>
         </>

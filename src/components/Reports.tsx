@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { getLocalDateString } from '../utils/dateHelpers';
 import { BarChart, PieChart, TrendingUp, Tag } from 'lucide-react';
 import { Fairness } from './Fairness';
 import { CategoryProgressList } from './CategoryProgressList';
@@ -18,12 +19,17 @@ export const Reports: React.FC = () => {
     return categories.find(c => c.id === catId)?.name || catId;
   };
 
-  const currentMonthStr = '2026-06';
+  const currentMonthStr = getLocalDateString().substring(0, 7);
+  const [yearStr, monthStrNum] = currentMonthStr.split('-');
+  const dateObjForLabel = new Date(parseInt(yearStr), parseInt(monthStrNum) - 1, 1);
+  const currentMonthLabel = dateObjForLabel.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const currentMonthFullName = dateObjForLabel.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const currentMonthNameOnly = dateObjForLabel.toLocaleDateString('en-US', { month: 'long' });
   const cSign = household.currency || '₹';
   
   // 1. FILTER AND GROUP SHARED EXPENSES BY CATEGORY FOR JUNE 2026
   const juneExpenses = expenses.filter(
-    (e) => e.date.startsWith(currentMonthStr) && e.visibility === 'shared'
+    (e) => e.date.startsWith(currentMonthStr) && e.visibility === 'shared' && !e.isSettlement
   );
   
   const totalJuneSharedSpent = juneExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -90,7 +96,7 @@ export const Reports: React.FC = () => {
   const trendData = [
     { month: 'Apr 2026', spent: 38000, savings: 12000 },
     { month: 'May 2026', spent: 41200, savings: 15000 },
-    { month: 'Jun 2026', spent: totalJuneSharedSpent, savings: totalSavingsThisMonth }
+    { month: currentMonthLabel, spent: totalJuneSharedSpent, savings: totalSavingsThisMonth }
   ];
 
 
@@ -150,7 +156,7 @@ export const Reports: React.FC = () => {
 
         {totalJuneSharedSpent === 0 ? (
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '2rem 0' }}>
-            No shared spending recorded for June.
+            No shared spending recorded for {currentMonthNameOnly}.
           </p>
         ) : (
             <div onClick={(e) => e.stopPropagation()}>
@@ -171,7 +177,7 @@ export const Reports: React.FC = () => {
 
         {tagData.length === 0 ? (
           <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '2rem 0' }}>
-            No labels tagged on shared transactions for June.
+            No labels tagged on shared transactions for {currentMonthNameOnly}.
           </p>
         ) : (
             <div onClick={(e) => e.stopPropagation()}>
@@ -249,7 +255,7 @@ export const Reports: React.FC = () => {
         border: 'var(--border-weight, 1px) solid var(--border-color)'
       }}>
         <h3 style={{ fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--primary)' }}>
-          <TrendingUp size={16} /> June 2026 Summary
+          <TrendingUp size={16} /> {currentMonthFullName} Summary
         </h3>
         <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
           • Total spent together: <strong>{cSign}{totalJuneSharedSpent.toLocaleString()}</strong>. <br />

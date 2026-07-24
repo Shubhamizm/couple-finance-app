@@ -133,12 +133,12 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
               overflow: 'visible'
             }}
           >
-            <circle cx="50" cy="50" r="32" fill="transparent" stroke="var(--bg-opacity-02)" strokeWidth="10" />
+            <circle cx="50" cy="50" r="32" fill="transparent" stroke="var(--bg-opacity-02)" strokeWidth="16" />
 
             {chartSegments.map((segment) => {
               const isSelected = selectedCategoryName === segment.category;
               const isAnySelected = selectedCategoryName !== null;
-              const strokeWidth = isSelected ? 10.5 : 7.5;
+              const strokeWidth = isSelected ? 19 : 15;
               const opacity = isAnySelected ? (isSelected ? 1 : 0.25) : 1;
               const length = (segment.adjustedPercentage / 100) * C;
               const offset = (segment.offsetPercent / 100) * C;

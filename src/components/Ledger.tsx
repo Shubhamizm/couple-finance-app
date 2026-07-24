@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, getTagColor } from '../context/AppContext';
+import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
 import { getCurrencySymbol } from '../constants/appConfig';
 import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, Paperclip, ChevronUp, ChevronDown } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
+import { getLocalDateString } from '../utils/dateHelpers';
 
 
 interface LedgerProps {
@@ -55,12 +56,14 @@ export const Ledger: React.FC<LedgerProps> = ({
   useEffect(() => {
     setIsMounted(true);
   }, []);
-  // Month navigation state: defaults to current month
+  // Month navigation state: defaults to current calendar month or latest expense month, whichever is newer
   const [localSelectedMonth, setLocalSelectedMonth] = useState<string>(() => {
+    const todayStr = getLocalDateString();
+    const currentCalendarMonth = todayStr.substring(0, 7);
     const latestMonth = expenses.reduce((latest, e) => {
       return e.date && e.date.substring(0, 7) > latest ? e.date.substring(0, 7) : latest;
-    }, '2026-06');
-    return latestMonth;
+    }, currentCalendarMonth);
+    return latestMonth > currentCalendarMonth ? latestMonth : currentCalendarMonth;
   });
 
   const selectedMonth = propSelectedMonth || localSelectedMonth;
@@ -71,6 +74,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [selectedOwnerships, setSelectedOwnerships] = useState<string[]>(['all']);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(['All']);
   const [selectedBucketIds, setSelectedBucketIds] = useState<string[]>([]);
+  const [showArchivedSpacesInFilter, setShowArchivedSpacesInFilter] = useState<boolean>(false);
   const [selectedPaidBys, setSelectedPaidBys] = useState<string[]>(['all']);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
@@ -374,6 +378,12 @@ export const Ledger: React.FC<LedgerProps> = ({
           shareA += amount * (expense.splitDetails.A / totalExact);
           shareB += amount * (expense.splitDetails.B / totalExact);
         }
+      } else if (expense.splitMethod === 'none') {
+        if (expense.paidBy === 'A') {
+          shareA += amount;
+        } else {
+          shareB += amount;
+        }
       } else {
         if (household.mode === 'fully-shared') {
           shareA += amount * 0.5;
@@ -435,6 +445,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [expandedLedgerMonths, setExpandedLedgerMonths] = useState<Set<string>>(new Set());
   const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
+  const [selectedLedgerYear, setSelectedLedgerYear] = useState<string>('');
 
   // Redesigned Switcher and History states
   const [activeMode, setActiveMode] = useState<'current' | 'history' | 'yearly'>('current');
@@ -468,10 +479,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   const allTimeBalances = getActiveBalances(undefined, false);
 
-  const monthlyBalances = getActiveBalances(
-    isAllTime ? undefined : selectedMonth,
-    true
-  );
+  // monthlyBalances removed because it was replaced by filteredExpenses in the Spent card
 
 
   // Helper functions for category lookups
@@ -497,6 +505,7 @@ export const Ledger: React.FC<LedgerProps> = ({
       }
       return 'Custom';
     }
+    if (expense.splitMethod === 'none') return 'No Split';
     if (expense.splitMethod === 'exact' && expense.splitDetails) {
       const userShare = expense.splitDetails[currentUser] || 0;
       return `My share: ${cSign}${Math.round(userShare).toLocaleString()}`;
@@ -546,7 +555,7 @@ export const Ledger: React.FC<LedgerProps> = ({
       },
       notes: settleNotes.trim(),
       isSettlement: true,
-      bucketId: ''
+      bucketId: 'b-1'
     });
 
     setShowSettleUpForm(false);
@@ -570,6 +579,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   // Extract all unique months from visible expenses (descending)
   const uniqueMonths = Array.from(
     new Set([
+      getLocalDateString().substring(0, 7),
       '2026-06',
       '2026-05',
       ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 7))
@@ -608,9 +618,12 @@ export const Ledger: React.FC<LedgerProps> = ({
   // --- DETAILED LIST VIEW FILTERING ---
   const filteredExpenses = visibleExpenses.filter((expense) => {
     // 1. Date filter
+    const isYearlyMode = activeMode === 'yearly' || (showSpendingDetail && spendingDetailType === 'yearly');
     const matchesDate = isAllTime 
       ? true 
-      : (expense.date >= startDate && expense.date <= endDate);
+      : (isYearlyMode 
+          ? (expense.date && expense.date.startsWith(selectedYear))
+          : (expense.date >= startDate && expense.date <= endDate));
 
     if (!matchesDate) return false;
 
@@ -877,6 +890,10 @@ export const Ledger: React.FC<LedgerProps> = ({
     });
   })();
 
+  const availableLedgerYears = Array.from(
+    new Set(settlementLedgerData.map(d => d.month.split('-')[0]))
+  ).sort().reverse();
+
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
 
@@ -899,6 +916,7 @@ export const Ledger: React.FC<LedgerProps> = ({
           </div>
           <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.5rem 0 0 0', paddingLeft: '2.45rem' }}>
             {spendingDetailType === 'yearly' ? `${selectedYear} (Annual Outflows)` : formatMonth(selectedMonth)}
+            {hasActiveFilters && ' • Filtered View'}
           </p>
 
           {/* Segment Tab Selector */}
@@ -931,14 +949,12 @@ export const Ledger: React.FC<LedgerProps> = ({
           {/* Render detail view content based on active tab */}
           {(() => {
             // Filter expenses for this selected period and active bucket ID
-            const detailExpenses = expenses.filter(e => {
+            const detailExpenses = filteredExpenses.filter(e => {
               if (spendingDetailType === 'yearly') {
                 if (e.date && !e.date.startsWith(selectedYear)) return false;
               } else {
                 if (e.date && !e.date.startsWith(selectedMonth)) return false;
               }
-              if (selectedBucketIds.length > 0 && (!e.bucketId || !selectedBucketIds.includes(e.bucketId))) return false;
-              if (selectedAccountIds.length > 0 && (!e.accountId || !selectedAccountIds.includes(e.accountId))) return false;
               return true;
             });
 
@@ -1092,7 +1108,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                       {/* Shubham Card */}
                       {(() => {
-                        const paidA = detailBalances.paid.A;
+                        const paidA = detailBalances.paid.A + detailBalances.settlements.A - detailBalances.settlements.B;
                         const shareA = detailBalances.shares.A;
                         const diffA = paidA - shareA;
                         const pctA = shareA > 0 ? Math.min(100, Math.round((paidA / shareA) * 100)) : 0;
@@ -1145,7 +1161,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
                       {/* Partner B Card */}
                       {(() => {
-                        const paidB = detailBalances.paid.B;
+                        const paidB = detailBalances.paid.B + detailBalances.settlements.B - detailBalances.settlements.A;
                         const shareB = detailBalances.shares.B;
                         const diffB = paidB - shareB;
                         const pctB = shareB > 0 ? Math.min(100, Math.round((paidB / shareB) * 100)) : 0;
@@ -1223,184 +1239,323 @@ export const Ledger: React.FC<LedgerProps> = ({
             Month-by-month balance history
           </p>
 
-          {/* Month Rows */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-            {settlementLedgerData.map((entry) => {
-              const monthLabel = (() => {
-                const [y, m] = entry.month.split('-');
-                const d = new Date(parseInt(y), parseInt(m) - 1, 1);
-                return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-              })();
-              const isExpanded = expandedLedgerMonths.has(entry.month);
-              const isCurrent = entry.month === selectedMonth;
-              const isPositive = entry.runningBalance > 0;
-              const isNegative = entry.runningBalance < 0;
+          {/* Year Selector & Summary Card */}
+          {(() => {
+            const activeLedgerYear = selectedLedgerYear || (() => {
+              const currentYear = new Date().getFullYear().toString();
+              if (availableLedgerYears.includes(currentYear)) return currentYear;
+              return availableLedgerYears[0] || currentYear;
+            })();
 
-              return (
-                <div key={entry.month} style={{ 
-                  borderRadius: 'var(--radius-md)', 
-                  border: `var(--border-weight, 1px) solid ${isCurrent ? 'var(--accent-border)' : 'var(--border-color)'}`,
-                  background: isCurrent ? 'var(--accent-light)' : 'var(--bg-card)',
-                  overflow: 'hidden'
-                }}>
-                  {/* Collapsed Row */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpandedLedgerMonths(prev => {
-                        const next = new Set(prev);
-                        if (next.has(entry.month)) next.delete(entry.month);
-                        else next.add(entry.month);
-                        return next;
-                      });
-                    }}
-                    style={{
-                      width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      padding: '0.65rem 0.85rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.75rem' }}>📅</span>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{monthLabel}</span>
-                      {isCurrent && <span style={{ fontSize: '0.55rem', background: 'var(--accent)', color: 'white', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>NOW</span>}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.05rem' }}>
-                        <span style={{ 
-                          fontSize: '0.72rem', fontWeight: 700,
-                          color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)'
-                        }}>
-                          {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
-                        </span>
-                        <span style={{ 
-                          fontSize: '0.62rem', fontWeight: 600,
-                          color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-muted)'
-                        }}>
-                          Bal: {cSign}{Math.round(entry.runningBalance).toLocaleString()}
-                        </span>
-                      </div>
-                      <ChevronRight size={13} style={{ 
-                        color: 'var(--text-muted)', 
-                        transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease' 
-                      }} />
-                    </div>
-                  </button>
+            const filteredLedgerData = settlementLedgerData.filter(d => d.month.startsWith(activeLedgerYear));
 
-                  {/* Expanded Details */}
-                  {isExpanded && (
-                    <div style={{ 
-                      padding: '0 0.85rem 0.75rem 0.85rem', 
-                      borderTop: 'var(--border-weight, 1px) solid var(--border-color)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.45rem',
-                      paddingTop: '0.65rem'
-                    }}>
-                      {/* Carry Forward */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Carry Forward (prev. months)</span>
-                        <span style={{ 
-                          fontSize: '0.78rem', 
-                          fontWeight: 700, 
-                          color: entry.carryForward > 0 
-                            ? 'var(--semantic-positive)' 
-                            : entry.carryForward < 0 
-                              ? 'var(--semantic-negative)' 
-                              : 'var(--text-muted)' 
-                        }}>
-                          {entry.carryForward > 0 ? 'Owed +' : entry.carryForward < 0 ? 'Owes -' : ''}{cSign}{Math.round(Math.abs(entry.carryForward)).toLocaleString()}
-                        </span>
-                      </div>
+            const yearlySummary = filteredLedgerData.reduce((acc, curr) => {
+              acc.totalShared += curr.totalShared;
+              acc.yourShare += curr.yourShare;
+              acc.youPaid += curr.youPaid;
+              acc.monthNet += curr.monthNet;
+              acc.settlementsPaid += curr.settlementsPaid;
+              acc.settlementsReceived += curr.settlementsReceived;
+              return acc;
+            }, {
+              totalShared: 0,
+              yourShare: 0,
+              youPaid: 0,
+              monthNet: 0,
+              settlementsPaid: 0,
+              settlementsReceived: 0
+            });
 
-                      {/* This Month's shared ledger activity */}
-                      <div style={{ 
-                        background: 'var(--bg-well)', 
-                        padding: '0.5rem 0.65rem', 
-                        borderRadius: 'var(--radius-sm)', 
-                        border: 'var(--border-weight, 1px) dashed var(--border-color)',
-                        display: 'flex', 
-                        flexDirection: 'column', 
-                        gap: '0.3rem',
-                        marginTop: '0.2rem',
-                        marginBottom: '0.2rem'
+            return (
+              <>
+                {/* Year Selector Tabs */}
+                {availableLedgerYears.length > 1 && (
+                  <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.25rem', WebkitOverflowScrolling: 'touch' }} className="no-scrollbar">
+                    {availableLedgerYears.map(year => {
+                      const isActive = activeLedgerYear === year;
+                      return (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() => setSelectedLedgerYear(year)}
+                          style={{
+                            padding: '0.4rem 0.85rem',
+                            borderRadius: 'var(--radius-full)',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            border: 'var(--border-weight, 1px) solid ' + (isActive ? 'var(--accent-border)' : 'var(--border-color)'),
+                            background: isActive ? 'var(--accent-light)' : 'var(--bg-card)',
+                            color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease',
+                            outline: 'none',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {year}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Yearly Summary Card */}
+                {filteredLedgerData.length > 0 && (
+                  <div style={{
+                    padding: '1rem',
+                    borderRadius: 'var(--radius-lg)',
+                    background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-app) 100%)',
+                    border: 'var(--border-weight, 1px) solid var(--border-color)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem',
+                    boxShadow: 'var(--shadow-sm)'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Yearly Summary ({activeLedgerYear})
+                      </span>
+                      <span style={{
+                        fontSize: '0.58rem',
+                        padding: '0.15rem 0.45rem',
+                        borderRadius: 'var(--radius-full)',
+                        fontWeight: 700,
+                        background: yearlySummary.monthNet >= 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                        color: yearlySummary.monthNet >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)'
                       }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
-                          This Month's Split Activity
+                        {yearlySummary.monthNet >= 0 ? 'Overpaid' : 'Underpaid'}
+                      </span>
+                    </div>
+                    
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ fontSize: '1.2rem', fontWeight: 900, color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>
+                          {cSign}{Math.round(yearlySummary.totalShared).toLocaleString()}
                         </span>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>You Paid (Shared)</span>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>+{cSign}{Math.round(entry.youPaid).toLocaleString()}</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Your Split Share</span>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>-{cSign}{Math.round(entry.yourShare).toLocaleString()}</span>
-                        </div>
-                        {(entry.settlementsPaid > 0 || entry.settlementsReceived > 0) && (
-                          <div style={{ borderTop: '1px dashed var(--border-color)', marginTop: '0.15rem', paddingTop: '0.2rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                            {entry.settlementsPaid > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
-                                <span style={{ fontSize: '0.75rem', color: 'var(--semantic-positive)' }}>Settlement Sent (you paid partner)</span>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--semantic-positive)' }}>+{cSign}{Math.round(entry.settlementsPaid).toLocaleString()}</span>
-                              </div>
-                            )}
-                            {entry.settlementsReceived > 0 && (
-                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
-                                <span style={{ fontSize: '0.75rem', color: 'var(--semantic-negative)' }}>Settlement Received (partner paid you)</span>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--semantic-negative)' }}>-{cSign}{Math.round(entry.settlementsReceived).toLocaleString()}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Shared Spending</span>
                       </div>
-
-                      {/* Net Movement */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Net Movement This Month</span>
-                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-                            {entry.monthNet > 0 
-                              ? 'Positive: You overpaid your share (+)' 
-                              : entry.monthNet < 0 
-                                ? 'Negative: You underpaid your share (-)' 
-                                : 'Settled balance changes'}
-                          </span>
-                        </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                         <span style={{ 
-                          fontSize: '0.78rem', 
-                          fontWeight: 700,
-                          color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-primary)'
+                          fontSize: '1.1rem', fontWeight: 800, 
+                          color: yearlySummary.monthNet >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' 
                         }}>
-                          {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
+                          {yearlySummary.monthNet >= 0 ? '+' : ''}{cSign}{Math.round(yearlySummary.monthNet).toLocaleString()}
                         </span>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>Net Balance</span>
                       </div>
+                    </div>
 
-                      {/* Closing Running Balance */}
-                      <div style={{ 
-                        display: 'flex', justifyContent: 'space-between', 
-                        padding: '0.5rem 0.65rem', marginTop: '0.3rem',
-                        background: isPositive ? 'var(--semantic-positive-bg)' : isNegative ? 'var(--semantic-negative-bg)' : 'var(--bg-opacity-03)',
-                        borderRadius: 'var(--radius-sm)',
-                        border: `var(--border-weight, 1px) solid ${isPositive ? 'var(--semantic-positive-border)' : isNegative ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
-                      }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Closing Balance</span>
-                          <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>Carry Forward + This Month's Net</span>
-                        </div>
-                        <span style={{ 
-                          fontSize: '0.85rem', 
-                          fontWeight: 800,
-                          color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-primary)'
-                        }}>
-                          {entry.runningBalance > 0 ? 'Owed +' : entry.runningBalance < 0 ? 'Owes -' : ''}{cSign}{Math.round(Math.abs(entry.runningBalance)).toLocaleString()}
-                        </span>
+                    {/* Progress Comparison Line */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginTop: '0.25rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                        <span>You Paid: {cSign}{Math.round(yearlySummary.youPaid).toLocaleString()}</span>
+                        <span>Your Share: {cSign}{Math.round(yearlySummary.yourShare).toLocaleString()}</span>
                       </div>
+                      <div style={{ height: '4px', background: 'var(--border-color)', borderRadius: 'var(--radius-full)', overflow: 'hidden', position: 'relative' }}>
+                        {(() => {
+                          const pct = yearlySummary.totalShared > 0 ? (yearlySummary.youPaid / yearlySummary.totalShared) * 100 : 50;
+                          return (
+                            <div style={{
+                              position: 'absolute',
+                              left: 0, top: 0, bottom: 0,
+                              width: `${Math.min(100, Math.max(0, pct))}%`,
+                              background: 'var(--accent)',
+                              borderRadius: 'var(--radius-full)'
+                            }} />
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Month Rows */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  {filteredLedgerData.length > 0 ? (
+                    filteredLedgerData.map((entry) => {
+                      const monthLabel = (() => {
+                        const [y, m] = entry.month.split('-');
+                        const d = new Date(parseInt(y), parseInt(m) - 1, 1);
+                        return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                      })();
+                      const isExpanded = expandedLedgerMonths.has(entry.month);
+                      const isCurrent = entry.month === selectedMonth;
+                      const isPositive = entry.runningBalance > 0;
+                      const isNegative = entry.runningBalance < 0;
+
+                      return (
+                        <div key={entry.month} style={{ 
+                          borderRadius: 'var(--radius-md)', 
+                          border: `var(--border-weight, 1px) solid ${isCurrent ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                          background: isCurrent ? 'var(--accent-light)' : 'var(--bg-card)',
+                          overflow: 'hidden'
+                        }}>
+                          {/* Collapsed Row */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExpandedLedgerMonths(prev => {
+                                const next = new Set(prev);
+                                if (next.has(entry.month)) next.delete(entry.month);
+                                else next.add(entry.month);
+                                return next;
+                              });
+                            }}
+                            style={{
+                              width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                              padding: '0.65rem 0.85rem', background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontSize: '0.75rem' }}>📅</span>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 700 }}>{monthLabel}</span>
+                              {isCurrent && <span style={{ fontSize: '0.55rem', background: 'var(--accent)', color: 'white', padding: '0.1rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>NOW</span>}
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.05rem' }}>
+                                <span style={{ 
+                                  fontSize: '0.72rem', fontWeight: 700,
+                                  color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)'
+                                }}>
+                                  {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
+                                </span>
+                                <span style={{ 
+                                  fontSize: '0.62rem', fontWeight: 600,
+                                  color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-muted)'
+                                }}>
+                                  Bal: {cSign}{Math.round(entry.runningBalance).toLocaleString()}
+                                </span>
+                              </div>
+                              <ChevronRight size={13} style={{ 
+                                color: 'var(--text-muted)', 
+                                transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                                transition: 'transform 0.2s ease' 
+                              }} />
+                            </div>
+                          </button>
+
+                          {/* Expanded Details */}
+                          {isExpanded && (
+                            <div style={{ 
+                              padding: '0 0.85rem 0.75rem 0.85rem', 
+                              borderTop: 'var(--border-weight, 1px) solid var(--border-color)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.45rem',
+                              paddingTop: '0.65rem'
+                            }}>
+                              {/* Carry Forward */}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Carry Forward (prev. months)</span>
+                                <span style={{ 
+                                  fontSize: '0.78rem', 
+                                  fontWeight: 700, 
+                                  color: entry.carryForward > 0 
+                                    ? 'var(--semantic-positive)' 
+                                    : entry.carryForward < 0 
+                                      ? 'var(--semantic-negative)' 
+                                      : 'var(--text-muted)' 
+                                }}>
+                                  {entry.carryForward > 0 ? 'Owed +' : entry.carryForward < 0 ? 'Owes -' : ''}{cSign}{Math.round(Math.abs(entry.carryForward)).toLocaleString()}
+                                </span>
+                              </div>
+
+                              {/* This Month's shared ledger activity */}
+                              <div style={{ 
+                                background: 'var(--bg-well)', 
+                                padding: '0.5rem 0.65rem', 
+                                borderRadius: 'var(--radius-sm)', 
+                                border: 'var(--border-weight, 1px) dashed var(--border-color)',
+                                display: 'flex', 
+                                flexDirection: 'column', 
+                                gap: '0.3rem',
+                                marginTop: '0.2rem',
+                                marginBottom: '0.2rem'
+                              }}>
+                                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+                                  This Month's Split Activity
+                                </span>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
+                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>You Paid (Shared)</span>
+                                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>+{cSign}{Math.round(entry.youPaid).toLocaleString()}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
+                                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Your Split Share</span>
+                                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>-{cSign}{Math.round(entry.yourShare).toLocaleString()}</span>
+                                </div>
+                                {(entry.settlementsPaid > 0 || entry.settlementsReceived > 0) && (
+                                  <div style={{ borderTop: '1px dashed var(--border-color)', marginTop: '0.15rem', paddingTop: '0.2rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                    {entry.settlementsPaid > 0 && (
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
+                                        <span style={{ fontSize: '0.75rem', color: 'var(--semantic-positive)' }}>Settlement Sent (you paid partner)</span>
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--semantic-positive)' }}>+{cSign}{Math.round(entry.settlementsPaid).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                    {entry.settlementsReceived > 0 && (
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.05rem 0' }}>
+                                        <span style={{ fontSize: '0.75rem', color: 'var(--semantic-negative)' }}>Settlement Received (partner paid you)</span>
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--semantic-negative)' }}>-{cSign}{Math.round(entry.settlementsReceived).toLocaleString()}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Net Movement */}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
+                                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>Net Movement This Month</span>
+                                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                                    {entry.monthNet > 0 
+                                      ? 'Positive: You overpaid your share (+)' 
+                                      : entry.monthNet < 0 
+                                        ? 'Negative: You underpaid your share (-)' 
+                                        : 'Settled balance changes'}
+                                  </span>
+                                </div>
+                                <span style={{ 
+                                  fontSize: '0.78rem', 
+                                  fontWeight: 700,
+                                  color: entry.monthNet > 0 ? 'var(--semantic-positive)' : entry.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-primary)'
+                                }}>
+                                  {entry.monthNet > 0 ? '+' : ''}{cSign}{Math.round(entry.monthNet).toLocaleString()}
+                                </span>
+                              </div>
+
+                              {/* Closing Running Balance */}
+                              <div style={{ 
+                                display: 'flex', justifyContent: 'space-between', 
+                                padding: '0.5rem 0.65rem', marginTop: '0.3rem',
+                                background: isPositive ? 'var(--semantic-positive-bg)' : isNegative ? 'var(--semantic-negative-bg)' : 'var(--bg-opacity-03)',
+                                borderRadius: 'var(--radius-sm)',
+                                border: `var(--border-weight, 1px) solid ${isPositive ? 'var(--semantic-positive-border)' : isNegative ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
+                              }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
+                                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Closing Balance</span>
+                                  <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>Carry Forward + This Month's Net</span>
+                                </div>
+                                <span style={{ 
+                                  fontSize: '0.85rem', 
+                                  fontWeight: 800,
+                                  color: isPositive ? 'var(--semantic-positive)' : isNegative ? 'var(--semantic-negative)' : 'var(--text-primary)'
+                                }}>
+                                  {entry.runningBalance > 0 ? 'Owed +' : entry.runningBalance < 0 ? 'Owes -' : ''}{cSign}{Math.round(Math.abs(entry.runningBalance)).toLocaleString()}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                      No history for this year
                     </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
+              </>
+            );
+          })()}
 
           {/* Final Outstanding Balance */}
           <div style={{ 
@@ -1720,28 +1875,38 @@ export const Ledger: React.FC<LedgerProps> = ({
                 }}
               >
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', display: 'block', width: '100%', textAlign: 'center' }}>
-                  Spent this month
+                  {hasActiveFilters ? 'Spent (Filtered)' : 'Spent this month'}
                 </span>
                 <ChevronRight size={14} style={{ position: 'absolute', right: '1.25rem', top: '1.5rem', color: 'var(--text-muted)', opacity: 0.6 }} />
-                {isSolo ? (
-                  <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
-                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Spent</span>
-                    <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {cSign}{Math.round(monthlyBalances.totalSharedExpenses + monthlyBalances.totalPersonalExpenses).toLocaleString()}
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
-                    <div>
-                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Shared</span>
-                      <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalSharedExpenses).toLocaleString()}</span>
+                {(() => {
+                  const filteredMonthlyShared = filteredExpenses
+                    .filter(e => !e.isSettlement && e.visibility === 'shared')
+                    .reduce((sum, e) => sum + e.amount, 0);
+
+                  const filteredMonthlyPersonal = filteredExpenses
+                    .filter(e => !e.isSettlement && (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser)
+                    .reduce((sum, e) => sum + e.amount, 0);
+
+                  return isSolo ? (
+                    <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Spent</span>
+                      <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        {cSign}{Math.round(filteredMonthlyShared + filteredMonthlyPersonal).toLocaleString()}
+                      </span>
                     </div>
-                    <div>
-                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Your Personal</span>
-                      <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(monthlyBalances.totalPersonalExpenses).toLocaleString()}</span>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '0.5rem' }}>
+                      <div>
+                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Total Shared</span>
+                        <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(filteredMonthlyShared).toLocaleString()}</span>
+                      </div>
+                      <div>
+                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'block', marginBottom: '0.1rem' }}>Your Personal</span>
+                        <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>{cSign}{Math.round(filteredMonthlyPersonal).toLocaleString()}</span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
  
               {/* Card 2: Settlement Card (hidden when filtering personal only) */}
@@ -1934,7 +2099,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                                       bucketId: re.bucketId || 'b-1',
                                       tags: re.tags,
                                       isRecurring: true,
-                                      recurringType: re.type || 'Recurring'
+                                      recurringType: re.type || 'Recurring',
+                                      recurringExpenseId: re.id
                                     });
                                   }}
                                   style={{ 
@@ -1952,7 +2118,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                                       background: `${catColor}15`, color: catColor,
                                       display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem'
                                     }}>
-                                      {getCategoryIcon(re.category)}
+                                      <CategoryIcon icon={getCategoryIcon(re.category)} size={14} color={catColor} />
                                     </div>
                                     <div>
                                       <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</span>
@@ -2021,7 +2187,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                                           bucketId: re.bucketId || 'b-1',
                                           tags: re.tags,
                                           isRecurring: true,
-                                          recurringType: re.type || 'Recurring'
+                                          recurringType: re.type || 'Recurring',
+                                          recurringExpenseId: re.id
                                         });
                                       }}
                                       className="btn btn-primary"
@@ -2176,7 +2343,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                               flexShrink: 0
                             }}
                           >
-                            {isSettlement ? <ArrowRightLeft size={20} /> : cardEmoji}
+                            {isSettlement ? <ArrowRightLeft size={20} /> : <CategoryIcon icon={cardEmoji} size={24} />}
                           </div>
                           
                           {/* Title and simplified details row */}
@@ -2586,7 +2753,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
       {/* Render Yearly View */}
       {activeMode === 'yearly' && (() => {
-        const yearlyExpenses = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
+        const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
 
         const yearlyOutflows = yearlyExpenses
           .filter(e => !e.isSettlement)
@@ -2594,13 +2761,20 @@ export const Ledger: React.FC<LedgerProps> = ({
 
         const yearlyOutflowsCount = yearlyExpenses.filter(e => !e.isSettlement).length;
 
-        const yearlyPaidByA = yearlyExpenses
+        const yearlySettlements = yearlyExpenses.filter(e => e.isSettlement);
+        const settlementsA = yearlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
+        const settlementsB = yearlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
+
+        const rawPaidByA = yearlyExpenses
           .filter(e => !e.isSettlement && e.paidBy === 'A')
           .reduce((sum, e) => sum + e.amount, 0);
 
-        const yearlyPaidByB = yearlyExpenses
+        const rawPaidByB = yearlyExpenses
           .filter(e => !e.isSettlement && e.paidBy === 'B')
           .reduce((sum, e) => sum + e.amount, 0);
+
+        const yearlyPaidByA = Math.max(0, rawPaidByA + settlementsA - settlementsB);
+        const yearlyPaidByB = Math.max(0, rawPaidByB + settlementsB - settlementsA);
 
         const categoryTotals: Record<string, number> = {};
         yearlyExpenses.forEach(e => {
@@ -2684,7 +2858,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                       <div key={category} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                            <span style={{ fontSize: '1.1rem' }}>{cardEmoji}</span>
+                             <CategoryIcon icon={cardEmoji} size={18} />
                             <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                               {getCategoryName(category)}
                             </span>
@@ -2977,7 +3151,14 @@ export const Ledger: React.FC<LedgerProps> = ({
                           onClick={() => toggleCategoryFilter(cat)}
                           className={`filter-chip-item ${isActive ? 'active' : ''}`}
                         >
-                          {cat === 'All' ? 'All Categories' : `${getCategoryIcon(cat)} ${getCategoryName(cat)}`}
+                           {cat === 'All' ? (
+                            'All Categories'
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <CategoryIcon icon={getCategoryIcon(cat)} size={14} />
+                              <span>{getCategoryName(cat)}</span>
+                            </div>
+                          )}
                         </button>
                       );
                     })}
@@ -2994,25 +3175,64 @@ export const Ledger: React.FC<LedgerProps> = ({
                     >
                       All Buckets
                     </button>
-                    {buckets.filter(b => {
-                      if (b.type === 'personal') {
-                        return b.createdBy === currentUser;
-                      }
-                      return true;
-                    }).map((b) => {
-                      const isActive = selectedBucketIds.includes(b.id);
+                    {(() => {
+                      const userBuckets = buckets.filter(b => {
+                        if (b.type === 'personal') {
+                          return !b.createdBy || b.createdBy === currentUser;
+                        }
+                        return true;
+                      });
+                      const activeBuckets = userBuckets.filter(b => b.status !== 'closed');
+                      const closedBuckets = userBuckets.filter(b => b.status === 'closed');
+                      
+                      const bucketsToRender = [
+                        ...activeBuckets,
+                        ...closedBuckets.filter(b => showArchivedSpacesInFilter || selectedBucketIds.includes(b.id))
+                      ];
+
                       return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => toggleBucketFilter(b.id)}
-                          className={`filter-chip-item ${isActive ? 'active' : ''}`}
-                          style={{ borderColor: isActive ? b.color : 'var(--border-color)' }}
-                        >
-                          {b.icon} {b.name}
-                        </button>
+                        <>
+                          {bucketsToRender.map((b) => {
+                            const isActive = selectedBucketIds.includes(b.id);
+                            const isClosed = b.status === 'closed';
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => toggleBucketFilter(b.id)}
+                                className={`filter-chip-item ${isActive ? 'active' : ''}`}
+                                style={{
+                                  borderColor: isActive ? b.color : 'var(--border-color)',
+                                  opacity: isClosed && !isActive ? 0.6 : 1,
+                                  fontStyle: isClosed ? 'italic' : 'normal'
+                                }}
+                              >
+                                {b.icon} {b.name}{isClosed && ' 📁'}
+                              </button>
+                            );
+                          })}
+                          
+                          {closedBuckets.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowArchivedSpacesInFilter(!showArchivedSpacesInFilter)}
+                              className="filter-chip-item"
+                              style={{
+                                borderStyle: 'dashed',
+                                borderColor: 'var(--accent)',
+                                color: 'var(--accent)',
+                                background: showArchivedSpacesInFilter ? 'var(--accent-light)' : 'transparent',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem'
+                              }}
+                            >
+                              {showArchivedSpacesInFilter ? '📁 Hide Closed' : '📁 Show Closed'}
+                            </button>
+                          )}
+                        </>
                       );
-                    })}
+                    })()}
                   </div>
                 </div>
 
@@ -3333,7 +3553,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                                 {isSettlement ? (
                                   <ArrowRightLeft size={20} />
                                 ) : (
-                                  <span>{cardEmoji}</span>
+                                  <CategoryIcon icon={cardEmoji} size={24} />
                                 )}
                               </div>
 

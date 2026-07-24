@@ -610,7 +610,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {!isRearranging && (
           <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Couples Features & Tools
+            {isSolo ? 'App Features & Tools' : 'Couples Features & Tools'}
           </span>
         )}
         

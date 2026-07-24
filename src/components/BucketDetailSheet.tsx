@@ -1,23 +1,23 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { 
   PieChart,
-  Edit2,
-  ChevronDown
+  ChevronDown,
+  Plus
 } from 'lucide-react';
 import { CategoryProgressList } from './CategoryProgressList';
 
 interface BucketDetailSheetProps {
   bucketId: string | null;
   onClose: () => void;
-  onEditBucket?: (id: string) => void;
+  onAddTransaction?: (bucketId: string) => void;
 }
 
 export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ 
   bucketId, 
   onClose, 
-  onEditBucket
+  onAddTransaction
 }) => {
   const { 
     currentUser,
@@ -48,12 +48,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
 
-  const handleStartEdit = () => {
-    if (onEditBucket && detailBucket) {
-      onClose();
-      onEditBucket(detailBucket.id);
-    }
-  };
+
 
   const visibleExpenses = expenses.filter((expense) => {
     if (expense.visibility === 'private') {
@@ -157,6 +152,14 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
         expShareRatioA = 0.5;
         expShareRatioB = 0.5;
       }
+    } else if (e.splitMethod === 'none') {
+      if (e.paidBy === 'A') {
+        expShareRatioA = 1;
+        expShareRatioB = 0;
+      } else {
+        expShareRatioA = 0;
+        expShareRatioB = 1;
+      }
     } else {
       if (household.mode === 'fully-shared') {
         expShareRatioA = 0.5;
@@ -241,7 +244,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 fontSize: '1.65rem',
                 flexShrink: 0
               }}>
-                {detailBucket.icon || '📂'}
+                <CategoryIcon icon={detailBucket.icon || '📂'} size={28} />
               </div>
               
               <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -255,49 +258,62 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 }}>
                   {detailBucket.name}
                 </h3>
-                <span 
-                  className={`badge ${detailBucket.status === 'active' ? 'badge-ours' : 'badge-mine'}`} 
-                  style={{ 
-                    fontSize: '0.62rem', 
-                    marginTop: '0.25rem', 
-                    alignSelf: 'flex-start',
-                    padding: '0.1rem 0.4rem',
-                    borderRadius: 'var(--radius-sm)'
-                  }}
-                >
-                  {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed / Past'}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.25rem' }}>
+                  <span 
+                    className={`badge ${detailBucket.status === 'active' ? 'badge-ours' : 'badge-mine'}`} 
+                    style={{ 
+                      fontSize: '0.62rem', 
+                      padding: '0.1rem 0.4rem',
+                      borderRadius: 'var(--radius-sm)',
+                      margin: 0
+                    }}
+                  >
+                    {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed / Past'}
+                  </span>
+                  {(() => {
+                    const totalCount = visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared')).length;
+                    return (
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                        • {totalCount} {totalCount === 1 ? 'transaction' : 'transactions'}
+                      </span>
+                    );
+                  })()}
+                </div>
               </div>
-            </div>
-            
-            <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={handleStartEdit}
-                className="bucket-edit-btn hover-scale"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  color: 'var(--accent)',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  boxShadow: 'var(--shadow-sm)'
-                }}
-              >
-                <Edit2 size={13} />
-                <span>Edit</span>
-              </button>
             </div>
           </div>
 
             <>
+            {detailBucket.status === 'active' && (
+              <button
+                type="button"
+                onClick={() => onAddTransaction?.(detailBucket.id)}
+                className="btn btn-primary hover-scale"
+                style={{
+                  width: '100%',
+                  padding: '0.75rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  background: 'var(--accent)',
+                  color: '#faf7f2',
+                  border: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  cursor: 'pointer',
+                  boxShadow: 'var(--shadow-sm)',
+                  fontFamily: 'var(--font-sans)',
+                  letterSpacing: '0.01em',
+                  marginTop: '0.1rem',
+                  marginBottom: '0.2rem'
+                }}
+              >
+                <Plus size={15} style={{ color: '#faf7f2' }} />
+                <span>Add Log in this Space</span>
+              </button>
+            )}
 
             {/* Description & Month Picker in one row */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
@@ -490,6 +506,45 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       </div>
                     );
                   })()}
+
+                  {/* Divider line */}
+                  <div style={{ borderTop: 'var(--border-weight, 1px) dashed var(--border-color)', margin: '0.1rem 0' }} />
+
+                  {/* Who Owes Whom Section */}
+                  {(() => {
+                    const netA = totalOriginalPaidByA - totalOriginalShareA;
+                    const tolerance = 0.01;
+                    
+                    let valueText = '';
+                    let textColor = 'var(--text-primary)';
+
+                    if (Math.abs(netA) < tolerance) {
+                      valueText = 'Settled Up ✓';
+                      textColor = '#10b981';
+                    } else if (netA > 0) {
+                      valueText = `${household.nameB} owes ${household.nameA} ${formatMoney(netA, undefined, bucketCurrencySymbol)}`;
+                      textColor = partnerAColor;
+                    } else {
+                      valueText = `${household.nameA} owes ${household.nameB} ${formatMoney(Math.abs(netA), undefined, bucketCurrencySymbol)}`;
+                      textColor = partnerBColor;
+                    }
+
+                    return (
+                      <div style={{ 
+                        display: 'flex', 
+                        justifyContent: 'space-between', 
+                        alignItems: 'center', 
+                        fontSize: '0.72rem', 
+                        fontWeight: 700,
+                        marginTop: '0.2rem'
+                      }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>Space Balance</span>
+                        <span style={{ color: textColor, fontWeight: 700 }}>
+                          {valueText}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -518,8 +573,11 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
             {/* Scoped Transaction List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
-                Transactions ({formatMonth(selectedMonth)})
+              <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 700, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Transactions ({formatMonth(selectedMonth)})</span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                  {detailExpenses.length} {detailExpenses.length === 1 ? 'item' : 'items'}
+                </span>
               </h4>
               
               {detailExpenses.length === 0 ? (

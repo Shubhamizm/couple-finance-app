@@ -26,7 +26,7 @@ export interface SavingsGoal {
 
 export type OwnershipType = 'mine' | 'ours' | 'partner';
 export type VisibilityType = 'private' | 'shared' | 'gift';
-export type SplitMethod = 'equal' | 'percentage' | 'exact' | 'income';
+export type SplitMethod = 'equal' | 'percentage' | 'exact' | 'income' | 'none';
 
 export interface SplitDetails {
   A: number; // percentage or exact amount based on splitMethod
@@ -56,6 +56,8 @@ export interface Expense {
   originalCurrency?: string;
   exchangeRate?: number;
   createdAt?: string;
+  idempotencyKey?: string;
+  recurringExpenseId?: string;
 }
 
 export interface Budget {
@@ -159,6 +161,7 @@ export interface AppNotification {
   meta?: {
     expenseId?: string;
     goalId?: string;
+    url?: string;
   };
 }
 

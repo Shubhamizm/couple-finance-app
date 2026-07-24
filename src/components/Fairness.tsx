@@ -10,17 +10,24 @@ export const Fairness: React.FC = () => {
   const ratioA = totalIncome > 0 ? (household.incomeA / totalIncome) * 100 : 50;
   const ratioB = totalIncome > 0 ? (household.incomeB / totalIncome) * 100 : 50;
 
-  // Calculate actual shared payments made by each partner
-  const sharedExpenses = expenses.filter(e => e.visibility === 'shared');
+  // Calculate actual shared payments made by each partner (excluding settlements from base spent, but adding them net-balanced)
+  const sharedExpenses = expenses.filter(e => e.visibility === 'shared' && !e.isSettlement);
   const totalSharedSpent = sharedExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  const actualPaidA = sharedExpenses
+  const settlements = expenses.filter(e => e.isSettlement);
+  const settlementsA = settlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
+  const settlementsB = settlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
+
+  const rawPaidA = sharedExpenses
     .filter(e => e.paidBy === 'A')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const actualPaidB = sharedExpenses
+  const rawPaidB = sharedExpenses
     .filter(e => e.paidBy === 'B')
     .reduce((sum, e) => sum + e.amount, 0);
+
+  const actualPaidA = Math.max(0, rawPaidA + settlementsA - settlementsB);
+  const actualPaidB = Math.max(0, rawPaidB + settlementsB - settlementsA);
 
   const actualRatioA = totalSharedSpent > 0 ? (actualPaidA / totalSharedSpent) * 100 : 50;
   const actualRatioB = totalSharedSpent > 0 ? (actualPaidB / totalSharedSpent) * 100 : 50;

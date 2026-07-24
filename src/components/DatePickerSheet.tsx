@@ -45,6 +45,10 @@ export const DatePickerSheet: React.FC = () => {
   for (let i = 1; i <= daysInMonth; i++) {
     calendarDays.push(i);
   }
+  // Pad with nulls at the end to make it exactly 42 slots (6 rows of 7 days)
+  while (calendarDays.length < 42) {
+    calendarDays.push(null);
+  }
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -253,7 +257,19 @@ export const DatePickerSheet: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center' }}>
             {calendarDays.map((day, idx) => {
               if (day === null) {
-                return <div key={`empty-${idx}`} />;
+                return (
+                  <div 
+                    key={`empty-${idx}`} 
+                    style={{ 
+                      padding: '0.45rem 0', 
+                      fontSize: '0.8rem', 
+                      visibility: 'hidden',
+                      border: '1.5px solid transparent'
+                    }}
+                  >
+                    &nbsp;
+                  </div>
+                );
               }
 
               const selected = isSelectedDay(day);

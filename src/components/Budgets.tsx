@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getLocalDateString } from '../utils/dateHelpers';
 import { ArrowLeft, Info, X, Calendar, Users, User, MoreVertical } from 'lucide-react';
 
 interface BudgetsProps {
@@ -26,13 +27,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
 
   const isSolo = profile?.status === 'solo';
 
-  const [selectedMonth, setSelectedMonth] = useState('2026-06');
+  const [selectedMonth, setSelectedMonth] = useState(() => getLocalDateString().substring(0, 7));
   const [typeFilter, setTypeFilter] = useState<'all' | 'shared' | 'personal'>('all');
   const cSign = household.currency || '₹';
 
   // Dynamic list of unique months from shared transactions, always including '2026-06'
   const uniqueMonths = Array.from(
     new Set([
+      getLocalDateString().substring(0, 7),
       '2026-06',
       ...expenses
         .filter(e => e.date && e.visibility === 'shared')
@@ -111,7 +113,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
   };
 
   // Calculate actual spending per budgeted category
-  const budgetedCategories = filteredBudgets.map((b) => {
+  const budgetedCategories = [...filteredBudgets].sort((x, y) => {
+    const nameX = categories.find(c => c.id === x.category)?.name || '';
+    const nameY = categories.find(c => c.id === y.category)?.name || '';
+    return nameX.localeCompare(nameY);
+  }).map((b) => {
     const catObj = categories.find(c => c.id === b.category);
     
     const rollover = getRolloverForCategory(b.category, b.type, selectedMonth);

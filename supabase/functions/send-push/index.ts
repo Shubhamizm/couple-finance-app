@@ -136,7 +136,8 @@ serve(async (req) => {
         title: title || "Honeyly Update",
         body: message || "",
         tag: `honeyly-${notificationType}`,
-        type: notificationType
+        type: notificationType,
+        url: record.meta?.url || record.meta?.click_action || ""
       });
 
       try {

@@ -405,9 +405,9 @@ textarea,
 /* Bottom Tab Bar (Sleek Floating Panel) */
 .bottom-nav {
   position: absolute;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  left: 20px;
-  right: 20px;
+  bottom: calc(5px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  right: 12px;
   height: 62px;
   background: var(--bg-nav);
   backdrop-filter: blur(20px);
@@ -1526,6 +1526,57 @@ textarea,
   }
   to {
     transform: translateY(0);
+  }
+}
+
+/* Compact responsive styles for Spaces (Buckets) on mobile screens */
+@media (max-width: 480px) {
+  .space-card {
+    padding: 0.85rem 0.85rem 0.85rem 1.15rem !important;
+    gap: 0.65rem !important;
+    border-radius: var(--radius-md) !important;
+  }
+  
+  .space-card-header {
+    gap: 0.65rem !important;
+  }
+  
+  .space-card-icon-container {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    font-size: 1.25rem !important;
+    box-shadow: none !important;
+  }
+  
+  .space-card-title {
+    font-size: 0.95rem !important;
+  }
+  
+  .space-card-desc-block {
+    padding: 0.45rem 0.65rem !important;
+  }
+  
+  .space-card-desc-block p {
+    font-size: 0.72rem !important;
+    line-height: 1.3 !important;
+  }
+  
+  .space-card-status-block {
+    padding: 0.45rem 0.65rem !important;
+    gap: 0.5rem !important;
+  }
+  
+  .space-card-status-block span {
+    font-size: 0.55rem !important;
+  }
+  
+  .space-card-status-value {
+    font-size: 0.95rem !important;
+  }
+  
+  .space-card-status-count {
+    font-size: 0.85rem !important;
   }
 }
 

@@ -110,7 +110,7 @@ self.addEventListener('push', (e) => {
     body: data.body || '',
     icon: './favicon.png',
     badge: './favicon.png',
-    data: { url: './' },
+    data: { url: data.url || data.data?.url || './' },
     vibrate: [100, 50, 100],
     tag: data.tag || 'honeyly-alert',
     renotify: true
@@ -125,22 +125,42 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
 
-  const targetUrl = e.notification.data?.url || './';
+  // Resolve target URL to an absolute URL
+  const targetUrl = new URL(e.notification.data?.url || './', self.location.href).href;
 
-  e.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // If a window is already open, focus it
-      for (const client of clientList) {
-        const clientUrl = new URL(client.url, self.location.href);
-        const targetParsed = new URL(targetUrl, self.location.href);
-        if (clientUrl.pathname === targetParsed.pathname && 'focus' in client) {
-          return client.focus();
+  const handleNotificationClick = async () => {
+    // 1. Store the target redirect URL in the cache to bypass iOS PWA URL-stripping bugs
+    try {
+      const cache = await caches.open('honeyly-pending-redirect');
+      await cache.put('/pending-redirect', new Response(targetUrl));
+    } catch (err) {
+      console.error('Failed to write redirect cache in SW:', err);
+    }
+
+    // 2. Open or focus open windows
+    const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    
+    // Check if window is already open and focus it
+    for (const client of clientList) {
+      const clientUrl = new URL(client.url, self.location.href);
+      const targetParsed = new URL(targetUrl, self.location.href);
+      if (clientUrl.pathname === targetParsed.pathname && 'focus' in client) {
+        if ('navigate' in client) {
+          await client.navigate(targetUrl);
         }
+        // Notify client via postMessage to handle immediate updates
+        if ('postMessage' in client) {
+          client.postMessage({ type: 'honeyly-redirect', url: targetUrl });
+        }
+        return client.focus();
       }
-      // Otherwise, open a new window
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
-    })
-  );
+    }
+    
+    // Otherwise open a new window
+    if (clients.openWindow) {
+      return clients.openWindow(targetUrl);
+    }
+  };
+
+  e.waitUntil(handleNotificationClick());
 });

@@ -60,6 +60,18 @@ async function checkDb() {
   if (notifications && notifications.length > 0) {
     console.log("Sample Notification:", notifications[0]);
   }
+
+  // Let's get buckets
+  const { data: buckets, error: bckErr } = await supabase.from('buckets').select('*');
+  if (bckErr) {
+    console.error("Error fetching buckets:", bckErr);
+    return;
+  }
+  console.log("Buckets count:", buckets?.length);
+  if (buckets && buckets.length > 0) {
+    console.log("Sample Bucket:", buckets[0]);
+    console.log("All buckets info:", buckets);
+  }
 }
 
 checkDb().catch(console.error);
