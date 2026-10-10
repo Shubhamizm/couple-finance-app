@@ -136,6 +136,7 @@ export interface RecurringExpense {
   skippedMonths?: string[];
   status?: 'active' | 'paused';
   tags?: string[];
+  accountId?: string;
 }
 
 export interface ActivityLogEntry {
@@ -155,7 +156,7 @@ export interface AppNotification {
   senderId: 'A' | 'B';
   title: string;
   message: string;
-  type: 'expense' | 'budget_alert' | 'savings' | 'recurring' | 'system';
+  type: 'expense' | 'budget_alert' | 'savings' | 'recurring' | 'system' | 'general';
   status: 'unread' | 'read';
   timestamp: string;
   meta?: {

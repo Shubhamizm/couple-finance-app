@@ -328,16 +328,18 @@ serve(async (req) => {
     let alertMsg = "";
     let prefillQueryString = "";
 
+    const notifDateStr = (result && result.date) ? result.date : new Date().toISOString().split('T')[0];
+
     if (result) {
       const cleanMerchant = cleanMerchantName(result.merchant);
 
       title = `Spent ₹${Math.round(result.amount)} at ${cleanMerchant}`;
       alertMsg = `Card / Account: ${result.card || 'N/A'}. Tap to log this transaction in your budget.`;
-      prefillQueryString = `prefill=true&amount=${result.amount}&title=${encodeURIComponent(cleanMerchant)}&category=${result.category}`;
+      prefillQueryString = `prefill=true&amount=${result.amount}&title=${encodeURIComponent(cleanMerchant)}&category=${result.category}&date=${notifDateStr}`;
     } else {
       title = "New Transaction SMS Alert";
       alertMsg = `Received a transactional SMS. Tap to prefill and log it manually.`;
-      prefillQueryString = `prefill=true`;
+      prefillQueryString = `prefill=true&date=${notifDateStr}`;
     }
 
     const clickUrl = `/expense/new?${prefillQueryString}`;

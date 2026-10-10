@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
 import { getCurrencySymbol } from '../constants/appConfig';
-import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, Paperclip, ChevronUp, ChevronDown } from 'lucide-react';
+import { Search, ArrowRightLeft, ArrowDown, ArrowUp, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, Paperclip, ChevronUp, ChevronDown, User } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -17,6 +17,7 @@ interface LedgerProps {
   onOpenSettings?: () => void;
   selectedMonth?: string;
   onSelectMonth?: (month: string) => void;
+  initialShowSettlementLedger?: boolean;
 }
 
 export const Ledger: React.FC<LedgerProps> = ({ 
@@ -25,7 +26,8 @@ export const Ledger: React.FC<LedgerProps> = ({
   onBack, 
   onOpenSettings,
   selectedMonth: propSelectedMonth,
-  onSelectMonth: propOnSelectMonth
+  onSelectMonth: propOnSelectMonth,
+  initialShowSettlementLedger
 }) => {
   const { 
     currentUser, 
@@ -342,30 +344,30 @@ export const Ledger: React.FC<LedgerProps> = ({
       }
 
       const paidBy = expense.paidBy;
+      if (paidBy === 'A') paidA += amount;
+      else paidB += amount;
 
-      if (paidBy === 'A') {
-        paidA += amount;
-      } else {
-        paidB += amount;
-      }
-
-      let shareRatioA = 0.5;
-      let shareRatioB = 0.5;
-
-      if (household.mode === 'income-based' || expense.splitMethod === 'income') {
-        const totalIncome = household.incomeA + household.incomeB;
-        if (totalIncome > 0) {
-          shareRatioA = household.incomeA / totalIncome;
-          shareRatioB = household.incomeB / totalIncome;
-        }
-      }
+      const totalIncome = (household.incomeA || 0) + (household.incomeB || 0);
+      const shareRatioA = totalIncome > 0 ? (household.incomeA || 0) / totalIncome : 0.5;
+      const shareRatioB = totalIncome > 0 ? (household.incomeB || 0) / totalIncome : 0.5;
 
       if (expense.splitMethod === 'equal') {
         shareA += amount * 0.5;
         shareB += amount * 0.5;
       } else if (expense.splitMethod === 'income') {
-        shareA += amount * shareRatioA;
-        shareB += amount * shareRatioB;
+        const extA = expense.splitDetails?.A;
+        const extB = expense.splitDetails?.B;
+        const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+        if (totalDetails > 0) {
+          shareA += amount * (extA / totalDetails);
+          shareB += amount * (extB / totalDetails);
+        } else {
+          const totalIncome = household.incomeA + household.incomeB;
+          const ratioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+          const ratioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
+          shareA += amount * ratioA;
+          shareB += amount * ratioB;
+        }
       } else if (expense.splitMethod === 'percentage') {
         shareA += amount * (expense.splitDetails.A / 100);
         shareB += amount * (expense.splitDetails.B / 100);
@@ -432,7 +434,13 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
   const [showFilterSheet, setShowFilterSheet] = useState<boolean>(false);
 
-  const [showSettlementLedger, setShowSettlementLedger] = useState<boolean>(false);
+  const [showSettlementLedger, setShowSettlementLedger] = useState<boolean>(!!initialShowSettlementLedger);
+
+  useEffect(() => {
+    if (initialShowSettlementLedger) {
+      setShowSettlementLedger(true);
+    }
+  }, [initialShowSettlementLedger]);
   const [showSettleUpForm, setShowSettleUpForm] = useState<boolean>(false);
   const [settleAmount, setSettleAmount] = useState<string>('');
   const [settlePayer, setSettlePayer] = useState<'A' | 'B'>('A');
@@ -513,6 +521,107 @@ export const Ledger: React.FC<LedgerProps> = ({
     return 'Split';
   };
 
+  const getUserShareDetails = (expense: any) => {
+    if (isSolo || expense.isSettlement) {
+      return { hasSplit: false, userShare: expense.amount, userOriginalShare: expense.originalAmount };
+    }
+
+    const isSplitActive = expense.ownership === 'ours' || 
+      (expense.splitMethod && expense.splitMethod !== 'none' && expense.ownership !== 'mine');
+
+    if (!isSplitActive) {
+      const userIsPayer = expense.paidBy === currentUser;
+      const isMine = expense.ownership === 'mine';
+      const isPartner = expense.ownership === 'partner';
+
+      let userShare = expense.amount;
+      if (isMine) {
+        userShare = userIsPayer ? expense.amount : 0;
+      } else if (isPartner) {
+        userShare = userIsPayer ? 0 : expense.amount;
+      } else {
+        userShare = userIsPayer ? expense.amount : 0;
+      }
+
+      return {
+        hasSplit: false,
+        userShare,
+        userOriginalShare: expense.originalAmount !== undefined ? (userShare / (expense.amount || 1)) * expense.originalAmount : undefined
+      };
+    }
+
+    let shareA = 0;
+    let shareB = 0;
+    const amount = expense.amount;
+
+    const totalIncome = (household.incomeA || 0) + (household.incomeB || 0);
+    const shareRatioA = totalIncome > 0 ? (household.incomeA || 0) / totalIncome : 0.5;
+    const shareRatioB = totalIncome > 0 ? (household.incomeB || 0) / totalIncome : 0.5;
+
+    if (expense.splitMethod === 'equal') {
+      shareA = amount * 0.5;
+      shareB = amount * 0.5;
+    } else if (expense.splitMethod === 'income') {
+      const extA = expense.splitDetails?.A;
+      const extB = expense.splitDetails?.B;
+      const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+      if (totalDetails > 0) {
+        shareA = amount * (extA / totalDetails);
+        shareB = amount * (extB / totalDetails);
+      } else {
+        const totalIncome = (household.incomeA || 0) + (household.incomeB || 0);
+        const ratioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+        const ratioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
+        shareA = amount * ratioA;
+        shareB = amount * ratioB;
+      }
+    } else if (expense.splitMethod === 'percentage' && expense.splitDetails) {
+      shareA = amount * ((expense.splitDetails.A ?? 50) / 100);
+      shareB = amount * ((expense.splitDetails.B ?? 50) / 100);
+    } else if (expense.splitMethod === 'exact' && expense.splitDetails) {
+      const extA = expense.splitDetails.A ?? 0;
+      const extB = expense.splitDetails.B ?? 0;
+      const totalExact = extA + extB;
+      if (totalExact === amount || totalExact === 0) {
+        shareA = extA;
+        shareB = extB;
+      } else {
+        shareA = amount * (extA / totalExact);
+        shareB = amount * (extB / totalExact);
+      }
+    } else if (expense.splitMethod === 'none') {
+      if (expense.paidBy === 'A') {
+        shareA = amount;
+      } else {
+        shareB = amount;
+      }
+    } else {
+      if (household.mode === 'fully-shared') {
+        shareA = amount * 0.5;
+        shareB = amount * 0.5;
+      } else if (household.mode === 'income-based') {
+        shareA = amount * shareRatioA;
+        shareB = amount * shareRatioB;
+      } else {
+        shareA = amount * 0.5;
+        shareB = amount * 0.5;
+      }
+    }
+
+    const userShare = currentUser === 'A' ? shareA : shareB;
+    const userRatio = amount > 0 ? userShare / amount : 0;
+    const userOriginalShare = expense.originalAmount !== undefined 
+      ? Math.round(expense.originalAmount * userRatio * 100) / 100 
+      : undefined;
+
+    return {
+      hasSplit: true,
+      userShare: Math.round(userShare * 100) / 100,
+      userOriginalShare,
+      userRatio
+    };
+  };
+
   const handleSettleUpOpen = () => {
     const amountOwed = Math.round(Math.abs(allTimeBalances.totalOwed));
     if (amountOwed <= 0) {
@@ -559,6 +668,7 @@ export const Ledger: React.FC<LedgerProps> = ({
     });
 
     setShowSettleUpForm(false);
+    setShowSettlementLedger(true);
   };
 
   const handleSettleUp = () => {
@@ -1977,7 +2087,7 @@ export const Ledger: React.FC<LedgerProps> = ({
  
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', flex: 1, minWidth: 0 }}>
                         <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                          Outstanding Balance
+                          Total Outstanding Balance
                         </span>
                         <span 
                           style={{ 
@@ -1997,6 +2107,22 @@ export const Ledger: React.FC<LedgerProps> = ({
                               : `You owe ${cSign}${Math.round(-totalOwed).toLocaleString()}`
                           }
                         </span>
+                        {selectedMonth !== 'all' && (() => {
+                          const monthBal = getActiveBalances(selectedMonth, false);
+                          const monthNetA = (monthBal.paid.A - monthBal.shares.A) + (monthBal.settlements.A - monthBal.settlements.B);
+                          const monthNet = currentUser === 'A' ? monthNetA : -monthNetA;
+                          const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
+                          return (
+                            <span style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              marginTop: '0.15rem',
+                              color: monthNet > 0 ? 'var(--semantic-positive)' : monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)'
+                            }}>
+                              {monthNet > 0 ? `+${cSign}${Math.round(monthNet).toLocaleString()} net shift in ${monthNameStr}` : monthNet < 0 ? `-${cSign}${Math.round(Math.abs(monthNet)).toLocaleString()} net shift in ${monthNameStr}` : `${cSign}0 net shift in ${monthNameStr}`}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
  
@@ -2097,6 +2223,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                                       splitMethod: re.splitMethod,
                                       splitDetails: re.splitDetails,
                                       bucketId: re.bucketId || 'b-1',
+                                      accountId: re.accountId,
                                       tags: re.tags,
                                       isRecurring: true,
                                       recurringType: re.type || 'Recurring',
@@ -2185,6 +2312,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                                           splitMethod: re.splitMethod,
                                           splitDetails: re.splitDetails,
                                           bucketId: re.bucketId || 'b-1',
+                                          accountId: re.accountId,
                                           tags: re.tags,
                                           isRecurring: true,
                                           recurringType: re.type || 'Recurring',
@@ -2523,9 +2651,34 @@ export const Ledger: React.FC<LedgerProps> = ({
                                 {formatMoney(expense.amount)}
                               </span>
                             </div>
+                            {(() => {
+                              const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
+                              if (!hasSplit) return null;
+                              return (
+                                <div style={{ 
+                                  fontSize: '0.62rem', 
+                                  color: 'var(--text-secondary)', 
+                                  fontFamily: 'var(--font-mono)', 
+                                  fontWeight: 500,
+                                  marginTop: '0.08rem',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'flex-end',
+                                  gap: '0.2rem'
+                                }}>
+                                  <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
+                                  <span>{formatMoney(userShare)}</span>
+                                  {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
+                                    <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
+                                      ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                                {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                              <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                                Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
                               </div>
                             )}
                           </div>
@@ -3731,9 +3884,34 @@ export const Ledger: React.FC<LedgerProps> = ({
                                     {formatMoney(expense.amount)}
                                   </span>
                                 </div>
+                                {(() => {
+                                  const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
+                                  if (!hasSplit) return null;
+                                  return (
+                                    <div style={{ 
+                                      fontSize: '0.62rem', 
+                                      color: 'var(--text-secondary)', 
+                                      fontFamily: 'var(--font-mono)', 
+                                      fontWeight: 500,
+                                      marginTop: '0.08rem',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'flex-end',
+                                      gap: '0.2rem'
+                                    }}>
+                                      <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
+                                      <span>{formatMoney(userShare)}</span>
+                                      {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
+                                        <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
+                                          ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                                 {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                                    {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                                  <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                                    Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
                                   </div>
                                 )}
                               </div>

@@ -120,16 +120,9 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     const amount = e.amount;
     const origAmount = e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1);
 
-    let shareRatioA = 0.5;
-    let shareRatioB = 0.5;
-
-    if (household.mode === 'income-based' || e.splitMethod === 'income') {
-      const totalIncome = household.incomeA + household.incomeB;
-      if (totalIncome > 0) {
-        shareRatioA = household.incomeA / totalIncome;
-        shareRatioB = household.incomeB / totalIncome;
-      }
-    }
+    const totalIncome = household.incomeA + household.incomeB;
+    const shareRatioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+    const shareRatioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
 
     let expShareRatioA = 0.5;
     let expShareRatioB = 0.5;
@@ -138,8 +131,17 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
       expShareRatioA = 0.5;
       expShareRatioB = 0.5;
     } else if (e.splitMethod === 'income') {
-      expShareRatioA = shareRatioA;
-      expShareRatioB = shareRatioB;
+      const extA = e.splitDetails?.A;
+      const extB = e.splitDetails?.B;
+      const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+      if (totalDetails > 0) {
+        expShareRatioA = extA / totalDetails;
+        expShareRatioB = extB / totalDetails;
+      } else {
+        const totalIncome = household.incomeA + household.incomeB;
+        expShareRatioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+        expShareRatioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
+      }
     } else if (e.splitMethod === 'percentage') {
       expShareRatioA = e.splitDetails ? (e.splitDetails.A / 100) : 0.5;
       expShareRatioB = e.splitDetails ? (e.splitDetails.B / 100) : 0.5;

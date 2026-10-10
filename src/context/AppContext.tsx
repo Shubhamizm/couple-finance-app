@@ -161,6 +161,7 @@ interface AppContextType {
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
   clearAllNotifications: () => void;
+  deleteNotification: (id: string) => void;
 
   // Helper functions
   resetData: () => Promise<void>;
@@ -658,6 +659,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return parsed;
   });
 
+  const householdRef = useRef<Household>(household);
+  useEffect(() => {
+    householdRef.current = household;
+  }, [household]);
+
   const [partnerInvited, setPartnerInvited] = useState<boolean>(() => {
     const saved = localStorage.getItem('us_finance_partner_invited');
     return saved ? JSON.parse(saved) : false;
@@ -1047,20 +1053,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const reloadProfile = async () => {
+    console.log("[AppContext] reloadProfile triggered, session user:", session?.user?.id, session?.user?.email);
     if (!session?.user?.id) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', session.user.id)
       .single();
+    console.log("[AppContext] profile query result:", data, "error:", error);
     if (data) {
       setProfile(data);
       if (data.household_id) {
         setPartnerInvited(data.status === 'linked');
-        const { data: members } = await supabase
+        const { data: members, error: mErr } = await supabase
           .from('profiles')
           .select('*')
           .eq('household_id', data.household_id);
+        console.log("[AppContext] members query result:", members, "error:", mErr);
         if (members && members.length > 0) {
           const sorted = [...members].sort((x, y) => x.id.localeCompare(y.id));
           const activeIdx = sorted.findIndex(m => m.id === session.user.id);
@@ -1068,7 +1077,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setHouseholdMembers(sorted);
         }
         await fetchHouseholdData(data.household_id, members || undefined);
+      } else {
+        console.warn("[AppContext] profile has no household_id:", data);
       }
+    } else if (error) {
+      console.error("[AppContext] Failed to load profile:", error);
     }
   };
 
@@ -1103,6 +1116,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         supabase.from('accounts').select('*').eq('household_id', hId)
       ]);
 
+      if (hhRes.error) {
+        console.error("Error fetching household data:", hhRes.error);
+      }
       const hh = hhRes.data;
       if (hh) {
         let derivedNameA = hh.name_a;
@@ -1126,18 +1142,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? getDefaultExchangeRates(primaryCurrency)
           : loadedRates;
 
-        setHousehold({
-          mode: hh.split_mode as any,
-          incomeA: parseFloat(hh.income_a),
-          incomeB: parseFloat(hh.income_b),
-          fixedA: parseFloat(hh.fixed_a),
-          fixedB: parseFloat(hh.fixed_b),
-          nameA: derivedNameA,
-          nameB: derivedNameB,
-          currency: hh.currency,
+        console.log("[AppContext] setHousehold with cloud data:", {
+          nameA: derivedNameA || hh.name_a,
+          nameB: derivedNameB || hh.name_b,
+          incomeA: hh.income_a,
+          incomeB: hh.income_b
+        });
+
+        const cloudHousehold: Household = {
+          mode: (hh.split_mode || 'income-based') as any,
+          incomeA: parseFloat(hh.income_a) || 0,
+          incomeB: parseFloat(hh.income_b) || 0,
+          fixedA: parseFloat(hh.fixed_a) || 0,
+          fixedB: parseFloat(hh.fixed_b) || 0,
+          nameA: derivedNameA || hh.name_a || 'Partner A',
+          nameB: derivedNameB || hh.name_b || 'Partner B',
+          currency: hh.currency || '₹',
           primaryCurrencyCode: primaryCurrency,
           exchangeRates: exchangeRates
-        });
+        };
+
+        householdRef.current = cloudHousehold;
+        setHousehold(cloudHousehold);
 
         // Silently refresh exchange rates from API on startup (once per session)
         if (!ratesFetchedRef.current) {
@@ -1251,32 +1277,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const exps = expsRes.data;
       if (exps) {
-        setExpenses(exps.map(e => ({
-          id: e.id,
-          amount: parseFloat(e.amount),
-          title: e.title,
-          category: e.category,
-          date: e.date,
-          paidBy: e.paid_by as any,
-          ownership: e.ownership as any,
-          visibility: e.visibility as any,
-          splitMethod: e.split_method as any,
-          splitDetails: e.split_details,
-          bucketId: e.bucket_id === hId ? 'b-1' : (e.bucket_id || 'b-1'),
-          notes: e.notes || undefined,
-          receipt: e.receipt || undefined,
-          isSettlement: e.is_settlement,
-          isRecurring: e.is_recurring || false,
-          recurringType: e.recurring_type || undefined,
-          tags: e.tags || [],
-          accountId: e.account_id || undefined,
-          createdAt: e.created_at,
-          idempotencyKey: e.idempotency_key || undefined,
-          recurringExpenseId: e.recurring_expense_id || undefined,
-          originalAmount: e.original_amount ? parseFloat(e.original_amount) : undefined,
-          originalCurrency: e.original_currency || undefined,
-          exchangeRate: e.exchange_rate ? parseFloat(e.exchange_rate) : undefined
-        })));
+        setExpenses(exps.map(e => {
+          let splitDetails = e.split_details;
+          if (typeof splitDetails === 'string') {
+            try {
+              splitDetails = JSON.parse(splitDetails);
+            } catch (err) {
+              console.error("Error parsing split_details JSON:", err);
+            }
+          }
+          if (!splitDetails || typeof splitDetails !== 'object') {
+            splitDetails = { A: 50, B: 50 };
+          }
+          const rawPaidBy = String(e.paid_by || 'A').toUpperCase();
+          const paidBy = (rawPaidBy === 'B' || rawPaidBy === '2') ? 'B' : 'A';
+          const rawDate = e.date ? String(e.date).substring(0, 10) : new Date().toISOString().split('T')[0];
+
+          return {
+            id: e.id,
+            amount: parseFloat(e.amount) || 0,
+            title: e.title || '',
+            category: e.category || '',
+            date: rawDate,
+            paidBy,
+            ownership: (e.ownership || 'ours') as any,
+            visibility: (e.visibility || 'shared') as any,
+            splitMethod: (e.split_method || 'equal') as any,
+            splitDetails,
+            bucketId: e.bucket_id === hId ? 'b-1' : (e.bucket_id || 'b-1'),
+            notes: e.notes || undefined,
+            receipt: e.receipt || undefined,
+            isSettlement: e.is_settlement || e.category === 'cat-settlement' || (e.title && e.title.toLowerCase().includes('settlement')) || false,
+            isRecurring: e.is_recurring || false,
+            recurringType: e.recurring_type || undefined,
+            tags: e.tags || [],
+            accountId: e.account_id || undefined,
+            createdAt: e.created_at,
+            idempotencyKey: e.idempotency_key || undefined,
+            recurringExpenseId: e.recurring_expense_id || undefined,
+            originalAmount: e.original_amount ? parseFloat(e.original_amount) : undefined,
+            originalCurrency: e.original_currency || undefined,
+            exchangeRate: e.exchange_rate ? parseFloat(e.exchange_rate) : undefined
+          };
+        }));
       }
 
       // 5. Budgets
@@ -1338,7 +1381,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           pausedAt: re.paused_at || undefined,
           skippedMonths: re.skipped_months || [],
           status: re.status as any,
-          tags: re.tags || []
+          tags: re.tags || [],
+          accountId: re.account_id || undefined
         })));
       }
 
@@ -1373,17 +1417,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // 10. Notifications
       const notifs = notifsRes.data;
       if (notifs) {
-        setNotifications(notifs.map(n => ({
-          id: n.id,
-          recipientId: n.recipient_id as any,
-          senderId: n.sender_id as any,
-          title: n.title,
-          message: n.message,
-          type: n.type as any,
-          status: n.status as any,
-          timestamp: n.timestamp,
-          meta: n.meta
-        })));
+        setNotifications(notifs.map(n => {
+          let meta = n.meta;
+          if (typeof meta === 'string') {
+            try {
+              meta = JSON.parse(meta);
+            } catch (err) {
+              console.error("Error parsing notification meta JSON:", err);
+            }
+          }
+
+          return {
+            id: n.id,
+            recipientId: n.recipient_id as any,
+            senderId: n.sender_id as any,
+            title: n.title || 'Notification',
+            message: n.message || '',
+            type: n.type as any,
+            status: n.status as any,
+            timestamp: n.timestamp,
+            meta
+          };
+        }));
       }
     } catch (err) {
       console.error("fetchHouseholdData error:", err);
@@ -1704,15 +1759,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => subscription.unsubscribe();
   }, []);
 
+  const loadedUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (session?.user?.id) {
-      setLoading(true);
+      const isNewUser = loadedUserIdRef.current !== session.user.id;
+      loadedUserIdRef.current = session.user.id;
       setIsLocalMode(false);
-      reloadProfile().then(() => setLoading(false));
+      setIsDemoMode(false);
+      localStorage.removeItem('us_finance_is_demo_mode');
+      localStorage.removeItem('us_finance_local_mode');
+
+      if (isNewUser || !profile) {
+        setLoading(true);
+        reloadProfile().then(() => setLoading(false));
+      } else {
+        // Background silent refresh without triggering full-screen loading UI on app switch
+        reloadProfile();
+      }
     } else {
+      loadedUserIdRef.current = null;
       setProfile(null);
     }
-  }, [session]);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!profile?.household_id) {
@@ -2009,11 +2078,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   async function updateHousehold(updated: Partial<Household>) {
-    const oldHousehold = household;
+    const oldHousehold = householdRef.current || household;
     const next = { ...oldHousehold, ...updated };
     if ((next.incomeA === 0 || next.incomeB === 0) && next.mode === 'income-based') {
       next.mode = 'fully-shared';
     }
+    householdRef.current = next;
 
     if (profile?.household_id) {
       const payload: any = {};
@@ -2075,10 +2145,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.nameA && updated.nameA !== oldHousehold.nameA) changes.push(`Partner A name: "${oldHousehold.nameA}" ➔ "${updated.nameA}"`);
       if (updated.nameB && updated.nameB !== oldHousehold.nameB) changes.push(`Partner B name: "${oldHousehold.nameB}" ➔ "${updated.nameB}"`);
       if (updated.incomeA !== undefined && parseFloat(updated.incomeA as any) !== oldHousehold.incomeA) {
-        changes.push(`Partner A income: ${oldHousehold.currency}${oldHousehold.incomeA.toLocaleString()} ➔ ${household.currency || oldHousehold.currency}${parseFloat(updated.incomeA as any).toLocaleString()}`);
+        changes.push(`Partner A income: ${oldHousehold.currency}${oldHousehold.incomeA.toLocaleString()} ➔ ${next.currency || oldHousehold.currency}${parseFloat(updated.incomeA as any).toLocaleString()}`);
       }
       if (updated.incomeB !== undefined && parseFloat(updated.incomeB as any) !== oldHousehold.incomeB) {
-        changes.push(`Partner B income: ${oldHousehold.currency}${oldHousehold.incomeB.toLocaleString()} ➔ ${household.currency || oldHousehold.currency}${parseFloat(updated.incomeB as any).toLocaleString()}`);
+        changes.push(`Partner B income: ${oldHousehold.currency}${oldHousehold.incomeB.toLocaleString()} ➔ ${next.currency || oldHousehold.currency}${parseFloat(updated.incomeB as any).toLocaleString()}`);
       }
 
       let desc = 'Updated household settings';
@@ -2088,7 +2158,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateExchangeRate = async (targetCode: string, rate: number) => {
-    const nextRates = { ...(household.exchangeRates || {}), [targetCode]: rate };
+    const currentRates = householdRef.current?.exchangeRates || household.exchangeRates || {};
+    const nextRates = { ...currentRates, [targetCode]: rate };
     await updateHousehold({ exchangeRates: nextRates });
   };
 
@@ -2246,6 +2317,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...updated,
       id,
       createdAt: oldExpense?.createdAt,
+      isSettlement: updated.isSettlement !== undefined ? updated.isSettlement : (oldExpense?.isSettlement || false),
       isRecurring: updated.isRecurring !== undefined ? updated.isRecurring : oldExpense?.isRecurring,
       recurringType: updated.recurringType !== undefined ? updated.recurringType : oldExpense?.recurringType,
       recurringExpenseId: updated.recurringExpenseId !== undefined ? updated.recurringExpenseId : oldExpense?.recurringExpenseId
@@ -2270,7 +2342,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             visibility: updated.visibility,
             split_method: updated.splitMethod,
             split_details: updated.splitDetails,
-            is_settlement: updated.isSettlement || false,
+            is_settlement: updatedExpense.isSettlement || false,
             is_recurring: updatedExpense.isRecurring || false,
             recurring_type: updatedExpense.recurringType || null,
             tags: updated.tags,
@@ -2959,7 +3031,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           is_active: true,
           type: expense.type,
           skipped_months: [],
-          status: 'active'
+          status: 'active',
+          account_id: expense.accountId || null
         })
       );
       if (error) {
@@ -3014,6 +3087,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.status) payload.status = updated.status;
       if (updated.pausedAt) payload.paused_at = updated.pausedAt;
       if (updated.type) payload.type = updated.type;
+      if (updated.accountId !== undefined) payload.account_id = updated.accountId || null;
 
       const { error } = await safeSupabaseCall(() =>
         supabase.from('recurring_expenses').update(payload).eq('id', id)
@@ -3107,6 +3181,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       splitMethod: re.splitMethod,
       splitDetails: re.splitDetails,
       bucketId: re.bucketId || 'b-1',
+      accountId: re.accountId,
       tags: re.tags,
       isRecurring: true,
       recurringType: re.type || 'Recurring'
@@ -3145,6 +3220,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .eq('recipient_id', currentUser);
       if (error) {
         console.error("Error deleting notifications:", error);
+      }
+    }
+  };
+
+  const deleteNotification = async (id: string) => {
+    setNotifications(prev => prev.filter(n => n.id !== id));
+    if (profile?.household_id) {
+      const { error } = await safeSupabaseCall(() =>
+        supabase.from('notifications').delete().eq('id', id)
+      );
+      if (error) {
+        console.error("Error deleting notification:", error);
       }
     }
   };
@@ -3466,6 +3553,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActivityLogs(INITIAL_LOGS);
     setNotifications(INITIAL_NOTIFICATIONS);
     setAccounts(INITIAL_ACCOUNTS);
+    householdRef.current = demoHousehold;
     setHousehold(demoHousehold);
     setPartnerInvited(true);
     setIsDemoMode(true);
@@ -3496,6 +3584,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRecurringExpenses([]);
     setActivityLogs([]);
     setNotifications([]);
+    householdRef.current = INITIAL_HOUSEHOLD;
     setHousehold(INITIAL_HOUSEHOLD);
     setPartnerInvited(false);
     setIsDemoMode(false);
@@ -3520,6 +3609,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let settlementsB = 0;
     let totalSharedExpenses = 0;
     let totalPersonalExpenses = 0;
+
+    const totalIncome = household.incomeA + household.incomeB;
+    const shareRatioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+    const shareRatioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
 
     expenses.forEach((expense) => {
       if (bucketId && (expense.bucketId !== bucketId || expense.isSettlement)) return;
@@ -3548,23 +3641,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (paidBy === 'A') paidA += amount;
       else paidB += amount;
 
-      let shareRatioA = 0.5;
-      let shareRatioB = 0.5;
-
-      if (household.mode === 'income-based' || expense.splitMethod === 'income') {
-        const totalIncome = household.incomeA + household.incomeB;
-        if (totalIncome > 0) {
-          shareRatioA = household.incomeA / totalIncome;
-          shareRatioB = household.incomeB / totalIncome;
-        }
-      }
-
       if (expense.splitMethod === 'equal') {
         shareA += amount * 0.5;
         shareB += amount * 0.5;
       } else if (expense.splitMethod === 'income') {
-        shareA += amount * shareRatioA;
-        shareB += amount * shareRatioB;
+        const extA = expense.splitDetails?.A;
+        const extB = expense.splitDetails?.B;
+        const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+        if (totalDetails > 0) {
+          shareA += amount * (extA / totalDetails);
+          shareB += amount * (extB / totalDetails);
+        } else {
+          const totalIncome = household.incomeA + household.incomeB;
+          const ratioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
+          const ratioB = totalIncome > 0 ? household.incomeB / totalIncome : 0.5;
+          shareA += amount * ratioA;
+          shareB += amount * ratioB;
+        }
       } else if (expense.splitMethod === 'percentage') {
         const pctA = (expense.splitDetails?.A ?? 50) / 100;
         const pctB = (expense.splitDetails?.B ?? 50) / 100;
@@ -3625,8 +3718,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!response.ok) throw new Error('API request failed');
       const data = await response.json();
       if (data.result === 'success' && data.rates) {
+        const currentRates = householdRef.current?.exchangeRates || household.exchangeRates || {};
         await updateHousehold({
-          exchangeRates: { ...(household.exchangeRates || {}), ...data.rates }
+          exchangeRates: { ...currentRates, ...data.rates }
         });
         return true;
       }
@@ -3634,8 +3728,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {
       console.error('Failed to fetch exchange rates, using static fallback:', e);
       const rates = getDefaultExchangeRates(baseCode);
+      const currentRates = householdRef.current?.exchangeRates || household.exchangeRates || {};
       await updateHousehold({
-        exchangeRates: { ...(household.exchangeRates || {}), ...rates }
+        exchangeRates: { ...currentRates, ...rates }
       });
       return false;
     }
@@ -3740,6 +3835,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       markNotificationAsRead,
       markAllNotificationsAsRead,
       clearAllNotifications,
+      deleteNotification,
       accounts,
       addAccount,
       editAccount,

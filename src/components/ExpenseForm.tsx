@@ -64,7 +64,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       || categories[0];
     return defaultCat ? defaultCat.id : 'cat-groceries';
   });
-  const [date, setDate] = useState<string>(getLocalDateString());
+  const [date, setDate] = useState<string>(() => {
+    if (prefilledData && prefilledData.date) {
+      return prefilledData.date;
+    }
+    return getLocalDateString();
+  });
   const [notes, setNotes] = useState<string>('');
   const [receipt, setReceipt] = useState<string>('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
@@ -432,6 +437,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setSplitMethod(method);
       }
       if (prefilledData.bucketId) setBucketId(prefilledData.bucketId);
+      if (prefilledData.accountId) setSelectedAccountId(prefilledData.accountId);
       if (prefilledData.splitDetails) {
         if (prefilledData.originalCurrency && prefilledData.exchangeRate) {
           const rate = prefilledData.exchangeRate;
@@ -678,6 +684,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       splitMethod: finalSplitMethod,
       splitDetails: details,
       bucketId,
+      isSettlement: isEditing ? (editingExpense?.isSettlement || false) : (prefilledData?.isSettlement || false),
       accountId: selectedAccountId ? selectedAccountId : undefined,
       tags: tags.length > 0 ? tags : undefined,
       isRecurring: !!selectedRecurringId || (isEditing ? (editingExpense?.isRecurring || false) : (prefilledData?.isRecurring || false)),

@@ -308,18 +308,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }))
     .sort((a, b) => b.amount - a.amount);
 
-  // --- PREV MONTH for delta comparison ---
-  const prevMonthIdx = uniqueMonths.indexOf(selectedMonth) + 1;
-  const prevMonth = prevMonthIdx < uniqueMonths.length ? uniqueMonths[prevMonthIdx] : null;
-  const prevMonthOutgoing = prevMonth
-    ? visibleExpenses
-        .filter(e => e.date.startsWith(prevMonth) && !e.isSettlement)
-        .reduce((sum, e) => sum + e.amount, 0)
-    : null;
-  const momDelta = prevMonthOutgoing !== null && prevMonthOutgoing > 0
-    ? totalOutgoing - prevMonthOutgoing
-    : null;
-
   // --- DAYS LEFT IN SELECTED MONTH ---
   const today = new Date();
   const [selYear, selMon] = selectedMonth.split('-').map(Number);
@@ -728,8 +716,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', position: 'relative' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
-                              Net Balance
+                             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
+                              Total Outstanding Balance
                             </span>
                             <span style={{ fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: 700 }}>
                               {debtorText}
@@ -737,21 +725,53 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             <span style={{ fontSize: '2.2rem', color: 'var(--text-primary)', fontWeight: 900, fontFamily: 'var(--font-sans)', letterSpacing: '-0.02em', lineHeight: '2.5rem', marginTop: '0.15rem' }}>
                               {formatMoney(totalAmt, 0)}
                             </span>
-                            {/* Month-over-month delta */}
-                            {momDelta !== null && (
-                              <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.2rem',
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                color: momDelta > 0 ? 'var(--coral)' : 'var(--primary)',
-                                marginTop: '0.1rem'
-                              }}>
-                                {momDelta > 0 ? '▲' : '▼'}
-                                {formatMoney(Math.abs(momDelta), 0)} vs last month
-                              </span>
-                            )}
+                            {/* Monthly Net Shift Indicator */}
+                            {(() => {
+                              const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
+                              const monthSharedExps = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedMonth) && e.visibility === 'shared');
+                              let monthPaidUser = 0;
+                              let monthShareUser = 0;
+                              let monthSettlementsNetUser = 0;
+
+                              monthSharedExps.forEach(e => {
+                                if (e.isSettlement) {
+                                  if (e.paidBy === currentUser) monthSettlementsNetUser += e.amount;
+                                  else monthSettlementsNetUser -= e.amount;
+                                } else {
+                                  if (e.paidBy === currentUser) monthPaidUser += e.amount;
+                                  const extA = e.splitDetails?.A;
+                                  const extB = e.splitDetails?.B;
+                                  const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+                                  let shareUser = 0;
+                                  if (totalDetails > 0) {
+                                    const userVal = currentUser === 'A' ? extA : extB;
+                                    shareUser = e.amount * (userVal / totalDetails);
+                                  } else {
+                                    const totalInc = household.incomeA + household.incomeB;
+                                    const userInc = currentUser === 'A' ? household.incomeA : household.incomeB;
+                                    shareUser = e.amount * (totalInc > 0 ? userInc / totalInc : 0.5);
+                                  }
+                                  monthShareUser += shareUser;
+                                }
+                              });
+
+                              const monthNet = (monthPaidUser - monthShareUser) + monthSettlementsNetUser;
+                              return (
+                                <div style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center' }}>
+                                  <span style={{
+                                    fontSize: '0.7rem',
+                                    fontWeight: 700,
+                                    color: monthNet > 0 ? 'var(--semantic-positive)' : monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
+                                    background: monthNet > 0 ? 'var(--semantic-positive-bg)' : monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: 'var(--radius-full)',
+                                    border: `1px solid ${monthNet > 0 ? 'var(--semantic-positive-border)' : monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
+                                  }}>
+                                    {monthNet > 0 ? `+${formatMoney(Math.round(monthNet), 0)} net shift in ${monthNameStr}` : monthNet < 0 ? `-${formatMoney(Math.round(Math.abs(monthNet)), 0)} net shift in ${monthNameStr}` : `${formatMoney(0, 0)} net shift in ${monthNameStr}`}
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', paddingRight: '0.25rem' }}>
@@ -836,7 +856,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <button 
                         className="btn btn-secondary" 
                         style={{ padding: '0.45rem 1rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
-                        onClick={() => onNavigate('ledger')}
+                        onClick={() => onNavigate('settle_ledger')}
                       >
                         Settle Ledger
                       </button>
@@ -1474,6 +1494,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               splitMethod: re.splitMethod,
                               splitDetails: re.splitDetails,
                               bucketId: re.bucketId || 'b-1',
+                              accountId: re.accountId,
                               tags: re.tags,
                               isRecurring: true,
                               recurringType: re.type || 'Recurring',

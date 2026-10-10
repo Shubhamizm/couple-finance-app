@@ -137,7 +137,7 @@ serve(async (req) => {
         body: message || "",
         tag: `honeyly-${notificationType}`,
         type: notificationType,
-        url: record.meta?.url || record.meta?.click_action || ""
+        url: record.meta?.url || record.meta?.click_action || (record.meta?.expenseId ? `/?editId=${record.meta.expenseId}` : "")
       });
 
       try {

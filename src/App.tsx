@@ -16,7 +16,7 @@ import { BucketForm } from './components/BucketForm';
 import { BudgetForm } from './components/BudgetForm';
 import { CustomDialog } from './components/CustomDialog';
 import { DatePickerSheet } from './components/DatePickerSheet';
-import type { RecurringExpense, Account } from './types';
+import type { RecurringExpense, Account, AppNotification } from './types';
 import {
   PiggyBank,
   Compass,
@@ -182,6 +182,253 @@ const ReactSplash: React.FC = () => {
   );
 };
 
+interface SwipeableNotificationCardProps {
+  notification: AppNotification;
+  onClick: () => void;
+  onDelete: (id: string) => void;
+}
+
+const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
+  notification: n,
+  onClick,
+  onDelete
+}) => {
+  const [translateX, setTranslateX] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const startXRef = useRef(0);
+  const startYRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const isHorizontalSwipeRef = useRef<boolean | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    startXRef.current = touch.clientX;
+    startYRef.current = touch.clientY;
+    isDraggingRef.current = true;
+    isHorizontalSwipeRef.current = null;
+    setIsSwiping(true);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDraggingRef.current) return;
+    const touch = e.touches[0];
+    const deltaX = touch.clientX - startXRef.current;
+    const deltaY = touch.clientY - startYRef.current;
+
+    if (isHorizontalSwipeRef.current === null) {
+      if (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8) {
+        if (Math.abs(deltaY) > Math.abs(deltaX)) {
+          isHorizontalSwipeRef.current = false;
+          isDraggingRef.current = false;
+          setIsSwiping(false);
+          setTranslateX(0);
+          return;
+        } else {
+          isHorizontalSwipeRef.current = true;
+        }
+      } else {
+        return;
+      }
+    }
+
+    if (!isHorizontalSwipeRef.current) return;
+
+    if (deltaX < 0) {
+      setTranslateX(Math.max(deltaX, -100));
+    } else {
+      setTranslateX(Math.min(deltaX * 0.15, 10));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDraggingRef.current && isHorizontalSwipeRef.current === null) {
+      setTranslateX(0);
+      return;
+    }
+    isDraggingRef.current = false;
+    setIsSwiping(false);
+
+    if (isHorizontalSwipeRef.current && translateX < -60) {
+      setTranslateX(-250);
+      setIsDeleting(true);
+      setTimeout(() => {
+        onDelete(n.id);
+      }, 200);
+    } else {
+      setTranslateX(0);
+    }
+    isHorizontalSwipeRef.current = null;
+  };
+
+  const isUnread = n.status === 'unread';
+
+  let formattedTime = '';
+  if (n.timestamp) {
+    try {
+      const d = new Date(n.timestamp);
+      if (!isNaN(d.getTime())) {
+        formattedTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      }
+    } catch (err) {
+      console.error("Error formatting notification timestamp:", err);
+    }
+  }
+
+  let notifIcon = '🔔';
+  if (n.type === 'expense') notifIcon = '🛒';
+  else if (n.type === 'budget_alert') notifIcon = '⚠️';
+  else if (n.type === 'savings') notifIcon = '💰';
+  else if (n.type === 'recurring') notifIcon = '🔁';
+  else if (n.type === 'system') notifIcon = '🎉';
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        overflow: 'hidden',
+        borderRadius: 'var(--radius-md)',
+        flexShrink: 0,
+        width: '100%',
+        minHeight: isDeleting ? 0 : '58px',
+        maxHeight: isDeleting ? 0 : '160px',
+        opacity: isDeleting ? 0 : 1,
+        transition: 'min-height 0.25s ease, max-height 0.25s ease, opacity 0.2s ease',
+        touchAction: 'pan-y'
+      }}
+    >
+      {/* Background Red Action for Swipe-to-Delete */}
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          setIsDeleting(true);
+          setTimeout(() => onDelete(n.id), 200);
+        }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'var(--coral, #ef4444)',
+          borderRadius: 'var(--radius-md)',
+          display: translateX < 0 || isDeleting ? 'flex' : 'none',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingRight: '1.25rem',
+          color: '#ffffff',
+          fontWeight: 700,
+          fontSize: '0.72rem',
+          gap: '0.35rem',
+          cursor: 'pointer',
+          zIndex: 1
+        }}
+      >
+        <Trash2 size={16} />
+        <span>Delete</span>
+      </div>
+
+      {/* Foreground Card */}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onClick={() => {
+          if (Math.abs(translateX) < 10) {
+            onClick();
+          }
+        }}
+        style={{
+          transform: `translateX(${translateX}px)`,
+          transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          padding: '0.85rem',
+          minHeight: '54px',
+          background: 'var(--bg-card, #faf7f2)',
+          border: isUnread
+            ? 'var(--border-weight, 1.5px) solid var(--accent)'
+            : 'var(--border-weight, 1px) solid var(--border-color)',
+          borderRadius: 'var(--radius-md)',
+          cursor: 'pointer',
+          position: 'relative',
+          zIndex: 2,
+          opacity: isUnread ? 1 : 0.85,
+          userSelect: 'none',
+          WebkitUserSelect: 'none'
+        }}
+      >
+        {isUnread && (
+          <span style={{
+            position: 'absolute',
+            top: '8px',
+            left: '8px',
+            width: '8px',
+            height: '8px',
+            borderRadius: '50%',
+            background: 'var(--coral, #ef4444)'
+          }} />
+        )}
+
+        <div style={{
+          fontSize: '1.25rem',
+          width: '36px',
+          height: '36px',
+          borderRadius: 'var(--radius-sm)',
+          background: 'var(--bg-nav)',
+          border: 'var(--border-weight, 1px) solid var(--border-color)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0
+        }}>
+          {notifIcon}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+              {n.title || 'Notification'}
+            </span>
+            <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              {formattedTime}
+            </span>
+          </div>
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+            {n.message || ''}
+          </span>
+        </div>
+
+        {/* Delete trash button */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsDeleting(true);
+            setTimeout(() => onDelete(n.id), 200);
+          }}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: 'var(--text-muted)',
+            opacity: 0.6,
+            cursor: 'pointer',
+            padding: '0.35rem',
+            borderRadius: 'var(--radius-sm)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            transition: 'all 0.18s'
+          }}
+          title="Delete notification"
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const App: React.FC = () => {
   const {
     currentUser,
@@ -207,6 +454,7 @@ const App: React.FC = () => {
     markNotificationAsRead,
     markAllNotificationsAsRead,
     clearAllNotifications,
+    deleteNotification,
     fetchAndApplyExchangeRates,
     updateExchangeRate,
     dateFormat,
@@ -900,7 +1148,6 @@ const App: React.FC = () => {
         } else {
           navigator.vibrate([30, 50, 30]);
         }
-        return;
       } catch (e) { }
     }
 
@@ -923,9 +1170,32 @@ const App: React.FC = () => {
       }
       iosSwitch.checked = !iosSwitch.checked;
       iosSwitch.dispatchEvent(new Event('change', { bubbles: true }));
-    } catch (e) {
-      console.warn('iOS haptic feedback simulation failed:', e);
-    }
+    } catch (e) { }
+
+    // Web Audio API synthetic tactile tap fallback for iOS & browsers without hardware vibration
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        
+        const freq = type === 'light' ? 750 : type === 'medium' ? 550 : 350;
+        const duration = type === 'light' ? 0.008 : type === 'medium' ? 0.015 : 0.025;
+        const volume = type === 'light' ? 0.02 : type === 'medium' ? 0.05 : 0.08;
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(volume, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      }
+    } catch (e) { }
   };
 
   const [defaultSplitMethod, setDefaultSplitMethod] = useState<string>(() => {
@@ -1063,6 +1333,7 @@ const App: React.FC = () => {
 
   // Sync state whenever household settings change
   useEffect(() => {
+    console.log("[App.tsx] syncing household into form state:", household);
     setNameA(household.nameA);
     setNameB(household.nameB);
     setIncomeA(formatNumberString(household.incomeA.toString()));
@@ -1247,6 +1518,7 @@ const App: React.FC = () => {
   const [recType, setRecType] = useState<'Recurring' | 'Subscription'>('Subscription');
   const [recTags, setRecTags] = useState<string[]>([]);
   const [recTagInput, setRecTagInput] = useState('');
+  const [recAccountId, setRecAccountId] = useState('');
   const [selectedDetailRec, setSelectedDetailRec] = useState<RecurringExpense | null>(null);
 
   const [isAddingBudget, setIsAddingBudget] = useState(false);
@@ -1254,6 +1526,7 @@ const App: React.FC = () => {
   const [isAddingBucket, setIsAddingBucket] = useState(false);
   const [editingBucketId, setEditingBucketId] = useState<string | null>(null);
   const [isAddingMilestone, setIsAddingMilestone] = useState(false);
+  const [openSettlementLedgerDirectly, setOpenSettlementLedgerDirectly] = useState<boolean>(false);
   const [budgetFormConfig, setBudgetFormConfig] = useState<{ category?: string; type?: 'shared' | 'personal'; limit?: string } | null>(null);
   const [budgetFormMonth, setBudgetFormMonth] = useState(() => getLocalDateString().substring(0, 7));
 
@@ -1392,11 +1665,13 @@ const App: React.FC = () => {
         const originalCurrency = params.get('originalCurrency') || undefined;
         const exchangeRate = params.get('exchangeRate') ? parseFloat(params.get('exchangeRate') || '1') : undefined;
         const recurringExpenseId = params.get('recurringExpenseId') || undefined;
+        const date = params.get('date') || undefined;
 
         setPrefilledExpenseData({
           amount,
           title,
           category,
+          date,
           originalAmount,
           originalCurrency,
           exchangeRate,
@@ -1527,7 +1802,8 @@ const App: React.FC = () => {
       splitDetails,
       bucketId: 'b-1', // Default General Household
       type: recType,
-      tags: recTags.length > 0 ? recTags : undefined
+      tags: recTags.length > 0 ? recTags : undefined,
+      accountId: recAccountId || undefined
     };
 
     if (editingRecId) {
@@ -1546,6 +1822,7 @@ const App: React.FC = () => {
     setRecType('Subscription');
     setRecTags([]);
     setRecTagInput('');
+    setRecAccountId('');
     setShowAddRecForm(false);
   };
 
@@ -1570,6 +1847,7 @@ const App: React.FC = () => {
     setRecType(re.type || 'Subscription');
     setRecTags(re.tags || []);
     setRecTagInput('');
+    setRecAccountId(re.accountId || '');
     setShowAddRecForm(true);
   };
 
@@ -1584,6 +1862,7 @@ const App: React.FC = () => {
     setRecType('Subscription');
     setRecTags([]);
     setRecTagInput('');
+    setRecAccountId('');
     setShowAddRecForm(false);
   };
 
@@ -1635,6 +1914,15 @@ const App: React.FC = () => {
     setIsAddingBucket(false);
     setIsAddingMilestone(false);
     setIsAddingCategory(false);
+
+    if (screenName === 'settle_ledger' || screenName === 'settlement_ledger') {
+      setActiveTab('ledger');
+      setActiveSubScreen(null);
+      setOpenSettlementLedgerDirectly(true);
+      return;
+    }
+
+    setOpenSettlementLedgerDirectly(false);
 
     if (pinnedTabs.includes(screenName)) {
       setActiveTab(screenName);
@@ -3489,7 +3777,7 @@ const App: React.FC = () => {
         {/* Partner A Profile */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <span style={{ fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {nameA || 'Partner A'} (You)
+            {nameA || 'Partner A'} {currentUser === 'A' ? '(You)' : ''}
           </span>
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1rem' }}>
             <div>
@@ -3525,7 +3813,7 @@ const App: React.FC = () => {
         {/* Partner B Profile */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {nameB || 'Partner B'}
+            {nameB || 'Partner B'} {currentUser === 'B' ? '(You)' : ''}
           </span>
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1rem' }}>
             <div>
@@ -5985,6 +6273,79 @@ const App: React.FC = () => {
                     )}
                   </div>
 
+                  {/* Account Selector (Opt-in) */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                      Account
+                    </span>
+                    {accounts.length === 0 ? (
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <span>No accounts created yet.</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddRecForm(false);
+                            setActiveSubScreen('accounts');
+                          }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: 'var(--primary)',
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            textDecoration: 'underline',
+                            cursor: 'pointer',
+                            padding: 0
+                          }}
+                        >
+                          + Add Account
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
+                        {(() => {
+                          const filteredAccounts = accounts.filter(a => a.status !== 'archived' && (isSolo || !a.owner || a.owner === 'joint' || a.owner === recPaidBy));
+                          const accountsToDisplay = filteredAccounts.length > 0 ? filteredAccounts : accounts.filter(a => a.status !== 'archived');
+                          const sortedAccounts = [...accountsToDisplay].sort((x, y) => {
+                            const isSelectedX = recAccountId === x.id;
+                            const isSelectedY = recAccountId === y.id;
+                            if (isSelectedX) return -1;
+                            if (isSelectedY) return 1;
+                            return x.name.localeCompare(y.name);
+                          });
+                          return sortedAccounts.map(acc => {
+                            const isSelected = recAccountId === acc.id;
+                            return (
+                              <button
+                                key={acc.id}
+                                type="button"
+                                onClick={() => setRecAccountId(isSelected ? '' : acc.id)}
+                                style={{
+                                  flexShrink: 0,
+                                  padding: '0.35rem 0.65rem',
+                                  borderRadius: '20px',
+                                  border: isSelected ? `1.5px solid ${acc.color}` : 'var(--border-weight, 1px) solid var(--border-color)',
+                                  background: isSelected ? `${acc.color}15` : 'var(--bg-card)',
+                                  color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                                  fontSize: '0.72rem',
+                                  fontWeight: isSelected ? 600 : 500,
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  transition: 'all 0.18s'
+                                }}
+                              >
+                                <CategoryIcon icon={acc.icon} size={14} />
+                                <span>{acc.name}</span>
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
                   {/* Split Method */}
                   {!isSolo && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -7220,6 +7581,7 @@ const App: React.FC = () => {
                 onLogUpcomingPrefilled={triggerPrefilledExpense}
                 selectedMonth={selectedMonth}
                 onSelectMonth={setSelectedMonth}
+                initialShowSettlementLedger={openSettlementLedgerDirectly}
               />
             )}
 
@@ -10282,9 +10644,9 @@ const App: React.FC = () => {
         style={{ zIndex: 1300 }}
         onClick={() => setShowNotificationsDrawer(false)}
       />
-      <div className={`bottom-sheet-panel ${showNotificationsDrawer ? 'show' : ''}`} style={{ maxHeight: '90%', display: 'flex', flexDirection: 'column', zIndex: 1301 }}>
+      <div className={`bottom-sheet-panel ${showNotificationsDrawer ? 'show' : ''}`} style={{ height: '80vh', maxHeight: '90%', display: 'flex', flexDirection: 'column', zIndex: 1301 }}>
         <div className="bottom-sheet-grab" />
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '0.5rem 0.25rem', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '0.5rem 0.25rem', overflow: 'hidden' }}>
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexShrink: 0 }}>
             <div>
@@ -10326,7 +10688,7 @@ const App: React.FC = () => {
           )}
 
           {/* Notifications List */}
-          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingRight: '2px', paddingBottom: '2rem' }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingRight: '2px', paddingBottom: '2.5rem' }}>
             {userNotifications.length === 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1.5rem', gap: '0.5rem', opacity: 0.5 }}>
                 <span style={{ fontSize: '2.5rem' }}>🔔</span>
@@ -10334,138 +10696,105 @@ const App: React.FC = () => {
                 <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center' }}>No new activity notifications from your partner.</span>
               </div>
             ) : (
-              userNotifications.map(n => {
-                const isUnread = n.status === 'unread';
-                const formattedTime = new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + new Date(n.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' });
-
-                // Icon based on type
-                let notifIcon = '🔔';
-                if (n.type === 'expense') {
-                  notifIcon = '🛒';
-                } else if (n.type === 'budget_alert') {
-                  notifIcon = '⚠️';
-                } else if (n.type === 'savings') {
-                  notifIcon = '💰';
-                } else if (n.type === 'recurring') {
-                  notifIcon = '🔁';
-                } else if (n.type === 'system') {
-                  notifIcon = '🎉';
-                }
-
-                return (
-                  <div
-                    key={n.id}
-                    onClick={() => {
-                      markNotificationAsRead(n.id);
-                      let meta = n.meta;
-                      if (typeof meta === 'string') {
-                        try {
-                          meta = JSON.parse(meta);
-                        } catch (err) {
-                          console.error("Failed to parse metadata JSON string:", err);
-                        }
+              userNotifications.map(n => (
+                <SwipeableNotificationCard
+                  key={n.id}
+                  notification={n}
+                  onDelete={deleteNotification}
+                  onClick={() => {
+                    markNotificationAsRead(n.id);
+                    let meta = n.meta;
+                    if (typeof meta === 'string') {
+                      try {
+                        meta = JSON.parse(meta);
+                      } catch (err) {
+                        console.error("Failed to parse metadata JSON string:", err);
                       }
+                    }
 
-                      if (meta?.expenseId) {
-                        setActiveTab('ledger');
-                        setActiveSubScreen(null);
-                      } else if (meta?.goalId) {
-                        setActiveTab('savings');
-                        setActiveSubScreen(null);
-                        setSelectedSavingsGoalId(meta.goalId);
-                      } else if (meta?.url) {
-                        const resolvedUrl = new URL(meta.url, window.location.href);
-                        const urlParams = resolvedUrl.searchParams;
-                        if (urlParams.get('prefill') === 'true') {
-                          const amount = parseFloat(urlParams.get('amount') || '0');
-                          const title = urlParams.get('title') || '';
-                          const category = urlParams.get('category') || '';
-                          const originalAmount = urlParams.get('originalAmount') ? parseFloat(urlParams.get('originalAmount') || '0') : undefined;
-                          const originalCurrency = urlParams.get('originalCurrency') || undefined;
-                          const exchangeRate = urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined;
-                          const recurringExpenseId = urlParams.get('recurringExpenseId') || undefined;
+                    if (meta?.expenseId) {
+                      setEditExpenseId(meta.expenseId);
+                      setPrefilledExpenseData(undefined);
+                      setShowExpenseForm(true);
+                      setActiveTab('ledger');
+                      setActiveSubScreen(null);
+                    } else if (meta?.goalId) {
+                      setActiveTab('savings');
+                      setActiveSubScreen(null);
+                      setSelectedSavingsGoalId(meta.goalId);
+                    } else if (meta?.url) {
+                      const resolvedUrl = new URL(meta.url, window.location.href);
+                      const urlParams = resolvedUrl.searchParams;
+                      if (urlParams.get('prefill') === 'true') {
+                        const amount = parseFloat(urlParams.get('amount') || '0');
+                        const title = urlParams.get('title') || '';
+                        const category = urlParams.get('category') || '';
+                        const originalAmount = urlParams.get('originalAmount') ? parseFloat(urlParams.get('originalAmount') || '0') : undefined;
+                        const originalCurrency = urlParams.get('originalCurrency') || undefined;
+                        const exchangeRate = urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined;
+                        const recurringExpenseId = urlParams.get('recurringExpenseId') || undefined;
 
-                          setPrefilledExpenseData({
-                            amount,
-                            title,
-                            category,
-                            originalAmount,
-                            originalCurrency,
-                            exchangeRate,
-                            recurringExpenseId,
-                            isRecurring: !!recurringExpenseId
-                          });
-                          setEditExpenseId(undefined);
-                          setShowExpenseForm(true);
-                        } else if (urlParams.get('editId')) {
-                          const editId = urlParams.get('editId');
-                          if (editId) {
-                            setEditExpenseId(editId);
-                            setPrefilledExpenseData(undefined);
-                            setShowExpenseForm(true);
+                        let notifDate: string | undefined = urlParams.get('date') || (meta as any)?.date;
+                        if (!notifDate && n.timestamp) {
+                          const d = new Date(n.timestamp);
+                          if (!isNaN(d.getTime())) {
+                            const year = d.getFullYear();
+                            const month = String(d.getMonth() + 1).padStart(2, '0');
+                            const day = String(d.getDate()).padStart(2, '0');
+                            notifDate = `${year}-${month}-${day}`;
                           }
                         }
+
+                        setPrefilledExpenseData({
+                          amount,
+                          title,
+                          category,
+                          date: notifDate,
+                          originalAmount,
+                          originalCurrency,
+                          exchangeRate,
+                          recurringExpenseId,
+                          isRecurring: !!recurringExpenseId
+                        });
+                        setEditExpenseId(undefined);
+                        setShowExpenseForm(true);
+                      } else if (urlParams.get('editId')) {
+                        const editId = urlParams.get('editId');
+                        if (editId) {
+                          setEditExpenseId(editId);
+                          setPrefilledExpenseData(undefined);
+                          setShowExpenseForm(true);
+                        }
                       }
-                      setShowNotificationsDrawer(false);
-                    }}
-                    style={{
-                      display: 'flex',
-                      gap: '0.75rem',
-                      padding: '0.85rem',
-                      background: isUnread ? 'var(--primary-badge-bg)' : 'var(--bg-card)',
-                      border: isUnread
-                        ? 'var(--border-weight, 1px) solid var(--accent-border)'
-                        : 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      position: 'relative',
-                      opacity: isUnread ? 1 : 0.8
-                    }}
-                  >
-                    {isUnread && (
-                      <span style={{
-                        position: 'absolute',
-                        top: '8px',
-                        left: '8px',
-                        width: '8px',
-                        height: '8px',
-                        borderRadius: '50%',
-                        background: 'var(--coral, #ef4444)'
-                      }} />
-                    )}
-
-                    <div style={{
-                      fontSize: '1.25rem',
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--bg-nav)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      {notifIcon}
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {n.title}
-                        </span>
-                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {formattedTime}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.3 }}>
-                        {n.message}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
+                    } else if ((meta as any)?.prefill || (meta as any)?.amount) {
+                      let notifDate: string | undefined = (meta as any)?.date;
+                      if (!notifDate && n.timestamp) {
+                        const d = new Date(n.timestamp);
+                        if (!isNaN(d.getTime())) {
+                          const year = d.getFullYear();
+                          const month = String(d.getMonth() + 1).padStart(2, '0');
+                          const day = String(d.getDate()).padStart(2, '0');
+                          notifDate = `${year}-${month}-${day}`;
+                        }
+                      }
+                      setPrefilledExpenseData({
+                        amount: (meta as any)?.amount || 0,
+                        title: (meta as any)?.title || '',
+                        category: (meta as any)?.category || '',
+                        date: notifDate,
+                        originalAmount: (meta as any)?.originalAmount,
+                        originalCurrency: (meta as any)?.originalCurrency,
+                        exchangeRate: (meta as any)?.exchangeRate,
+                        recurringExpenseId: (meta as any)?.recurringExpenseId,
+                        isRecurring: !!(meta as any)?.recurringExpenseId
+                      });
+                      setEditExpenseId(undefined);
+                      setShowExpenseForm(true);
+                    }
+                    setShowNotificationsDrawer(false);
+                  }}
+                />
+              ))
             )}
           </div>
         </div>
