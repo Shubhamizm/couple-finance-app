@@ -119,21 +119,47 @@ function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean 
   const catNameLower = (details.categoryName || '').toLowerCase().trim();
   const catId = details.categoryId;
 
-  // 1. Check category matching
-  if (matchesCategory(rule, catId, details.categoryName)) {
-    return true;
+  // If title contains non-grocery general online shopping (e.g. Amazon, Flipkart, Myntra, etc.),
+  // grocery/dining rules must NOT match unless title explicitly specifies fresh/pantry/grocery/food
+  const isOnlineShoppingMerchant = (titleLower.includes('amazon') && !titleLower.includes('fresh') && !titleLower.includes('pantry')) ||
+    titleLower.includes('flipkart') ||
+    titleLower.includes('myntra') ||
+    titleLower.includes('nykaa') ||
+    titleLower.includes('ajio') ||
+    titleLower.includes('croma');
+
+  const isGroceryOrDiningRule = rule.id === 'dining_groceries_10' ||
+    (rule.categoryIds && rule.categoryIds.some(cid => cid.includes('grocer') || cid.includes('dining')));
+
+  if (isOnlineShoppingMerchant && isGroceryOrDiningRule) {
+    return false;
   }
 
-  // 2. Check keyword matches in title, notes, or category name
+  // 1. Check direct merchant keyword matches in title or notes FIRST (highest specificity)
   if (rule.keywords && rule.keywords.length > 0) {
     for (const kw of rule.keywords) {
       const kwLower = kw.toLowerCase().trim();
       if (!kwLower) continue;
       if (
         (titleLower && titleLower.includes(kwLower)) || 
-        (notesLower && notesLower.includes(kwLower)) || 
-        (catNameLower && catNameLower.includes(kwLower))
+        (notesLower && notesLower.includes(kwLower))
       ) {
+        return true;
+      }
+    }
+  }
+
+  // 2. Check category matching (only if merchant title does not contradict)
+  if (matchesCategory(rule, catId, details.categoryName)) {
+    return true;
+  }
+
+  // 3. Fallback: Check keywords in category name
+  if (rule.keywords && rule.keywords.length > 0) {
+    for (const kw of rule.keywords) {
+      const kwLower = kw.toLowerCase().trim();
+      if (!kwLower) continue;
+      if (catNameLower && catNameLower.includes(kwLower)) {
         return true;
       }
     }
@@ -316,7 +342,7 @@ export function calculateMonthlyAccountRewards(
 
 /**
  * Evaluates all active credit accounts to recommend the card with the highest reward for this expense.
- * Runs even before amount is entered if a title or category is provided!
+ * Features co-branded merchant prioritization (Amazon Pay for Amazon, Swiggy HDFC for Swiggy, etc.).
  */
 export function getBestCardRecommendation(
   accounts: Account[],
@@ -334,21 +360,40 @@ export function getBestCardRecommendation(
 
   let bestCard: Account | null = null;
   let bestResult: ExpenseRewardResult | null = null;
+  let bestScore = -1;
 
-  // Use benchmark of 1000 if amount is not yet specified, so we can calculate rate and rank accurately
+  // Use benchmark of 1000 if amount is not yet specified
   const evalDetails: ExpenseDetails = {
     ...details,
     amount: details.amount > 0 ? details.amount : 1000
   };
 
+  const titleLower = (details.title || '').toLowerCase().trim();
+
   for (const card of eligibleCards) {
     const res = calculateExpenseReward(evalDetails, card, priorMonthExpenses);
-    if (!bestResult || res.ratePercent > bestResult.ratePercent) {
+    const cardNameLower = (card.name || '').toLowerCase();
+
+    // Priority bonus for exact co-branded cards on specific merchants
+    let priorityWeight = 0;
+    if (titleLower.includes('amazon') && cardNameLower.includes('amazon')) {
+      priorityWeight = 20;
+    } else if (titleLower.includes('swiggy') && cardNameLower.includes('swiggy')) {
+      priorityWeight = 20;
+    } else if ((titleLower.includes('neu') || titleLower.includes('tata') || titleLower.includes('bigbasket') || titleLower.includes('croma')) && cardNameLower.includes('neu')) {
+      priorityWeight = 20;
+    } else if ((titleLower.includes('gpay') || titleLower.includes('google pay') || titleLower.includes('bill')) && cardNameLower.includes('ace')) {
+      priorityWeight = 20;
+    } else if ((titleLower.includes('zomato') || titleLower.includes('blinkit') || titleLower.includes('zepto')) && cardNameLower.includes('live')) {
+      priorityWeight = 20;
+    }
+
+    const currentScore = (res.ratePercent * 1000) + priorityWeight;
+
+    if (!bestResult || currentScore > bestScore || (currentScore === bestScore && res.valueInInr > bestResult.valueInInr)) {
       bestResult = res;
       bestCard = card;
-    } else if (res.ratePercent === bestResult.ratePercent && res.valueInInr > bestResult.valueInInr) {
-      bestResult = res;
-      bestCard = card;
+      bestScore = currentScore;
     }
   }
 

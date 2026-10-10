@@ -1163,7 +1163,40 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             <input 
               type="text" 
               value={title} 
-              onChange={(e) => setTitle(e.target.value)} 
+              onChange={(e) => {
+                const val = e.target.value;
+                setTitle(val);
+                const valLower = val.toLowerCase().trim();
+                if (!valLower) return;
+
+                const shoppingCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('shopping') || c.id === 'cat-shopping'));
+                const diningCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('dining') || c.name.toLowerCase().includes('food') || c.id === 'cat-dining'));
+                const groceryCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('grocer') || c.id === 'cat-groceries'));
+                const transportCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('transport') || c.id === 'cat-transport'));
+                const utilCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('util') || c.name.toLowerCase().includes('bill') || c.id === 'cat-utilities'));
+                const travelCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('travel') || c.id === 'cat-travel'));
+                const entCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('ent') || c.id === 'cat-ent'));
+
+                if (shoppingCat && (valLower.includes('amazon') || valLower.includes('flipkart') || valLower.includes('myntra') || valLower.includes('ajio') || valLower.includes('nykaa') || valLower.includes('croma'))) {
+                  if (!valLower.includes('fresh') && !valLower.includes('pantry')) {
+                    setCategory(shoppingCat.id);
+                  }
+                } else if (diningCat && (valLower.includes('swiggy') || valLower.includes('zomato') || valLower.includes('starbucks') || valLower.includes('mcdonald') || valLower.includes('kfc') || valLower.includes('domino') || valLower.includes('pizza') || valLower.includes('cafe'))) {
+                  if (!valLower.includes('instamart')) {
+                    setCategory(diningCat.id);
+                  }
+                } else if (groceryCat && (valLower.includes('blinkit') || valLower.includes('zepto') || valLower.includes('instamart') || valLower.includes('bigbasket') || valLower.includes('dmart') || valLower.includes('nature basket') || valLower.includes('fresh'))) {
+                  setCategory(groceryCat.id);
+                } else if (transportCat && (valLower.includes('uber') || valLower.includes('ola') || valLower.includes('rapido') || valLower.includes('metro') || valLower.includes('petrol') || valLower.includes('fuel'))) {
+                  setCategory(transportCat.id);
+                } else if (utilCat && (valLower.includes('electricity') || valLower.includes('water bill') || valLower.includes('gas bill') || valLower.includes('airtel') || valLower.includes('jio') || valLower.includes('broadband') || valLower.includes('dth') || valLower.includes('recharge'))) {
+                  setCategory(utilCat.id);
+                } else if (travelCat && (valLower.includes('flight') || valLower.includes('indigo') || valLower.includes('air india') || valLower.includes('makemytrip') || valLower.includes('cleartrip') || valLower.includes('hotel') || valLower.includes('airbnb'))) {
+                  setCategory(travelCat.id);
+                } else if (entCat && (valLower.includes('netflix') || valLower.includes('spotify') || valLower.includes('bookmyshow') || valLower.includes('pvr') || valLower.includes('inox') || valLower.includes('cinema'))) {
+                  setCategory(entCat.id);
+                }
+              }} 
               onFocus={() => setIsNumPadOpen(false)}
               placeholder={`Title (defaults to "${selectedCategoryObj?.name || 'Expense'}")`} 
               style={{
