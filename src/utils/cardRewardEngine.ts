@@ -1,4 +1,5 @@
-import type { Account, CardRewardRule, Expense } from '../types';
+import type { Account, CardRewardConfig, CardRewardRule, Expense } from '../types';
+import { CARD_REWARD_PRESETS } from './cardRewardPresets';
 
 export interface ExpenseRewardResult {
   points: number;
@@ -29,29 +30,109 @@ interface ExpenseDetails {
 }
 
 /**
- * Checks if a rule matches the given expense details based on keywords or categories.
+ * Resolves the reward configuration for an account.
+ * If explicitly set, uses account.rewardConfig.
+ * Otherwise, auto-matches common Indian cards based on card name, or provides a default 1% credit card rate.
  */
-function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean {
-  const titleLower = (details.title || '').toLowerCase();
-  const notesLower = (details.notes || '').toLowerCase();
-  const catNameLower = (details.categoryName || '').toLowerCase();
-  const catId = details.categoryId;
+export function resolveRewardConfig(account: Account | undefined): CardRewardConfig | undefined {
+  if (!account) return undefined;
+  if (account.rewardConfig) return account.rewardConfig;
 
-  // Check category ID match
-  if (rule.categoryIds && rule.categoryIds.length > 0) {
-    if (catId && rule.categoryIds.includes(catId)) {
+  const nameLower = (account.name || '').toLowerCase().trim();
+
+  if (nameLower.includes('swiggy')) {
+    return CARD_REWARD_PRESETS.swiggy_hdfc.config;
+  }
+  if (nameLower.includes('amazon')) {
+    return CARD_REWARD_PRESETS.amazon_pay_icici.config;
+  }
+  if (nameLower.includes('neu') || (nameLower.includes('tata') && !nameLower.includes('tata cliq'))) {
+    if (nameLower.includes('plus')) {
+      return CARD_REWARD_PRESETS.tata_neu_plus.config;
+    }
+    return CARD_REWARD_PRESETS.tata_neu_infinity.config;
+  }
+  if (nameLower.includes('ace') || (nameLower.includes('axis') && nameLower.includes('ace'))) {
+    return CARD_REWARD_PRESETS.axis_ace.config;
+  }
+  if (nameLower.includes('live') || nameLower.includes('hsbc')) {
+    return CARD_REWARD_PRESETS.hsbc_live_plus.config;
+  }
+  if (nameLower.includes('onecard') || nameLower.includes('one card')) {
+    return CARD_REWARD_PRESETS.onecard.config;
+  }
+
+  // Fallback for generic credit cards without preset configured
+  if (account.type === 'credit') {
+    return {
+      presetId: 'custom',
+      rewardType: 'cashback',
+      unitName: 'Cashback',
+      pointValueInInr: 1.0,
+      baseRatePercent: 1.0,
+      rules: []
+    };
+  }
+
+  return undefined;
+}
+
+/**
+ * Checks if a rule matches category by ID or category name keywords.
+ */
+function matchesCategory(rule: CardRewardRule, catId?: string, catName?: string): boolean {
+  if (!rule.categoryIds || rule.categoryIds.length === 0) return false;
+  if (catId && rule.categoryIds.includes(catId)) return true;
+  if (!catName) return false;
+
+  const name = catName.toLowerCase().trim();
+  for (const cid of rule.categoryIds) {
+    if (cid.includes('groceries') && (name.includes('grocer') || name.includes('supermarket') || name.includes('vegetable') || name.includes('fruit') || name.includes('kirana') || name.includes('mart') || name.includes('food') || name.includes('ration'))) {
+      return true;
+    }
+    if (cid.includes('dining') && (name.includes('dining') || name.includes('food') || name.includes('restaurant') || name.includes('cafe') || name.includes('coffee') || name.includes('snack') || name.includes('eat') || name.includes('takeout'))) {
+      return true;
+    }
+    if (cid.includes('utilities') && (name.includes('util') || name.includes('bill') || name.includes('electricity') || name.includes('water') || name.includes('gas') || name.includes('broadband') || name.includes('wifi') || name.includes('recharge') || name.includes('dth'))) {
+      return true;
+    }
+    if (cid.includes('shopping') && (name.includes('shop') || name.includes('cloth') || name.includes('retail') || name.includes('apparel') || name.includes('fashion') || name.includes('mall'))) {
+      return true;
+    }
+    if (cid.includes('travel') && (name.includes('travel') || name.includes('flight') || name.includes('hotel') || name.includes('vacation') || name.includes('trip') || name.includes('air') || name.includes('train'))) {
+      return true;
+    }
+    if (cid.includes('ent') && (name.includes('ent') || name.includes('movie') || name.includes('show') || name.includes('cinema') || name.includes('theatre') || name.includes('game') || name.includes('concert'))) {
       return true;
     }
   }
 
-  // Check keyword matches in title, notes, or category name
+  return false;
+}
+
+/**
+ * Checks if a rule matches the given expense details based on keywords or categories.
+ */
+function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean {
+  const titleLower = (details.title || '').toLowerCase().trim();
+  const notesLower = (details.notes || '').toLowerCase().trim();
+  const catNameLower = (details.categoryName || '').toLowerCase().trim();
+  const catId = details.categoryId;
+
+  // 1. Check category matching
+  if (matchesCategory(rule, catId, details.categoryName)) {
+    return true;
+  }
+
+  // 2. Check keyword matches in title, notes, or category name
   if (rule.keywords && rule.keywords.length > 0) {
     for (const kw of rule.keywords) {
-      const kwLower = kw.toLowerCase();
+      const kwLower = kw.toLowerCase().trim();
+      if (!kwLower) continue;
       if (
-        titleLower.includes(kwLower) || 
-        notesLower.includes(kwLower) || 
-        catNameLower.includes(kwLower)
+        (titleLower && titleLower.includes(kwLower)) || 
+        (notesLower && notesLower.includes(kwLower)) || 
+        (catNameLower && catNameLower.includes(kwLower))
       ) {
         return true;
       }
@@ -69,7 +150,7 @@ export function calculateExpenseReward(
   account: Account | undefined,
   priorMonthExpenses: Expense[] = []
 ): ExpenseRewardResult {
-  if (!account || !account.rewardConfig || details.amount <= 0) {
+  if (!account) {
     return {
       points: 0,
       valueInInr: 0,
@@ -79,7 +160,17 @@ export function calculateExpenseReward(
     };
   }
 
-  const config = account.rewardConfig;
+  const config = resolveRewardConfig(account);
+  if (!config) {
+    return {
+      points: 0,
+      valueInInr: 0,
+      ratePercent: 0,
+      ruleDescription: '',
+      unitName: 'Points'
+    };
+  }
+
   const baseRate = config.baseRatePercent || 0;
   const pointValue = config.pointValueInInr || 1.0;
   const unitName = config.unitName || 'Points';
@@ -99,12 +190,12 @@ export function calculateExpenseReward(
     }
   }
 
-  // Raw reward value in INR
-  const rawRewardValue = (details.amount * highestRate) / 100;
+  const evalAmount = details.amount > 0 ? details.amount : 0;
+  const rawRewardValue = (evalAmount * highestRate) / 100;
   let effectiveRewardValue = rawRewardValue;
 
   // Handle monthly cap if applicable
-  if (bestRule && bestRule.monthlyCap && bestRule.monthlyCap > 0) {
+  if (bestRule && bestRule.monthlyCap && bestRule.monthlyCap > 0 && evalAmount > 0) {
     let accumulatedValue = 0;
     if (priorMonthExpenses.length > 0) {
       for (const exp of priorMonthExpenses) {
@@ -144,7 +235,8 @@ export function calculateMonthlyAccountRewards(
   monthlyExpenses: Expense[],
   categoryMap?: Record<string, string>
 ): MonthlyRewardSummary {
-  if (!account || !account.rewardConfig) {
+  const config = resolveRewardConfig(account);
+  if (!account || !config) {
     return {
       totalPoints: 0,
       totalValueInInr: 0,
@@ -153,7 +245,6 @@ export function calculateMonthlyAccountRewards(
     };
   }
 
-  const config = account.rewardConfig;
   const pointValue = config.pointValueInInr || 1.0;
   const unitName = config.unitName || 'Points';
   const rewardType = config.rewardType || 'cashback';
@@ -225,16 +316,18 @@ export function calculateMonthlyAccountRewards(
 
 /**
  * Evaluates all active credit accounts to recommend the card with the highest reward for this expense.
+ * Runs even before amount is entered if a title or category is provided!
  */
 export function getBestCardRecommendation(
   accounts: Account[],
   details: ExpenseDetails,
   priorMonthExpenses: Expense[] = []
 ): BestCardRecommendation | null {
-  if (details.amount <= 0) return null;
+  const hasInfo = details.amount > 0 || (details.title && details.title.trim().length > 1) || !!details.categoryId;
+  if (!hasInfo) return null;
 
   const eligibleCards = accounts.filter(
-    a => a.status !== 'archived' && a.type === 'credit' && a.rewardConfig
+    a => a.status !== 'archived' && (a.type === 'credit' || resolveRewardConfig(a) !== undefined)
   );
 
   if (eligibleCards.length === 0) return null;
@@ -242,21 +335,31 @@ export function getBestCardRecommendation(
   let bestCard: Account | null = null;
   let bestResult: ExpenseRewardResult | null = null;
 
+  // Use benchmark of 1000 if amount is not yet specified, so we can calculate rate and rank accurately
+  const evalDetails: ExpenseDetails = {
+    ...details,
+    amount: details.amount > 0 ? details.amount : 1000
+  };
+
   for (const card of eligibleCards) {
-    const res = calculateExpenseReward(details, card, priorMonthExpenses);
-    if (!bestResult || res.valueInInr > bestResult.valueInInr) {
+    const res = calculateExpenseReward(evalDetails, card, priorMonthExpenses);
+    if (!bestResult || res.ratePercent > bestResult.ratePercent) {
       bestResult = res;
       bestCard = card;
-    } else if (res.valueInInr === bestResult.valueInInr && res.ratePercent > bestResult.ratePercent) {
+    } else if (res.ratePercent === bestResult.ratePercent && res.valueInInr > bestResult.valueInInr) {
       bestResult = res;
       bestCard = card;
     }
   }
 
-  if (bestCard && bestResult && bestResult.valueInInr > 0) {
+  if (bestCard && bestResult && bestResult.ratePercent > 0) {
+    const actualResult = details.amount > 0 
+      ? bestResult 
+      : { ...bestResult, valueInInr: 0, points: 0 };
+
     return {
       account: bestCard,
-      result: bestResult
+      result: actualResult
     };
   }
 

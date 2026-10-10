@@ -3,6 +3,7 @@ import * as Lucide from 'lucide-react';
 import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { supabase } from '../utils/supabaseClient';
 import { generateUUID } from '../utils/uuid';
+import { CARD_REWARD_PRESETS } from '../utils/cardRewardPresets';
 import { 
   getPushSubscription, 
   subscribeToPush, 
@@ -374,46 +375,90 @@ const INITIAL_GOALS: SavingsGoal[] = [
   }
 ];
 
-const INITIAL_ACCOUNTS: Account[] = [
+export const INITIAL_ACCOUNTS: Account[] = [
   {
-    id: '78e2db5c-2041-4770-bc66-50d4ff105260',
-    name: 'Joint Checking (Chase)',
-    type: 'debit',
+    id: 'acc-swiggy-hdfc',
+    name: 'Swiggy HDFC Credit Card',
+    type: 'credit',
     owner: 'joint',
-    limit: 150000,
-    color: '#4f46e5',
-    icon: '🏦',
+    color: '#fc8019',
+    icon: '🍔',
     status: 'active',
-    defaultForPayer: null
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.swiggy_hdfc.config
   },
   {
-    id: '48b11116-24e0-47b8-80f4-8a4db95c6ad9',
-    name: 'Amex Gold Card',
+    id: 'acc-tata-neu-infinity',
+    name: 'Tata Neu Infinity HDFC',
     type: 'credit',
-    owner: 'A',
-    limit: 50000,
-    color: '#d97706',
+    owner: 'joint',
+    color: '#6366f1',
+    icon: '⚡',
+    status: 'active',
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.tata_neu_infinity.config
+  },
+  {
+    id: 'acc-amazon-pay-icici',
+    name: 'Amazon Pay ICICI Card',
+    type: 'credit',
+    owner: 'joint',
+    color: '#ff9900',
+    icon: '📦',
+    status: 'active',
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.amazon_pay_icici.config
+  },
+  {
+    id: 'acc-axis-ace',
+    name: 'Axis Bank ACE Card',
+    type: 'credit',
+    owner: 'joint',
+    color: '#991b1b',
+    icon: '♠️',
+    status: 'active',
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.axis_ace.config
+  },
+  {
+    id: 'acc-hsbc-live-plus',
+    name: 'HSBC Live+ Credit Card',
+    type: 'credit',
+    owner: 'joint',
+    color: '#db0011',
+    icon: '🍽️',
+    status: 'active',
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.hsbc_live_plus.config
+  },
+  {
+    id: 'acc-onecard',
+    name: 'OneCard Credit Card',
+    type: 'credit',
+    owner: 'joint',
+    color: '#0f172a',
     icon: '💳',
     status: 'active',
-    defaultForPayer: 'A'
+    defaultForPayer: null,
+    rewardConfig: CARD_REWARD_PRESETS.onecard.config
   },
   {
-    id: 'a93b4821-6c24-4f81-8012-70b925b74681',
-    name: 'Cash Wallet',
-    type: 'cash',
-    owner: 'B',
-    color: '#059669',
-    icon: '💵',
-    status: 'active',
-    defaultForPayer: 'B'
-  },
-  {
-    id: '45e0d4a1-06b2-4d2b-aa55-66778899aabb',
-    name: 'HDFC (UPI)',
+    id: 'acc-joint-upi',
+    name: 'HDFC (UPI / NetBanking)',
     type: 'upi',
     owner: 'joint',
     color: '#06b6d4',
     icon: '📱',
+    status: 'active',
+    defaultForPayer: null
+  },
+  {
+    id: 'acc-cash-wallet',
+    name: 'Cash Wallet',
+    type: 'cash',
+    owner: 'joint',
+    color: '#059669',
+    icon: '💵',
     status: 'active',
     defaultForPayer: null
   }
@@ -1259,46 +1304,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // 3.5. Accounts
-      const dbAccs = accsRes.data || [];
+      let dbAccs = accsRes.data || [];
 
-      if (dbAccs) {
-        const savedLocalAccounts: Account[] = (() => {
-          try {
-            const raw = localStorage.getItem('us_finance_accounts');
-            return raw ? JSON.parse(raw) : [];
-          } catch {
-            return [];
-          }
-        })();
-
-        setAccounts(dbAccs.map(a => {
-          let rewardConfig = a.reward_config;
-          if (typeof rewardConfig === 'string') {
-            try {
-              rewardConfig = JSON.parse(rewardConfig);
-            } catch (err) {
-              console.error("Error parsing reward_config JSON:", err);
-            }
-          }
-          if (!rewardConfig) {
-            const localAcc = savedLocalAccounts.find(la => la.id === a.id);
-            if (localAcc?.rewardConfig) rewardConfig = localAcc.rewardConfig;
-          }
-
-          return {
-            id: a.id,
-            name: a.name,
-            type: a.type as any,
-            owner: a.owner as any,
-            limit: a.limit_amount ? parseFloat(a.limit_amount) : undefined,
-            color: a.color,
-            icon: a.icon,
-            status: a.status as any,
-            defaultForPayer: a.default_for_payer as any,
-            rewardConfig: rewardConfig || undefined
-          };
+      // If no accounts exist in cloud yet, seed INITIAL_ACCOUNTS (the 6 credit cards + UPI + Cash)
+      if (!dbAccs || dbAccs.length === 0) {
+        const seedPayload = INITIAL_ACCOUNTS.map(a => ({
+          household_id: hId,
+          name: a.name,
+          type: a.type,
+          owner: a.owner,
+          color: a.color,
+          icon: a.icon,
+          status: a.status,
+          default_for_payer: a.defaultForPayer,
+          reward_config: a.rewardConfig
         }));
+        const { data: seeded, error: seedErr } = await supabase.from('accounts').insert(seedPayload).select();
+        if (!seedErr && seeded && seeded.length > 0) {
+          dbAccs = seeded;
+        } else {
+          // Retry without reward_config if column does not exist yet on remote table
+          const plainSeed = seedPayload.map(({ reward_config, ...rest }) => rest);
+          const { data: retrySeeded } = await supabase.from('accounts').insert(plainSeed).select();
+          dbAccs = (retrySeeded && retrySeeded.length > 0) ? retrySeeded : (INITIAL_ACCOUNTS as any);
+        }
       }
+
+      const savedLocalAccounts: Account[] = (() => {
+        try {
+          const raw = localStorage.getItem('us_finance_accounts');
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      })();
+
+      const finalAccs: Account[] = (dbAccs && dbAccs.length > 0 ? dbAccs : INITIAL_ACCOUNTS).map((a: any) => {
+        let rewardConfig = a.reward_config;
+        if (typeof rewardConfig === 'string') {
+          try {
+            rewardConfig = JSON.parse(rewardConfig);
+          } catch (err) {
+            console.error("Error parsing reward_config JSON:", err);
+          }
+        }
+        if (!rewardConfig) {
+          const localAcc = savedLocalAccounts.find(la => la.id === a.id);
+          if (localAcc?.rewardConfig) rewardConfig = localAcc.rewardConfig;
+        }
+        if (!rewardConfig && a.rewardConfig) {
+          rewardConfig = a.rewardConfig;
+        }
+
+        return {
+          id: a.id,
+          name: a.name,
+          type: a.type as any,
+          owner: a.owner as any,
+          limit: a.limit_amount ? parseFloat(a.limit_amount) : (a.limit || undefined),
+          color: a.color,
+          icon: a.icon,
+          status: a.status as any,
+          defaultForPayer: (a.default_for_payer !== undefined ? a.default_for_payer : a.defaultForPayer) as any,
+          rewardConfig: rewardConfig || undefined
+        };
+      });
+
+      setAccounts(finalAccs);
 
       const exps = expsRes.data;
       if (exps) {

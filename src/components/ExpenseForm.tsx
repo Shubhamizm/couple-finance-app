@@ -1275,12 +1275,15 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               )}
 
               {/* Account Selector (Opt-in) with Best Card Recommendation */}
-              {accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy)).length > 0 && (() => {
+              {accounts.filter(a => a.status === 'active').length > 0 && (() => {
                 const numAmount = parseFloat(amount.replace(/,/g, '')) || 0;
                 const selectedCatObj = categories.find(c => c.id === category);
                 const eligibleAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
-                const bestCardRec = numAmount > 0 ? getBestCardRecommendation(
-                  eligibleAccounts,
+                const allActiveAccounts = accounts.filter(a => a.status === 'active');
+                const cardsToEvaluate = eligibleAccounts.length > 0 ? eligibleAccounts : allActiveAccounts;
+
+                const bestCardRec = getBestCardRecommendation(
+                  cardsToEvaluate,
                   {
                     amount: numAmount,
                     categoryId: category,
@@ -1289,10 +1292,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     notes
                   },
                   expenses
-                ) : null;
+                );
 
                 const selectedAcc = accounts.find(a => a.id === selectedAccountId);
-                const selectedReward = (selectedAcc && selectedAcc.rewardConfig && numAmount > 0)
+                const selectedReward = selectedAcc
                   ? calculateExpenseReward(
                       {
                         amount: numAmount,
@@ -1326,7 +1329,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                             <strong style={{ color: 'var(--text-primary)' }}>Best Card: </strong>
                             <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{bestCardRec.account.name}</span>
                             {' '}
-                            <span>({bestCardRec.result.ratePercent}% · ~{cSign}{bestCardRec.result.valueInInr})</span>
+                            <span>
+                              ({bestCardRec.result.ratePercent}%{numAmount > 0 ? ` · ~${cSign}${bestCardRec.result.valueInInr} ${bestCardRec.result.unitName}` : ` · ${bestCardRec.result.ruleDescription}`})
+                            </span>
                           </div>
                         </div>
                         {selectedAccountId !== bestCardRec.account.id && (
@@ -1415,7 +1420,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     </div>
 
                     {/* Selected Card Reward Preview */}
-                    {selectedReward && selectedReward.valueInInr > 0 && (
+                    {selectedReward && selectedReward.ratePercent > 0 && (
                       <div style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1426,7 +1431,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       }}>
                         <Sparkles size={11} />
                         <span>
-                          Earns ~{selectedReward.points} {selectedReward.unitName} ({selectedReward.ruleDescription})
+                          {numAmount > 0 
+                            ? `Earns ~${selectedReward.points} ${selectedReward.unitName} (${selectedReward.ruleDescription})`
+                            : `Earns ${selectedReward.ratePercent}% (${selectedReward.ruleDescription})`}
                         </span>
                       </div>
                     )}
