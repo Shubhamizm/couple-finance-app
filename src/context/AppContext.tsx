@@ -1262,17 +1262,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const dbAccs = accsRes.data || [];
 
       if (dbAccs) {
-        setAccounts(dbAccs.map(a => ({
-          id: a.id,
-          name: a.name,
-          type: a.type as any,
-          owner: a.owner as any,
-          limit: a.limit_amount ? parseFloat(a.limit_amount) : undefined,
-          color: a.color,
-          icon: a.icon,
-          status: a.status as any,
-          defaultForPayer: a.default_for_payer as any
-        })));
+        const savedLocalAccounts: Account[] = (() => {
+          try {
+            const raw = localStorage.getItem('us_finance_accounts');
+            return raw ? JSON.parse(raw) : [];
+          } catch {
+            return [];
+          }
+        })();
+
+        setAccounts(dbAccs.map(a => {
+          let rewardConfig = a.reward_config;
+          if (typeof rewardConfig === 'string') {
+            try {
+              rewardConfig = JSON.parse(rewardConfig);
+            } catch (err) {
+              console.error("Error parsing reward_config JSON:", err);
+            }
+          }
+          if (!rewardConfig) {
+            const localAcc = savedLocalAccounts.find(la => la.id === a.id);
+            if (localAcc?.rewardConfig) rewardConfig = localAcc.rewardConfig;
+          }
+
+          return {
+            id: a.id,
+            name: a.name,
+            type: a.type as any,
+            owner: a.owner as any,
+            limit: a.limit_amount ? parseFloat(a.limit_amount) : undefined,
+            color: a.color,
+            icon: a.icon,
+            status: a.status as any,
+            defaultForPayer: a.default_for_payer as any,
+            rewardConfig: rewardConfig || undefined
+          };
+        }));
       }
 
       const exps = expsRes.data;
@@ -2688,7 +2713,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .eq('default_for_payer', account.defaultForPayer);
       }
 
-      const { error } = await supabase.from('accounts').insert({
+      const payload: any = {
         id: newId,
         household_id: profile.household_id,
         name: account.name,
@@ -2699,13 +2724,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         icon: account.icon,
         status: account.status,
         default_for_payer: account.defaultForPayer
-      });
+      };
+      if (account.rewardConfig !== undefined) {
+        payload.reward_config = account.rewardConfig;
+      }
+
+      let { error } = await supabase.from('accounts').insert(payload);
+      if (error && error.message?.includes('reward_config')) {
+        delete payload.reward_config;
+        const retry = await supabase.from('accounts').insert(payload);
+        error = retry.error;
+      }
 
       if (error) {
         console.error("Error adding account:", error);
         alert("Failed to save account to cloud: " + error.message);
         return;
       }
+      setAccounts(prev => [...prev, newAccount]);
       await fetchHouseholdData(profile.household_id);
     } else {
       let updatedAccounts = [...accounts];
@@ -2741,17 +2777,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.icon !== undefined) payload.icon = updated.icon;
       if (updated.status !== undefined) payload.status = updated.status;
       if (updated.defaultForPayer !== undefined) payload.default_for_payer = updated.defaultForPayer;
+      if (updated.rewardConfig !== undefined) payload.reward_config = updated.rewardConfig;
 
-      const { error } = await supabase
+      let { error } = await supabase
         .from('accounts')
         .update(payload)
         .eq('id', id);
+
+      if (error && error.message?.includes('reward_config')) {
+        delete payload.reward_config;
+        const retry = await supabase.from('accounts').update(payload).eq('id', id);
+        error = retry.error;
+      }
 
       if (error) {
         console.error("Error editing account:", error);
         alert("Failed to edit account on cloud: " + error.message);
         return;
       }
+      setAccounts(prev => prev.map(a => a.id === id ? { ...a, ...updated } : a));
       await fetchHouseholdData(profile.household_id);
     } else {
       let updatedAccounts = [...accounts];

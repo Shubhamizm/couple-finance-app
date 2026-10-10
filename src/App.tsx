@@ -16,7 +16,9 @@ import { BucketForm } from './components/BucketForm';
 import { BudgetForm } from './components/BudgetForm';
 import { CustomDialog } from './components/CustomDialog';
 import { DatePickerSheet } from './components/DatePickerSheet';
-import type { RecurringExpense, Account, AppNotification } from './types';
+import type { RecurringExpense, Account, AppNotification, CardRewardConfig } from './types';
+import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
+import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
 import {
   PiggyBank,
   Compass,
@@ -550,6 +552,9 @@ const App: React.FC = () => {
   const [accColor, setAccColor] = useState('#4f46e5');
   const [accIcon, setAccIcon] = useState('🏦');
   const [accDefaultForPayer, setAccDefaultForPayer] = useState<'A' | 'B' | null>(null);
+  const [accEnableRewards, setAccEnableRewards] = useState<boolean>(false);
+  const [accRewardPreset, setAccRewardPreset] = useState<string>('custom');
+  const [accRewardConfig, setAccRewardConfig] = useState<CardRewardConfig | undefined>(undefined);
   const [accountTypeFilter, setAccountTypeFilter] = useState<string>('all');
   const [accountOwnerFilter, setAccountOwnerFilter] = useState<string>('all');
   const [accountMonthFilter, setAccountMonthFilter] = useState<string>(() => new Date().toISOString().substring(0, 7));
@@ -4369,7 +4374,8 @@ const App: React.FC = () => {
         color: accColor,
         icon: accIcon,
         status: 'active' as const,
-        defaultForPayer: accDefaultForPayer
+        defaultForPayer: accDefaultForPayer,
+        rewardConfig: (accType === 'credit' && accEnableRewards && accRewardConfig) ? accRewardConfig : undefined
       };
 
       if (isEditMode && editingAccountId) {
@@ -4388,6 +4394,9 @@ const App: React.FC = () => {
       setAccColor('#4f46e5');
       setAccIcon('🏦');
       setAccDefaultForPayer(null);
+      setAccEnableRewards(false);
+      setAccRewardPreset('custom');
+      setAccRewardConfig(undefined);
     };
 
     const triggerEditAccount = (acc: Account) => {
@@ -4399,6 +4408,15 @@ const App: React.FC = () => {
       setAccColor(acc.color);
       setAccIcon(acc.icon || '🏦');
       setAccDefaultForPayer(acc.defaultForPayer || null);
+      if (acc.rewardConfig) {
+        setAccEnableRewards(true);
+        setAccRewardPreset(acc.rewardConfig.presetId || 'custom');
+        setAccRewardConfig(acc.rewardConfig);
+      } else {
+        setAccEnableRewards(false);
+        setAccRewardPreset('custom');
+        setAccRewardConfig(undefined);
+      }
       setShowAccountForm(true);
     };
 
@@ -4809,6 +4827,183 @@ const App: React.FC = () => {
               </div>
             )}
 
+            {/* Card Reward Points & Cashback Settings (Credit Cards Only) */}
+            {accType === 'credit' && (
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.85rem',
+                padding: '1rem',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--bg-well)',
+                border: '1px solid var(--border-color)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <Sparkles size={16} style={{ color: 'var(--accent)' }} />
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Track Rewards & Cashback
+                    </span>
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={accEnableRewards}
+                      onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setAccEnableRewards(enabled);
+                        if (enabled && !accRewardConfig) {
+                          const preset = getCardRewardPreset(accRewardPreset);
+                          if (preset) {
+                            setAccRewardConfig(preset.config);
+                          } else {
+                            const swiggy = getCardRewardPreset('swiggy_hdfc');
+                            setAccRewardPreset('swiggy_hdfc');
+                            setAccRewardConfig(swiggy?.config);
+                          }
+                        }
+                      }}
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--accent)', cursor: 'pointer' }}
+                    />
+                  </label>
+                </div>
+
+                {accEnableRewards && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}>
+                        Select Card Template
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.3rem', scrollbarWidth: 'none' }}>
+                        {CARD_REWARD_PRESETS_LIST.map((preset) => {
+                          const isSelected = accRewardPreset === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => {
+                                setAccRewardPreset(preset.id);
+                                setAccRewardConfig(preset.config);
+                                if (!accName.trim() || CARD_REWARD_PRESETS_LIST.some(p => p.name === accName.trim())) {
+                                  setAccName(preset.name);
+                                }
+                                if (preset.icon) setAccIcon(preset.icon);
+                                if (preset.color) setAccColor(preset.color);
+                              }}
+                              style={{
+                                flexShrink: 0,
+                                padding: '0.45rem 0.75rem',
+                                borderRadius: '12px',
+                                border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
+                                background: isSelected ? 'rgba(212, 149, 39, 0.12)' : 'var(--bg-card)',
+                                color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                                fontSize: '0.72rem',
+                                fontWeight: isSelected ? 700 : 500,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <span>{preset.icon}</span>
+                              <span>{preset.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Preset Perks Summary Banner */}
+                    {(() => {
+                      const activePreset = getCardRewardPreset(accRewardPreset);
+                      if (!activePreset) return null;
+                      return (
+                        <div style={{
+                          padding: '0.65rem 0.85rem',
+                          borderRadius: '8px',
+                          background: 'var(--bg-card)',
+                          border: '1px solid var(--border-color)',
+                          fontSize: '0.72rem',
+                          color: 'var(--text-secondary)'
+                        }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+                            {activePreset.name} Perks:
+                          </div>
+                          <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                            {activePreset.highlights.map((h, i) => (
+                              <li key={i}>{h}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Custom Editable Fields */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                          Reward Unit Name
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="e.g. Cashback, NeuCoins"
+                          value={accRewardConfig?.unitName || ''}
+                          onChange={(e) => {
+                            const unitName = e.target.value;
+                            setAccRewardConfig(prev => prev ? { ...prev, unitName } : {
+                              rewardType: 'cashback',
+                              unitName,
+                              pointValueInInr: 1.0,
+                              baseRatePercent: 1.0,
+                              rules: []
+                            });
+                          }}
+                          style={{
+                            padding: '0.5rem 0.75rem',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: 'var(--radius-sm)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.8rem'
+                          }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                          Base Rate (%)
+                        </span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          placeholder="e.g. 1.0"
+                          value={accRewardConfig?.baseRatePercent ?? 1.0}
+                          onChange={(e) => {
+                            const baseRatePercent = parseFloat(e.target.value) || 0;
+                            setAccRewardConfig(prev => prev ? { ...prev, baseRatePercent } : {
+                              rewardType: 'cashback',
+                              unitName: 'Cashback',
+                              pointValueInInr: 1.0,
+                              baseRatePercent,
+                              rules: []
+                            });
+                          }}
+                          style={{
+                            padding: '0.5rem 0.75rem',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: 'var(--radius-sm)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.8rem'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.75rem' }}>
               <button
                 type="submit"
@@ -4950,6 +5145,62 @@ const App: React.FC = () => {
                       })}
                     </select>
                   </div>
+
+                  {/* Monthly Rewards Summary Header */}
+                  {(() => {
+                    const categoryNameMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
+                    const monthlyExpensesForSelectedMonth = expenses.filter(e => e.date && e.date.startsWith(accountMonthFilter) && !e.isSettlement);
+                    const totalRewardsThisMonthInr = accounts
+                      .filter(a => a.status !== 'archived' && a.type === 'credit' && a.rewardConfig)
+                      .reduce((sum, a) => {
+                        const res = calculateMonthlyAccountRewards(a, monthlyExpensesForSelectedMonth, categoryNameMap);
+                        return sum + res.totalValueInInr;
+                      }, 0);
+
+                    if (totalRewardsThisMonthInr <= 0) return null;
+
+                    return (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0.75rem 1rem',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.04) 100%)',
+                        border: '1px solid rgba(212, 149, 39, 0.3)',
+                        marginBottom: '0.45rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                          <div style={{
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '50%',
+                            background: 'var(--accent)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#fff',
+                            flexShrink: 0
+                          }}>
+                            <Sparkles size={16} />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              Monthly Card Rewards
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              Earned across all active cards this month
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                            +{currency}{totalRewardsThisMonthInr.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Filter Pills */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '0.45rem' }}>
@@ -5229,6 +5480,42 @@ const App: React.FC = () => {
                                 </div>
                               </div>
                             )}
+
+                            {/* Card Rewards Pill (if configured) */}
+                            {acc.rewardConfig && (() => {
+                              const categoryNameMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
+                              const monthlyExpensesForSelectedMonth = expenses.filter(e => e.date && e.date.startsWith(accountMonthFilter) && !e.isSettlement);
+                              const reward = calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap);
+                              return (
+                                <div style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  padding: '0.45rem 0.75rem',
+                                  borderRadius: '10px',
+                                  background: 'rgba(212, 149, 39, 0.08)',
+                                  border: '1px solid rgba(212, 149, 39, 0.25)',
+                                  marginTop: '0.2rem'
+                                }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                    <Sparkles size={13} style={{ color: 'var(--accent)' }} />
+                                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                                      {acc.rewardConfig.unitName} Earned
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
+                                    <strong style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                                      {reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
+                                    </strong>
+                                    {acc.rewardConfig.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
+                                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                                        (~{currency}{reward.totalValueInInr.toLocaleString()})
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         );
                       })}

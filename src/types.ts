@@ -166,6 +166,26 @@ export interface AppNotification {
   };
 }
 
+export type RewardType = 'cashback' | 'points' | 'miles';
+
+export interface CardRewardRule {
+  id: string;
+  categoryIds?: string[];      // Matches category ID or names (e.g. Dining, Groceries)
+  keywords?: string[];         // Matches expense title/notes (e.g. 'swiggy', 'amazon', 'blinkit')
+  ratePercent: number;         // e.g. 10 for 10%
+  monthlyCap?: number;         // Max points/cashback per calendar month for this rule
+  description: string;         // e.g. "10% on Swiggy / Instamart"
+}
+
+export interface CardRewardConfig {
+  presetId?: string;           // 'swiggy_hdfc' | 'tata_neu_infinity' | 'amazon_pay_icici' | 'axis_ace' | 'hsbc_live_plus' | 'onecard' | 'custom'
+  rewardType: RewardType;      // 'cashback' | 'points' | 'miles'
+  unitName: string;            // 'Cashback', 'NeuCoins', 'Points', 'Miles'
+  pointValueInInr: number;     // e.g. 1.0 for ₹1, 0.1 for 10 paise
+  baseRatePercent: number;     // Fallback rate (e.g. 1% or 1.5%)
+  rules: CardRewardRule[];
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -176,4 +196,5 @@ export interface Account {
   icon: string; // Emoji character, e.g. "💳"
   status: 'active' | 'archived';
   defaultForPayer?: 'A' | 'B' | null; // Indicates if it is the default card for A or B
+  rewardConfig?: CardRewardConfig;
 }

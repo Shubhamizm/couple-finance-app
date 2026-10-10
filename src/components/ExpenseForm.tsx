@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
+import { getBestCardRecommendation, calculateExpenseReward } from '../utils/cardRewardEngine';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
@@ -1273,62 +1274,165 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 </>
               )}
 
-              {/* Account Selector (Opt-in) */}
-              {accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy)).length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                    Account
-                  </span>
-                  <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
-                    {(() => {
-                      const filteredAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
-                      const sortedAccounts = [...filteredAccounts].sort((x, y) => {
-                        const isSelectedX = selectedAccountId === x.id;
-                        const isSelectedY = selectedAccountId === y.id;
-                        if (isSelectedX) return -1;
-                        if (isSelectedY) return 1;
-                        return x.name.localeCompare(y.name);
-                      });
-                      return sortedAccounts.map(acc => {
-                        const isSelected = selectedAccountId === acc.id;
-                        const limit = acc.limit || 0;
-                        const hasLimit = limit > 0;
-                        const spent = expenses
-                          .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
-                          .reduce((sum, e) => sum + e.amount, 0);
-                        const isHighUtil = hasLimit && (spent / limit) >= (accountsWarningThreshold / 100);
+              {/* Account Selector (Opt-in) with Best Card Recommendation */}
+              {accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy)).length > 0 && (() => {
+                const numAmount = parseFloat(amount.replace(/,/g, '')) || 0;
+                const selectedCatObj = categories.find(c => c.id === category);
+                const eligibleAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
+                const bestCardRec = numAmount > 0 ? getBestCardRecommendation(
+                  eligibleAccounts,
+                  {
+                    amount: numAmount,
+                    categoryId: category,
+                    categoryName: selectedCatObj?.name,
+                    title,
+                    notes
+                  },
+                  expenses
+                ) : null;
 
-                        return (
+                const selectedAcc = accounts.find(a => a.id === selectedAccountId);
+                const selectedReward = (selectedAcc && selectedAcc.rewardConfig && numAmount > 0)
+                  ? calculateExpenseReward(
+                      {
+                        amount: numAmount,
+                        categoryId: category,
+                        categoryName: selectedCatObj?.name,
+                        title,
+                        notes
+                      },
+                      selectedAcc,
+                      expenses
+                    )
+                  : null;
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    {/* Best Card Recommendation Banner */}
+                    {bestCardRec && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0.45rem 0.75rem',
+                        borderRadius: '10px',
+                        background: 'linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.04) 100%)',
+                        border: '1px solid rgba(212, 149, 39, 0.3)',
+                        gap: '0.5rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                          <Sparkles size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: 'var(--text-primary)' }}>Best Card: </strong>
+                            <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{bestCardRec.account.name}</span>
+                            {' '}
+                            <span>({bestCardRec.result.ratePercent}% · ~{cSign}{bestCardRec.result.valueInInr})</span>
+                          </div>
+                        </div>
+                        {selectedAccountId !== bestCardRec.account.id && (
                           <button
-                            key={acc.id}
                             type="button"
-                            onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
+                            onClick={() => setSelectedAccountId(bestCardRec.account.id)}
                             style={{
-                              flexShrink: 0,
-                              padding: '0.35rem 0.65rem',
-                              borderRadius: '20px',
-                              border: isSelected ? `1.5px solid ${acc.color}` : '1.5px solid var(--border-color)',
-                              background: isSelected ? `${acc.color}15` : 'var(--bg-card)',
-                              color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
-                              fontSize: '0.72rem',
-                              fontWeight: isSelected ? 600 : 500,
+                              padding: '0.25rem 0.55rem',
+                              borderRadius: '12px',
+                              border: 'none',
+                              background: 'var(--accent)',
+                              color: '#fff',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
                               cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              transition: 'all 0.18s'
+                              flexShrink: 0
                             }}
                           >
-                            <CategoryIcon icon={acc.icon} size={14} />
-                            <span>{acc.name}</span>
-                            {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
+                            Use Card
                           </button>
-                        );
-                      });
-                    })()}
+                        )}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                        Account
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
+                        {(() => {
+                          const sortedAccounts = [...eligibleAccounts].sort((x, y) => {
+                            const isSelectedX = selectedAccountId === x.id;
+                            const isSelectedY = selectedAccountId === y.id;
+                            if (isSelectedX) return -1;
+                            if (isSelectedY) return 1;
+                            return x.name.localeCompare(y.name);
+                          });
+                          return sortedAccounts.map(acc => {
+                            const isSelected = selectedAccountId === acc.id;
+                            const isBestCard = bestCardRec?.account.id === acc.id;
+                            const limit = acc.limit || 0;
+                            const hasLimit = limit > 0;
+                            const spent = expenses
+                              .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
+                              .reduce((sum, e) => sum + e.amount, 0);
+                            const isHighUtil = hasLimit && (spent / limit) >= (accountsWarningThreshold / 100);
+
+                            return (
+                              <button
+                                key={acc.id}
+                                type="button"
+                                onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
+                                style={{
+                                  flexShrink: 0,
+                                  padding: '0.35rem 0.65rem',
+                                  borderRadius: '20px',
+                                  border: isSelected 
+                                    ? `1.5px solid ${acc.color}` 
+                                    : isBestCard 
+                                      ? '1.5px dashed var(--accent)' 
+                                      : '1.5px solid var(--border-color)',
+                                  background: isSelected ? `${acc.color}15` : isBestCard ? 'rgba(212, 149, 39, 0.06)' : 'var(--bg-card)',
+                                  color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                                  fontSize: '0.72rem',
+                                  fontWeight: isSelected ? 600 : 500,
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  transition: 'all 0.18s'
+                                }}
+                              >
+                                <CategoryIcon icon={acc.icon} size={14} />
+                                <span>{acc.name}</span>
+                                {isBestCard && !isSelected && (
+                                  <span style={{ fontSize: '0.62rem', color: 'var(--accent)', fontWeight: 700 }} title="Best reward card">
+                                    ⭐
+                                  </span>
+                                )}
+                                {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Selected Card Reward Preview */}
+                    {selectedReward && selectedReward.valueInInr > 0 && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        fontSize: '0.68rem',
+                        color: 'var(--accent)',
+                        paddingLeft: '58px'
+                      }}>
+                        <Sparkles size={11} />
+                        <span>
+                          Earns ~{selectedReward.points} {selectedReward.unitName} ({selectedReward.ruleDescription})
+                        </span>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Ownership Chip Row (Type) & Splits */}
               {!isSolo && showFormSplits && (
