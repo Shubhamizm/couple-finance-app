@@ -63,8 +63,9 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
   const isPersonal = detailBucket?.type === 'personal';
 
-  const bucketCurrency = detailBucket?.currency || household.primaryCurrencyCode || 'INR';
-  const isMultiCurrency = bucketCurrency !== (household.primaryCurrencyCode || 'INR');
+  const primaryCurrency = household.primaryCurrencyCode || 'INR';
+  const bucketCurrency = detailBucket?.currency || primaryCurrency;
+  const isMultiCurrency = bucketCurrency !== primaryCurrency;
   const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
 
   // Extract all unique months from expenses scoped to this bucket (excluding settlements)
@@ -91,34 +92,44 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const totalDetailSpent = detailExpenses
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalOriginalSpent = detailExpenses
-    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
+  // Foreign currency spends (e.g. THB)
+  const foreignExpenses = detailExpenses
+    .filter(e => e.originalCurrency && e.originalCurrency === bucketCurrency && e.originalAmount !== undefined);
+  const totalForeignSpent = foreignExpenses
+    .reduce((sum, e) => sum + (e.originalAmount || 0), 0);
+
+  // Domestic spends (in primary currency INR)
+  const domesticExpenses = detailExpenses
+    .filter(e => !e.originalCurrency || e.originalCurrency === primaryCurrency);
+  const totalDomesticSpent = domesticExpenses
+    .reduce((sum, e) => sum + e.amount, 0);
 
   const detailPaidByA = detailExpenses
     .filter(e => e.paidBy === 'A')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalOriginalPaidByA = detailExpenses
+  const totalForeignPaidByA = foreignExpenses
     .filter(e => e.paidBy === 'A')
-    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
+    .reduce((sum, e) => sum + (e.originalAmount || 0), 0);
 
   const detailPaidByB = detailExpenses
     .filter(e => e.paidBy === 'B')
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalOriginalPaidByB = detailExpenses
+  const totalForeignPaidByB = foreignExpenses
     .filter(e => e.paidBy === 'B')
-    .reduce((sum, e) => sum + (e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1)), 0);
+    .reduce((sum, e) => sum + (e.originalAmount || 0), 0);
 
   // Calculate split shares for each partner
   let detailShareA = 0;
   let detailShareB = 0;
-  let totalOriginalShareA = 0;
-  let totalOriginalShareB = 0;
+  let totalForeignShareA = 0;
+  let totalForeignShareB = 0;
 
   detailExpenses.forEach((e) => {
     const amount = e.amount;
-    const origAmount = e.originalAmount !== undefined ? e.originalAmount : e.amount * (e.exchangeRate || 1);
+    const isForeign = e.originalCurrency && e.originalCurrency === bucketCurrency && e.originalAmount !== undefined;
+    const origAmount = isForeign ? (e.originalAmount || 0) : 0;
 
     const totalIncome = household.incomeA + household.incomeB;
     const shareRatioA = totalIncome > 0 ? household.incomeA / totalIncome : 0.5;
@@ -177,8 +188,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
     detailShareA += amount * expShareRatioA;
     detailShareB += amount * expShareRatioB;
-    totalOriginalShareA += origAmount * expShareRatioA;
-    totalOriginalShareB += origAmount * expShareRatioB;
+    if (isForeign) {
+      totalForeignShareA += origAmount * expShareRatioA;
+      totalForeignShareB += origAmount * expShareRatioB;
+    }
   });
 
   // Scoped category breakdown chart calculation
@@ -205,10 +218,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
   const chartPoints = getCategoryChartPoints();
 
-  const formatAmount = (baseAmt: number, origAmt: number) => {
+  const formatAmount = (baseAmt: number, foreignAmt?: number) => {
     const baseFormatted = formatMoney(baseAmt);
-    if (isMultiCurrency) {
-      const origFormatted = formatMoney(origAmt, undefined, bucketCurrencySymbol);
+    if (isMultiCurrency && foreignAmt !== undefined && foreignAmt > 0) {
+      const origFormatted = formatMoney(foreignAmt, undefined, bucketCurrencySymbol);
       return `${baseFormatted} (${origFormatted})`;
     }
     return baseFormatted;
@@ -385,11 +398,17 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
             {/* Total Spent & Contributions Card */}
             <div className="net-total-card" style={{ padding: '1.25rem 1rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Spent ({formatMonth(selectedMonth)})</span>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', margin: '0.1rem 0', display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)', margin: '0.1rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
                 <span>{formatMoney(totalDetailSpent)}</span>
-                {isMultiCurrency && (
-                  <span style={{ fontSize: '1rem', fontWeight: 500, color: 'var(--text-secondary)', opacity: 0.8 }}>
-                    ({formatMoney(totalOriginalSpent, undefined, bucketCurrencySymbol)})
+                {isMultiCurrency && (totalForeignSpent > 0 || totalDomesticSpent > 0) && (
+                  <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                    {totalForeignSpent > 0 && totalDomesticSpent > 0 ? (
+                      <span>{formatMoney(totalForeignSpent, undefined, bucketCurrencySymbol)} in local + {formatMoney(totalDomesticSpent)} domestic</span>
+                    ) : totalForeignSpent > 0 ? (
+                      <span>{formatMoney(totalForeignSpent, undefined, bucketCurrencySymbol)} in local spends</span>
+                    ) : (
+                      <span>All in {primaryCurrency}</span>
+                    )}
                   </span>
                 )}
               </h3>
@@ -406,7 +425,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Payments Made</span>
-                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalPaid, totalOriginalSpent)}</span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalPaid, totalForeignSpent > 0 ? totalForeignSpent : undefined)}</span>
                         </div>
                         
                         {/* Horizontal Bar */}
@@ -437,12 +456,12 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.65rem', marginTop: '0.1rem' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                             <span style={{ fontWeight: 700, color: partnerAColor }}>{household.nameA}</span>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByA, totalOriginalPaidByA)}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByA, totalForeignPaidByA > 0 ? totalForeignPaidByA : undefined)}</span>
                             <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctPaidA.toFixed(0)}% paid</span>
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                             <span style={{ fontWeight: 700, color: partnerBColor }}>{household.nameB}</span>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByB, totalOriginalPaidByB)}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailPaidByB, totalForeignPaidByB > 0 ? totalForeignPaidByB : undefined)}</span>
                             <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctPaidB.toFixed(0)}% paid</span>
                           </div>
                         </div>
@@ -463,7 +482,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Split Share (Responsibility)</span>
-                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalShare, totalOriginalSpent)}</span>
+                          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Total: {formatAmount(totalShare, totalForeignSpent > 0 ? totalForeignSpent : undefined)}</span>
                         </div>
                         
                         {/* Horizontal Bar */}
@@ -496,12 +515,12 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.65rem', marginTop: '0.1rem' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                             <span style={{ fontWeight: 700, color: partnerAColor }}>{household.nameA}</span>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareA, totalOriginalShareA)}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareA, totalForeignShareA > 0 ? totalForeignShareA : undefined)}</span>
                             <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctShareA.toFixed(0)}% share</span>
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                             <span style={{ fontWeight: 700, color: partnerBColor }}>{household.nameB}</span>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareB, totalOriginalShareB)}</span>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{formatAmount(detailShareB, totalForeignShareB > 0 ? totalForeignShareB : undefined)}</span>
                             <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)' }}>{pctShareB.toFixed(0)}% share</span>
                           </div>
                         </div>
@@ -514,21 +533,34 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
                   {/* Who Owes Whom Section */}
                   {(() => {
-                    const netA = totalOriginalPaidByA - totalOriginalShareA;
+                    const netA = detailPaidByA - detailShareA;
                     const tolerance = 0.01;
                     
                     let valueText = '';
+                    let subValueText = '';
                     let textColor = 'var(--text-primary)';
 
                     if (Math.abs(netA) < tolerance) {
                       valueText = 'Settled Up ✓';
                       textColor = '#10b981';
                     } else if (netA > 0) {
-                      valueText = `${household.nameB} owes ${household.nameA} ${formatMoney(netA, undefined, bucketCurrencySymbol)}`;
+                      valueText = `${household.nameB} owes ${household.nameA} ${formatMoney(netA)}`;
                       textColor = partnerAColor;
+                      if (isMultiCurrency && totalForeignSpent > 0) {
+                        const foreignNetA = totalForeignPaidByA - totalForeignShareA;
+                        if (Math.abs(foreignNetA) > 0.5) {
+                          subValueText = `≈ ${formatMoney(Math.abs(foreignNetA), undefined, bucketCurrencySymbol)}`;
+                        }
+                      }
                     } else {
-                      valueText = `${household.nameA} owes ${household.nameB} ${formatMoney(Math.abs(netA), undefined, bucketCurrencySymbol)}`;
+                      valueText = `${household.nameA} owes ${household.nameB} ${formatMoney(Math.abs(netA))}`;
                       textColor = partnerBColor;
+                      if (isMultiCurrency && totalForeignSpent > 0) {
+                        const foreignNetA = totalForeignPaidByA - totalForeignShareA;
+                        if (Math.abs(foreignNetA) > 0.5) {
+                          subValueText = `≈ ${formatMoney(Math.abs(foreignNetA), undefined, bucketCurrencySymbol)}`;
+                        }
+                      }
                     }
 
                     return (
@@ -541,9 +573,16 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                         marginTop: '0.2rem'
                       }}>
                         <span style={{ color: 'var(--text-secondary)' }}>Space Balance</span>
-                        <span style={{ color: textColor, fontWeight: 700 }}>
-                          {valueText}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
+                          <span style={{ color: textColor, fontWeight: 700 }}>
+                            {valueText}
+                          </span>
+                          {subValueText && (
+                            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                              ({subValueText})
+                            </span>
+                          )}
+                        </div>
                       </div>
                     );
                   })()}
@@ -605,8 +644,18 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                             {formatMoney(exp.amount)}
                           </span>
                           {exp.originalCurrency && exp.originalCurrency !== (household.primaryCurrencyCode || 'INR') && exp.originalAmount !== undefined && (
-                            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
+                            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
                               {formatMoney(exp.originalAmount, undefined, getCurrencySymbol(exp.originalCurrency))}
+                              {exp.exchangeRate && (
+                                <span style={{ fontSize: '0.55rem', marginLeft: '0.2rem', opacity: 0.75 }}>
+                                  (≈ {household.currency || '₹'}{(1 / exp.exchangeRate).toFixed(2)})
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          {!exp.originalCurrency && isMultiCurrency && (
+                            <span style={{ fontSize: '0.58rem', color: 'var(--accent)', fontWeight: 600, display: 'block', marginTop: '0.05rem' }}>
+                              {primaryCurrency} direct
                             </span>
                           )}
                           <span style={{ display: 'block', fontSize: '0.55rem', color: 'var(--text-muted)' }}>

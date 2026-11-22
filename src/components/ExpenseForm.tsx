@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
-import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
+import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles, CreditCard } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -83,7 +83,19 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     if (household.incomeA === 0 || household.incomeB === 0) return 'equal';
     return household.mode === 'income-based' ? 'income' : 'equal';
   });
-  const [bucketId, setBucketId] = useState<string>('b-1');
+  const [bucketId, setBucketId] = useState<string>(() => {
+    return prefilledData?.bucketId || editingExpense?.bucketId || 'b-1';
+  });
+  const primaryCurrency = household.primaryCurrencyCode || 'INR';
+  const [expenseCurrency, setExpenseCurrency] = useState<string>(() => {
+    if (editingExpense?.originalCurrency) return editingExpense.originalCurrency;
+    if (prefilledData?.originalCurrency) return prefilledData.originalCurrency;
+    const initialBId = prefilledData?.bucketId || editingExpense?.bucketId || 'b-1';
+    const b = buckets.find(b => b.id === initialBId);
+    return b?.currency || primaryCurrency;
+  });
+  const [isExactDebitEnabled, setIsExactDebitEnabled] = useState<boolean>(false);
+  const [exactDebitedAmount, setExactDebitedAmount] = useState<string>('');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState<string>('');
   
@@ -369,16 +381,45 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const selectedCategoryObj = categories.find(c => c.id === category);
   const activeRecurring = recurringExpenses ? recurringExpenses.filter(re => re.isActive) : [];
 
-  const bucketCurrency = selectedBucketObj?.currency || household.primaryCurrencyCode || 'INR';
-  const isMultiCurrency = bucketCurrency !== (household.primaryCurrencyCode || 'INR');
-  const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
+  const bucketCurrency = selectedBucketObj?.currency || primaryCurrency;
+  const isBucketForeign = bucketCurrency !== primaryCurrency;
+  const isMultiCurrency = expenseCurrency !== primaryCurrency;
+  const expenseCurrencySymbol = getCurrencySymbol(expenseCurrency);
+
+  const currentRate = (household.exchangeRates?.[expenseCurrency] || 1) > 0 
+    ? (household.exchangeRates?.[expenseCurrency] || 1) 
+    : 1;
+  const rawEvaluatedAmount = getEvaluatedAmount(amount);
+  const autoConvertedInr = isMultiCurrency ? (rawEvaluatedAmount / currentRate) : rawEvaluatedAmount;
+  const parsedExactDebit = parseFloat(exactDebitedAmount.replace(/,/g, '')) || 0;
+  const effectiveInrAmount = (isMultiCurrency && isExactDebitEnabled && parsedExactDebit > 0)
+    ? parsedExactDebit
+    : autoConvertedInr;
+  const effectiveExchangeRate = (isMultiCurrency && rawEvaluatedAmount > 0 && effectiveInrAmount > 0)
+    ? (rawEvaluatedAmount / effectiveInrAmount)
+    : currentRate;
 
   useEffect(() => {
     if (editingExpense) {
       if (editingExpense.originalCurrency && editingExpense.originalAmount !== undefined) {
         setAmount(formatNumberString(editingExpense.originalAmount.toString()));
+        setExpenseCurrency(editingExpense.originalCurrency);
+        const stdRate = (household.exchangeRates?.[editingExpense.originalCurrency] || 1) > 0 
+          ? (household.exchangeRates?.[editingExpense.originalCurrency] || 1) 
+          : 1;
+        const stdInr = editingExpense.originalAmount / stdRate;
+        if (editingExpense.amount && Math.abs(editingExpense.amount - stdInr) > 0.1) {
+          setIsExactDebitEnabled(true);
+          setExactDebitedAmount(formatNumberString(Number(editingExpense.amount.toFixed(2)).toString()));
+        } else {
+          setIsExactDebitEnabled(false);
+          setExactDebitedAmount('');
+        }
       } else {
         setAmount(formatNumberString(editingExpense.amount.toString()));
+        setExpenseCurrency(primaryCurrency);
+        setIsExactDebitEnabled(false);
+        setExactDebitedAmount('');
       }
       setTitle(editingExpense.title);
       setCategory(editingExpense.category);
@@ -410,8 +451,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     } else if (prefilledData) {
       if (prefilledData.originalCurrency && prefilledData.originalAmount !== undefined) {
         setAmount(formatNumberString(prefilledData.originalAmount.toString()));
+        setExpenseCurrency(prefilledData.originalCurrency);
       } else if (prefilledData.amount !== undefined) {
         setAmount(formatNumberString(prefilledData.amount.toString()));
+        setExpenseCurrency(primaryCurrency);
       }
       if (prefilledData.title) setTitle(prefilledData.title);
       if (prefilledData.category) {
@@ -437,7 +480,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         }
         setSplitMethod(method);
       }
-      if (prefilledData.bucketId) setBucketId(prefilledData.bucketId);
+      if (prefilledData.bucketId) {
+        setBucketId(prefilledData.bucketId);
+        const b = buckets.find(b => b.id === prefilledData.bucketId);
+        if (b && !prefilledData.originalCurrency) {
+          setExpenseCurrency(b.currency || primaryCurrency);
+        }
+      }
       if (prefilledData.accountId) setSelectedAccountId(prefilledData.accountId);
       if (prefilledData.splitDetails) {
         if (prefilledData.originalCurrency && prefilledData.exchangeRate) {
@@ -454,6 +503,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     } else {
       setPaidBy(currentUser);
       setTags([]);
+      const targetBId = bucketId || 'b-1';
+      const b = buckets.find(b => b.id === targetBId);
+      setExpenseCurrency(b?.currency || primaryCurrency);
+      setIsExactDebitEnabled(false);
+      setExactDebitedAmount('');
       
       const isValid = categories.some(c => c.id === category);
       if (!isValid) {
@@ -490,6 +544,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     setBucketId(newBucketId);
     const selectedBucket = buckets.find(b => b.id === newBucketId);
     if (selectedBucket) {
+      const bCurr = selectedBucket.currency || primaryCurrency;
+      setExpenseCurrency(bCurr);
+      setIsExactDebitEnabled(false);
+      setExactDebitedAmount('');
       if (selectedBucket.type === 'personal') {
         setOwnership('mine');
         setVisibility('private');
@@ -607,8 +665,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     const finalSplitMethod = isPersonalBucket ? 'exact' : (finalOwnership === 'ours' ? splitMethod : 'exact');
     const finalPaidBy = isPersonalBucket ? currentUser : paidBy;
 
-    const safeRate = (household.exchangeRates?.[bucketCurrency] || 1) > 0 ? (household.exchangeRates?.[bucketCurrency] || 1) : 1;
-    const convertedAmt = isMultiCurrency ? amt / safeRate : amt;
+    const safeRate = effectiveExchangeRate;
+    const convertedAmt = effectiveInrAmount;
 
     // Split details build
     let details: { A: number; B: number } = { A: 0, B: 0 };
@@ -639,11 +697,14 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         const valA = parseFloat(splitA.replace(/,/g, ''));
         const valB = parseFloat(splitB.replace(/,/g, ''));
         if (isNaN(valA) || isNaN(valB) || Math.abs(valA + valB - amt) > 0.05) {
-          alert(`Exact amounts must sum to the total amount (${bucketCurrencySymbol}${formatNumberString(amt.toString())})`);
+          alert(`Exact amounts must sum to the total amount (${expenseCurrencySymbol}${formatNumberString(amt.toString())})`);
           return;
         }
-        // Convert split values to primary currency
-        details = { A: valA / safeRate, B: valB / safeRate };
+        // Convert split values to primary currency proportionately
+        details = { 
+          A: amt > 0 ? (valA / amt) * convertedAmt : valA, 
+          B: amt > 0 ? (valB / amt) * convertedAmt : valB 
+        };
       } else if (finalSplitMethod === 'none') {
         if (finalPaidBy === 'A') {
           details = { A: convertedAmt, B: 0 };
@@ -693,9 +754,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       recurringExpenseId: selectedRecurringId || undefined,
       ...(isMultiCurrency ? {
         originalAmount: amt,
-        originalCurrency: bucketCurrency,
+        originalCurrency: expenseCurrency,
         exchangeRate: safeRate
-      } : {})
+      } : {
+        originalAmount: undefined,
+        originalCurrency: undefined,
+        exchangeRate: undefined
+      })
     };
 
     if (isEditing && editingExpense) {
@@ -952,6 +1017,99 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             alignItems: 'flex-end',
             position: 'relative'
           }}>
+            {/* Currency Selector Pills when Bucket is Foreign or Multi-currency is active */}
+            {(isBucketForeign || isMultiCurrency) && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                marginBottom: '0.35rem',
+                background: 'rgba(255, 255, 255, 0.05)',
+                padding: '0.15rem 0.25rem',
+                borderRadius: '16px',
+                border: '1px solid var(--border-color)'
+              }}>
+                {isBucketForeign && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExpenseCurrency(bucketCurrency);
+                      setIsExactDebitEnabled(false);
+                    }}
+                    style={{
+                      padding: '0.2rem 0.55rem',
+                      borderRadius: '12px',
+                      border: 'none',
+                      background: expenseCurrency === bucketCurrency ? 'var(--accent)' : 'transparent',
+                      color: expenseCurrency === bucketCurrency ? '#fff' : 'var(--text-secondary)',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.2rem',
+                      transition: 'all 0.15s'
+                    }}
+                  >
+                    <span>{getCurrencySymbol(bucketCurrency)}</span>
+                    <span>{bucketCurrency}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpenseCurrency(primaryCurrency);
+                    setIsExactDebitEnabled(false);
+                    setExactDebitedAmount('');
+                  }}
+                  style={{
+                    padding: '0.2rem 0.55rem',
+                    borderRadius: '12px',
+                    border: 'none',
+                    background: expenseCurrency === primaryCurrency ? 'var(--accent)' : 'transparent',
+                    color: expenseCurrency === primaryCurrency ? '#fff' : 'var(--text-secondary)',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    transition: 'all 0.15s'
+                  }}
+                >
+                  <span>{cSign}</span>
+                  <span>{primaryCurrency}</span>
+                </button>
+                {/* Optional other currency selector */}
+                <select
+                  value={expenseCurrency}
+                  onChange={(e) => {
+                    setExpenseCurrency(e.target.value);
+                    setIsExactDebitEnabled(false);
+                    setExactDebitedAmount('');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    outline: 'none',
+                    padding: '0 0.15rem'
+                  }}
+                  title="More currencies"
+                >
+                  <option value={expenseCurrency} disabled>▾ Other</option>
+                  {AVAILABLE_CURRENCIES.map(c => (
+                    <option key={c.code} value={c.code} style={{ background: 'var(--bg-sheet)', color: 'var(--text-primary)' }}>
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.15rem' }}>
               <span style={{ 
                 fontSize: '1rem', 
@@ -959,7 +1117,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 color: 'var(--text-secondary)',
                 opacity: 0.7
               }}>
-                {bucketCurrencySymbol}
+                {expenseCurrencySymbol}
               </span>
               <input 
                 ref={amountInputRef}
@@ -1012,32 +1170,120 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               >
                 <span>=</span>
                 <span style={{ color: 'var(--accent)' }}>
-                  {bucketCurrencySymbol}{formatNumberString(getEvaluatedAmount(amount).toFixed(2))}
+                  {expenseCurrencySymbol}{formatNumberString(getEvaluatedAmount(amount).toFixed(2))}
                 </span>
               </div>
             )}
+
+            {/* Foreign currency conversion preview & Zero-forex exact debit */}
             {isMultiCurrency && amount && getEvaluatedAmount(amount) > 0 && (
               <div style={{
-                marginTop: '0.25rem',
-                padding: '0.25rem 0.5rem',
-                border: '1px dashed var(--border-color)',
-                borderRadius: '6px',
-                fontSize: '0.7rem',
-                color: 'var(--text-secondary)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                background: 'rgba(255, 255, 255, 0.02)'
+                marginTop: '0.35rem',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-end',
+                gap: '0.3rem'
               }}>
-                <span>≈</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {cSign}{(getEvaluatedAmount(amount) / (household.exchangeRates?.[bucketCurrency] || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-                <span style={{ opacity: 0.6 }}>
-                  (1 {bucketCurrency} ≈ {cSign}{(1 / (household.exchangeRates?.[bucketCurrency] || 1)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })})
-                </span>
+                <div style={{
+                  padding: '0.25rem 0.5rem',
+                  border: '1px dashed var(--border-color)',
+                  borderRadius: '6px',
+                  fontSize: '0.7rem',
+                  color: 'var(--text-secondary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  background: 'rgba(255, 255, 255, 0.02)'
+                }}>
+                  <span>≈</span>
+                  <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {cSign}{(getEvaluatedAmount(amount) / currentRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <span style={{ opacity: 0.6 }}>
+                    (1 {expenseCurrency} ≈ {cSign}{(1 / currentRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })})
+                  </span>
+                </div>
+
+                {/* Zero-Forex Exact Bank Debit Toggle Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsExactDebitEnabled(!isExactDebitEnabled)}
+                  style={{
+                    background: isExactDebitEnabled ? 'rgba(212, 149, 39, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                    border: isExactDebitEnabled ? '1px solid var(--accent)' : '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    padding: '0.2rem 0.45rem',
+                    color: isExactDebitEnabled ? 'var(--accent)' : 'var(--text-secondary)',
+                    fontSize: '0.66rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.15s'
+                  }}
+                  title="If using a Zero-Forex card, enter exact amount charged on your bank statement"
+                >
+                  <CreditCard size={11} />
+                  <span>{isExactDebitEnabled ? 'Exact debit active' : 'Zero-Forex exact debit?'}</span>
+                </button>
+
+                {/* Zero-Forex Exact Debit Input Field */}
+                {isExactDebitEnabled && (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    background: 'rgba(212, 149, 39, 0.08)',
+                    border: '1px solid rgba(212, 149, 39, 0.3)',
+                    padding: '0.25rem 0.5rem',
+                    borderRadius: '8px',
+                    fontSize: '0.72rem'
+                  }}>
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Bank debited:</span>
+                    <span style={{ fontWeight: 700, color: 'var(--accent)' }}>{cSign}</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={exactDebitedAmount}
+                      onChange={(e) => setExactDebitedAmount(e.target.value)}
+                      placeholder={(getEvaluatedAmount(amount) / currentRate).toFixed(2)}
+                      onFocus={() => setIsNumPadOpen(false)}
+                      style={{
+                        width: '85px',
+                        background: 'var(--bg-card)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '6px',
+                        padding: '0.2rem 0.35rem',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        textAlign: 'right',
+                        outline: 'none'
+                      }}
+                    />
+                    {parsedExactDebit > 0 && getEvaluatedAmount(amount) > 0 && (
+                      <span style={{ fontSize: '0.62rem', color: '#10b981', fontWeight: 600 }} title="Statement matched">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Note when paying in INR inside a foreign bucket */}
+            {!isMultiCurrency && isBucketForeign && (
+              <div style={{
+                marginTop: '0.25rem',
+                fontSize: '0.65rem',
+                color: 'var(--accent)',
+                fontWeight: 600
+              }}>
+                Paid directly in {primaryCurrency} (Domestic / Flights)
+              </div>
+            )}
+
             <span style={{ 
               fontSize: '0.78rem', 
               color: catColor, 
@@ -1309,7 +1555,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
               {/* Account Selector (Opt-in) with Best Card Recommendation */}
               {accounts.filter(a => a.status === 'active').length > 0 && (() => {
-                const numAmount = parseFloat(amount.replace(/,/g, '')) || 0;
+                const numAmount = isMultiCurrency ? effectiveInrAmount : (parseFloat(amount.replace(/,/g, '')) || 0);
                 const selectedCatObj = categories.find(c => c.id === category);
                 const eligibleAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
                 const allActiveAccounts = accounts.filter(a => a.status === 'active');
@@ -1525,7 +1771,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     }}>
                       <div style={{ flex: 1 }}>
                         <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                          {household.nameA} ({splitMethod === 'percentage' ? '%' : bucketCurrencySymbol})
+                          {household.nameA} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
                         </label>
                         <input 
                           type="text" 
@@ -1553,7 +1799,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       </div>
                       <div style={{ flex: 1 }}>
                         <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                          {household.nameB} ({splitMethod === 'percentage' ? '%' : bucketCurrencySymbol})
+                          {household.nameB} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
                         </label>
                         <input 
                           type="text" 
