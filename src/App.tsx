@@ -804,6 +804,7 @@ const App: React.FC = () => {
       }
     } else if (showExpenseForm) {
       setShowExpenseForm(false);
+      setPrefilledExpenseData(undefined);
     } else if (showAddRecForm) {
       handleCancelEditRecurring();
     } else if (editingBucketId !== null) {
@@ -5532,12 +5533,19 @@ const App: React.FC = () => {
 
   const triggerAddExpense = () => {
     setEditExpenseId(undefined);
+    setPrefilledExpenseData(undefined);
     setShowExpenseForm(true);
   };
 
   // FAB Button Gestures: Click (context-appropriate form) vs. Long Press (Quick Actions Sheet)
   const handleFabClick = () => {
     triggerHaptic('light');
+    if (selectedDetailBucketId !== null) {
+      setEditExpenseId(undefined);
+      setPrefilledExpenseData({ bucketId: selectedDetailBucketId } as any);
+      setShowExpenseForm(true);
+      return;
+    }
     const currentScreen = activeSubScreen || activeTab;
     if (currentScreen === 'subscriptions') {
       setEditingRecId(null);
@@ -6009,7 +6017,6 @@ const App: React.FC = () => {
               onAddTransaction={(id) => {
                 setEditExpenseId(undefined);
                 setPrefilledExpenseData({ bucketId: id } as any);
-                setSelectedDetailBucketId(null);
                 setShowExpenseForm(true);
               }}
             />
@@ -10589,7 +10596,13 @@ const App: React.FC = () => {
           <div
             onClick={() => {
               setShowFabActionsSheet(false);
-              triggerAddExpense();
+              if (selectedDetailBucketId !== null) {
+                setEditExpenseId(undefined);
+                setPrefilledExpenseData({ bucketId: selectedDetailBucketId } as any);
+                setShowExpenseForm(true);
+              } else {
+                triggerAddExpense();
+              }
             }}
             style={{
               display: 'flex',
