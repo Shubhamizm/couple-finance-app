@@ -315,7 +315,9 @@ h1, h2, h3, h4, h5, h6 {
    ──────────────────────────────────────────────────────────── */
 
 .bottom-nav {
-  background: var(--bg-card);
+  background: color-mix(in srgb, var(--bg-card) 85%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
   border: var(--border-weight, 1px) solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.08);

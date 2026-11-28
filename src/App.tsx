@@ -1204,6 +1204,43 @@ const App: React.FC = () => {
     } catch (e) { }
   };
 
+  // Interactive iOS Edge-Swipe Back Gesture
+  const [edgeSwipeX, setEdgeSwipeX] = useState(0);
+  const edgeSwipeActiveRef = useRef(false);
+  const edgeSwipeStartRef = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
+
+  const handleTouchStartEdge = (e: React.TouchEvent) => {
+    if (!hasBackAction()) return;
+    const touch = e.touches[0];
+    if (touch && touch.clientX <= 32) {
+      edgeSwipeActiveRef.current = true;
+      edgeSwipeStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    }
+  };
+
+  const handleTouchMoveEdge = (e: React.TouchEvent) => {
+    if (!edgeSwipeActiveRef.current) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dx = touch.clientX - edgeSwipeStartRef.current.x;
+    const dy = Math.abs(touch.clientY - edgeSwipeStartRef.current.y);
+    if (dx > 0 && dx > dy) {
+      setEdgeSwipeX(Math.min(dx, 140));
+    }
+  };
+
+  const handleTouchEndEdge = () => {
+    if (!edgeSwipeActiveRef.current) return;
+    const elapsed = Date.now() - edgeSwipeStartRef.current.time;
+    const velocity = edgeSwipeX / Math.max(elapsed, 1);
+    if (edgeSwipeX > 65 || (velocity > 0.35 && edgeSwipeX > 25)) {
+      triggerHaptic('light');
+      handleFloatingBackClick();
+    }
+    setEdgeSwipeX(0);
+    edgeSwipeActiveRef.current = false;
+  };
+
   const [defaultSplitMethod, setDefaultSplitMethod] = useState<string>(() => {
     return localStorage.getItem('us_finance_default_split') || 'equal';
   });
@@ -1431,6 +1468,7 @@ const App: React.FC = () => {
       const deltaY = currentY - startY;
 
       if (isDragging && deltaY > 70) {
+        triggerHaptic('light');
         if (activeBackdrop) {
           activeBackdrop.click();
         }
@@ -5697,7 +5735,13 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="mobile-shell">
+    <div 
+      className="mobile-shell"
+      onTouchStart={handleTouchStartEdge}
+      onTouchMove={handleTouchMoveEdge}
+      onTouchEnd={handleTouchEndEdge}
+      onTouchCancel={handleTouchEndEdge}
+    >
       {isAppLocked && (
         <div style={{
           position: 'absolute',
@@ -5776,6 +5820,7 @@ const App: React.FC = () => {
        <ConfettiCelebration active={triggerMiniCelebration} onComplete={() => setTriggerMiniCelebration(false)} intensity="mini" />
       {/* FLOATING HEADER SECTION (collapsible on scroll, always visible on sub-screens) */}
       <div
+        className="floating-header"
         style={{
           position: 'absolute',
           top: 0,
@@ -5888,8 +5933,43 @@ const App: React.FC = () => {
         </div>
       </div>
 
+      {/* iOS Edge-Swipe Back Gesture Pill Indicator */}
+      {edgeSwipeX > 0 && (
+        <div
+          className="ios-edge-swipe-pill animate-fade-in"
+          style={{
+            position: 'absolute',
+            left: `${Math.min(edgeSwipeX * 0.35 + 8, 48)}px`,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            zIndex: 99999,
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            background: 'var(--accent)',
+            color: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 4px 18px rgba(0,0,0,0.35)',
+            opacity: Math.min(edgeSwipeX / 40, 1),
+            pointerEvents: 'none',
+            transition: 'opacity 0.1s ease'
+          }}
+        >
+          <ArrowLeft size={20} />
+        </div>
+      )}
+
       {/* MAIN SCROLLABLE CONTENT */}
-      <div className="scroll-content" onScroll={handleScroll}>
+      <div 
+        className="scroll-content" 
+        onScroll={handleScroll}
+        style={edgeSwipeX > 0 ? {
+          transform: `translateX(${edgeSwipeX * 0.38}px)`,
+          transition: 'none'
+        } : undefined}
+      >
         {showExpenseForm ? (
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <ExpenseForm
