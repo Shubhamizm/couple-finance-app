@@ -19,6 +19,8 @@ import { DatePickerSheet } from './components/DatePickerSheet';
 import type { RecurringExpense, Account, AppNotification, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
+import { triggerNativeHaptic, type HapticType } from './utils/nativeHaptics';
+import { initNativeCapabilities } from './utils/nativeInit';
 import {
   PiggyBank,
   Compass,
@@ -936,6 +938,7 @@ const App: React.FC = () => {
           doc.style.setProperty('--text-muted', '#475569');     // Slate 600
         }
       }
+      initNativeCapabilities(isDark);
     };
 
     let cleanupListener: (() => void) | undefined;
@@ -1141,67 +1144,8 @@ const App: React.FC = () => {
     return localStorage.getItem('us_finance_haptic_feedback') !== 'false';
   });
 
-  const triggerHaptic = (type: 'light' | 'medium' | 'heavy' = 'light') => {
-    if (!hapticFeedback) return;
-
-    // Android/Chrome native vibration
-    if (navigator.vibrate) {
-      try {
-        if (type === 'light') {
-          navigator.vibrate(15);
-        } else if (type === 'medium') {
-          navigator.vibrate(30);
-        } else {
-          navigator.vibrate([30, 50, 30]);
-        }
-      } catch (e) { }
-    }
-
-    // iOS 18+ Safari Checkbox Switch Haptic Hack
-    try {
-      let iosSwitch = document.getElementById('ios-haptic-switch') as HTMLInputElement;
-      if (!iosSwitch) {
-        iosSwitch = document.createElement('input');
-        iosSwitch.type = 'checkbox';
-        iosSwitch.setAttribute('switch', '');
-        iosSwitch.id = 'ios-haptic-switch';
-        iosSwitch.style.position = 'absolute';
-        iosSwitch.style.opacity = '0';
-        iosSwitch.style.pointerEvents = 'none';
-        iosSwitch.style.width = '1px';
-        iosSwitch.style.height = '1px';
-        iosSwitch.style.left = '-999px';
-        iosSwitch.style.top = '-999px';
-        document.body.appendChild(iosSwitch);
-      }
-      iosSwitch.checked = !iosSwitch.checked;
-      iosSwitch.dispatchEvent(new Event('change', { bubbles: true }));
-    } catch (e) { }
-
-    // Web Audio API synthetic tactile tap fallback for iOS & browsers without hardware vibration
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        
-        const freq = type === 'light' ? 750 : type === 'medium' ? 550 : 350;
-        const duration = type === 'light' ? 0.008 : type === 'medium' ? 0.015 : 0.025;
-        const volume = type === 'light' ? 0.02 : type === 'medium' ? 0.05 : 0.08;
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        gain.gain.setValueAtTime(volume, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        osc.start();
-        osc.stop(ctx.currentTime + duration);
-      }
-    } catch (e) { }
+  const triggerHaptic = (type: HapticType = 'light') => {
+    triggerNativeHaptic(type, hapticFeedback);
   };
 
   // Interactive iOS Edge-Swipe Back Gesture

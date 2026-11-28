@@ -26,4 +26,7 @@ dist-ssr
 out/
 .env
 
-
+# Capacitor iOS build artifacts
+ios/App/App/public
+ios/App/Pods
+ios/App/Podfile.lock
