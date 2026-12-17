@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Calendar, Check, ArrowLeft, Info, X, Type, MessageSquare, CreditCard, Users, User, MoreVertical } from 'lucide-react';
+import { Calendar, Check, ArrowLeft, Info, X, Type, MessageSquare, CreditCard, Users, User, MoreVertical, Target, Star } from 'lucide-react';
+import { FoldAmount } from './FoldAmount';
 import { handleNumberInputChange } from '../utils/numberHelpers';
 
 interface SavingsProps {
@@ -10,7 +11,6 @@ interface SavingsProps {
   isAddingGoal: boolean;
   setIsAddingGoal: (val: boolean) => void;
   onBack?: () => void;
-  progressBarStyle?: 'simple' | 'detailed';
   onOpenSettings?: () => void;
 }
 
@@ -36,62 +36,6 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
   const cSign = household.currency || '₹';
 
-  // Chip styling helper
-  const chipStyle = (isSelected: boolean, accentColor?: string) => {
-    // Determine contrast-safe color if selected
-    let displayColor = accentColor || 'var(--accent)';
-    
-    // If the color is hex-based, let's check its brightness
-    if (isSelected && displayColor && displayColor.startsWith('#')) {
-      const color = displayColor.slice(1);
-      if (color.length === 6 || color.length === 3) {
-        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
-        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
-        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
-        
-        // YIQ brightness formula
-        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-        
-        // Determine theme mode (default is dark-mode)
-        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
-                           !document.documentElement.classList.contains('light-mode');
-                           
-        if (isDarkMode && yiq < 60) {
-          displayColor = 'var(--text-primary)';
-        } else if (!isDarkMode && yiq > 200) {
-          displayColor = 'var(--text-primary)';
-        }
-      }
-    }
-
-    return {
-      flexShrink: 0 as const,
-      padding: '0.4rem 0.75rem',
-      borderRadius: '20px',
-      border: isSelected 
-        ? `2px solid ${displayColor}` 
-        : 'var(--border-weight, 1px) solid var(--border-color)',
-      background: isSelected 
-        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
-        : 'var(--bg-card)',
-      color: isSelected 
-        ? displayColor 
-        : 'var(--text-secondary)',
-      fontSize: '0.75rem',
-      fontWeight: isSelected ? 700 : 500,
-      cursor: 'pointer',
-      display: 'flex' as const,
-      alignItems: 'center' as const,
-      gap: '0.35rem',
-      transition: 'all 0.2s ease',
-      whiteSpace: 'nowrap' as const,
-      opacity: isSelected ? 1 : 0.6,
-      boxShadow: isSelected 
-        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
-        : 'none'
-    };
-  };
-
   const chipRowStyle: React.CSSProperties = {
     display: 'flex',
     gap: '0.4rem',
@@ -103,7 +47,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
   };
 
   // UI state toggles
-  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_savings_info_toggle') !== 'true');
+  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_savings_info_toggle') === 'false');
 
   // New Goal Form
   const [goalName, setGoalName] = useState('');
@@ -175,11 +119,12 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
 
           {/* Goal creation Form */}
-          <form onSubmit={handleCreateGoal} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <form onSubmit={handleCreateGoal} className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {/* Scope (Shared vs Personal) selector */}
             {!isSolo && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.2rem' }}>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.1rem' }}>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
                   Scope
                 </span>
                 <div style={chipRowStyle}>
@@ -188,10 +133,19 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       key={t}
                       type="button"
                       onClick={() => setGoalType(t)}
-                      style={chipStyle(goalType === t)}
+                      className={`filter-chip-item ${goalType === t ? 'active' : ''}`}
+                      style={{
+                        padding: '0.35rem 0.78rem',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        cursor: 'pointer'
+                      }}
                     >
-                      {goalType === t && <Check size={12} />}
-                      <span>{t === 'shared' ? '👥 Shared' : '👤 Personal'}</span>
+                      {t === 'shared' ? <Users size={12} /> : <User size={12} />}
+                      <span>{t === 'shared' ? 'Shared' : 'Personal'}</span>
                     </button>
                   ))}
                 </div>
@@ -320,8 +274,10 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ padding: '0.65rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-              <Check size={16} />
+            </div>
+
+            <button type="submit" className="fold-pill-navy" style={{ width: '100%', padding: '0.72rem 1rem', justifyContent: 'center', fontSize: '0.82rem' }}>
+              <Check size={15} />
               <span>Create Goal</span>
             </button>
           </form>
@@ -423,7 +379,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'all' ? 'var(--fold-pill-bg)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
                     color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -443,7 +399,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
                     color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -465,7 +421,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
                     color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -489,8 +445,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               const targetAmount = filteredGoals.reduce((sum, g) => sum + g.targetAmount, 0);
               const percentage = targetAmount > 0 ? Math.round((totalSaved / targetAmount) * 100) : 0;
               
-              const accentColor = typeFilter === 'shared' ? 'var(--primary)' : 'var(--accent)';
-              const cardBg = `linear-gradient(135deg, var(--bg-card) 0%, color-mix(in srgb, ${accentColor} 3%, var(--bg-card)) 100%)`;
+              const accentColor = typeFilter === 'shared' ? 'var(--semantic-positive)' : 'var(--accent)';
               
               const savedLabel = typeFilter === 'personal' 
                 ? 'Personal Saved' 
@@ -511,95 +466,54 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   : 'Overall Progress';
 
               return (
-                <div 
-                  className="glass-panel animate-fade-in" 
-                  style={{ 
-                    padding: '1.15rem 1.25rem', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    gap: '0.95rem',
-                    background: cardBg,
-                    boxShadow: 'var(--shadow-sm)'
-                  }}
-                >
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                    {/* Total Saved */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                      <span style={{ 
-                        fontSize: '0.65rem', 
-                        textTransform: 'uppercase', 
-                        letterSpacing: '0.08em', 
-                        color: 'var(--text-secondary)',
-                        fontWeight: 700
-                      }}>
-                        {savedLabel}
-                      </span>
-                      <span style={{ 
-                        fontSize: '1.45rem', 
-                        fontWeight: 700, 
-                        color: 'var(--text-primary)',
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        gap: '0.2rem'
-                      }}>
-                        <span style={{ fontSize: '0.95rem', color: accentColor, fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
-                        <span style={{ fontFamily: 'var(--font-sans)', letterSpacing: 'normal' }}>{Math.round(totalSaved).toLocaleString()}</span>
-                      </span>
+                <div className="fold-well animate-fade-in">
+                  <div
+                    className="fold-inner-card"
+                    style={{
+                      padding: '1rem 1.1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.85rem'
+                    }}
+                  >
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        <span style={{ fontSize: '0.64rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                          {savedLabel}
+                        </span>
+                        <span className="tabular" style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'baseline', gap: '0.15rem', letterSpacing: '-0.02em' }}>
+                          <span style={{ fontSize: '0.9rem', color: accentColor, fontWeight: 700 }}>{cSign}</span>
+                          <span>{Math.round(totalSaved).toLocaleString()}</span>
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: '1px solid var(--fold-divider)', paddingLeft: '1rem' }}>
+                        <span style={{ fontSize: '0.64rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+                          {targetLabel}
+                        </span>
+                        <span className="tabular" style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'baseline', gap: '0.15rem', letterSpacing: '-0.02em' }}>
+                          <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 700 }}>{cSign}</span>
+                          <span>{Math.round(targetAmount).toLocaleString()}</span>
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Target */}
-                    <div style={{ 
-                      display: 'flex', 
-                      flexDirection: 'column', 
-                      gap: '0.15rem', 
-                      borderLeft: 'var(--border-weight, 1.5px) solid var(--border-color)', 
-                      paddingLeft: '1.25rem' 
-                    }}>
-                      <span style={{ 
-                        fontSize: '0.65rem', 
-                        textTransform: 'uppercase', 
-                        letterSpacing: '0.08em', 
-                        color: 'var(--text-secondary)',
-                        fontWeight: 700
-                      }}>
-                        {targetLabel}
-                      </span>
-                      <span style={{ 
-                        fontSize: '1.45rem', 
-                        fontWeight: 700, 
-                        color: 'var(--text-primary)',
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        gap: '0.2rem'
-                      }}>
-                        <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)', fontWeight: 600, fontFamily: 'var(--font-sans)' }}>{cSign}</span>
-                        <span style={{ fontFamily: 'var(--font-sans)', letterSpacing: 'normal' }}>{Math.round(targetAmount).toLocaleString()}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar & Percentage */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.1rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem' }}>
-                      <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{progressLabel}</span>
-                      <span style={{ 
-                        fontFamily: 'var(--font-sans)', 
-                        fontWeight: 800, 
-                        color: accentColor,
-                        fontSize: '0.72rem'
-                      }}>
-                        {percentage}%
-                      </span>
-                    </div>
-                    {/* Progress Bar Track */}
-                    <div className="progress-container" style={{ height: '7px' }}>
-                      <div 
-                        className="progress-bar" 
-                        style={{ 
-                          width: `${Math.min(percentage, 100)}%`,
-                          background: accentColor
-                        }} 
-                      />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.7rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem' }}>
+                        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{progressLabel}</span>
+                        <span className="tabular" style={{ fontWeight: 800, color: accentColor, fontSize: '0.74rem' }}>
+                          {percentage}%
+                        </span>
+                      </div>
+                      <div className="progress-container" style={{ height: '7px' }}>
+                        <div
+                          className="progress-bar"
+                          style={{
+                            width: `${Math.min(percentage, 100)}%`,
+                            background: accentColor
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -631,13 +545,13 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
             </div>
           )}
 
-          {/* Goals Display */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          {/* Goals Display (Fold Nested Well) */}
+          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {filteredGoals.length === 0 ? (
-              <div className="glass-panel" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                {savingsGoals.length === 0 
-                  ? "No savings goals set. Start a shared dream today!" 
-                  : "No matching savings goals found."}
+              <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                {savingsGoals.length === 0
+                  ? 'No savings goals yet. Tap + to start a shared goal.'
+                  : 'No matching savings goals found.'}
               </div>
             ) : (
               [...filteredGoals].sort((x, y) => x.name.localeCompare(y.name)).map((goal) => {
@@ -684,45 +598,39 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                 const strokeDashoffset = circumference * (1 - Math.min(percent, 100) / 100);
 
                 return (
-                  <div 
-                    key={goal.id} 
-                    className="premium-card"
-                    style={{ 
-                      padding: '1rem 1.15rem',
-                      border: `var(--border-weight, 1px) solid ${accentColor}25`,
-                      '--card-tint': `${accentColor}12`,
-                      '--card-border-hover': `${accentColor}60`,
-                      '--card-shadow-hover': `${accentColor}15`,
+                  <div
+                    key={goal.id}
+                    className="fold-inner-card"
+                    style={{
+                      padding: '0.95rem 1.05rem',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '1rem',
+                      gap: '0.95rem',
                       cursor: 'pointer'
-                    } as React.CSSProperties}
+                    }}
                     onClick={() => {
                       onGoalClick(goal.id);
                     }}
                   >
-                    {/* Left: SVG Circular progress */}
-                    <div style={{ position: 'relative', width: '52px', height: '52px', flexShrink: 0 }}>
-                      <svg width="52" height="52" viewBox="0 0 52 52">
-                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke="var(--border-color)" strokeWidth="3.5" />
-                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke={accentColor} strokeWidth="3.5"
+                    <div style={{ position: 'relative', width: '50px', height: '50px', flexShrink: 0 }}>
+                      <svg width="50" height="50" viewBox="0 0 52 52">
+                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke="var(--bg-well)" strokeWidth="4" />
+                        <circle cx="26" cy="26" r={radius} fill="transparent" stroke={accentColor} strokeWidth="4"
                                 strokeDasharray={circumference}
                                 strokeDashoffset={strokeDashoffset}
                                 strokeLinecap="round"
                                 transform="rotate(-90 26 26)"
                                 style={{ transition: 'stroke-dashoffset 0.4s ease-in-out' }} />
                       </svg>
-                      <div style={{
+                      <div className="tabular" style={{
                         position: 'absolute',
                         inset: 0,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: '0.65rem',
+                        fontSize: '0.68rem',
                         fontWeight: 800,
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace'
+                        color: 'var(--text-primary)'
                       }}>
                         {Math.round(percent)}%
                       </div>
@@ -733,27 +641,24 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                            <h3 style={{ fontSize: '0.92rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                              🎯 {goal.id === focusGoalId ? '⭐ ' : ''}{goal.name}
+                            <h3 style={{ fontSize: '0.92rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <Target size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                              {goal.id === focusGoalId && <Star size={12} fill="var(--accent)" style={{ color: 'var(--accent)', flexShrink: 0 }} />}
+                              <span>{goal.name}</span>
                             </h3>
                             {!isSolo && (
-                              <span 
-                                className={`badge ${goal.type === 'personal' ? 'badge-mine' : 'badge-shared'}`}
-                                style={{ fontSize: '0.55rem', padding: '0.08rem 0.35rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
-                              >
-                                {goal.type === 'personal' ? '👤 Personal' : '👥 Shared'}
+                              <span className="fold-tag-pill">
+                                {goal.type === 'personal' ? <User size={10} /> : <Users size={10} />}
+                                {goal.type === 'personal' ? 'Personal' : 'Shared'}
                               </span>
                             )}
                             {percent < 100 && (
-                              <span 
-                                style={{ 
-                                  fontSize: '0.52rem', 
-                                  padding: '0.08rem 0.35rem', 
-                                  borderRadius: 'var(--radius-full)', 
-                                  fontWeight: 700,
-                                  border: `1px solid ${isOnTrack ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
-                                  background: isOnTrack ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)',
-                                  color: isOnTrack ? '#10b981' : '#f87171'
+                              <span
+                                className="fold-tag-pill"
+                                style={{
+                                  borderColor: isOnTrack ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)',
+                                  background: isOnTrack ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
+                                  color: isOnTrack ? 'var(--semantic-positive)' : 'var(--semantic-negative)'
                                 }}
                               >
                                 {isOnTrack ? 'On Track' : 'Behind'}
@@ -761,13 +666,17 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                             )}
                           </div>
                           {goal.description && (
-                            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.1rem', margin: 0 }}>{goal.description}</p>
+                            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem', margin: 0 }}>{goal.description}</p>
                           )}
                         </div>
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <span style={{ fontSize: '1rem', fontWeight: 700, color: isComplete ? 'var(--primary)' : 'var(--text-primary)' }}>
-                            {cSign}{goal.currentAmount.toLocaleString()}
-                          </span>
+                        <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                          <FoldAmount
+                            value={Math.round(goal.currentAmount)}
+                            sign=""
+                            overridePrecision={0}
+                            fontSize="1.05rem"
+                            color={isComplete ? 'var(--primary)' : 'var(--text-primary)'}
+                          />
                           <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
                             of {cSign}{goal.targetAmount.toLocaleString()}
                           </span>
@@ -775,7 +684,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                       </div>
 
                       {/* Timeline status info line */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem', color: 'var(--text-secondary)', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '0.2rem', marginTop: '0.1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.68rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.35rem', marginTop: '0.15rem' }}>
                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                           <Calendar size={11} style={{ color: 'var(--accent)' }} /> Target: {goal.targetDate}
                         </span>

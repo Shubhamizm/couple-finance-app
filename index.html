@@ -2,27 +2,42 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#08131f" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Source+Serif+4:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Nunito:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- Prevent Flash of Unstyled Content (FOUC) -->
     <script>
       (function() {
         var doc = document.documentElement;
-        // Always force notebook-theme
-        doc.classList.add('notebook-theme');
+        // Apply Fold Money Theme
+        doc.classList.add('fold-theme');
         
+        if (localStorage.getItem('us_finance_theme_version') !== 'fold-v2') {
+          localStorage.setItem('us_finance_theme_version', 'fold-v2');
+          [
+            'us_finance_accent_color',
+            'us_finance_border_radius_style',
+            'us_finance_border_weight_style',
+            'us_finance_text_contrast',
+            'us_finance_net_total_style',
+            'us_finance_progress_bar_style',
+            'us_finance_material_you',
+            'us_finance_animations_mode'
+          ].forEach(function(k) { localStorage.removeItem(k); });
+        }
+
         var theme = localStorage.getItem('us_finance_theme_mode') || 'system';
         var isDark = false;
         if (theme === 'system') {
@@ -37,40 +52,6 @@
         } else {
           doc.classList.add('light-mode');
           doc.classList.remove('dark-mode');
-        }
-        
-        // Apply border weight style
-        var borderWeight = localStorage.getItem('us_finance_border_weight_style') || 'default';
-        if (borderWeight === 'none') {
-          doc.style.setProperty('--border-weight', '0px');
-        } else if (borderWeight === 'thin') {
-          doc.style.setProperty('--border-weight', '1px');
-        } else if (borderWeight === 'medium') {
-          doc.style.setProperty('--border-weight', '2.2px');
-        } else if (borderWeight === 'thick') {
-          doc.style.setProperty('--border-weight', '3.2px');
-        } else {
-          doc.style.setProperty('--border-weight', '1.5px');
-        }
-
-        // Apply border radius style
-        var borderRadius = localStorage.getItem('us_finance_border_radius_style') || 'default';
-        if (borderRadius === 'sharp') {
-          doc.style.setProperty('--radius-sm', '0px');
-          doc.style.setProperty('--radius-md', '0px');
-          doc.style.setProperty('--radius-lg', '0px');
-        } else if (borderRadius === 'round') {
-          doc.style.setProperty('--radius-sm', '8px');
-          doc.style.setProperty('--radius-md', '12px');
-          doc.style.setProperty('--radius-lg', '18px');
-        }
-
-        // Apply accent color style
-        var accent = localStorage.getItem('us_finance_accent_color');
-        if (accent) {
-          doc.style.setProperty('--accent', accent);
-          doc.style.setProperty('--primary', accent);
-          doc.style.setProperty('--primary-hover', accent);
         }
       })();
     </script>
@@ -88,23 +69,9 @@
     <div id="pwa-splash" style="
       position: fixed;
       inset: 0;
-      background-color: #f4efe6;
-      background-image:
-        repeating-linear-gradient(
-          0deg,
-          rgba(180, 170, 158, 0.12) 0px,
-          rgba(180, 170, 158, 0.12) 1px,
-          transparent 1px,
-          transparent 20px
-        ),
-        repeating-linear-gradient(
-          90deg,
-          rgba(180, 170, 158, 0.12) 0px,
-          rgba(180, 170, 158, 0.12) 1px,
-          transparent 1px,
-          transparent 20px
-        );
-      background-size: 20px 20px;
+      background-color: #f8f9fc;
+      background-image: radial-gradient(rgba(108, 118, 150, 0.16) 1px, transparent 1px);
+      background-size: 16px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -118,19 +85,27 @@
         gap: 1.25rem;
         animation: fade-pulse 2s infinite ease-in-out;
       ">
-        <!-- Logo Mark Hexagon -->
-        <img src="/favicon.png" alt="Honeyly Logo" style="width: 80px; height: 80px; object-fit: contain;" />
+        <!-- Fine-Line Squircle Bee Mark -->
+        <svg class="splash-logo-svg" width="80" height="80" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Honeyly Logo">
+          <rect class="sq-fill" x="2" y="2" width="60" height="60" rx="20.4" fill="#f3f4f8" />
+          <rect class="sq-border" x="2.75" y="2.75" width="58.5" height="58.5" rx="19.8" stroke="#dddfe9" stroke-width="1.5" fill="none" />
+          <path class="line-ink" d="M29.8 29.2C30.8 22.5 38.2 19.2 42.2 23.2C45.8 26.8 42.2 34 34.5 34.5" stroke="#20294c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+          <path class="line-ink" d="M22.2 28L19 24.2M25 26.2L24.2 21.5" stroke="#20294c" stroke-width="2.1" stroke-linecap="round" />
+          <ellipse class="sq-fill line-ink" cx="29" cy="36" rx="7.2" ry="9.8" transform="rotate(-38 29 36)" fill="#f3f4f8" stroke="#20294c" stroke-width="2.3" />
+          <path class="line-ink" d="M24.2 38.5L32.8 31.8" stroke="#20294c" stroke-width="2.1" stroke-linecap="round" />
+          <path class="line-ink" d="M27.6 42.3L34.7 36.8" stroke="#20294c" stroke-width="2.1" stroke-linecap="round" />
+        </svg>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 0.25rem;">
-          <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 1.85rem; font-weight: 800; color: #2a2520; letter-spacing: -0.02em;">honeyly</h1>
-          <p style="margin: 0; font-size: 0.78rem; color: #7a7068; font-family: 'Source Serif 4', Georgia, serif; font-style: italic;">Shared Finances, Together</p>
+          <h1 style="margin: 0; font-family: 'Nunito', 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 1.85rem; font-weight: 800; color: #20294c; letter-spacing: -0.03em;">honeyly</h1>
+          <p style="margin: 0; font-size: 0.78rem; color: #545875; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-weight: 500;">Shared Finances, Together</p>
         </div>
       </div>
       
-      <!-- Premium Golden Loader -->
+      <!-- Fold Blue Loader -->
       <div class="loader-bg" style="
         width: 80px;
         height: 3px;
-        background: rgba(42, 37, 32, 0.08);
+        background: rgba(23, 34, 75, 0.08);
         border-radius: 99px;
         margin-top: 2rem;
         overflow: hidden;
@@ -140,7 +115,7 @@
           position: absolute;
           height: 100%;
           width: 45%;
-          background: #d49527;
+          background: #2e8cff;
           border-radius: 99px;
           animation: loading-bar 1.5s infinite linear;
         "></div>
@@ -149,14 +124,14 @@
 
     <style>
       html, body {
-        background-color: #f4efe6;
+        background-color: #f8f9fc;
         margin: 0;
         padding: 0;
         height: 100%;
         overflow: hidden;
       }
       html.dark-mode, html.dark-mode body {
-        background-color: #1c1a17;
+        background-color: #08131f;
       }
       @keyframes fade-pulse {
         0%, 100% { opacity: 0.9; transform: scale(0.98); }
@@ -167,34 +142,27 @@
         100% { left: 100%; }
       }
       .dark-mode #pwa-splash {
-        background-color: #1c1a17 !important;
-        background-image:
-          repeating-linear-gradient(
-            0deg,
-            rgba(229, 222, 201, 0.04) 0px,
-            rgba(229, 222, 201, 0.04) 1px,
-            transparent 1px,
-            transparent 20px
-          ),
-          repeating-linear-gradient(
-            90deg,
-            rgba(229, 222, 201, 0.04) 0px,
-            rgba(229, 222, 201, 0.04) 1px,
-            transparent 1px,
-            transparent 20px
-          ) !important;
+        background-color: #08131f !important;
+        background-image: radial-gradient(rgba(130, 150, 178, 0.14) 1px, transparent 1px) !important;
+        background-size: 16px 16px !important;
       }
       .dark-mode #pwa-splash h1 {
-        color: #e5dec9 !important;
+        color: #f3f6fa !important;
       }
       .dark-mode #pwa-splash p {
-        color: #aba392 !important;
+        color: #8296b2 !important;
       }
-      .dark-mode #pwa-splash img {
-        content: url('/logo_dark.png') !important;
+      .dark-mode #pwa-splash .splash-logo-svg .sq-fill {
+        fill: #13263a !important;
+      }
+      .dark-mode #pwa-splash .splash-logo-svg .sq-border {
+        stroke: #233b55 !important;
+      }
+      .dark-mode #pwa-splash .splash-logo-svg .line-ink {
+        stroke: #f3f6fa !important;
       }
       .dark-mode #pwa-splash .loader-bg {
-        background: rgba(229, 222, 201, 0.08) !important;
+        background: rgba(243, 246, 250, 0.1) !important;
       }
     </style>
 

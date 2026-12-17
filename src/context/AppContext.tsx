@@ -4036,8 +4036,156 @@ export const useApp = () => {
   return context;
 };
 
-export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties }> = ({
-  icon, size = 16, color, className, style
+const EMOJI_TO_LUCIDE: Record<string, string> = {
+  // Smileys, Gestures & People
+  '😀': 'Smile', '😃': 'Smile', '😄': 'SmilePlus', '😁': 'Laugh', '😆': 'Laugh', '😅': 'Smile',
+  '😂': 'Laugh', '🤣': 'Laugh', '😊': 'Smile', '😇': 'Smile', '🙂': 'Smile', '🙃': 'Smile',
+  '😉': 'Smile', '😌': 'Smile', '😍': 'Heart', '🥰': 'Heart', '😘': 'Heart', '😗': 'Smile',
+  '😙': 'Smile', '😚': 'Smile', '😋': 'Smile', '😛': 'Smile', '😝': 'Laugh', '😜': 'Laugh',
+  '🤪': 'Laugh', '🤨': 'Meh', '🧐': 'Glasses', '🤓': 'Glasses', '😎': 'Glasses', '🥸': 'Glasses',
+  '🥳': 'PartyPopper', '🎉': 'PartyPopper', '😏': 'Meh', '😒': 'Meh', '😞': 'Frown', '😔': 'Frown', '😟': 'Frown',
+  '😕': 'Meh', '🙁': 'Frown', '☹️': 'Frown', '😣': 'Frown', '😖': 'Frown', '😫': 'Frown',
+  '😩': 'Frown', '🥺': 'Frown', '😢': 'Frown', '😭': 'Frown', '😤': 'Angry', '😠': 'Angry',
+  '😡': 'Angry', '🤬': 'Angry', '🤯': 'Sparkles', '😳': 'Smile', '🥵': 'Flame', '🥶': 'Snowflake',
+  '😱': 'Ghost', '😈': 'Skull', '👿': 'Skull', '💩': 'Sparkle', '👻': 'Ghost', '👽': 'Bot',
+  '👾': 'Gamepad2', '🤖': 'Bot', '😸': 'Cat', '😻': 'Cat', '🙏': 'HeartHandshake',
+  '❤️': 'Heart', '❤': 'Heart', '🧡': 'Heart', '💛': 'Heart', '💚': 'Heart', '💙': 'Heart',
+  '💜': 'Heart', '🖤': 'Heart', '🤍': 'Heart', '🤎': 'Heart', '💖': 'Heart', '🌟': 'Star',
+  '✨': 'Sparkles', '🔥': 'Flame', '💥': 'Sparkles', '💯': 'Award', '👍': 'ThumbsUp',
+  '👎': 'ThumbsDown', '👏': 'HeartHandshake', '🙌': 'HeartHandshake', '🤝': 'Handshake',
+  '🧑‍🍳': 'ChefHat', '👨‍🍳': 'ChefHat', '👩‍🍳': 'ChefHat',
+  '🧑‍💻': 'Laptop', '👨‍💻': 'Laptop', '👩‍💻': 'Laptop',
+  '🧑‍✈️': 'Plane', '👨‍✈️': 'Plane', '👩‍✈️': 'Plane',
+  '🧑‍⚕️': 'Stethoscope', '👨‍⚕️': 'Stethoscope', '👩‍⚕️': 'Stethoscope',
+  '🧑‍🏫': 'GraduationCap', '👨‍🏫': 'GraduationCap', '👩‍🏫': 'GraduationCap',
+  '🧑‍🎨': 'Palette', '👨‍🎨': 'Palette', '👩‍🎨': 'Palette',
+  '🧑‍🎤': 'Mic', '👨‍🎤': 'Mic', '👩‍🎤': 'Mic',
+  '👮': 'Shield', '🕵️': 'Search', '👷': 'Construction', '🧑‍🌾': 'Sprout', '🧑‍🚒': 'FireExtinguisher',
+  '🧑‍🚀': 'Rocket', '🧑‍⚖️': 'Scale', '🧑': 'User', '👨': 'User', '👩': 'User',
+  '👦': 'User', '👧': 'User', '👥': 'Users', '👫': 'Users', '💑': 'Users', '👨‍👩‍👧‍👦': 'Users',
+
+  // Home, Utilities & Furnishings
+  '🏠': 'Home', '🏡': 'Home', '🏢': 'Building2', '🏦': 'Landmark', '🏨': 'Hotel', '🏩': 'Hotel',
+  '🏛️': 'Landmark', '🏛': 'Landmark', '🏪': 'Store', '🏬': 'Store', '🏭': 'Factory',
+  '🏣': 'Mail', '🏤': 'Mail', '💒': 'Heart', '⛪': 'Church', '🕌': 'Landmark',
+  '🛕': 'Landmark', '🕍': 'Landmark', '⛩️': 'Landmark', '🗼': 'Milestone', '🗽': 'Landmark',
+  '🔑': 'Key', '🗝️': 'KeyRound', '🗝': 'KeyRound', '🚪': 'DoorClosed', '🪟': 'DoorOpen', '🪞': 'Sparkles',
+  '🛏️': 'BedDouble', '🛏': 'BedDouble', '🛌': 'BedSingle', '🛋️': 'Sofa', '🛋': 'Sofa', '🪑': 'Armchair',
+  '💡': 'Lightbulb', '🔦': 'Flashlight', '🕯️': 'FlameKindling', '🕯': 'FlameKindling',
+  '🛁': 'Bath', '🚿': 'ShowerHead', '🚽': 'Bath', '🧹': 'Sparkles', '🧼': 'SprayCan',
+  '🧺': 'WashingMachine', '🪣': 'PaintRoller', '🧻': 'Scroll', '🧯': 'FireExtinguisher',
+  '🧴': 'SprayCan', '🪒': 'Scissors', '🪥': 'Sparkles',
+  '🔌': 'Plug', '🔋': 'BatteryCharging', '⚡': 'Zap', '⚡️': 'Zap', '💧': 'Droplets', '🚰': 'Droplets', '🫧': 'Waves',
+  '🔧': 'Wrench', '🔨': 'Hammer', '🛠️': 'Wrench', '🛠': 'Wrench', '🧰': 'Wrench', '🪛': 'Wrench',
+  '⚙️': 'Settings', '🧲': 'Magnet', '🪜': 'Construction', '🪄': 'Wand2', '🔮': 'Sparkle', '🧸': 'Heart',
+  '🗑️': 'Trash2', '🗑': 'Trash2', '🪡': 'PenTool', '🧵': 'Paperclip',
+
+  // Groceries, Food & Drinks
+  '🛒': 'ShoppingCart', '🍏': 'Apple', '🍎': 'Apple', '🍊': 'Citrus', '🍋': 'Citrus',
+  '🍌': 'Banana', '🍉': 'Citrus', '🍇': 'Grape', '🍓': 'Cherry', '🫐': 'Cherry', '🍒': 'Cherry',
+  '🍑': 'Citrus', '🥭': 'Citrus', '🍍': 'Citrus', '🥥': 'Citrus', '🥝': 'Citrus',
+  '🍅': 'Apple', '🍆': 'Carrot', '🥑': 'Salad', '🥦': 'Sprout', '🥬': 'ShoppingBasket', '🥒': 'Carrot',
+  '🌶️': 'Flame', '🫑': 'Carrot', '🌽': 'Wheat', '🥕': 'Carrot', '🫒': 'Leaf', '🧄': 'Sprout',
+  '🧅': 'Sprout', '🥔': 'Wheat', '🍠': 'Wheat',
+  '🥐': 'Croissant', '🥯': 'Donut', '🍞': 'Wheat', '🥖': 'Wheat', '🥨': 'Donut', '🧀': 'CakeSlice',
+  '🥚': 'Egg', '🍳': 'EggFried', '🥩': 'Beef', '🍗': 'Drumstick', '🍖': 'Beef', '🌭': 'Sandwich',
+  '🍔': 'Utensils', '🍟': 'Utensils', '🍕': 'Pizza', '🥪': 'Sandwich', '🥗': 'Salad', '🍿': 'Popcorn',
+  '🍱': 'CookingPot', '🥟': 'CookingPot', '🍽️': 'UtensilsCrossed', '🍽': 'UtensilsCrossed',
+  '🍛': 'Soup', '🍜': 'Soup', '🍝': 'Soup', '🍣': 'Fish', '🥡': 'Package',
+  '🍦': 'IceCreamCone', '🍧': 'IceCreamBowl', '🍨': 'IceCreamBowl', '🍩': 'Donut',
+  '🍪': 'Cookie', '🎂': 'CakeSlice', '🍰': 'CakeSlice', '🧁': 'CakeSlice',
+  '🍫': 'Candy', '🍬': 'Candy', '🍭': 'Candy', '🍮': 'IceCreamBowl', '🍯': 'Droplets',
+  '🥛': 'Milk', '☕': 'Coffee', '🫖': 'Coffee', '🍵': 'Coffee', '🧃': 'CupSoda',
+  '🥤': 'CupSoda', '🧋': 'CupSoda', '🧊': 'Snowflake',
+  '🍾': 'Wine', '🍷': 'Wine', '🍸': 'Martini', '🍹': 'Martini', '🥂': 'Wine', '🥃': 'GlassWater',
+  '🍺': 'Beer', '🍻': 'Beer',
+
+  // Transport, Travel & Outdoors
+  '🚗': 'Car', '🚕': 'CarFront', '🚙': 'Car', '🚐': 'Car', '🛻': 'Car', '🏎️': 'Car', '🏎': 'Car',
+  '🚓': 'Siren', '🚑': 'Ambulance', '🚒': 'FireExtinguisher', '🚚': 'Car', '🚛': 'Car',
+  '🚜': 'Tractor', '🛺': 'CarFront', '🚌': 'Bus', '🚎': 'Bus',
+  '🚇': 'TramFront', '🚂': 'TrainFront', '🚆': 'TrainFront',
+  '🚲': 'Bike', '🛵': 'Bike', '🏍️': 'Bike', '🏍': 'Bike', '🛴': 'Bike', '🛹': 'Footprints',
+  '✈️': 'Plane', '✈': 'Plane', '🛫': 'PlaneTakeoff', '🛬': 'PlaneLanding', '🚁': 'Plane',
+  '🚢': 'Ship', '🛳️': 'Ship', '🛳': 'Ship', '⛵': 'Sailboat', '🚤': 'Ship', '🛶': 'Sailboat', '⚓': 'Anchor',
+  '⛽': 'Fuel', '🚧': 'TrafficCone', '🚨': 'Siren', '🚥': 'TrafficCone', '🚦': 'TrafficCone',
+  '🧳': 'Luggage', '🗺️': 'Map', '🗺': 'Map', '🧭': 'Compass',
+  '🏖️': 'Umbrella', '🏖': 'Umbrella', '🏝️': 'TreePalm', '🏝': 'TreePalm',
+  '🏜️': 'Sun', '🏕️': 'Tent', '🏕': 'Tent', '🏞️': 'TentTree', '🏟️': 'Trophy',
+  '🏔️': 'Mountain', '🏔': 'Mountain', '⛰️': 'Mountain', '⛰': 'Mountain', '🌋': 'Mountain',
+  '🎢': 'FerrisWheel', '🎡': 'FerrisWheel', '🎪': 'Tent', '🎫': 'Ticket', '🎟️': 'Ticket', '🎟': 'Ticket',
+
+  // Sports, Fitness, Gaming & Arts
+  '⚽': 'Volleyball', '🏀': 'Volleyball', '🏈': 'Volleyball', '⚾': 'Volleyball', '🥎': 'Volleyball',
+  '🎾': 'Volleyball', '🏐': 'Volleyball', '🏉': 'Volleyball', '🥏': 'Disc3', '🎱': 'Target',
+  '🪀': 'Disc3', '🏓': 'Target', '🏸': 'Feather', '🏒': 'Target', '🏏': 'Target', '🥅': 'Target',
+  '⛳': 'Target', '🪁': 'Wind', '🏹': 'Target', '🎣': 'Fish', '🥊': 'Award', '🥋': 'Award',
+  '🛼': 'Footprints', '⛷️': 'Mountain', '🏋️': 'Dumbbell', '🏋': 'Dumbbell',
+  '🏋️‍♀️': 'Dumbbell', '🏋️‍♂️': 'Dumbbell', '🤼': 'Activity', '🤸': 'Activity', '⛹️': 'Activity',
+  '🧗': 'Mountain', '🏇': 'Activity', '🏌️': 'Target', '🏄': 'Waves', '🏊': 'Waves',
+  '🚴': 'Bike', '🚴‍♀️': 'Bike', '🚴‍♂️': 'Bike', '🏃': 'Footprints', '🏃‍♀️': 'Footprints', '🏃‍♂️': 'Footprints',
+  '🧘': 'Sparkles', '🧘‍♀️': 'Sparkles', '🧘‍♂️': 'Sparkles', '💆': 'Sparkles', '💆‍♀️': 'Sparkles', '💆‍♂️': 'Sparkles',
+  '🧖': 'Waves', '🧖‍♀️': 'Waves', '🧖‍♂️': 'Waves',
+  '🏆': 'Trophy', '🥇': 'Medal', '🥈': 'Medal', '🥉': 'Medal', '🏅': 'Award',
+  '🎨': 'Palette', '🖌️': 'Brush', '🎹': 'Music', '🥁': 'Drum', '🎷': 'Music', '🎺': 'Music',
+  '🎸': 'Guitar', '🎻': 'Music', '🪗': 'Music', '🎤': 'Mic', '🎧': 'Headphones', '🎼': 'Music',
+  '🎭': 'Drama', '🎬': 'Clapperboard', '🎥': 'Film', '📽️': 'Film', '📽': 'Film',
+  '🎞️': 'Film', '🎞': 'Film', '▶️': 'Play', '▶': 'Play', '📺': 'Tv', '📻': 'Radio', '🔊': 'Volume2',
+  '🎮': 'Gamepad2', '🕹️': 'Joystick', '🕹': 'Joystick', '🎰': 'Dice5', '🎲': 'Dice3',
+  '🧩': 'Puzzle', '🎯': 'Target', '🎳': 'Target', '🎵': 'Music', '🎶': 'Music',
+
+  // Tech, Office, Education & Objects
+  '⌚': 'Watch', '📱': 'Smartphone', '📞': 'Smartphone', '💻': 'Laptop', '🖥️': 'Monitor', '🖥': 'Monitor',
+  '🖨️': 'Printer', '🖨': 'Printer', '💿': 'Disc3', '📀': 'Disc3', '📷': 'Camera', '🎙️': 'Mic',
+  '⏱️': 'Timer', '⏰': 'Clock', '🔔': 'Bell', '✉️': 'Mail', '✉': 'Mail', '📮': 'Mail', '📬': 'Mail',
+  '📦': 'Package', '🏷️': 'Tag', '🏷': 'Tag', '📡': 'Wifi', '📶': 'Wifi', '🛜': 'Wifi', '🌐': 'Globe',
+  '🔭': 'Telescope', '🔬': 'FlaskConical', '🧠': 'Brain', '🎒': 'Backpack',
+  '📚': 'Library', '📖': 'BookOpen', '📓': 'NotebookPen', '📔': 'Book', '📕': 'Book',
+  '📗': 'Book', '📘': 'Book', '📙': 'Book', '🎓': 'GraduationCap', '🏫': 'School',
+  '✏️': 'Pencil', '✏': 'Pencil', '✒️': 'PenTool', '🖊️': 'PenTool', '🖊': 'PenTool',
+  '🖋️': 'PenTool', '🖍️': 'Highlighter', '📝': 'NotebookPen', '🗒️': 'ClipboardList',
+  '📐': 'Ruler', '📏': 'Ruler', '📎': 'Paperclip', '🖇️': 'Paperclip', '🔍': 'Search',
+
+  // Shopping, Lifestyle & Fashion
+  '🛍️': 'ShoppingBag', '🛍': 'ShoppingBag', '👜': 'ShoppingBag', '👗': 'Shirt', '👟': 'Footprints',
+  '💄': 'Sparkles', '💍': 'Gem', '💎': 'Gem', '🕶️': 'Glasses', '🕶': 'Glasses',
+  '💇': 'Scissors', '💈': 'Scissors', '✂️': 'Scissors', '✂': 'Scissors', '☂️': 'Umbrella', '☂': 'Umbrella', '🎁': 'Gift', '🎀': 'Ribbon', '🎈': 'PartyPopper',
+
+  // Health & Wellness
+  '🏥': 'Hospital', '💊': 'Pill', '💉': 'Syringe', '🩹': 'Bandage', '🩺': 'Stethoscope',
+
+  // Finance & Money
+  '💰': 'Wallet', '💵': 'Banknote', '💶': 'Banknote', '💷': 'Banknote', '💴': 'Banknote',
+  '💸': 'HandCoins', '🪙': 'Coins', '💲': 'CircleDollarSign', '🤑': 'BadgeDollarSign',
+  '💳': 'CreditCard', '🏧': 'CreditCard', '🧾': 'ReceiptText', '🐷': 'PiggyBank',
+  '👛': 'Wallet', '👝': 'Wallet', '⚖️': 'Scale', '💼': 'Briefcase', '🧮': 'Calculator',
+  '📈': 'TrendingUp', '📉': 'TrendingDown', '💹': 'ChartCandlestick', '📊': 'BarChart3',
+  '📂': 'Folder', '📁': 'Folder', '🗄️': 'Folder', '🗄': 'Folder', '📅': 'Calendar', '🗓️': 'Calendar', '🗓': 'Calendar',
+
+  // Pets, Nature & Weather
+  '🐾': 'PawPrint', '🐶': 'Dog', '🐕': 'Dog', '🐱': 'Cat', '🐈': 'Cat',
+  '🐰': 'Rabbit', '🦊': 'Squirrel', '🐻': 'PawPrint', '🐼': 'PawPrint', '🐨': 'PawPrint',
+  '🐯': 'Cat', '🦁': 'Cat', '🐮': 'PawPrint', '👶': 'Baby', '🍼': 'Baby',
+  '🌱': 'Sprout', '🌿': 'Leaf', '☘️': 'Clover', '🍀': 'Clover', '🍁': 'Leaf', '🍂': 'Leaf', '🍃': 'Leaf',
+  '🌲': 'Trees', '🌳': 'Trees', '🌴': 'TreePalm', '🌵': 'Sprout', '🌾': 'Wheat', '🍄': 'Sprout',
+  '🪴': 'Flower2', '💐': 'Flower2', '🌷': 'Flower2', '🌹': 'Flower2', '🥀': 'Flower', '🌺': 'Flower2', '🌸': 'Flower2', '🌼': 'Flower', '🌻': 'Flower',
+  '🐚': 'Sparkle', '🪨': 'Mountain', '🌞': 'Sun', '🌝': 'Moon', '🌙': 'Moon', '🪐': 'Globe',
+  '💫': 'Sparkles', '⭐': 'Star', '⭐️': 'Star', '☄️': 'Sparkles', '🌈': 'Rainbow',
+  '☀️': 'Sun', '☀': 'Sun', '🌤️': 'CloudSun', '⛅️': 'CloudSun', '🌥️': 'Cloud', '☁️': 'Cloud',
+  '🌦️': 'CloudRain', '🌧️': 'CloudRain', '⛈️': 'CloudLightning', '🌩️': 'CloudLightning',
+  '🌨️': 'Snowflake', '❄️': 'Snowflake', '☃️': 'Snowflake', '🌪️': 'Tornado', '🌫️': 'Wind', '🌬️': 'Wind', '🌊': 'Waves',
+
+  // Safety & Misc
+  '🛡️': 'Shield', '🛡': 'Shield', '❓': 'HelpCircle', '#': 'Hash'
+};
+
+export function getMappedLucideIconName(icon: string): string {
+  const normalized = icon?.trim() || '🏷️';
+  return EMOJI_TO_LUCIDE[normalized] || EMOJI_TO_LUCIDE[normalized.replace(/\uFE0F/g, '')] || normalized;
+}
+
+export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties; strokeWidth?: number }> = ({
+  icon, size = 16, color, className, style, strokeWidth = 1.7
 }) => {
   if (icon === 'netflix') {
     return (
@@ -4059,9 +4207,13 @@ export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: strin
       </svg>
     );
   }
-  const LucideIcon = (Lucide as any)[icon];
-  if (LucideIcon) return <LucideIcon size={size} className={className} style={{ color, ...style }} />;
-  return <span className={className} style={{ fontSize: `${size * 0.9}px`, lineHeight: 1, ...style }}>{icon}</span>;
+  const mappedName = getMappedLucideIconName(icon);
+  const LucideIcon = (Lucide as unknown as Record<string, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string; style?: React.CSSProperties }>>)[mappedName];
+  if (LucideIcon) {
+    return <LucideIcon size={size} strokeWidth={strokeWidth} className={className} style={{ color: color || 'var(--text-primary)', ...style }} />;
+  }
+  const FallbackTag = Lucide.Tag;
+  return <FallbackTag size={size} strokeWidth={strokeWidth} className={className} style={{ color: color || 'var(--text-primary)', ...style }} />;
 };
 
 const TAG_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#f43f5e', '#a855f7', '#06b6d4', '#14b8a6', '#6366f1'];

@@ -114,7 +114,7 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
             justifyContent: 'space-between', 
             padding: '16px 20px', 
             borderBottom: '1px solid var(--border-color)',
-            background: 'rgba(255, 255, 255, 0.02)'
+            background: 'var(--bg-well)'
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column' }}>

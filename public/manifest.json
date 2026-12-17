@@ -4,6 +4,11 @@
   "description": "A life planning and finance app for couples to build a future together.",
   "icons": [
     {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
       "src": "favicon.png",
       "sizes": "512x512",
       "type": "image/png"
@@ -15,8 +20,8 @@
     }
   ],
   "start_url": "./index.html",
-  "background_color": "#f4efe6",
-  "theme_color": "#d49527",
+  "background_color": "#f8f9fc",
+  "theme_color": "#0a2d67",
   "display": "standalone",
   "orientation": "portrait"
 }

@@ -1,4 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { CategoryIcon } from '../context/AppContext';
+import { FoldAmount } from './FoldAmount';
+
+const ALLOCATION_SLATE_SHADES = ['#8b94b0', '#99a2bc', '#a8b0c7', '#b6bdd1'];
 
 export interface CategorySegmentItem {
   category: string;
@@ -17,16 +21,15 @@ interface CategorySegmentedBarProps {
 export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
   data,
   totalAmount,
-  cSign
+  cSign: _cSign,
 }) => {
-  // Filter out zero-amount items and sort by amount descending
-  const activeItems = data.filter(item => item.amount > 0).sort((a, b) => b.amount - a.amount);
-  
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const activeItems = data.filter((item) => item.amount > 0).sort((a, b) => b.amount - a.amount);
+
   if (activeItems.length === 0) {
     return null;
   }
 
-  // Segment grouping: Top 3 separate, group rest into "Others"
   const limit = 3;
   const topCategories = activeItems.slice(0, limit);
   const otherCategories = activeItems.slice(limit);
@@ -40,93 +43,119 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
       category: 'Others',
       amount: othersAmount,
       percentage: othersPercentage,
-      color: '#475569',
-      emoji: '🏷️'
+      color: '#979db5',
+      emoji: '🏷️',
     });
   }
 
+  const safeSelectedIdx = Math.min(selectedIdx, segments.length - 1);
+  const activeSegment = segments[safeSelectedIdx];
+  const activePct = totalAmount > 0 ? Math.round((activeSegment.amount / totalAmount) * 100) : 0;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', marginTop: '0.45rem' }}>
-      
-      {/* Segmented Bar */}
-      <div 
-        style={{ 
-          width: '100%', 
-          height: '10px', 
-          background: 'var(--bg-opacity-08)', 
-          borderRadius: '5px',
-          overflow: 'hidden',
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', marginTop: '0.35rem' }}>
+      {/* Fold Allocation Folder-Tab Tray (matching Fold Screenshot 2) */}
+      <div
+        style={{
+          background: 'var(--bg-well)',
+          border: '1px solid var(--border-color)',
+          borderRadius: '16px',
+          padding: '0.42rem',
           display: 'flex',
-          boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.2)'
+          gap: '0.35rem',
+          width: '100%',
         }}
       >
         {segments.map((segment, idx) => {
           const widthPct = totalAmount > 0 ? (segment.amount / totalAmount) * 100 : 0;
+          const pctRounded = Math.round(widthPct);
           if (widthPct <= 0) return null;
-          return (
-            <div 
-              key={segment.category}
-              style={{
-                width: `${widthPct}%`,
-                height: '100%',
-                backgroundColor: segment.color,
-                borderRight: idx < segments.length - 1 ? 'var(--border-weight, 1.5px) solid var(--bg-card)' : 'none',
-                transition: 'width 0.35s ease'
-              }}
-              title={`${segment.category}: ${cSign}${Math.round(segment.amount)} (${Math.round(widthPct)}%)`}
-            />
-          );
-        })}
-      </div>
+          const isSelected = idx === safeSelectedIdx;
+          const barBg = isSelected
+            ? 'var(--fold-navy-btn)'
+            : ALLOCATION_SLATE_SHADES[idx % ALLOCATION_SLATE_SHADES.length];
 
-      {/* Legend Grid */}
-      <div 
-        style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(2, 1fr)', 
-          gap: '0.45rem 0.75rem',
-          marginTop: '0.15rem'
-        }}
-      >
-        {segments.map((segment) => {
-          const percentageRounded = totalAmount > 0 ? Math.round((segment.amount / totalAmount) * 100) : 0;
-          if (percentageRounded <= 0) return null;
           return (
-            <div 
+            <button
               key={segment.category}
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '0.4rem', 
-                minWidth: 0 
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedIdx(idx);
               }}
+              style={{
+                flex: `${Math.max(widthPct, 16)} 1 0%`,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+              title={`${segment.category}: ${pctRounded}%`}
             >
-              <div 
-                style={{ 
-                  width: '7px', 
-                  height: '7px', 
-                  borderRadius: '50%', 
-                  backgroundColor: segment.color,
-                  flexShrink: 0
-                }} 
-              />
-              <span 
-                style={{ 
-                  fontSize: '0.7rem', 
-                  color: 'var(--text-secondary)',
-                  whiteSpace: 'nowrap',
+              <span
+                style={{
+                  alignSelf: 'flex-start',
+                  maxWidth: '100%',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  fontWeight: 600
+                  whiteSpace: 'nowrap',
+                  padding: '0.12rem 0.45rem',
+                  borderRadius: '7px 7px 0 0',
+                  background: isSelected ? 'var(--fold-navy-btn)' : 'var(--border-color)',
+                  color: isSelected ? '#ffffff' : 'var(--text-primary)',
+                  fontSize: '0.6rem',
+                  fontWeight: 700,
+                  lineHeight: 1.2,
+                  transition: 'background 0.2s ease, color 0.2s ease',
                 }}
               >
-                {segment.emoji} {segment.category} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({percentageRounded}%)</span>
+                {segment.category}
               </span>
-            </div>
+              <div
+                style={{
+                  width: '100%',
+                  borderRadius: '0 9px 9px 9px',
+                  padding: '0.38rem 0.25rem',
+                  background: barBg,
+                  color: '#ffffff',
+                  textAlign: 'center',
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1.15,
+                  transition: 'background 0.2s ease',
+                }}
+              >
+                {pctRounded}%
+              </div>
+            </button>
           );
         })}
       </div>
 
+      {/* Concise Selected Category Readout */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.2rem 0.35rem 0 0.35rem',
+          fontSize: '0.72rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+          <CategoryIcon icon={activeSegment.emoji} size={13} color="var(--text-primary)" />
+          <span style={{ fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {activeSegment.category}
+          </span>
+          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>({activePct}%)</span>
+        </div>
+        <FoldAmount value={activeSegment.amount} sign="" overridePrecision={0} fontSize="0.82rem" />
+      </div>
     </div>
   );
 };

@@ -33,7 +33,7 @@ interface TimelineProps {
 export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAdding, setIsAdding: propSetIsAdding }) => {
   const { milestones, addMilestone, deleteMilestone, expenses, categories, showConfirm, showDatePicker } = useApp();
 
-  const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') !== 'true');
+  const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') === 'false');
 
   const [localIsAdding, setLocalIsAdding] = useState(false);
   const isAdding = propIsAdding !== undefined ? propIsAdding : localIsAdding;

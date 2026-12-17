@@ -1,0 +1,739 @@
+/* ============================================================
+   FOLD MONEY THEME — UI Redesign
+   Clean ice-slate wells, hairline-divided white cards,
+   midnight navy ink, tabular numerals, and Fold navy dark mode.
+   ============================================================ */
+
+html.fold-theme.light-mode {
+  color-scheme: light !important;
+}
+
+html.fold-theme.dark-mode {
+  color-scheme: dark !important;
+}
+
+:root.fold-theme {
+  /* ── Typography (Fold Helvetica Rounded LT Std + GT Walsheim Pro pairing) ── */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-title: 'Nunito', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SF Mono', Menlo, monospace;
+
+  /* ── Radii (Fold signature generous card curves) ── */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+
+  /* ── Borders ── */
+  --border-weight: 1px;
+
+  /* ── Core Accents (Fold Figma Brand Blues) ── */
+  --primary: #0a2d67;
+  --primary-hover: #143f87;
+  --accent: #2e8cff;
+  --fold-navy: #0a2d67;
+  --fold-blue: #2e8cff;
+  --amber: #f59e0b;
+
+  /* ── Dynamic Accent Mixing ── */
+  --accent-light: color-mix(in srgb, var(--accent) 9%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-badge: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 28%, transparent);
+  --primary-glow: none;
+  --primary-light: color-mix(in srgb, var(--primary) 7%, transparent);
+  --primary-badge-bg: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+/* ── FOLD LIGHT PALETTE (Figma Design System v1.1 Tokens) ── */
+:root.fold-theme.light-mode {
+  color-scheme: light;
+  --bg-app: #f8f9fc;
+  --bg-desktop: #e7ebf3;
+  --bg-well: #f0f1f5;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f7f8fb;
+  --bg-sheet: #ffffff;
+  --bg-nav: rgba(255, 255, 255, 0.96);
+
+  --border-color: #dddfe9;
+  --fold-well-border: #d8dce8;
+  --fold-divider: #dddfe9;
+  --fold-pill-bg: #f0f1f5;
+  --fold-tray-bg: #c7cbdb;
+  --fold-slate-btn: #d5dded;
+  --fold-navy-btn: #0a2d67;
+  --fold-navy-btn-text: #ffffff;
+  --fold-focus-border: #788dba;
+  --fold-tertiary-border: #bac0d4;
+
+  /* Semantic Colors */
+  --semantic-positive: #16a34a;
+  --semantic-positive-bg: #e7f8ed;
+  --semantic-positive-icon: #dcfce7;
+  --semantic-positive-border: rgba(22, 163, 74, 0.22);
+  --semantic-positive-muted: rgba(22, 163, 74, 0.85);
+
+  --semantic-negative: #ef5350;
+  --semantic-negative-bg: #fde6e5;
+  --semantic-negative-icon: #fde2e1;
+  --semantic-negative-border: rgba(239, 83, 80, 0.24);
+  --semantic-negative-muted: rgba(239, 83, 80, 0.88);
+  --coral: #ef5350;
+
+  /* Text (Fold Brand Blues & Bluish Greys) */
+  --text-primary: #20294c;
+  --text-secondary: #545875;
+  --text-muted: #979db5;
+
+  /* Shadows (ultra subtle Fold elevation) */
+  --shadow-sm: 0 1px 2px rgba(32, 41, 76, 0.04);
+  --shadow-md: 0 4px 14px rgba(32, 41, 76, 0.06);
+  --shadow-lg: 0 10px 28px rgba(32, 41, 76, 0.10);
+  --shadow-glow: none;
+
+  /* Badges */
+  --badge-accent-text: #20294c;
+  --badge-primary-text: #0a2d67;
+  --badge-accent-text-color: var(--accent);
+
+  /* Dot Grid (Fold web-app signature) */
+  --dot-grid-color: rgba(151, 157, 181, 0.18);
+
+  /* Opacity scale */
+  --bg-opacity-01: rgba(32, 41, 76, 0.01);
+  --bg-opacity-02: rgba(32, 41, 76, 0.02);
+  --bg-opacity-03: rgba(32, 41, 76, 0.03);
+  --bg-opacity-04: rgba(32, 41, 76, 0.04);
+  --bg-opacity-05: rgba(32, 41, 76, 0.05);
+  --bg-opacity-06: rgba(32, 41, 76, 0.06);
+  --bg-opacity-07: rgba(32, 41, 76, 0.07);
+  --bg-opacity-08: rgba(32, 41, 76, 0.08);
+  --bg-opacity-10: rgba(32, 41, 76, 0.10);
+  --bg-opacity-12: rgba(32, 41, 76, 0.12);
+  --bg-opacity-15: rgba(32, 41, 76, 0.15);
+  --bg-opacity-20: rgba(32, 41, 76, 0.20);
+}
+
+/* ── FOLD NAVY DARK PALETTE (mockup-ios-dark.png) ── */
+:root.fold-theme.dark-mode {
+  color-scheme: dark;
+  --bg-app: #08131f;
+  --bg-desktop: #040b12;
+  --bg-well: #0e1c2b;
+  --bg-card: #112234;
+  --bg-card-hover: #172c42;
+  --bg-sheet: #0f1e2e;
+  --bg-nav: rgba(11, 24, 38, 0.96);
+
+  --border-color: #1e344c;
+  --fold-well-border: #192b3f;
+  --fold-divider: #1d3249;
+  --fold-pill-bg: #182b40;
+  --fold-tray-bg: #16283c;
+  --fold-slate-btn: #1c3148;
+  --fold-navy-btn: #2e8cff;
+  --fold-navy-btn-text: #ffffff;
+  --fold-focus-border: #53a2ff;
+  --fold-tertiary-border: #2b4563;
+
+  --primary: #2e8cff;
+  --primary-hover: #53a2ff;
+  --accent: #2e8cff;
+
+  /* Semantic Colors */
+  --semantic-positive: #34d399;
+  --semantic-positive-bg: rgba(52, 211, 153, 0.13);
+  --semantic-positive-icon: rgba(52, 211, 153, 0.18);
+  --semantic-positive-border: rgba(52, 211, 153, 0.25);
+  --semantic-positive-muted: rgba(52, 211, 153, 0.88);
+
+  --semantic-negative: #fb7185;
+  --semantic-negative-bg: rgba(251, 113, 133, 0.14);
+  --semantic-negative-icon: rgba(251, 113, 133, 0.18);
+  --semantic-negative-border: rgba(251, 113, 133, 0.26);
+  --semantic-negative-muted: rgba(251, 113, 133, 0.88);
+  --coral: #fb7185;
+
+  /* Text */
+  --text-primary: #f3f6fa;
+  --text-secondary: #9fb2cc;
+  --text-muted: #788ea8;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.5);
+  --shadow-glow: none;
+
+  /* Badges */
+  --badge-accent-text: #7cb8ff;
+  --badge-primary-text: #34d399;
+  --badge-accent-text-color: #7cb8ff;
+
+  --dot-grid-color: rgba(130, 150, 178, 0.14);
+
+  --bg-opacity-01: rgba(243, 246, 250, 0.01);
+  --bg-opacity-02: rgba(243, 246, 250, 0.02);
+  --bg-opacity-03: rgba(243, 246, 250, 0.03);
+  --bg-opacity-04: rgba(243, 246, 250, 0.04);
+  --bg-opacity-05: rgba(243, 246, 250, 0.05);
+  --bg-opacity-06: rgba(243, 246, 250, 0.06);
+  --bg-opacity-07: rgba(243, 246, 250, 0.07);
+  --bg-opacity-08: rgba(243, 246, 250, 0.08);
+  --bg-opacity-10: rgba(243, 246, 250, 0.10);
+  --bg-opacity-12: rgba(243, 246, 250, 0.12);
+  --bg-opacity-15: rgba(243, 246, 250, 0.15);
+  --bg-opacity-20: rgba(243, 246, 250, 0.20);
+}
+
+/* ── GLOBAL BODY & SHELL ── */
+html.fold-theme body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 481px) {
+  html.fold-theme body {
+    background-color: var(--bg-desktop);
+  }
+}
+
+html.fold-theme .mobile-shell {
+  background-color: var(--bg-app);
+  background-image: radial-gradient(var(--dot-grid-color) 1px, transparent 1px);
+  background-size: 16px 16px;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (min-width: 481px) {
+  html.fold-theme .mobile-shell {
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+  }
+}
+
+html.fold-theme .scroll-content {
+  background-color: transparent;
+}
+
+/* ── TYPOGRAPHY ── */
+html.fold-theme h1,
+html.fold-theme h2,
+html.fold-theme h3,
+html.fold-theme h4,
+html.fold-theme h5,
+html.fold-theme h6 {
+  font-family: var(--font-title) !important;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+html.fold-theme .tabular,
+html.fold-theme .net-total-amount,
+html.fold-theme .total-spent-amount,
+html.fold-theme .amount-text,
+html.fold-theme .stat-card-value,
+html.fold-theme .bucket-card-balance,
+html.fold-theme .flow-breakdown-amount,
+html.fold-theme .history-month-total,
+html.fold-theme .summary-capsule-totals {
+  font-family: var(--font-sans) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── FOLD SIGNATURE COMPONENTS ── */
+
+/* Nested Ice-Slate Outer Well */
+.fold-well {
+  background: var(--bg-well);
+  border: 1px solid var(--fold-well-border);
+  border-radius: 26px;
+  padding: 0.65rem;
+}
+
+/* Crisp White Inner Card */
+.fold-inner-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+}
+
+.fold-hairline {
+  height: 1px;
+  width: 100%;
+  background: var(--fold-divider);
+}
+
+/* Fold Cashflow Tab-Ear Pill Tray */
+.fold-tray {
+  background: var(--fold-tray-bg);
+  border-radius: 18px;
+  padding: 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+}
+
+.fold-ear-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fold-ear-tab {
+  align-self: flex-start;
+  padding: 0.14rem 0.55rem;
+  border-radius: 8px 8px 0 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+.fold-ear-body {
+  border-radius: 0 12px 12px 12px;
+  padding: 0.42rem 0.35rem;
+  text-align: center;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Fold Stacked Review Deck */
+.fold-stack-layer-2 {
+  margin: 0 1.15rem;
+  height: 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  opacity: 0.55;
+}
+
+.fold-stack-layer-1 {
+  margin: 0 0.55rem;
+  height: 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  opacity: 0.82;
+}
+
+.fold-stack-front {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 0.65rem 0.85rem;
+}
+
+/* Fold Calendar Date Badge (e.g. 14 DEC) */
+.fold-date-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  flex-shrink: 0;
+}
+
+/* Fold Action Pills */
+.fold-pill-navy {
+  background: var(--fold-navy-btn);
+  color: var(--fold-navy-btn-text);
+  border: none;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 0.42rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.fold-pill-slate {
+  background: var(--fold-slate-btn);
+  color: var(--text-primary);
+  border: none;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 0.42rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.fold-pill-tertiary {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--fold-tertiary-border);
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  padding: 0.42rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+/* Fold Stacked List Items (Figma 12px outer, 4px inner corner radii) */
+.fold-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fold-stack-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.fold-stack-item:first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.fold-stack-item:last-child {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.fold-stack-item:active {
+  background: var(--bg-card-hover);
+}
+
+/* Fold Search Container (Figma 8px radius, #f0f1f5 fill, #788dba 2px focus ring) */
+.fold-search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 8px;
+  background: var(--bg-well);
+  border: 2px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.fold-search-box:focus-within {
+  border-color: var(--fold-focus-border);
+  background: var(--bg-card);
+}
+
+/* Fold Transaction Amount Hierarchy (superscript sign + light currency + bold rounded figure) */
+.fold-txn-amount {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.08;
+}
+
+.fold-txn-sign {
+  font-size: 0.64em;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 0.18em;
+}
+
+.fold-txn-currency {
+  font-size: 0.72em;
+  font-weight: 400;
+  color: currentColor;
+  margin-top: 0.06em;
+}
+
+.fold-txn-digits {
+  font-family: var(--font-title);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fold-txn-decimals {
+  font-family: var(--font-title);
+  font-size: 0.7em;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+/* Fold Transaction & Metadata Pill (Figma 8px radius, #f0f1f5 surface, hairline border) */
+.fold-tag-pill,
+html.fold-theme .tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26rem;
+  background: var(--bg-well);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.16rem 0.48rem;
+  font-family: var(--font-sans);
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Fold Category Icon Squircle (34% continuous curve, soft neutral surface, hairline border) */
+.fold-icon-squircle {
+  border-radius: 34% !important;
+  background: color-mix(in srgb, var(--bg-well) 78%, var(--bg-card));
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-primary);
+}
+
+/* ── OVERRIDES FOR EXISTING SHARED CLASSES ── */
+
+html.fold-theme .glass-panel {
+  background: var(--bg-card);
+  border: var(--border-weight, 1px) solid var(--border-color);
+  border-radius: var(--radius-lg, 24px);
+  box-shadow: var(--shadow-sm);
+}
+
+html.fold-theme .glass-panel-hover:active {
+  background: var(--bg-card-hover);
+}
+
+/* Fold Flat Bottom Tab Bar (matching mockup-ios-light.png) */
+html.fold-theme .bottom-nav {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px)) 0.5rem !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-top: 1px solid var(--fold-divider) !important;
+  background: var(--bg-nav) !important;
+  box-shadow: 0 -2px 10px rgba(23, 34, 75, 0.04) !important;
+}
+
+html.fold-theme .nav-item {
+  font-family: var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 14px;
+  height: 48px;
+}
+
+html.fold-theme .nav-item.active {
+  color: var(--text-primary);
+  background: var(--fold-pill-bg);
+  font-weight: 700;
+}
+
+/* Buttons */
+html.fold-theme .btn {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+html.fold-theme .btn-primary {
+  background: var(--fold-navy-btn);
+  color: var(--fold-navy-btn-text);
+  border: 1px solid var(--fold-navy-btn);
+  box-shadow: none;
+}
+
+html.fold-theme .btn-secondary {
+  background: var(--bg-well);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+html.fold-theme .btn-danger {
+  background: var(--semantic-negative);
+  color: #ffffff;
+  border: 1px solid var(--semantic-negative);
+}
+
+/* Segment Tabs (Figma Tab Items: #c7cbdb outer tray, crisp #ffffff active pill) */
+html.fold-theme .segment-tabs {
+  background: var(--fold-tray-bg) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+  gap: 4px;
+}
+
+html.fold-theme .segment-tab {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: var(--primary);
+  opacity: 0.78;
+  border-radius: 8px;
+  transition: background 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+
+html.fold-theme .segment-tab.active {
+  background: var(--bg-card) !important;
+  color: var(--primary) !important;
+  opacity: 1;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(32, 41, 76, 0.10);
+}
+
+html.fold-theme.dark-mode .segment-tab {
+  color: var(--text-secondary);
+}
+
+html.fold-theme.dark-mode .segment-tab.active {
+  background: var(--bg-card) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Badges */
+html.fold-theme .badge {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+html.fold-theme .badge-shared,
+html.fold-theme .badge-ours,
+html.fold-theme .badge-mine {
+  background: var(--fold-pill-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* Filter Chips */
+html.fold-theme .filter-chip-item {
+  font-family: var(--font-sans);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  border-radius: 9999px;
+}
+
+html.fold-theme .filter-chip-item.active {
+  background: var(--fold-navy-btn);
+  border-color: var(--fold-navy-btn);
+  color: var(--fold-navy-btn-text);
+}
+
+/* Search & Form Inputs (Figma #f0f1f5 8px input, 2px solid #788dba on focus) */
+html.fold-theme .form-input,
+html.fold-theme .form-select,
+html.fold-theme .form-textarea,
+html.fold-theme .search-input-wrapper input {
+  background: var(--bg-well);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+html.fold-theme .form-input:focus,
+html.fold-theme .form-select:focus,
+html.fold-theme .form-textarea:focus,
+html.fold-theme .search-input-wrapper input:focus {
+  outline: none;
+  border-color: var(--fold-focus-border);
+  background: var(--bg-card);
+  box-shadow: none;
+}
+
+/* Date Section Headers (Ledger) */
+html.fold-theme .date-section-header {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--fold-divider);
+  padding: 0.5rem 0.25rem 0.35rem 0.25rem;
+}
+
+/* List Rows & More Cards */
+html.fold-theme .list-row,
+html.fold-theme .more-card,
+html.fold-theme .history-list-row,
+html.fold-theme .flow-breakdown-card,
+html.fold-theme .history-chart-card,
+html.fold-theme .premium-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 18px);
+  box-shadow: var(--shadow-sm);
+}
+
+html.fold-theme .premium-card::after {
+  display: none;
+}
+
+/* Bottom Sheet */
+html.fold-theme .bottom-sheet-panel {
+  background: var(--bg-sheet);
+  border-top: 1px solid var(--border-color);
+  border-radius: 26px 26px 0 0;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Progress Bars & Circular Gauge Track */
+html.fold-theme .circle-gauge-bg {
+  stroke: var(--border-color);
+}
+
+html.fold-theme .progress-container {
+  background: var(--bg-well);
+  border-radius: 9999px;
+}
+
+html.fold-theme .progress-bar {
+  background: var(--fold-blue);
+  border-radius: 9999px;
+}
+
+/* FAB Button (Fold Deep Navy / Blue Circle) */
+html.fold-theme .fab-container {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+
+html.fold-theme .fab-container .btn-icon {
+  background: var(--fold-navy-btn);
+  color: var(--fold-navy-btn-text);
+  border: none;
+  box-shadow: var(--shadow-md);
+}
+
+/* Sticky Logo Light/Dark toggle */
+html.fold-theme .sticky-logo-light {
+  display: block;
+}
+html.fold-theme .sticky-logo-dark {
+  display: none;
+}
+html.fold-theme.dark-mode .sticky-logo-light {
+  display: none;
+}
+html.fold-theme.dark-mode .sticky-logo-dark {
+  display: block;
+}

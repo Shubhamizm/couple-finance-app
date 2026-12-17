@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles, CreditCard } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
+import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { getBestCardRecommendation, calculateExpenseReward } from '../utils/cardRewardEngine';
+import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
@@ -109,6 +111,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const [shellElement, setShellElement] = useState<Element | null>(null);
   const [isAdditionalDetailsOpen, setIsAdditionalDetailsOpen] = useState<boolean>(isEditing);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+  const [pickerMode, setPickerMode] = useState<'category' | 'account' | null>(null);
   const [selectedRecurringId, setSelectedRecurringId] = useState<string>(
     prefilledData?.recurringExpenseId || editingExpense?.recurringExpenseId || ''
   );
@@ -352,6 +355,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     if (!isNumPadOpen) return;
 
     const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      if ((e.target as Element | null)?.closest?.('[data-fold-picker="true"], [data-fold-picker-trigger="true"]')) {
+        return;
+      }
       const keypad = document.querySelector('.virtual-keypad-container');
       const amountInput = amountInputRef.current;
       
@@ -796,63 +802,30 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  const catColor = selectedCategoryObj?.color || '#6b7280';
-
-  // Chip row style helper
-  const chipStyle = (isSelected: boolean, accentColor?: string) => {
-    // Determine contrast-safe color if selected
-    let displayColor = accentColor || 'var(--accent)';
-    
-    // If the color is hex-based, let's check its brightness
-    if (isSelected && displayColor && displayColor.startsWith('#')) {
-      const color = displayColor.slice(1);
-      if (color.length === 6 || color.length === 3) {
-        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
-        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
-        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
-        
-        // YIQ brightness formula
-        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-        
-        // Determine theme mode (default is dark-mode)
-        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
-                           !document.documentElement.classList.contains('light-mode');
-                           
-        if (isDarkMode && yiq < 60) {
-          displayColor = 'var(--text-primary)';
-        } else if (!isDarkMode && yiq > 200) {
-          displayColor = 'var(--text-primary)';
-        }
-      }
-    }
-
-    return {
-      flexShrink: 0 as const,
-      padding: '0.4rem 0.75rem',
-      borderRadius: '20px',
-      border: isSelected 
-        ? `2px solid ${displayColor}` 
-        : 'var(--border-weight, 1px) solid var(--border-color)',
-      background: isSelected 
-        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
-        : 'var(--bg-card)',
-      color: isSelected 
-        ? displayColor 
-        : 'var(--text-secondary)',
-      fontSize: '0.75rem',
-      fontWeight: isSelected ? 700 : 500,
-      cursor: 'pointer',
-      display: 'flex' as const,
-      alignItems: 'center' as const,
-      gap: '0.35rem',
-      transition: 'all 0.2s ease',
-      whiteSpace: 'nowrap' as const,
-      opacity: isSelected ? 1 : 0.6, // Fades inactive chips so the selected one pops
-      boxShadow: isSelected 
-        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
-        : 'none'
-    };
-  };
+  // Unified Fold selector chip style (monochrome inactive, crisp Fold accent active)
+  const chipStyle = (isSelected: boolean) => ({
+    flexShrink: 0 as const,
+    padding: '0.4rem 0.78rem',
+    borderRadius: '20px',
+    border: isSelected
+      ? '1.5px solid var(--accent)'
+      : '1px solid var(--border-color)',
+    background: isSelected
+      ? 'var(--accent-light)'
+      : 'var(--bg-card)',
+    color: isSelected
+      ? 'var(--accent)'
+      : 'var(--text-secondary)',
+    fontSize: '0.75rem',
+    fontWeight: isSelected ? 700 : 500,
+    cursor: 'pointer',
+    display: 'flex' as const,
+    alignItems: 'center' as const,
+    gap: '0.32rem',
+    transition: 'all 0.16s ease',
+    whiteSpace: 'nowrap' as const,
+    boxShadow: 'none'
+  });
 
   // Tag handling functions
   const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -901,6 +874,115 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const hasActiveAccounts = accounts.filter(a => a.status === 'active').length > 0;
   const hasAdditionalDetails = showFormDatePayer || showFormSplits || showFormNotes || showFormTags || showFormReceipts || hasActiveAccounts;
   const showDetailsSection = hasAdditionalDetails && (!useCollapsibleLayout || isAdditionalDetailsOpen);
+
+  const allChipStyle: React.CSSProperties = {
+    flexShrink: 0,
+    padding: '0.38rem 0.7rem',
+    borderRadius: '20px',
+    border: '1px solid var(--border-color)',
+    background: 'var(--bg-well)',
+    color: 'var(--text-primary)',
+    fontSize: '0.73rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.22rem',
+    whiteSpace: 'nowrap',
+  };
+
+  const primaryCtaStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '0.78rem',
+    borderRadius: 'var(--radius-full)',
+    fontSize: '0.88rem',
+    fontWeight: 700,
+    background: 'var(--fold-navy-btn)',
+    border: 'none',
+    color: 'var(--fold-navy-btn-text)',
+    cursor: isUploading ? 'not-allowed' : 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.4rem',
+    boxShadow: 'var(--shadow-sm)',
+    transition: 'all 0.2s ease',
+    opacity: isUploading ? 0.6 : 1
+  };
+
+  const filteredCategories = categories.filter(c => !c.isArchived || c.id === category);
+  const catFreq = buildFrequencyMap(expenses, e => e.category);
+  const { quickItems: quickCategories, hasMore: hasMoreCategories } = getQuickPickSlice(
+    filteredCategories,
+    category,
+    catFreq,
+    4,
+  );
+  const categoryPickerItems: FoldPickerItem[] = sortByFrequency(
+    filteredCategories,
+    category,
+    catFreq,
+  ).map(cat => ({
+    id: cat.id,
+    label: cat.name,
+    icon: cat.icon,
+    keywords: cat.name,
+  }));
+
+  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  const getMonthlyAccountSpend = (accountId: string) =>
+    expenses
+      .filter(e => e.accountId === accountId && e.date.startsWith(currentMonthKey) && !e.isSettlement)
+      .reduce((sum, e) => sum + e.amount, 0);
+
+  const allActiveAccounts = accounts.filter(a => a.status === 'active');
+  const eligibleAccounts = allActiveAccounts.filter(a => a.owner === 'joint' || a.owner === paidBy);
+  const numAmountForRec = isMultiCurrency ? effectiveInrAmount : (parseFloat(amount.replace(/,/g, '')) || 0);
+  const bestCardRec = allActiveAccounts.length > 0
+    ? getBestCardRecommendation(
+        eligibleAccounts.length > 0 ? eligibleAccounts : allActiveAccounts,
+        {
+          amount: numAmountForRec,
+          categoryId: category,
+          categoryName: selectedCategoryObj?.name,
+          title,
+          notes,
+        },
+        expenses,
+      )
+    : null;
+
+  const accFreq = buildFrequencyMap(expenses, e => e.accountId);
+  const { quickItems: quickAccounts, hasMore: hasMoreAccounts } = getQuickPickSlice(
+    eligibleAccounts,
+    selectedAccountId,
+    accFreq,
+    4,
+    bestCardRec?.account.id,
+  );
+  const accountPickerItems: FoldPickerItem[] = sortByFrequency(
+    eligibleAccounts,
+    selectedAccountId,
+    accFreq,
+    bestCardRec?.account.id,
+  ).map(acc => {
+    const spent = getMonthlyAccountSpend(acc.id);
+    const limit = acc.limit || 0;
+    const isHighUtil = limit > 0 && (spent / limit) >= (accountsWarningThreshold / 100);
+    const ownerLabel = acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB;
+    const typeLabel = acc.type.toUpperCase();
+    return {
+      id: acc.id,
+      label: acc.name,
+      icon: acc.icon,
+      subtitle: `${ownerLabel} · ${typeLabel}`,
+      rightTop: spent > 0 || limit > 0 ? `${cSign}${Math.round(spent).toLocaleString()}` : undefined,
+      rightBottom: limit > 0 ? `of ${cSign}${Math.round(limit).toLocaleString()}` : undefined,
+      badge: bestCardRec?.account.id === acc.id ? '⭐ Best' : undefined,
+      dotColor: isHighUtil ? 'var(--coral)' : undefined,
+      keywords: `${acc.name} ${ownerLabel} ${typeLabel}`,
+    };
+  });
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
@@ -965,49 +1047,56 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           )}
         </div>
 
-        {/* ═══ HERO SECTION — Category Color Gradient + Icon + Amount ═══ */}
+        {/* ═══ HERO SECTION — Fold Card + Icon + Amount ═══ */}
         <div style={{
-          background: `linear-gradient(145deg, ${catColor}30, ${catColor}08)`,
-          borderRadius: 'var(--radius-lg)',
-          padding: '1.75rem 1.25rem 1.5rem',
+          background: 'var(--bg-card)',
+          borderRadius: '20px',
+          padding: '1.35rem 1.15rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '1rem',
           marginBottom: '1rem',
-          border: `var(--border-weight, 1px) solid ${catColor}20`,
+          border: '1px solid var(--border-color)',
+          boxShadow: 'var(--shadow-sm)',
           position: 'relative',
           overflow: 'hidden'
         }}>
-          {/* Decorative glow */}
-          <div style={{
-            position: 'absolute',
-            top: '-40px',
-            right: '-40px',
-            width: '120px',
-            height: '120px',
-            borderRadius: '50%',
-            background: `${catColor}15`,
-            filter: 'blur(30px)',
-            pointerEvents: 'none'
-          }} />
-          
-          {/* Category Icon */}
-          <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '18px',
-            background: `${catColor}20`,
-            border: `var(--border-weight, 1px) solid ${catColor}30`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '2rem',
-            flexShrink: 0,
-            position: 'relative'
-          }}>
-            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={32} />
-          </div>
+          {/* Category Icon (tap to open full picker) */}
+          <button
+            type="button"
+            data-fold-picker-trigger="true"
+            onClick={() => setPickerMode('category')}
+            title="Choose category"
+            className="fold-icon-squircle"
+            style={{
+              width: '52px',
+              height: '52px',
+              position: 'relative',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
+            <span
+              style={{
+                position: 'absolute',
+                bottom: '-4px',
+                right: '-4px',
+                width: '18px',
+                height: '18px',
+                borderRadius: '50%',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <ChevronDown size={11} />
+            </span>
+          </button>
 
           {/* Amount + Category Name */}
           <div style={{ 
@@ -1024,7 +1113,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 alignItems: 'center',
                 gap: '0.25rem',
                 marginBottom: '0.35rem',
-                background: 'rgba(255, 255, 255, 0.05)',
+                background: 'var(--bg-well)',
                 padding: '0.15rem 0.25rem',
                 borderRadius: '16px',
                 border: '1px solid var(--border-color)'
@@ -1110,42 +1199,83 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.15rem' }}>
-              <span style={{ 
-                fontSize: '1rem', 
-                fontWeight: 700, 
+            <div
+              onClick={() => {
+                amountInputRef.current?.focus();
+                setIsNumPadOpen(true);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'baseline',
+                justifyContent: 'flex-end',
+                gap: '0.2rem',
+                maxWidth: '100%',
+                cursor: 'text'
+              }}
+            >
+              <span style={{
+                fontSize: '1.25rem',
+                fontWeight: 700,
                 color: 'var(--text-secondary)',
-                opacity: 0.7
+                lineHeight: 1,
+                flexShrink: 0
               }}>
                 {expenseCurrencySymbol}
               </span>
-              <input 
-                ref={amountInputRef}
-                type="text" 
-                inputMode="none"
-                value={amount} 
-                onChange={handleAmountChange} 
-                onFocus={() => setIsNumPadOpen(true)}
-                onClick={() => setIsNumPadOpen(true)}
-                placeholder="0" 
-                style={{ 
-                  fontSize: '2.25rem', 
-                  fontWeight: 700, 
-                  fontFamily: 'var(--font-title)',
-                  letterSpacing: '-0.03em',
-                  color: 'var(--text-primary)',
-                  background: 'none',
-                  border: 'none',
-                  outline: 'none',
-                  textAlign: 'right',
-                  width: '100%',
-                  padding: 0,
-                  margin: 0,
-                  lineHeight: 1.1
-                }}
-                required
-                autoFocus={!isEditing}
-              />
+              <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: 'inline-block',
+                    visibility: 'hidden',
+                    whiteSpace: 'pre',
+                    fontSize: '2.25rem',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-sans)',
+                    fontVariantNumeric: 'tabular-nums',
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1.1,
+                    padding: 0,
+                    minWidth: '1ch'
+                  }}
+                >
+                  {amount || '0'}
+                </span>
+                <input
+                  ref={amountInputRef}
+                  type="text"
+                  inputMode="none"
+                  size={1}
+                  className="hero-amount-input"
+                  value={amount}
+                  onChange={handleAmountChange}
+                  onFocus={() => setIsNumPadOpen(true)}
+                  onClick={() => setIsNumPadOpen(true)}
+                  placeholder="0"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    fontSize: '2.25rem',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-sans)',
+                    fontVariantNumeric: 'tabular-nums',
+                    letterSpacing: '-0.03em',
+                    color: 'var(--text-primary)',
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    textAlign: 'right',
+                    width: '100%',
+                    height: '100%',
+                    minWidth: 0,
+                    padding: 0,
+                    margin: 0,
+                    lineHeight: 1.1
+                  }}
+                  required
+                  autoFocus={!isEditing}
+                />
+              </div>
             </div>
             {/[+\-×÷]/.test(amount) && (
               <div 
@@ -1193,7 +1323,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.25rem',
-                  background: 'rgba(255, 255, 255, 0.02)'
+                  background: 'var(--bg-well)'
                 }}>
                   <span>≈</span>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -1209,7 +1339,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   type="button"
                   onClick={() => setIsExactDebitEnabled(!isExactDebitEnabled)}
                   style={{
-                    background: isExactDebitEnabled ? 'rgba(212, 149, 39, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                    background: isExactDebitEnabled ? 'var(--accent-light)' : 'var(--bg-well)',
                     border: isExactDebitEnabled ? '1px solid var(--accent)' : '1px solid var(--border-color)',
                     borderRadius: '8px',
                     padding: '0.2rem 0.45rem',
@@ -1284,14 +1414,27 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               </div>
             )}
 
-            <span style={{ 
-              fontSize: '0.78rem', 
-              color: catColor, 
-              fontWeight: 600,
-              marginTop: '0.2rem'
-            }}>
-              {selectedCategoryObj?.name || 'Select category'}
-            </span>
+            <button
+              type="button"
+              data-fold-picker-trigger="true"
+              onClick={() => setPickerMode('category')}
+              style={{
+                fontSize: '0.78rem',
+                color: 'var(--accent)',
+                fontWeight: 600,
+                marginTop: '0.2rem',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+              }}
+            >
+              <span>{selectedCategoryObj?.name || 'Select category'}</span>
+              <ChevronDown size={12} />
+            </button>
           </div>
         </div>
 
@@ -1328,7 +1471,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     key={b.id}
                     type="button"
                     onClick={() => handleBucketChange(b.id)}
-                    style={chipStyle(bucketId === b.id, b.color)}
+                    style={chipStyle(bucketId === b.id)}
                   >
                     {bucketId === b.id && <Check size={12} />}
                     <CategoryIcon icon={b.icon} size={14} />
@@ -1339,34 +1482,35 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             </div>
           </div>
 
-          {/* ── Category Chip Row (Core) ── */}
+          {/* ── Category Chip Row (Top Used + All Picker) ── */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
               Category
             </span>
             <div style={chipRowStyle} className="no-scrollbar">
-              {(() => {
-                const filteredCategories = categories.filter(c => !c.isArchived || c.id === category);
-                const sortedCategories = [...filteredCategories].sort((x, y) => {
-                  const isSelectedX = category === x.id;
-                  const isSelectedY = category === y.id;
-                  if (isSelectedX) return -1;
-                  if (isSelectedY) return 1;
-                  return x.name.localeCompare(y.name);
-                });
-                return sortedCategories.map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategory(cat.id)}
-                    style={chipStyle(category === cat.id, cat.color)}
-                  >
-                    {category === cat.id && <Check size={12} />}
-                    <CategoryIcon icon={cat.icon} size={14} />
-                    <span>{cat.name}</span>
-                  </button>
-                ));
-              })()}
+              {quickCategories.map(cat => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategory(cat.id)}
+                  style={chipStyle(category === cat.id)}
+                >
+                  {category === cat.id && <Check size={12} />}
+                  <CategoryIcon icon={cat.icon} size={14} />
+                  <span>{cat.name}</span>
+                </button>
+              ))}
+              {hasMoreCategories && (
+                <button
+                  type="button"
+                  data-fold-picker-trigger="true"
+                  onClick={() => setPickerMode('category')}
+                  style={allChipStyle}
+                >
+                  <span>All</span>
+                  <ChevronDown size={12} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -1388,7 +1532,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       style={chipStyle(ownership === o)}
                     >
                       {ownership === o && <Check size={12} />}
-                      <span>{o === 'mine' ? '👤 Mine' : o === 'ours' ? '👥 Ours' : '🎁 Gift'}</span>
+                      {o === 'mine' ? <User size={13} /> : o === 'ours' ? <Users size={13} /> : <Gift size={13} />}
+                      <span>{o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}</span>
                     </button>
                   ));
                 })()}
@@ -1540,7 +1685,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                               type="button"
                               onClick={() => handlePayerChange(p.key as 'A' | 'B')}
                               disabled={ownership !== 'ours'}
-                              style={chipStyle(paidBy === p.key, p.color)}
+                              style={{
+                                ...chipStyle(paidBy === p.key),
+                                opacity: ownership !== 'ours' ? 0.45 : 1
+                              }}
                             >
                               {paidBy === p.key && <Check size={12} />}
                               <span>{p.name}</span>
@@ -1554,24 +1702,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               )}
 
               {/* Account Selector (Opt-in) with Best Card Recommendation */}
-              {accounts.filter(a => a.status === 'active').length > 0 && (() => {
-                const numAmount = isMultiCurrency ? effectiveInrAmount : (parseFloat(amount.replace(/,/g, '')) || 0);
-                const selectedCatObj = categories.find(c => c.id === category);
-                const eligibleAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
-                const allActiveAccounts = accounts.filter(a => a.status === 'active');
-                const cardsToEvaluate = eligibleAccounts.length > 0 ? eligibleAccounts : allActiveAccounts;
-
-                const bestCardRec = getBestCardRecommendation(
-                  cardsToEvaluate,
-                  {
-                    amount: numAmount,
-                    categoryId: category,
-                    categoryName: selectedCatObj?.name,
-                    title,
-                    notes
-                  },
-                  expenses
-                );
+              {allActiveAccounts.length > 0 && (() => {
+                const numAmount = numAmountForRec;
+                const selectedCatObj = selectedCategoryObj;
 
                 const selectedAcc = accounts.find(a => a.id === selectedAccountId);
                 const selectedReward = selectedAcc
@@ -1598,8 +1731,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         justifyContent: 'space-between',
                         padding: '0.45rem 0.75rem',
                         borderRadius: '10px',
-                        background: 'linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.04) 100%)',
-                        border: '1px solid rgba(212, 149, 39, 0.3)',
+                        background: 'var(--accent-light)',
+                        border: '1px solid var(--accent-border)',
                         gap: '0.5rem'
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
@@ -1609,7 +1742,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                             <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{bestCardRec.account.name}</span>
                             {' '}
                             <span>
-                              ({bestCardRec.result.ratePercent}%{numAmount > 0 ? ` · ~${cSign}${bestCardRec.result.valueInInr} ${bestCardRec.result.unitName}` : ` · ${bestCardRec.result.ruleDescription}`})
+                              ({numAmount > 0
+                                ? `${bestCardRec.result.ratePercent}% · ~${cSign}${bestCardRec.result.valueInInr} ${bestCardRec.result.unitName}`
+                                : bestCardRec.result.ruleDescription.includes('%')
+                                  ? bestCardRec.result.ruleDescription
+                                  : `${bestCardRec.result.ratePercent}% · ${bestCardRec.result.ruleDescription}`})
                             </span>
                           </div>
                         </div>
@@ -1640,66 +1777,56 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         Account
                       </span>
                       <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
-                        {(() => {
-                          const sortedAccounts = [...eligibleAccounts].sort((x, y) => {
-                            const isSelectedX = selectedAccountId === x.id;
-                            const isSelectedY = selectedAccountId === y.id;
-                            if (isSelectedX) return -1;
-                            if (isSelectedY) return 1;
-                            return x.name.localeCompare(y.name);
-                          });
-                          return sortedAccounts.map(acc => {
-                            const isSelected = selectedAccountId === acc.id;
-                            const isBestCard = bestCardRec?.account.id === acc.id;
-                            const limit = acc.limit || 0;
-                            const hasLimit = limit > 0;
-                            const spent = expenses
-                              .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
-                              .reduce((sum, e) => sum + e.amount, 0);
-                            const isHighUtil = hasLimit && (spent / limit) >= (accountsWarningThreshold / 100);
+                        {quickAccounts.map(acc => {
+                          const isSelected = selectedAccountId === acc.id;
+                          const isBestCard = bestCardRec?.account.id === acc.id;
+                          const limit = acc.limit || 0;
+                          const spent = getMonthlyAccountSpend(acc.id);
+                          const isHighUtil = limit > 0 && (spent / limit) >= (accountsWarningThreshold / 100);
 
-                            return (
-                              <button
-                                key={acc.id}
-                                type="button"
-                                onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
-                                style={{
-                                  flexShrink: 0,
-                                  padding: '0.35rem 0.65rem',
-                                  borderRadius: '20px',
-                                  border: isSelected 
-                                    ? `1.5px solid ${acc.color}` 
-                                    : isBestCard 
-                                      ? '1.5px dashed var(--accent)' 
-                                      : '1.5px solid var(--border-color)',
-                                  background: isSelected ? `${acc.color}15` : isBestCard ? 'rgba(212, 149, 39, 0.06)' : 'var(--bg-card)',
-                                  color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
-                                  fontSize: '0.72rem',
-                                  fontWeight: isSelected ? 600 : 500,
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  transition: 'all 0.18s'
-                                }}
-                              >
-                                <CategoryIcon icon={acc.icon} size={14} />
-                                <span>{acc.name}</span>
-                                {isBestCard && !isSelected && (
-                                  <span style={{ fontSize: '0.62rem', color: 'var(--accent)', fontWeight: 700 }} title="Best reward card">
-                                    ⭐
-                                  </span>
-                                )}
-                                {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
-                              </button>
-                            );
-                          });
-                        })()}
+                          return (
+                            <button
+                              key={acc.id}
+                              type="button"
+                              onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
+                              style={{
+                                ...chipStyle(isSelected),
+                                border: isSelected
+                                  ? '1.5px solid var(--accent)'
+                                  : isBestCard
+                                    ? '1.5px dashed var(--accent)'
+                                    : '1px solid var(--border-color)',
+                                background: isSelected || isBestCard ? 'var(--accent-light)' : 'var(--bg-card)',
+                              }}
+                            >
+                              {isSelected && <Check size={12} />}
+                              <CategoryIcon icon={acc.icon} size={14} />
+                              <span>{acc.name}</span>
+                              {isBestCard && !isSelected && (
+                                <span title="Best reward card" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                  <Sparkles size={11} style={{ color: 'var(--accent)' }} />
+                                </span>
+                              )}
+                              {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
+                            </button>
+                          );
+                        })}
+                        {hasMoreAccounts && (
+                          <button
+                            type="button"
+                            data-fold-picker-trigger="true"
+                            onClick={() => setPickerMode('account')}
+                            style={allChipStyle}
+                          >
+                            <span>All</span>
+                            <ChevronDown size={12} />
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    {/* Selected Card Reward Preview */}
-                    {selectedReward && selectedReward.ratePercent > 0 && (
+                    {/* Selected Card Reward Preview (hide if identical to Best Card banner) */}
+                    {selectedReward && selectedReward.ratePercent > 0 && selectedAccountId !== bestCardRec?.account.id && (
                       <div style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1712,7 +1839,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         <span>
                           {numAmount > 0 
                             ? `Earns ~${selectedReward.points} ${selectedReward.unitName} (${selectedReward.ruleDescription})`
-                            : `Earns ${selectedReward.ratePercent}% (${selectedReward.ruleDescription})`}
+                            : selectedReward.ruleDescription.includes('%')
+                              ? `Earns ${selectedReward.ruleDescription}`
+                              : `Earns ${selectedReward.ratePercent}% (${selectedReward.ruleDescription})`}
                         </span>
                       </div>
                     )}
@@ -1747,7 +1876,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                               disabled={m.disabled}
                               style={{
                                 ...chipStyle(splitMethod === m.key),
-                                opacity: m.disabled ? 0.4 : (splitMethod === m.key ? 1 : 0.6)
+                                opacity: m.disabled ? 0.4 : 1
                               }}
                             >
                               {splitMethod === m.key && <Check size={12} />}
@@ -1906,28 +2035,28 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                           key={tag} 
                           className="tag-pill" 
                           style={{ 
-                            background: getTagColor(tag), 
-                            color: '#ffffff',
-                            fontSize: '0.65rem',
+                            background: 'var(--accent-light)', 
+                            color: 'var(--accent)',
+                            fontSize: '0.68rem',
                             fontWeight: 700,
-                            padding: '3px 8px',
+                            padding: '4px 10px',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '0.25rem',
+                            gap: '0.28rem',
                             cursor: 'pointer',
-                            border: 'none'
+                            border: '1px solid var(--accent-border)'
                           }}
                           onClick={() => handleRemoveTag(tag)}
                         >
                           #{tag}
-                          <X size={10} style={{ color: '#ffffff', opacity: 0.9 }} />
+                          <X size={11} style={{ color: 'var(--accent)' }} />
                         </span>
                       ))}
                     </div>
                   )}
 
                   {suggestedTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.04)', paddingTop: '0.4rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.45rem' }}>
                       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>Recent:</span>
                       {suggestedTags.map((tag) => (
                         <span 
@@ -1936,11 +2065,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                           style={{ 
                             borderColor: 'var(--border-color)', 
                             color: 'var(--text-secondary)',
-                            fontSize: '0.62rem',
+                            fontSize: '0.66rem',
                             fontWeight: 500,
-                            padding: '2px 6px',
+                            padding: '3px 8px',
                             cursor: 'pointer',
-                            background: 'rgba(255,255,255,0.02)'
+                            background: 'var(--bg-well)'
                           }}
                           onClick={() => handleAddTag(tag)}
                         >
@@ -1964,7 +2093,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         setIsRecurringBill(e.target.checked);
                         if (!e.target.checked) setSelectedRecurringId('');
                       }}
-                      style={{ cursor: 'pointer', width: '14px', height: '14px' }}
+                      style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: 'var(--fold-navy-btn)' }}
                     />
                     <label 
                       htmlFor="isRecurringBillCheckbox" 
@@ -2108,24 +2237,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               <button 
                 type="submit" 
                 disabled={isUploading}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  borderRadius: 'var(--radius-full)',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  background: 'var(--accent)',
-                  border: 'none',
-                  color: '#fff',
-                  cursor: isUploading ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 4px 16px -4px var(--accent-glow)',
-                  transition: 'all 0.2s ease',
-                  opacity: isUploading ? 0.6 : 1
-                }}
+                style={primaryCtaStyle}
               >
                 {isUploading ? (
                   <>
@@ -2149,7 +2261,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       {isNumPadOpen && shellElement && createPortal(
         <div className="virtual-keypad-container">
           {/* Keypad Quick-Tap Accounts Toolbar */}
-          {useCollapsibleLayout && accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy)).length > 0 && (
+          {useCollapsibleLayout && eligibleAccounts.length > 0 && (
             <div style={{
               display: 'flex',
               gap: '0.45rem',
@@ -2159,57 +2271,60 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               borderRadius: '10px',
               scrollbarWidth: 'none',
               WebkitOverflowScrolling: 'touch',
-              background: 'rgba(0, 0, 0, 0.12)'
+              background: 'var(--bg-well)'
             }}>
-              {(() => {
-                const filteredAccounts = accounts.filter(a => a.status === 'active' && (a.owner === 'joint' || a.owner === paidBy));
-                const sortedAccounts = [...filteredAccounts].sort((x, y) => {
-                  const isSelectedX = selectedAccountId === x.id;
-                  const isSelectedY = selectedAccountId === y.id;
-                  if (isSelectedX) return -1;
-                  if (isSelectedY) return 1;
-                  return x.name.localeCompare(y.name);
-                });
-                return sortedAccounts.map(acc => {
-                  const isSelected = selectedAccountId === acc.id;
-                  const limit = acc.limit || 0;
-                  const hasLimit = limit > 0;
-                  const spent = expenses
-                    .filter(e => e.accountId === acc.id && e.date.startsWith(new Date().toISOString().slice(0, 7)) && !e.isSettlement)
-                    .reduce((sum, e) => sum + e.amount, 0);
-                  const isHighUtil = hasLimit && (spent / limit) >= (accountsWarningThreshold / 100);
+              {quickAccounts.map(acc => {
+                const isSelected = selectedAccountId === acc.id;
+                const limit = acc.limit || 0;
+                const spent = getMonthlyAccountSpend(acc.id);
+                const isHighUtil = limit > 0 && (spent / limit) >= (accountsWarningThreshold / 100);
 
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAccountId(isSelected ? '' : acc.id);
-                        triggerHaptic?.('light');
-                      }}
-                      style={{
-                        flexShrink: 0,
-                        padding: '0.3rem 0.6rem',
-                        borderRadius: '12px',
-                        border: isSelected ? `1.5px solid ${acc.color}` : '1.5px solid rgba(255, 255, 255, 0.06)',
-                        background: isSelected ? `${acc.color}22` : 'rgba(255, 255, 255, 0.02)',
-                        color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
-                        fontSize: '0.7rem',
-                        fontWeight: isSelected ? 600 : 500,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.25rem',
-                        transition: 'all 0.15s'
-                      }}
-                    >
-                      <CategoryIcon icon={acc.icon} size={14} />
-                      <span>{acc.name}</span>
-                      {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
-                    </button>
-                  );
-                });
-              })()}
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAccountId(isSelected ? '' : acc.id);
+                      triggerHaptic?.('light');
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      padding: '0.3rem 0.65rem',
+                      borderRadius: '20px',
+                      border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
+                      background: isSelected ? 'var(--accent-light)' : 'var(--bg-card)',
+                      color: isSelected ? 'var(--accent)' : 'var(--text-secondary)',
+                      fontSize: '0.7rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      transition: 'all 0.15s'
+                    }}
+                  >
+                    {isSelected && <Check size={12} />}
+                    <CategoryIcon icon={acc.icon} size={14} />
+                    <span>{acc.name}</span>
+                    {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
+                  </button>
+                );
+              })}
+              {hasMoreAccounts && (
+                <button
+                  type="button"
+                  onClick={() => setPickerMode('account')}
+                  style={{
+                    ...allChipStyle,
+                    padding: '0.3rem 0.65rem',
+                    fontSize: '0.7rem',
+                    background: 'var(--bg-card)',
+                  }}
+                >
+                  <span>All</span>
+                  <ChevronDown size={12} />
+                </button>
+              )}
             </div>
           )}
 
@@ -2247,8 +2362,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               className="virtual-keypad-btn virtual-keypad-operator"
               style={{
                 color: 'var(--coral)',
-                borderColor: 'rgba(255, 255, 255, 0.05)',
-                background: 'rgba(255, 255, 255, 0.02)'
+                borderColor: 'var(--border-color)',
+                background: 'var(--bg-well)'
               }}
               title="Backspace"
             >
@@ -2263,24 +2378,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               type="button" 
               onClick={() => handleSave()}
               disabled={isUploading}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                borderRadius: 'var(--radius-full)',
-                fontSize: '0.88rem',
-                fontWeight: 700,
-                background: 'var(--accent)',
-                border: 'none',
-                color: '#fff',
-                cursor: isUploading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.4rem',
-                boxShadow: '0 4px 16px -4px var(--accent-glow)',
-                transition: 'all 0.2s ease',
-                opacity: isUploading ? 0.6 : 1
-              }}
+              style={primaryCtaStyle}
             >
               {isUploading ? (
                 <>
@@ -2306,6 +2404,36 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           title={title || 'Receipt Preview'}
         />
       )}
+
+      <FoldPickerSheet
+        isOpen={pickerMode === 'category'}
+        onClose={() => setPickerMode(null)}
+        title="Select Category"
+        subtitle={`${filteredCategories.length} categories`}
+        mode="grid"
+        items={categoryPickerItems}
+        selectedId={category}
+        onSelect={(id) => setCategory(id)}
+        searchPlaceholder="Search categories..."
+      />
+
+      <FoldPickerSheet
+        isOpen={pickerMode === 'account'}
+        onClose={() => setPickerMode(null)}
+        title="Select Account"
+        subtitle={`${eligibleAccounts.length} eligible accounts`}
+        mode="list"
+        items={accountPickerItems}
+        selectedId={selectedAccountId}
+        onSelect={(id) => {
+          setSelectedAccountId(id);
+          triggerHaptic?.('light');
+        }}
+        allowClear
+        clearLabel="No specific account"
+        onClear={() => setSelectedAccountId('')}
+        searchPlaceholder="Search cards or accounts..."
+      />
     </div>
   );
 };

@@ -246,25 +246,17 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                 });
               }
             }}
+            className="fold-icon-squircle hover-scale"
             style={{
               position: 'relative',
-              display: 'flex',
               flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
               width: '56px',
               height: '56px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-opacity-03)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              fontSize: '1.75rem',
-              flexShrink: 0,
               cursor: 'pointer',
               transition: 'transform 0.2s ease, background-color 0.2s ease',
             }}
-            className="hover-scale"
           >
-            <CategoryIcon icon={bucketIcon || '🏠'} size={28} />
+            <CategoryIcon icon={bucketIcon || '🏠'} size={24} color="var(--text-primary)" />
             <div style={{
               position: 'absolute',
               bottom: '-4px',
@@ -607,10 +599,10 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
               borderRadius: 'var(--radius-full)',
               background: 'var(--accent)',
               border: 'none',
-              color: '#faf7f2',
+              color: '#ffffff',
               fontSize: '0.8rem',
               fontWeight: 700,
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-sans)',
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               boxShadow: 'none'

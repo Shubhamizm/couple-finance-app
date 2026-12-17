@@ -1,18 +1,17 @@
 
 
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
 import { ArrowLeft, Info, X, Calendar, Users, User, MoreVertical } from 'lucide-react';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
   onBack?: () => void;
-  progressBarStyle?: 'simple' | 'detailed';
   onOpenSettings?: () => void;
 }
 
-export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, progressBarStyle = 'detailed', onOpenSettings }) => {
+export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOpenSettings }) => {
   const { 
     currentUser, 
     budgets, 
@@ -52,7 +51,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
     return b.type === typeFilter;
   });
 
-  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_budget_info_toggle') !== 'true');
+  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_budget_info_toggle') === 'false');
 
   const isDateInBudgetMonth = (dateStr: string, budgetMonth: string, startDay: number) => {
     if (!dateStr) return false;
@@ -255,7 +254,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'all' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'all' ? 'var(--fold-pill-bg)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
                     color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -275,7 +274,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
                     color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -297,7 +296,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                     padding: '0 0.75rem',
                     fontSize: '0.7rem',
                     borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'rgba(255, 255, 255, 0.02)',
+                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'var(--bg-card)',
                     border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
                     color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
                     cursor: 'pointer',
@@ -336,7 +335,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                   fontSize: '0.72rem',
                   fontWeight: 600,
                   borderRadius: 'var(--radius-full)',
-                  background: 'rgba(255,255,255,0.03)',
+                  background: 'var(--bg-well)',
                   border: 'var(--border-weight, 1px) solid var(--border-color)',
                   color: 'var(--text-secondary)',
                   cursor: 'pointer',
@@ -388,84 +387,65 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
           </div>
         )}
 
-        {/* Budgets List (Premium Style - matching Savings Goals style) */}
+        {/* Budgets List (Fold Nested Well) */}
         {budgetedCategories.length === 0 ? (
-          <div className="glass-panel" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-            {budgets.length === 0 
-              ? "No category budgets set yet. Set a budget limit to track household targets!" 
-              : "No matching budgets found."}
+          <div className="fold-well">
+            <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+              {budgets.length === 0
+                ? 'No category budgets set yet. Tap + to set your first monthly limit.'
+                : 'No matching budgets found for this filter.'}
+            </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {budgetedCategories.map((b) => {
               const isWarning = b.percent >= budgetWarningThreshold && b.percent < 100;
               const isOver = b.percent >= 100;
-              const statusColor = isOver 
-                ? 'var(--coral)' 
-                : isWarning 
-                  ? 'var(--amber)' 
-                  : b.categoryColor;
-
-              // Color tint settings for the premium-card CSS variables
-              const tintColor = isOver 
-                ? 'var(--semantic-negative-bg)' 
-                : isWarning 
-                  ? 'var(--accent-light)' 
-                  : `${b.categoryColor}12`;
-
-              const hoverBorder = isOver 
-                ? 'var(--semantic-negative-border)' 
-                : isWarning 
-                  ? 'var(--accent-border)' 
-                  : `${b.categoryColor}60`;
-
-              const hoverShadow = isOver 
-                ? 'var(--bg-opacity-15)' 
-                : isWarning 
-                  ? 'var(--bg-opacity-15)' 
-                  : `${b.categoryColor}15`;
-
-              const borderColor = isOver 
-                ? 'var(--semantic-negative-border)' 
-                : isWarning 
-                  ? 'var(--accent-border)' 
-                  : `${b.categoryColor}25`;
+              const statusColor = isOver
+                ? 'var(--semantic-negative)'
+                : isWarning
+                  ? 'var(--amber)'
+                  : 'var(--fold-blue)';
 
               return (
-                <div 
-                  key={b.category} 
-                  className="premium-card" 
+                <div
+                  key={b.category}
+                  className="fold-inner-card"
                   onClick={() => {
                     onOpenBudgetForm(b.category, b.type || 'shared', b.limit.toString(), selectedMonth);
                   }}
-                  style={{ 
-                    padding: '1.1rem 1.25rem',
-                    border: `var(--border-weight, 1px) solid ${borderColor}`,
-                    '--card-tint': tintColor,
-                    '--card-border-hover': hoverBorder,
-                    '--card-shadow-hover': hoverShadow,
-                  } as React.CSSProperties}
+                  style={{
+                    padding: '1rem 1.05rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.75rem',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <span style={{ fontSize: '1.25rem' }}>{b.categoryIcon}</span>
-                        <span>{b.categoryName}</span>
-                        {!isSolo && (
-                          <span className={`badge badge-${b.type === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.55rem', padding: '0.12rem 0.45rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
-                            {b.type === 'shared' ? 'Shared' : 'Personal'}
-                          </span>
-                        )}
-                      </h3>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
+                      <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
+                        <CategoryIcon icon={b.categoryIcon} size={18} color="var(--text-primary)" />
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span>{b.categoryName}</span>
+                          {!isSolo && (
+                            <span className={`badge badge-${b.type === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.58rem', padding: '0.1rem 0.42rem' }}>
+                              {b.type === 'shared' ? 'Shared' : 'Personal'}
+                            </span>
+                          )}
+                        </h3>
+                      </div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '1.02rem', fontWeight: 700, color: isOver ? 'var(--coral)' : 'var(--text-primary)' }}>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <span className="tabular" style={{ fontSize: '0.98rem', fontWeight: 800, color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
                         {cSign}{Math.round(b.actualSpent).toLocaleString()}
                       </span>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.1rem' }}>
+                      <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>
                         of {cSign}{Math.round(b.limit).toLocaleString()}
                         {b.rollover !== 0 && (
-                          <span style={{ fontSize: '0.58rem', display: 'block', color: b.rollover > 0 ? 'var(--primary)' : 'var(--coral)' }}>
+                          <span style={{ fontSize: '0.6rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
                             {b.rollover > 0 ? '▲' : '▼'} {cSign}{Math.round(Math.abs(b.rollover)).toLocaleString()} rollover
                           </span>
                         )}
@@ -473,33 +453,30 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, prog
                     </div>
                   </div>
 
-                  {/* Progress bar */}
                   <div className="progress-container" style={{ height: '6px' }}>
-                    <div 
-                      className="progress-bar" 
-                      style={{ 
+                    <div
+                      className="progress-bar"
+                      style={{
                         width: `${Math.min(b.percent, 100)}%`,
                         backgroundColor: statusColor
-                      }} 
+                      }}
                     />
                   </div>
 
-                  {progressBarStyle !== 'simple' && (
-                    <div className="premium-card-well">
-                      <span style={{ color: statusColor, fontWeight: 700, fontSize: '0.72rem' }}>
-                        {Math.round(b.percent)}% Used
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.55rem' }}>
+                    <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.72rem' }}>
+                      {Math.round(b.percent)}% used
+                    </span>
+                    {b.remaining >= 0 ? (
+                      <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.72rem' }}>
+                        {cSign}{Math.round(b.remaining).toLocaleString()} left
                       </span>
-                      {b.remaining >= 0 ? (
-                        <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '0.72rem' }}>
-                          {cSign}{Math.round(b.remaining).toLocaleString()} left
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--coral)', fontWeight: 700, fontSize: '0.72rem' }}>
-                          {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
-                        </span>
-                      )}
-                    </div>
-                  )}
+                    ) : (
+                      <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.72rem' }}>
+                        {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}

@@ -154,7 +154,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       desc: 'Profiles, incomes, sharing modes, and currencies',
       icon: Settings,
       color: 'var(--text-secondary)',
-      bg: 'linear-gradient(135deg, var(--bg-opacity-02) 0%, var(--bg-opacity-01) 100%)',
+      bg: 'var(--bg-card)',
       fullWidth: true,
       onClick: onOpenSettings
     },
@@ -163,7 +163,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       desc: 'Joint analytics breakdown and monthly cashflow',
       icon: LineChart,
       color: 'var(--accent)',
-      bg: 'linear-gradient(135deg, var(--accent-light) 0%, var(--bg-card) 100%)',
+      bg: 'var(--bg-card)',
       fullWidth: true,
       onClick: onOpenReports
     },
@@ -171,71 +171,71 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       label: 'Recurring',
       desc: 'Obligations summary, recurring bills, and subscriptions',
       icon: RotateCcw,
-      color: 'var(--accent)',
+      color: 'var(--text-primary)',
       onClick: onOpenSubscriptions
     },
     budgets: {
       label: 'Budgets',
       desc: 'Category limit targets and warnings',
       icon: Wallet,
-      color: '#f59e0b',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('budgets')
     },
     savings: {
       label: 'Savings Goals',
       desc: 'Goa trip and housing contribution pools',
       icon: PiggyBank,
-      color: '#10b981',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('savings')
     },
     accounts: {
       label: 'Payment Accounts',
       desc: 'Cards, checking accounts, and spending limits',
       icon: CreditCard,
-      color: '#4f46e5',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('accounts')
     },
     buckets: {
       label: UI_TERMINOLOGY.bucketPlural,
       desc: 'Separate trip accounts and general ledger',
       icon: FolderHeart,
-      color: '#fb7185',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('buckets')
     },
     timeline: {
       label: 'Milestones',
       desc: 'Anniversary logs and spending milestones',
       icon: Compass,
-      color: '#3b82f6',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('timeline')
     },
     activityLog: {
       label: 'Activity History',
       desc: 'Chronological feed of updates, edits, and deletions',
       icon: Activity,
-      color: '#a855f7',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('activityLog')
     },
     partnerLink: {
       label: 'Link Partner',
       desc: 'Generate invite code or sync timelines',
       icon: Share2,
-      color: 'var(--primary)',
-      badge: isLocalMode ? <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔒 Offline</span> : (partnerInvited ? <span style={{ fontSize: '0.55rem', color: 'var(--primary)', fontWeight: 600 }}>Linked</span> : undefined),
+      color: 'var(--text-primary)',
+      badge: isLocalMode ? <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔒 Offline</span> : (partnerInvited ? <span style={{ fontSize: '0.55rem', color: 'var(--semantic-positive)', fontWeight: 600 }}>Linked</span> : undefined),
       onClick: () => onNavigateSubScreen('partnerLink')
     },
     incomes: {
       label: isSolo ? 'Profile & Income' : 'Partner Incomes',
       desc: isSolo ? 'Edit your name, income, and currency' : 'Profiles, incomes, and money sharing modes',
       icon: isSolo ? User : Users,
-      color: 'var(--accent)',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('incomes')
     },
     categories: {
       label: 'Categories',
       desc: 'Manage custom expense categories',
       icon: Tag,
-      color: '#ec4899',
+      color: 'var(--text-primary)',
       onClick: () => onNavigateSubScreen('categories')
     }
   };
@@ -364,20 +364,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
-      {/* Profile Info & Log Out Card */}
+      {/* Profile Info & Log Out Card (Fold Well) */}
       {!isRearranging && (
-        <div 
-          className="glass-panel animate-fade-in" 
-          style={{ 
-            background: 'var(--bg-opacity-02)', 
-            border: 'var(--border-weight, 1px) solid var(--border-color)', 
-            padding: '1rem', 
-            display: 'flex', 
-            flexDirection: isDemoMode ? 'column' : 'row', 
-            justifyContent: 'space-between', 
+        <div className="fold-well" style={{ marginBottom: '0.5rem' }}>
+        <div
+          className="fold-inner-card animate-fade-in"
+          style={{
+            padding: '0.95rem 1rem',
+            display: 'flex',
+            flexDirection: isDemoMode ? 'column' : 'row',
+            justifyContent: 'space-between',
             alignItems: isDemoMode ? 'stretch' : 'center',
-            borderRadius: 'var(--radius-lg)',
-            marginBottom: '0.75rem',
             gap: isDemoMode ? '0.75rem' : 'unset'
           }}
         >
@@ -398,7 +395,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                   <span style={{ 
                     fontSize: '0.62rem', 
                     fontWeight: 800, 
-                    color: '#a855f7', 
+                    color: 'var(--accent)', 
                     textTransform: 'uppercase', 
                     letterSpacing: '0.06em' 
                   }}>
@@ -435,7 +432,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     width: '14px',
                     height: '14px',
                     borderRadius: '50%',
-                    backgroundColor: '#10b981',
+                    backgroundColor: 'var(--fold-navy-btn)',
                     color: 'white',
                     display: 'flex',
                     alignItems: 'center',
@@ -473,13 +470,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.3rem',
-                    background: 'rgba(239, 68, 68, 0.08)',
+                    background: 'var(--semantic-negative-bg)',
                     padding: '0.35rem 0.75rem',
                     borderRadius: 'var(--radius-full)',
                     cursor: 'pointer',
-                    border: 'var(--border-weight, 1px) solid rgba(239, 68, 68, 0.2)',
+                    border: '1px solid var(--semantic-negative-border)',
                     transition: 'all 0.2s ease',
-                    color: '#fca5a5',
+                    color: 'var(--semantic-negative)',
                     fontSize: '0.68rem',
                     fontWeight: 700
                   }}
@@ -532,11 +529,11 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.35rem',
-                    background: 'linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.06) 100%)',
+                    background: 'var(--accent-light)',
                     padding: '0.4rem 0.8rem',
                     borderRadius: 'var(--radius-full)',
                     cursor: 'pointer',
-                    border: 'var(--border-weight, 1px) solid var(--primary)',
+                    border: '1px solid var(--accent-border)',
                     transition: 'all 0.2s ease',
                     color: 'var(--text-primary)',
                     fontSize: '0.7rem',
@@ -582,6 +579,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               )}
             </>
           )}
+        </div>
         </div>
       )}
 
@@ -633,7 +631,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 onClick={isRearranging ? undefined : tile.onClick}
                 style={{ 
                   gridColumn: tile.fullWidth ? 'span 2' : 'auto',
-                  background: tile.bg || 'var(--bg-opacity-02)',
+                  background: tile.bg || 'var(--bg-card)',
                   touchAction: isRearranging ? 'none' : 'auto',
                   cursor: isRearranging ? (isDraggingThis ? 'grabbing' : 'grab') : 'pointer',
                   userSelect: 'none',

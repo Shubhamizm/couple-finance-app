@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CategoryIcon } from '../context/AppContext';
 
 export interface CategoryProgressItem {
   category: string;
@@ -37,19 +38,13 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
                   <div 
+                    className="fold-icon-squircle"
                     style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      background: `${item.color}15`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '1rem',
-                      flexShrink: 0
+                      width: '36px',
+                      height: '36px',
                     }}
                   >
-                    {item.emoji}
+                    <CategoryIcon icon={item.emoji} size={17} color="var(--text-primary)" />
                   </div>
                   <span 
                     style={{ 
@@ -106,7 +101,7 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
           type="button"
           onClick={() => setExpanded(!expanded)}
           style={{
-            background: 'rgba(255, 255, 255, 0.02)',
+            background: 'var(--bg-well)',
             border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-full)',
             color: 'var(--text-secondary)',

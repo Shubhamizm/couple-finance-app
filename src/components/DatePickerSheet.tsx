@@ -284,9 +284,7 @@ export const DatePickerSheet: React.FC = () => {
                     background: selected ? 'var(--accent)' : 'none',
                     border: current ? '1px solid var(--accent)' : '1.5px solid transparent',
                     borderRadius: 'var(--radius-sm)',
-                    color: selected 
-                      ? (document.documentElement.classList.contains('light-mode') ? '#faf7f2' : '#1c1a17')
-                      : 'var(--text-primary)',
+                    color: selected ? '#ffffff' : 'var(--text-primary)',
                     fontFamily: 'var(--font-sans)',
                     fontSize: '0.8rem',
                     fontWeight: selected || current ? 700 : 500,
@@ -310,10 +308,7 @@ export const DatePickerSheet: React.FC = () => {
         {/* Embedded Style for Calendar days hover */}
         <style>{`
           .calendar-day-btn:hover {
-            background-color: var(--bg-opacity-08, rgba(255,255,255,0.08)) !important;
-          }
-          .light-mode .calendar-day-btn:hover {
-            background-color: rgba(200, 132, 60, 0.08) !important;
+            background-color: var(--bg-well) !important;
           }
         `}</style>
 

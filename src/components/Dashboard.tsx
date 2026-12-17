@@ -15,6 +15,7 @@ import {
   Bell
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
+import { FoldAmount } from './FoldAmount';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 
 interface DashboardProps {
@@ -25,8 +26,6 @@ interface DashboardProps {
   onEditExpense?: (id: string) => void;
   onBack?: () => void;
   onOpenCustomizer?: () => void;
-  netTotalStyle?: 'colorful' | 'simple';
-  progressBarStyle?: 'simple' | 'detailed';
   onAddRecurring?: () => void;
   onLogUpcomingPrefilled?: (data: any) => void;
   onOpenNotifications?: () => void;
@@ -54,8 +53,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onEditExpense,
   onBack,
   onOpenCustomizer,
-  netTotalStyle = 'colorful',
-  progressBarStyle = 'detailed',
   onAddRecurring: _onAddRecurring,
   onLogUpcomingPrefilled,
   onOpenNotifications,
@@ -85,7 +82,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
   const getCategoryIcon = (catId: string, size = 16) => {
     const cat = categories.find(c => c.id === catId);
-    return <CategoryIcon icon={cat?.icon || '🏷️'} size={size} color={cat?.color} />;
+    return <CategoryIcon icon={cat?.icon || '🏷️'} size={size} color="var(--text-primary)" />;
   };
   const getCategoryName = (catId: string) => {
     return categories.find(c => c.id === catId)?.name || catId;
@@ -244,6 +241,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const totalOutgoing = monthExpenses
     .filter(e => !e.isSettlement)
+    .reduce((sum, e) => sum + e.amount, 0);
+
+  // Fold Spent (tdy / wk / mth) calculations
+  const todayDateObj = new Date(todayStr + 'T00:00:00');
+  const weekAgoObj = new Date(todayDateObj);
+  weekAgoObj.setDate(weekAgoObj.getDate() - 6);
+  const weekAgoStr = `${weekAgoObj.getFullYear()}-${String(weekAgoObj.getMonth() + 1).padStart(2, '0')}-${String(weekAgoObj.getDate()).padStart(2, '0')}`;
+
+  const spentToday = visibleExpenses
+    .filter(e => !e.isSettlement && e.date === todayStr)
+    .reduce((sum, e) => sum + e.amount, 0);
+
+  const spentThisWeek = visibleExpenses
+    .filter(e => !e.isSettlement && e.date >= weekAgoStr && e.date <= todayStr)
     .reduce((sum, e) => sum + e.amount, 0);
 
   // Spending Split Gauge calculations
@@ -521,19 +532,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const totalHighlights = dinnerDates + trips + coffeeRuns + moviesFun;
 
             return (
-              <div key="monthlyHighlights" className="glass-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent)', fontWeight: 700 }}>
-                    💖 This Month's Highlights
+              <div key="monthlyHighlights" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.74rem' }}>
+                    💖 This Month&apos;s Highlights
                   </span>
-                  <span className="badge badge-ours" style={{ fontSize: '0.65rem' }}>Memories</span>
+                  <span className="badge badge-ours" style={{ fontSize: '0.62rem' }}>Memories</span>
                 </div>
 
                 {totalHighlights === 0 ? (
-                  <div style={{ 
-                    padding: '1.25rem 0.5rem', 
-                    textAlign: 'center', 
-                    fontSize: '0.78rem', 
+                  <div className="fold-inner-card" style={{
+                    padding: '1.15rem 0.75rem',
+                    textAlign: 'center',
+                    fontSize: '0.78rem',
                     color: 'var(--text-muted)',
                     lineHeight: 1.4,
                     display: 'flex',
@@ -545,329 +556,264 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Go out on a date! 🍕</span>
                   </div>
                 ) : (
-                  <div style={{ 
-                    display: 'grid', 
-                    gridTemplateColumns: 'repeat(2, 1fr)', 
-                    gap: '0.75rem', 
-                    marginTop: '0.5rem' 
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, 1fr)',
+                    gap: '0.5rem'
                   }}>
-                    <div style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: 'rgba(245, 158, 11, 0.12)',
-                        border: '1px solid rgba(245, 158, 11, 0.25)',
+                    {[
+                      { emoji: '🍔', count: dinnerDates, label: `Dinner Date${dinnerDates !== 1 ? 's' : ''}`, bg: 'rgba(245, 158, 11, 0.12)' },
+                      { emoji: '☕', count: coffeeRuns, label: `Coffee Run${coffeeRuns !== 1 ? 's' : ''}`, bg: 'rgba(139, 92, 246, 0.12)' },
+                      { emoji: '✈️', count: trips, label: `Getaway${trips !== 1 ? 's' : ''}`, bg: 'rgba(16, 185, 129, 0.12)' },
+                      { emoji: '🍿', count: moviesFun, label: `Movie Night${moviesFun !== 1 ? 's' : ''}`, bg: 'rgba(244, 63, 94, 0.12)' }
+                    ].map((h) => (
+                      <div key={h.label} className="fold-inner-card" style={{
+                        padding: '0.7rem 0.85rem',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.1rem',
-                        flexShrink: 0
+                        gap: '0.65rem'
                       }}>
-                        🍔
+                        <div style={{
+                          width: '34px',
+                          height: '34px',
+                          borderRadius: '11px',
+                          background: h.bg,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '1.05rem',
+                          flexShrink: 0
+                        }}>
+                          {h.emoji}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <span className="tabular" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
+                            {h.count}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                            {h.label}
+                          </span>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', lineHeight: 1.1 }}>
-                          {dinnerDates}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          Dinner Date{dinnerDates !== 1 && 's'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: 'rgba(139, 92, 246, 0.12)',
-                        border: '1px solid rgba(139, 92, 246, 0.25)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.1rem',
-                        flexShrink: 0
-                      }}>
-                        ☕
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', lineHeight: 1.1 }}>
-                          {coffeeRuns}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          Coffee Run{coffeeRuns !== 1 && 's'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: 'rgba(16, 185, 129, 0.12)',
-                        border: '1px solid rgba(16, 185, 129, 0.25)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.1rem',
-                        flexShrink: 0
-                      }}>
-                        ✈️
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', lineHeight: 1.1 }}>
-                          {trips}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          Getaway{trips !== 1 && 's'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 0.85rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: 'rgba(244, 63, 94, 0.12)',
-                        border: '1px solid rgba(244, 63, 94, 0.25)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '1.1rem',
-                        flexShrink: 0
-                      }}>
-                        🍿
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', lineHeight: 1.1 }}>
-                          {moviesFun}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          Movie Night{moviesFun !== 1 && 's'}
-                        </span>
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 )}
               </div>
             );
           }
-          case 'netBalances':
+          case 'netBalances': {
+            const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
+            const isOwed = allTimeBalances.totalOwed > 0;
+            const totalAmt = Math.round(Math.abs(allTimeBalances.totalOwed));
+            const isSettled = totalAmt === 0;
+            const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
+
+            const debtorText = isSettled
+              ? "You're all settled!"
+              : (isOwed
+                  ? `${partnerName} owes ${currentUserName}`
+                  : `${currentUserName} owes ${partnerName}`);
+
+            const monthSharedExps = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedMonth) && e.visibility === 'shared');
+            let monthPaidUser = 0;
+            let monthShareUser = 0;
+            let monthSettlementsNetUser = 0;
+
+            monthSharedExps.forEach(e => {
+              if (e.isSettlement) {
+                if (e.paidBy === currentUser) monthSettlementsNetUser += e.amount;
+                else monthSettlementsNetUser -= e.amount;
+              } else {
+                if (e.paidBy === currentUser) monthPaidUser += e.amount;
+                const extA = e.splitDetails?.A;
+                const extB = e.splitDetails?.B;
+                const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
+                let shareUser = 0;
+                if (totalDetails > 0) {
+                  const userVal = currentUser === 'A' ? extA : extB;
+                  shareUser = e.amount * (userVal / totalDetails);
+                } else {
+                  const totalInc = household.incomeA + household.incomeB;
+                  const userInc = currentUser === 'A' ? household.incomeA : household.incomeB;
+                  shareUser = e.amount * (totalInc > 0 ? userInc / totalInc : 0.5);
+                }
+                monthShareUser += shareUser;
+              }
+            });
+
+            const monthNet = (monthPaidUser - monthShareUser) + monthSettlementsNetUser;
+
             return (
-              <div key="netBalances" className="glass-panel" style={{ 
-                boxShadow: netTotalStyle === 'simple' ? 'none' : undefined
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--accent)', fontWeight: 700 }}>
-                    <ArrowRightLeft size={14} /> Net Balances
+              <div key="netBalances" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.74rem' }}>
+                    <ArrowRightLeft size={14} style={{ color: 'var(--accent)' }} /> Couple Pulse &amp; Cashflow
                   </span>
-                  <span className="badge badge-shared" style={{ fontSize: '0.6rem' }}>Ledger</span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('ledger')}
+                    className="fold-tag-pill"
+                    style={{ cursor: 'pointer', background: 'var(--bg-card)' }}
+                  >
+                    {monthNameStr}
+                  </button>
                 </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  {(() => {
-                    const isOwed = allTimeBalances.totalOwed > 0;
-                    const totalAmt = Math.round(Math.abs(allTimeBalances.totalOwed));
-                    const isSettled = totalAmt === 0;
-                    const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
 
-                    const debtorText = isSettled 
-                      ? "You're all settled!" 
-                      : (isOwed 
-                          ? `${partnerName} owes ${currentUserName}` 
-                          : `${currentUserName} owes ${partnerName}`);
-
-                    return (
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', position: 'relative' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                             <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
-                              Total Outstanding Balance
-                            </span>
-                            <span style={{ fontSize: '0.95rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                              {debtorText}
-                            </span>
-                            <span style={{ fontSize: '2.2rem', color: 'var(--text-primary)', fontWeight: 900, fontFamily: 'var(--font-sans)', letterSpacing: '-0.02em', lineHeight: '2.5rem', marginTop: '0.15rem' }}>
-                              {formatMoney(totalAmt, 0)}
-                            </span>
-                            {/* Monthly Net Shift Indicator */}
-                            {(() => {
-                              const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
-                              const monthSharedExps = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedMonth) && e.visibility === 'shared');
-                              let monthPaidUser = 0;
-                              let monthShareUser = 0;
-                              let monthSettlementsNetUser = 0;
-
-                              monthSharedExps.forEach(e => {
-                                if (e.isSettlement) {
-                                  if (e.paidBy === currentUser) monthSettlementsNetUser += e.amount;
-                                  else monthSettlementsNetUser -= e.amount;
-                                } else {
-                                  if (e.paidBy === currentUser) monthPaidUser += e.amount;
-                                  const extA = e.splitDetails?.A;
-                                  const extB = e.splitDetails?.B;
-                                  const totalDetails = (extA !== undefined && extB !== undefined) ? (extA + extB) : 0;
-                                  let shareUser = 0;
-                                  if (totalDetails > 0) {
-                                    const userVal = currentUser === 'A' ? extA : extB;
-                                    shareUser = e.amount * (userVal / totalDetails);
-                                  } else {
-                                    const totalInc = household.incomeA + household.incomeB;
-                                    const userInc = currentUser === 'A' ? household.incomeA : household.incomeB;
-                                    shareUser = e.amount * (totalInc > 0 ? userInc / totalInc : 0.5);
-                                  }
-                                  monthShareUser += shareUser;
-                                }
-                              });
-
-                              const monthNet = (monthPaidUser - monthShareUser) + monthSettlementsNetUser;
-                              return (
-                                <div style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center' }}>
-                                  <span style={{
-                                    fontSize: '0.7rem',
-                                    fontWeight: 700,
-                                    color: monthNet > 0 ? 'var(--semantic-positive)' : monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
-                                    background: monthNet > 0 ? 'var(--semantic-positive-bg)' : monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
-                                    padding: '0.15rem 0.5rem',
-                                    borderRadius: 'var(--radius-full)',
-                                    border: `1px solid ${monthNet > 0 ? 'var(--semantic-positive-border)' : monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)'}`
-                                  }}>
-                                    {monthNet > 0 ? `+${formatMoney(Math.round(monthNet), 0)} net shift in ${monthNameStr}` : monthNet < 0 ? `-${formatMoney(Math.round(Math.abs(monthNet)), 0)} net shift in ${monthNameStr}` : `${formatMoney(0, 0)} net shift in ${monthNameStr}`}
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', paddingRight: '0.25rem' }}>
-                            <div style={{
-                              width: '36px',
-                              height: '36px',
-                              borderRadius: '50%',
-                              background: 'var(--accent)',
-                              color: '#faf7f2',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 700,
-                              fontSize: '0.85rem',
-                              border: '2px solid var(--bg-card)',
-                              boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
-                            }}>
-                              {household.nameA ? household.nameA[0] : 'A'}
-                            </div>
-                            {!isSolo && (
-                              <div style={{
-                                width: '36px',
-                                height: '36px',
-                                borderRadius: '50%',
-                                background: 'var(--text-primary)',
-                                color: '#faf7f2',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 700,
-                                fontSize: '0.85rem',
-                                border: '2px solid var(--bg-card)',
-                                boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
-                                marginLeft: '-12px',
-                                position: 'relative',
-                                zIndex: 1
-                              }}>
-                                {household.nameB ? household.nameB[0] : 'B'}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div style={{ 
-                          display: 'grid', 
-                          gridTemplateColumns: '1fr 1fr', 
-                          borderTop: 'var(--border-weight, 1px) solid var(--border-color)',
-                          paddingTop: '0.85rem',
-                          marginTop: '0.65rem',
-                          gap: '1rem'
-                        }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Spent this month</span>
-                            <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                              {formatMoney(myTotalSpending, 0)}
-                            </strong>
-                            {!isSolo && (
-                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                                {formatMoney(mySharedShare, 0)} ours + {formatMoney(myPersonalSpentThisMonth, 0)} mine
-                              </span>
-                            )}
-                          </div>
-
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', borderLeft: 'var(--border-weight, 1px) solid var(--border-color)', paddingLeft: '0.75rem' }}>
-                            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Saved this month</span>
-                            <strong style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--primary)' }}>
-                              {formatMoney(totalSavingsThisMonth, 0)}
-                            </strong>
-                            {!isSolo && (
-                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-                                You saved {formatMoney(mySavingsThisMonth, 0)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                <div className="fold-inner-card" style={{ padding: '1rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                  {/* Hero Balance + Partner Avatars */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                        {isSettled ? 'Balance Status' : 'Outstanding Balance'}
+                      </span>
+                      <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                        {debtorText}
+                      </span>
+                      <div style={{ marginTop: '0.2rem' }}>
+                        <FoldAmount
+                          value={totalAmt}
+                          sign=""
+                          overridePrecision={0}
+                          fontSize="2.05rem"
+                          color={isSettled ? 'var(--semantic-positive)' : 'var(--text-primary)'}
+                        />
                       </div>
-                    );
-                  })()}
-
-                  {!isSolo && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '0.65rem', marginTop: '0.85rem' }}>
-                      <button 
-                        className="btn btn-secondary" 
-                        style={{ padding: '0.45rem 1rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
-                        onClick={() => onNavigate('settle_ledger')}
-                      >
-                        Settle Ledger
-                      </button>
                     </div>
-                  )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <div style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        background: 'var(--fold-navy-btn)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 700,
+                        fontSize: '0.8rem',
+                        border: '2px solid var(--bg-card)'
+                      }}>
+                        {household.nameA ? household.nameA[0] : 'A'}
+                      </div>
+                      {!isSolo && (
+                        <div style={{
+                          width: '34px',
+                          height: '34px',
+                          borderRadius: '50%',
+                          background: 'var(--bg-well)',
+                          color: 'var(--text-primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          border: '2px solid var(--bg-card)',
+                          marginLeft: '-10px',
+                          position: 'relative',
+                          zIndex: 1
+                        }}>
+                          {household.nameB ? household.nameB[0] : 'B'}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Single Net Shift Status Pill */}
+                  <div>
+                    <span
+                      className="fold-tag-pill"
+                      style={{
+                        color: monthNet > 0 ? 'var(--semantic-positive)' : monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
+                        background: monthNet > 0 ? 'var(--semantic-positive-bg)' : monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
+                        borderColor: monthNet > 0 ? 'var(--semantic-positive-border)' : monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)'
+                      }}
+                    >
+                      {monthNet > 0
+                        ? `+${formatMoney(Math.round(monthNet), 0)} net shift in ${monthNameStr}`
+                        : monthNet < 0
+                          ? `-${formatMoney(Math.round(Math.abs(monthNet)), 0)} net shift in ${monthNameStr}`
+                          : `Balanced in ${monthNameStr}`}
+                    </span>
+                  </div>
+
+                  <div className="fold-hairline" />
+
+                  {/* Calm 3-Column Fold Cashflow Metrics */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.64rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        {isSolo ? 'Expenses' : 'Your Share'}
+                      </span>
+                      <FoldAmount value={mySharedShare} sign="" overridePrecision={0} fontSize="0.98rem" />
+                      {!isSolo && (
+                        <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                          Shared split
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.6rem', borderLeft: '1px solid var(--fold-divider)', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.64rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        Saved
+                      </span>
+                      <FoldAmount
+                        value={totalSavingsThisMonth}
+                        sign={totalSavingsThisMonth > 0 ? '+' : ''}
+                        overridePrecision={0}
+                        fontSize="0.98rem"
+                        color={totalSavingsThisMonth > 0 ? 'var(--semantic-positive)' : 'var(--text-primary)'}
+                      />
+                      {!isSolo && (
+                        <span className="tabular" style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                          You: {formatMoney(mySavingsThisMonth, 0)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.6rem', borderLeft: '1px solid var(--fold-divider)', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.64rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        Total Spent
+                      </span>
+                      <FoldAmount value={myTotalSpending} sign="" overridePrecision={0} fontSize="0.98rem" />
+                      <span className="tabular" style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {formatMoney(myPersonalSpentThisMonth, 0)} personal
+                      </span>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Focused Action Footer */}
+                {!isSolo && (
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="fold-pill-navy"
+                      style={{ flex: 1, justifyContent: 'center', borderRadius: '12px', padding: '0.58rem 0.9rem' }}
+                      onClick={() => onNavigate('settle_ledger')}
+                    >
+                      Settle Ledger
+                    </button>
+                    <button
+                      type="button"
+                      className="fold-pill-tertiary"
+                      style={{ flex: 1, justifyContent: 'center', padding: '0.58rem 0.9rem' }}
+                      onClick={() => onNavigate('ledger')}
+                    >
+                      View Activity
+                    </button>
+                  </div>
+                )}
               </div>
             );
+          }
 
           case 'circularRingBudget': {
-            const amountString = remainingBudget >= 0 ? formatMoney(remainingBudget, 0) : formatMoney(Math.abs(remainingBudget), 0);
+            const hasBudget = totalBudgetLimit > 0;
+            const centerValue = hasBudget
+              ? (remainingBudget >= 0 ? remainingBudget : Math.abs(remainingBudget))
+              : totalOutgoing;
+            const amountString = formatMoney(centerValue, 0);
             const amountLength = amountString.length;
             const fontSizeAmount = amountLength > 10 
               ? '1.1rem' 
@@ -876,137 +822,183 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 : '1.5rem';
 
             return (
-              <div key="circularRingBudget" className="glass-panel" style={{ 
-                padding: '1.5rem 1.25rem', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                gap: '1.25rem'
-              }}>
-                <div className="circle-gauge-container">
-                  <svg className="circle-gauge-svg" width="100%" height="100%" viewBox="0 0 42 42">
-                    <circle className="circle-gauge-bg" cx="21" cy="21" r={radius} />
-                    <circle 
-                      className="circle-gauge-fill" 
-                      cx="21" 
-                      cy="21" 
-                      r={radius} 
-                      stroke={gaugeColor}
-                      strokeDasharray="100 100"
-                      strokeDashoffset={strokeDashoffset}
-                    />
-                  </svg>
-                  <div className="circle-gauge-text">
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                      {remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
+              <div key="circularRingBudget" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                    Spent &amp; Budget Pulse
+                  </span>
+                  {hasBudget ? (
+                    <span className="tabular" style={{ fontSize: '0.72rem', fontWeight: 800, color: gaugeColor }}>
+                      {Math.round(budgetPercentage)}% used
                     </span>
-                    <span style={{ fontSize: fontSizeAmount, fontWeight: 700, fontFamily: 'var(--font-title)', color: gaugeColor }}>
-                      {amountString}
-                    </span>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                      of {formatMoney(totalBudgetLimit, 0)}
-                    </span>
-                    {daysLeft !== null && (
-                      <span style={{
-                        marginTop: '0.3rem',
-                        fontSize: '0.6rem',
-                        fontWeight: 700,
-                        color: daysLeft <= 5 ? 'var(--coral)' : daysLeft <= 10 ? 'var(--amber)' : 'var(--text-muted)',
-                        letterSpacing: '0.04em',
-                        textTransform: 'uppercase'
-                      }}>
-                        {daysLeft === 0 ? 'Last day' : `${daysLeft}d left`}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('budgets')}
+                      className="fold-tag-pill"
+                      style={{ cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--accent)' }}
+                    >
+                      Set Budget
+                    </button>
+                  )}
+                </div>
+
+                {/* Fold Spent (tdy / wk / mth) Bento Strip */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
+                  {[
+                    { label: 'tdy', val: spentToday },
+                    { label: 'wk', val: spentThisWeek },
+                    { label: 'mth', val: totalOutgoing }
+                  ].map((s, idx) => (
+                    <div key={s.label} className="fold-inner-card" style={{ padding: '0.6rem 0.7rem', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.25rem' }}>
+                      <FoldAmount
+                        value={s.val}
+                        sign=""
+                        overridePrecision={0}
+                        fontSize="0.86rem"
+                        color={idx === 0 ? 'var(--text-primary)' : 'var(--text-secondary)'}
+                      />
+                      <span style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--text-muted)' }}>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="fold-inner-card" style={{
+                  padding: '1.2rem 1.05rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '1rem'
+                }}>
+                  <div className="circle-gauge-container">
+                    <svg className="circle-gauge-svg" width="100%" height="100%" viewBox="0 0 42 42">
+                      <circle className="circle-gauge-bg" cx="21" cy="21" r={radius} />
+                      <circle
+                        className="circle-gauge-fill"
+                        cx="21"
+                        cy="21"
+                        r={radius}
+                        stroke={hasBudget ? gaugeColor : 'var(--accent)'}
+                        strokeDasharray="100 100"
+                        strokeDashoffset={hasBudget ? strokeDashoffset : 100}
+                      />
+                    </svg>
+                    <div className="circle-gauge-text">
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                        {!hasBudget ? 'Spent' : remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
                       </span>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', paddingTop: '1rem', textAlign: 'center' }}>
-                  <div style={{ borderRight: 'var(--border-weight, 1px) solid var(--border-color)' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Total Spent</span>
-                    <p style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {formatMoney(totalSpentAgainstBudgets, 0)}
-                    </p>
-                  </div>
-                  <div style={{ borderRight: 'none' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Usage Rate</span>
-                    <p style={{ fontSize: '1.05rem', fontWeight: 700, color: gaugeColor }}>
-                      {Math.round(budgetPercentage)}%
-                    </p>
-                  </div>
-                </div>
-
-                {budgetStatus.length > 0 && (
-                  <div style={{ 
-                    width: '100%', 
-                    borderTop: 'var(--border-weight, 1px) solid var(--border-color)', 
-                    paddingTop: '1rem', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    gap: '0.75rem' 
-                  }}>
-                    <span style={{ 
-                      fontSize: '0.65rem', 
-                      color: 'var(--amber)', 
-                      textTransform: 'uppercase', 
-                      fontWeight: 700, 
-                      letterSpacing: '0.05em',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem'
-                    }}>
-                      <AlertTriangle size={12} /> Budget Limit Alerts
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                      {budgetStatus.map((b) => (
-                        <div key={b.category} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
-                            <span style={{ color: 'var(--text-secondary)' }}>{b.categoryIcon} &nbsp; {b.categoryName}</span>
-                            <span style={{ color: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)', fontWeight: 700 }}>
-                              {formatMoney(b.spent, 0)} / {formatMoney(b.limit, 0)} ({Math.round(b.percent)}%)
-                            </span>
-                          </div>
-                          <div className="progress-container" style={{ height: '4px' }}>
-                            <div 
-                              className="progress-bar" 
-                              style={{ 
-                                width: `${Math.min(b.percent, 100)}%`, 
-                                backgroundColor: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)' 
-                              }} 
-                            />
-                          </div>
-                        </div>
-                      ))}
+                      <span className="tabular" style={{ fontSize: fontSizeAmount, fontWeight: 800, color: hasBudget ? gaugeColor : 'var(--text-primary)' }}>
+                        {amountString}
+                      </span>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                        {hasBudget ? `of ${formatMoney(totalBudgetLimit, 0)}` : 'No budget limit set'}
+                      </span>
+                      {daysLeft !== null && (
+                        <span style={{
+                          marginTop: '0.3rem',
+                          fontSize: '0.6rem',
+                          fontWeight: 700,
+                          color: daysLeft <= 5 ? 'var(--coral)' : daysLeft <= 10 ? 'var(--amber)' : 'var(--text-muted)',
+                          letterSpacing: '0.04em',
+                          textTransform: 'uppercase'
+                        }}>
+                          {daysLeft === 0 ? 'Last day' : `${daysLeft}d left`}
+                        </span>
+                      )}
                     </div>
                   </div>
-                )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.85rem', textAlign: 'center' }}>
+                    <div style={{ borderRight: '1px solid var(--fold-divider)' }}>
+                      <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>Total Spent</span>
+                      <p className="tabular" style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                        {formatMoney(hasBudget ? totalSpentAgainstBudgets : totalOutgoing, 0)}
+                      </p>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+                        {hasBudget ? 'Usage Rate' : 'Budget Limit'}
+                      </span>
+                      <p className="tabular" style={{ fontSize: '1rem', fontWeight: 800, color: hasBudget ? gaugeColor : 'var(--text-muted)', margin: 0 }}>
+                        {hasBudget ? `${Math.round(budgetPercentage)}%` : 'Not set'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {budgetStatus.length > 0 && (
+                    <div style={{
+                      width: '100%',
+                      borderTop: '1px solid var(--fold-divider)',
+                      paddingTop: '0.85rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.65rem'
+                    }}>
+                      <span style={{
+                        fontSize: '0.65rem',
+                        color: 'var(--amber)',
+                        textTransform: 'uppercase',
+                        fontWeight: 700,
+                        letterSpacing: '0.05em',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem'
+                      }}>
+                        <AlertTriangle size={12} /> Budget Limit Alerts
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                        {budgetStatus.map((b) => (
+                          <div key={b.category} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem' }}>
+                              <span style={{ color: 'var(--text-secondary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                {b.categoryIcon}
+                                <span>{b.categoryName}</span>
+                              </span>
+                              <span className="tabular" style={{ color: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)', fontWeight: 700 }}>
+                                {formatMoney(b.spent, 0)} / {formatMoney(b.limit, 0)} ({Math.round(b.percent)}%)
+                              </span>
+                            </div>
+                            <div className="progress-container" style={{ height: '4px' }}>
+                              <div
+                                className="progress-bar"
+                                style={{
+                                  width: `${Math.min(b.percent, 100)}%`,
+                                  backgroundColor: b.percent >= 100 ? 'var(--coral)' : 'var(--amber)'
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           }
 
           case 'spendingSplit':
             return (
-              <div key="spendingSplit" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              <div key="spendingSplit" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                     Shared Spending Split
                   </span>
-                  <span className="badge badge-shared" style={{ fontSize: '0.58rem' }}>Contributions</span>
+                  <span className="badge badge-shared" style={{ fontSize: '0.6rem' }}>Contributions</span>
                 </div>
 
-                {/* Tappable bar + legend */}
                 <div
-                  style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
+                  className="fold-inner-card"
+                  style={{ padding: '0.95rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.55rem', cursor: 'pointer' }}
                   onClick={() => setSplitExpanded(prev => !prev)}
                   role="button"
                   aria-expanded={splitExpanded}
                   title="Tap to see exact amounts"
                 >
-                  {/* Split bar */}
                   <div style={{
                     height: '10px',
                     borderRadius: 'var(--radius-full)',
-                    background: 'var(--text-primary)',
+                    background: 'var(--fold-tray-bg)',
                     display: 'flex',
                     overflow: 'hidden',
                     width: '100%'
@@ -1018,50 +1010,42 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     }} />
                   </div>
 
-                  {/* Always-visible name + % row */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.1rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
                       {household.nameA} · {Math.round(pctA)}%
                     </span>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                       {Math.round(pctB)}% · {household.nameB}
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-primary)', flexShrink: 0 }} />
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
                     </span>
                   </div>
 
-                  {/* Expanded exact amounts — toggled on tap */}
                   {splitExpanded && (
                     <div style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.55rem 0.75rem',
-                      background: 'var(--bg-opacity-02)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      marginTop: '0.15rem',
-                      animation: 'scale-up 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      borderTop: '1px solid var(--fold-divider)',
+                      paddingTop: '0.65rem',
+                      marginTop: '0.2rem'
                     }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem' }}>
-                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameA} paid</span>
-                        <strong style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--accent)', fontFamily: 'var(--font-sans)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem', borderRight: '1px solid var(--fold-divider)', paddingRight: '0.75rem' }}>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameA} paid</span>
+                        <strong className="tabular" style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent)' }}>
                           {formatMoney(spentA, 0)}
                         </strong>
                       </div>
-                      <div style={{ width: '1px', height: '2rem', background: 'var(--border-color)' }} />
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem', alignItems: 'flex-end' }}>
-                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameB} paid</span>
-                        <strong style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-sans)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem', alignItems: 'flex-end', paddingLeft: '0.75rem' }}>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameB} paid</span>
+                        <strong className="tabular" style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                           {formatMoney(spentB, 0)}
                         </strong>
                       </div>
                     </div>
                   )}
 
-                  {/* Tap hint */}
                   {!splitExpanded && (
-                    <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.7, letterSpacing: '0.03em' }}>
+                    <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.75 }}>
                       tap to see exact amounts
                     </span>
                   )}
@@ -1070,59 +1054,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
             );
           case 'topBuckets':
             return (
-              <div key="topBuckets" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>Top {UI_TERMINOLOGY.bucketPlural}</h4>
-                  <button 
-                    className="btn btn-secondary" 
-                    style={{ padding: '0.25rem 0.6rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
+              <div key="topBuckets" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>Top {UI_TERMINOLOGY.bucketPlural}</h4>
+                  <button
+                    className="btn btn-secondary"
+                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
                     onClick={() => onNavigate('buckets')}
                   >
                     View All
                   </button>
                 </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+
+                <div className="fold-inner-card" style={{ padding: '0.2rem 0.95rem', display: 'flex', flexDirection: 'column' }}>
                   {topBucketsList.length === 0 ? (
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.5rem 0' }}>No active {UI_TERMINOLOGY.bucketPluralLower}</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem 0' }}>No active {UI_TERMINOLOGY.bucketPluralLower}</p>
                   ) : (
                     topBucketsList.map((b, idx, arr) => {
                       const isLast = idx === arr.length - 1;
                       return (
-                        <div key={b.id} 
+                        <div key={b.id}
                           onClick={() => onNavigate('buckets')}
-                          style={{ 
-                            display: 'flex', 
-                            justifyContent: 'space-between', 
-                            alignItems: 'center', 
-                            padding: '0.85rem 0', 
-                            borderBottom: isLast ? 'none' : 'var(--border-weight, 1px) solid var(--border-color)',
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.8rem 0',
+                            borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
                             cursor: 'pointer'
                           }}
                         >
                           <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
-                            <div style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: 'var(--radius-sm)',
-                              background: `${b.color}15`,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '1.1rem',
-                              border: `var(--border-weight, 1px) solid ${b.color}25`
-                            }}>
-                              {b.icon || '📂'}
+                            <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
+                              <CategoryIcon icon={b.icon || '📂'} size={18} color="var(--text-primary)" />
                             </div>
                             <div>
                               <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{b.name}</p>
-                              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
+                              <p className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.12rem', margin: 0 }}>
                                 {Math.round(b.pct)}% of total
                               </p>
                             </div>
                           </div>
                           <div style={{ textAlign: 'right' }}>
-                            <p style={{ fontSize: '0.85rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>
+                            <p className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                               {formatMoney(b.spent, 0)}
                             </p>
                           </div>
@@ -1136,45 +1110,46 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'recentSharedExpenses':
             return (
-              <div key="recentSharedExpenses" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                    {isSolo ? 'Recent Expenses' : 'Recent Shared Expenses'}
+              <div key="recentSharedExpenses" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
+                    {isSolo ? 'Recent Expenses' : 'Recent Shared'}
                   </h4>
-                  <button 
-                    className="btn btn-secondary" 
-                    style={{ padding: '0.25rem 0.6rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
+                  <button
+                    className="btn btn-secondary"
+                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
                     onClick={() => onNavigate('ledger')}
                   >
                     View All
                   </button>
                 </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+
+                <div className="fold-inner-card" style={{ padding: '0.2rem 0.95rem', display: 'flex', flexDirection: 'column' }}>
                   {recentSharedExpenses.length === 0 ? (
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.5rem 0' }}>No recent expenses</p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.85rem 0' }}>No recent expenses</p>
                   ) : (
                     recentSharedExpenses.map((expense, idx, arr) => {
                       const isLast = idx === arr.length - 1;
                       const isOurs = expense.ownership === 'ours';
                       const whoPaid = expense.paidBy === currentUser ? 'You' : partnerName;
                       return (
-                        <div key={expense.id} 
+                        <div key={expense.id}
                           onClick={() => onEditExpense && onEditExpense(expense.id)}
-                          style={{ 
-                            display: 'flex', 
-                            justifyContent: 'space-between', 
-                            alignItems: 'center', 
-                            padding: '0.85rem 0', 
-                            borderBottom: isLast ? 'none' : 'var(--border-weight, 1px) solid var(--border-color)',
-                            cursor: onEditExpense ? 'pointer' : 'default'
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.8rem 0',
+                            borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
+                            cursor: onEditExpense ? 'pointer' : 'default',
+                            gap: '0.7rem'
                           }}
                         >
-                          <div>
-                            <p style={{ 
-                              fontSize: '0.85rem', 
-                              fontWeight: 700, 
-                              color: 'var(--text-primary)', 
+                          <div style={{ minWidth: 0 }}>
+                            <p style={{
+                              fontSize: '0.85rem',
+                              fontWeight: 700,
+                              color: 'var(--text-primary)',
                               margin: 0,
                               display: 'flex',
                               alignItems: 'center',
@@ -1184,39 +1159,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 {expense.title}
                               </span>
                               {expense.isRecurring && (
-                                <span title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'} style={{
-                                  fontSize: '0.55rem',
-                                  fontWeight: 800,
-                                  textTransform: 'uppercase',
-                                  padding: '0.1rem 0.35rem',
-                                  borderRadius: '6px',
-                                  background: expense.recurringType === 'Subscription' ? 'rgb(236, 72, 153)' : 'rgb(59, 130, 246)',
-                                  color: '#ffffff',
-                                  border: 'none',
-                                  flexShrink: 0,
-                                  lineHeight: 1
-                                }}>
+                                <span
+                                  className="fold-tag-pill"
+                                  title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'}
+                                  style={{ flexShrink: 0 }}
+                                >
                                   {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
                                 </span>
                               )}
                             </p>
                             {!isSolo && (
-                              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.15rem', margin: 0 }}>
+                              <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.12rem', margin: 0 }}>
                                 {whoPaid} paid
                               </p>
                             )}
                           </div>
-                          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
-                            <p style={{ fontSize: '0.85rem', fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>
-                              {formatMoney(expense.amount, 0)}
-                            </p>
+                          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem', flexShrink: 0 }}>
+                            <FoldAmount value={expense.amount} sign="-" overridePrecision={0} fontSize="0.92rem" />
                             {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: 0 }}>
+                              <p className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>
                                 {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
                               </p>
                             )}
                             {!isSolo && (
-                              <span className={`badge ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`} style={{ fontSize: '0.55rem', padding: '0.1rem 0.35rem', margin: 0, marginTop: '0.15rem' }}>
+                              <span className={`fold-tag-pill ${isOurs ? 'badge-ours' : expense.ownership === 'mine' ? 'badge-mine' : 'badge-partner'}`}>
                                 {expense.ownership}
                               </span>
                             )}
@@ -1231,33 +1197,36 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'donutBreakdown':
             return (
-              <div key="donutBreakdown" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '1.25rem 1.1rem' }}>
-                {/* Heading inside card */}
-                <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>
-                  Spending Breakdown
-                </h4>
-                {totalOutgoing === 0 ? (
-                  <div style={{ padding: '2.5rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '1.75rem' }}>🍃</span>
-                    <span style={{ fontSize: '0.75rem' }}>No expenses recorded for this period</span>
-                  </div>
-                ) : (
-                  <CashewDonutChart
-                    key={`${selectedMonth}-outgoing`}
-                    data={categoryData.map(item => ({
-                      category: getCategoryName(item.category),
-                      amount: item.amount,
-                      percentage: item.percentage,
-                      count: item.count,
-                      color: getCategoryColor(item.category),
-                      emoji: getCategoryIcon(item.category)
-                    }))}
-                    totalAmount={totalOutgoing}
-                    totalCount={monthExpenses.filter(e => !e.isSettlement).length}
-                    type="outgoing"
-                    cSign={cSign}
-                  />
-                )}
+              <div key="donutBreakdown" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
+                    Spending Breakdown
+                  </h4>
+                </div>
+                <div className="fold-inner-card" style={{ padding: '1rem 0.9rem' }}>
+                  {totalOutgoing === 0 ? (
+                    <div style={{ padding: '2rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '1.75rem' }}>🍃</span>
+                      <span style={{ fontSize: '0.75rem' }}>No expenses recorded for this period</span>
+                    </div>
+                  ) : (
+                    <CashewDonutChart
+                      key={`${selectedMonth}-outgoing`}
+                      data={categoryData.map(item => ({
+                        category: getCategoryName(item.category),
+                        amount: item.amount,
+                        percentage: item.percentage,
+                        count: item.count,
+                        color: getCategoryColor(item.category),
+                        emoji: getCategoryIcon(item.category)
+                      }))}
+                      totalAmount={totalOutgoing}
+                      totalCount={monthExpenses.filter(e => !e.isSettlement).length}
+                      type="outgoing"
+                      cSign={cSign}
+                    />
+                  )}
+                </div>
               </div>
             );
 
@@ -1267,44 +1236,44 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const hasMoreLabels = tagData.length > limitLabels;
 
             return (
-              <div key="labelsBreakdown" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <div key="labelsBreakdown" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
                     <Tag size={14} style={{ color: 'var(--accent)' }} /> Spending by Labels
                   </h4>
-                  <button 
-                    className="btn btn-secondary" 
-                    style={{ padding: '0.25rem 0.6rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
+                  <button
+                    className="btn btn-secondary"
+                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
                     onClick={() => onNavigate('ledger')}
                   >
                     Filter List
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {tagData.length === 0 ? (
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, padding: '0.5rem 0', textAlign: 'center' }}>
                       No labels tagged on transactions this month
                     </p>
                   ) : (
                     <>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                         {visibleLabels.map((item) => {
                           const percentageRounded = Math.round(item.percentage) || 0;
                           return (
                             <div key={item.tag} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
-                                  <div 
+                                  <div
                                     style={{
-                                      width: '32px',
-                                      height: '32px',
-                                      borderRadius: '50%',
+                                      width: '30px',
+                                      height: '30px',
+                                      borderRadius: '10px',
                                       background: `${item.color}15`,
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      fontSize: '0.9rem',
+                                      fontSize: '0.85rem',
                                       fontWeight: 800,
                                       color: item.color,
                                       border: `1px dashed ${item.color}35`,
@@ -1313,10 +1282,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   >
                                     #
                                   </div>
-                                  <span 
-                                    style={{ 
-                                      fontSize: '0.82rem', 
-                                      fontWeight: 700, 
+                                  <span
+                                    style={{
+                                      fontSize: '0.82rem',
+                                      fontWeight: 700,
                                       color: 'var(--text-primary)',
                                       whiteSpace: 'nowrap',
                                       overflow: 'hidden',
@@ -1326,35 +1295,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                     {item.tag}
                                   </span>
                                 </div>
-                                
+
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
-                                  <span style={{ fontSize: '0.85rem', fontWeight: 850, color: 'var(--text-primary)' }}>
+                                  <span className="tabular" style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                                     {formatMoney(item.amount, 0)}
                                   </span>
-                                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                                     ({percentageRounded}%)
                                   </span>
                                 </div>
                               </div>
 
-                              {/* Progress Track */}
-                              <div 
-                                style={{ 
-                                  width: '100%', 
-                                  height: '5px', 
-                                  background: 'var(--bg-opacity-08)', 
+                              <div
+                                style={{
+                                  width: '100%',
+                                  height: '5px',
+                                  background: 'var(--bg-well)',
                                   borderRadius: 'var(--radius-full)',
                                   overflow: 'hidden',
                                   position: 'relative'
                                 }}
                               >
-                                <div 
+                                <div
                                   style={{
                                     width: `${percentageRounded}%`,
                                     height: '100%',
                                     background: item.color,
                                     borderRadius: 'var(--radius-full)',
-                                    opacity: 0.85
+                                    opacity: 0.9
                                   }}
                                 />
                               </div>
@@ -1368,12 +1336,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           type="button"
                           onClick={() => setExpandedLabels(!expandedLabels)}
                           style={{
-                            background: 'rgba(255, 255, 255, 0.02)',
-                            border: 'var(--border-weight, 1px) solid var(--border-color)',
+                            background: 'var(--bg-well)',
+                            border: '1px solid var(--border-color)',
                             borderRadius: 'var(--radius-full)',
                             color: 'var(--text-secondary)',
                             fontSize: '0.72rem',
-                            fontWeight: 800,
+                            fontWeight: 700,
                             cursor: 'pointer',
                             padding: '0.35rem 0.85rem',
                             alignSelf: 'center',
@@ -1407,14 +1375,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'savingsGoals':
             return (
-              <div key="savingsGoals" className="glass-panel glass-panel-hover" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div key="savingsGoals" className="fold-well" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
                     {isSolo ? 'Goals progress' : 'Shared Goals progress'}
                   </h4>
                   <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
                   {(() => {
                     const focusGoal = savingsGoals.find(g => g.id === focusGoalId);
                     const remainingGoals = savingsGoals.filter(g => g.id !== focusGoalId);
@@ -1423,34 +1391,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       const pct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
                       const isFocus = goal.id === focusGoalId;
                       return (
-                        <div 
-                          key={goal.id} 
+                        <div
+                          key={goal.id}
                           onClick={(e) => {
                             if (onNavigateToGoal) {
                               e.stopPropagation();
                               onNavigateToGoal(goal.id);
                             }
                           }}
-                          style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
+                          style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                            <span style={{ color: 'var(--text-primary)', fontWeight: isFocus ? 700 : 500, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                            <span style={{ color: 'var(--text-primary)', fontWeight: isFocus ? 700 : 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                               {isFocus && <span style={{ color: 'var(--accent)', fontSize: '0.7rem' }}>⭐</span>}
                               {goal.name}
                             </span>
-                            {progressBarStyle !== 'simple' && (
-                              <span style={{ color: isFocus ? 'var(--accent)' : 'var(--text-secondary)', fontWeight: 700 }}>
+                              <span className="tabular" style={{ color: isFocus ? 'var(--accent)' : 'var(--text-secondary)', fontWeight: 700 }}>
                                 {Math.round(pct)}%
                               </span>
-                            )}
                           </div>
                           <div className="progress-container" style={{ height: '6px' }}>
-                            <div 
-                              className="progress-bar" 
-                              style={{ 
+                            <div
+                              className="progress-bar"
+                              style={{
                                 width: `${pct}%`,
                                 background: isFocus ? 'var(--accent)' : undefined
-                              }} 
+                              }}
                             />
                           </div>
                         </div>
@@ -1468,11 +1434,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
               ? upcomingBills.slice(0, 2) 
               : upcomingBills;
             return (
-              <div key="upcomingRecurringBills" className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.1rem 1.25rem' }}>
-                <h4 style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.2rem', margin: 0, padding: 0 }}>
-                  <Calendar size={14} style={{ color: 'var(--accent)' }} /> Upcoming Bills ({selectedMonthName})
-                </h4>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div key="upcomingRecurringBills" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.4rem', margin: 0, padding: 0, fontWeight: 700 }}>
+                    <Calendar size={14} style={{ color: 'var(--accent)' }} /> Upcoming Bills ({selectedMonthName})
+                  </h4>
+                  <span className="tabular" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                    {upcomingBills.length} due
+                  </span>
+                </div>
+                <div className="fold-inner-card" style={{ padding: '0.25rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
                   {displayedBills.map((re, idx) => {
                     const isLast = idx === displayedBills.length - 1;
                     return (
@@ -1507,18 +1478,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           justifyContent: 'space-between', 
                           alignItems: 'center', 
                           fontSize: '0.8rem', 
-                          padding: '0.85rem 0', 
-                          borderBottom: isLast ? 'none' : 'var(--border-weight, 1px) solid var(--border-color)',
-                          cursor: onLogUpcomingPrefilled ? 'pointer' : 'default'
+                          padding: '0.75rem 0', 
+                          borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
+                          cursor: onLogUpcomingPrefilled ? 'pointer' : 'default',
+                          gap: '0.75rem'
                         }}
                       >
-                        <div>
-                          <p style={{ fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{re.title}</p>
-                          <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.15rem' }}>
-                            Due {getFormattedDueDateText(re.dueDateDay)} • {re.type}{!isSolo ? ` • ${re.paidBy === 'A' ? household.nameA : household.nameB} Pays` : ''}
-                          </p>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                          <div className="fold-date-badge">
+                            <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              {String(re.dueDateDay).padStart(2, '0')}
+                            </span>
+                            <span style={{ fontSize: '0.56rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                              {selectedMonthName.slice(0, 3)}
+                            </span>
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <p style={{ fontWeight: 700, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{re.title}</p>
+                            <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.12rem' }}>
+                              Due {getFormattedDueDateText(re.dueDateDay)} · {re.type}{!isSolo ? ` · ${re.paidBy === 'A' ? household.nameA : household.nameB}` : ''}
+                            </p>
+                          </div>
                         </div>
-                        <span style={{ fontWeight: 700 }}>{formatMoney(re.amount, 0)}</span>
+                        <span className="tabular" style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)', flexShrink: 0 }}>{formatMoney(re.amount, 0)}</span>
                       </div>
                     );
                   })}
@@ -1532,11 +1514,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       width: '100%',
                       padding: '0.45rem',
                       fontSize: '0.72rem',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'rgba(255,255,255,0.02)',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--bg-card)',
                       border: '1px solid var(--border-color)',
                       color: 'var(--text-secondary)',
-                      marginTop: '0.4rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',

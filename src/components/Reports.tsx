@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
 import { BarChart, PieChart, TrendingUp, Tag } from 'lucide-react';
 import { Fairness } from './Fairness';
 import { CategoryProgressList } from './CategoryProgressList';
+import { FoldAmount } from './FoldAmount';
 
 export const Reports: React.FC = () => {
   const { expenses, savingsGoals, household, categories } = useApp();
@@ -26,6 +27,7 @@ export const Reports: React.FC = () => {
   const currentMonthFullName = dateObjForLabel.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const currentMonthNameOnly = dateObjForLabel.toLocaleDateString('en-US', { month: 'long' });
   const cSign = household.currency || '₹';
+  const [selectedTrendBar, setSelectedTrendBar] = useState<number>(3);
   
   // 1. FILTER AND GROUP SHARED EXPENSES BY CATEGORY FOR JUNE 2026
   const juneExpenses = expenses.filter(
@@ -92,12 +94,25 @@ export const Reports: React.FC = () => {
   const totalInflow = totalJuneSharedSpent + totalSavingsThisMonth;
   const savingsRate = totalInflow > 0 ? (totalSavingsThisMonth / totalInflow) * 100 : 0;
 
-  // 3. MONTHLY SPENDING TRENDS (MOCK DATA FOR PAST 3 MONTHS)
-  const trendData = [
-    { month: 'Apr 2026', spent: 38000, savings: 12000 },
-    { month: 'May 2026', spent: 41200, savings: 15000 },
-    { month: currentMonthLabel, spent: totalJuneSharedSpent, savings: totalSavingsThisMonth }
-  ];
+  // 3. REAL TRAILING 4-MONTH SPENDING & SAVINGS TRENDS
+  const trendData = Array.from({ length: 4 }, (_, idx) => {
+    const offset = idx - 3;
+    const d = new Date(parseInt(yearStr), parseInt(monthStrNum) - 1 + offset, 1);
+    const mKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    const spent = expenses
+      .filter((e) => e.date.startsWith(mKey) && e.visibility === 'shared' && !e.isSettlement)
+      .reduce((sum, e) => sum + e.amount, 0);
+    const savings = savingsGoals.reduce((sum, goal) => {
+      const monthContrib = goal.contributions
+        .filter((c) => c.date.startsWith(mKey))
+        .reduce((s, c) => s + c.amount, 0);
+      return sum + monthContrib;
+    }, 0);
+    return { month: label, spent, savings };
+  });
+  const _unusedLabel = currentMonthLabel;
+  void _unusedLabel;
 
 
 
@@ -124,62 +139,65 @@ export const Reports: React.FC = () => {
         <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Monthly spending reports</p>
       </div>
 
-      {/* Financial Health Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-        <div className="glass-panel">
+      {/* Financial Health Summary Cards (Fold Well) */}
+      <div className="fold-well" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+        <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
           <span className="stat-label">Total Outflow</span>
-          <span className="stat-val" style={{ fontSize: '1.4rem', color: 'var(--coral)' }}>
-            {cSign}{totalJuneSharedSpent.toLocaleString()}
-          </span>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+          <FoldAmount value={totalJuneSharedSpent} sign="" overridePrecision={0} fontSize="1.35rem" color="var(--text-primary)" />
+          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
             Shared spent this month
           </span>
         </div>
-        
-        <div className="glass-panel">
+
+        <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
           <span className="stat-label">Savings Rate</span>
-          <span className="stat-val" style={{ fontSize: '1.4rem', color: 'var(--primary)' }}>
+          <span className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
             {Math.round(savingsRate)}%
           </span>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
             Target: 25% or higher
           </span>
         </div>
       </div>
 
-      {/* Donut Chart Visualizer */}
-      <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <h3 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
-          <PieChart size={16} style={{ color: 'var(--primary)' }} /> 
-          <span>Category Breakdown</span>
-        </h3>
-
-        {totalJuneSharedSpent === 0 ? (
-          <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '2rem 0' }}>
-            No shared spending recorded for {currentMonthNameOnly}.
-          </p>
-        ) : (
+      {/* Category Breakdown */}
+      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
+          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+            <PieChart size={14} style={{ color: 'var(--accent)' }} />
+            <span>Category Breakdown</span>
+          </h3>
+        </div>
+        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
+          {totalJuneSharedSpent === 0 ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
+              No shared spending recorded for {currentMonthNameOnly}.
+            </p>
+          ) : (
             <div onClick={(e) => e.stopPropagation()}>
               <CategoryProgressList
                 data={chartPoints}
                 cSign={cSign}
               />
             </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Spending by Labels Visualizer */}
-      <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <h3 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
-          <Tag size={16} style={{ color: 'var(--accent)' }} /> 
-          <span>Spending by Labels</span>
-        </h3>
-
-        {tagData.length === 0 ? (
-          <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '2rem 0' }}>
-            No labels tagged on shared transactions for {currentMonthNameOnly}.
-          </p>
-        ) : (
+      {/* Spending by Labels */}
+      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
+          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+            <Tag size={14} style={{ color: 'var(--accent)' }} />
+            <span>Spending by Labels</span>
+          </h3>
+        </div>
+        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
+          {tagData.length === 0 ? (
+            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
+              No labels tagged on shared transactions for {currentMonthNameOnly}.
+            </p>
+          ) : (
             <div onClick={(e) => e.stopPropagation()}>
               <CategoryProgressList
                 data={tagData}
@@ -187,86 +205,138 @@ export const Reports: React.FC = () => {
                 itemType="labels"
               />
             </div>
-        )}
-      </div>
-
-      {/* Stacked Vertical Bar Chart (Trends) */}
-      <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <h3 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
-          <BarChart size={16} style={{ color: 'var(--accent)' }} />
-          <span>Spending & Savings Trends</span>
-        </h3>
-
-        {/* SVG bar chart */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', height: '140px', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: '0.5rem', borderBottom: 'var(--border-weight, 1px) solid rgba(255,255,255,0.06)' }}>
-            
-            {trendData.map((data) => {
-              const maxVal = 60000; // Cap for scaling
-              const spentHeight = (data.spent / maxVal) * 110;
-              const savingsHeight = (data.savings / maxVal) * 110;
-              
-              return (
-                <div key={data.month} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem', width: '20%' }}>
-                  
-                  {/* Visual Bar Columns */}
-                  <div style={{ position: 'relative', width: '16px', height: '110px', display: 'flex', flexDirection: 'column-reverse', gap: '2px' }}>
-                    <div style={{ 
-                      height: `${spentHeight}px`, 
-                      width: '100%', 
-                      background: 'linear-gradient(0deg, var(--coral) 0%, var(--accent) 100%)', 
-                      borderRadius: 'var(--radius-sm)' 
-                    }} />
-                    {data.savings > 0 && (
-                      <div style={{ 
-                        height: `${savingsHeight}px`, 
-                        width: '100%', 
-                        background: 'var(--primary)', 
-                        borderRadius: 'var(--radius-sm)' 
-                      }} />
-                    )}
-                  </div>
-                  
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {data.month.split(' ')[0]}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Legend */}
-          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', fontSize: '0.7rem', marginTop: '0.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: 'var(--accent)' }} />
-              <span style={{ color: 'var(--text-secondary)' }}>Shared Outflow</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <div style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: 'var(--primary)' }} />
-              <span style={{ color: 'var(--text-secondary)' }}>Goals Saved</span>
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
+      {/* Fold Grouped Capsule Bar Chart (Trends) */}
+      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.35rem 0 0.35rem' }}>
+          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+            <BarChart size={14} style={{ color: 'var(--accent)' }} />
+            <span>Spending &amp; Savings Trends</span>
+          </h3>
+          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            Tap bar to inspect
+          </span>
+        </div>
+        {(() => {
+          const activeIdx = Math.min(Math.max(selectedTrendBar, 0), trendData.length - 1);
+          const activeItem = trendData[activeIdx];
+          const maxVal = Math.max(1000, ...trendData.map(d => Math.max(d.spent, d.savings)));
+
+          return (
+            <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {/* Selected Month Summary Header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {activeItem.month}
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)' }} />
+                    <FoldAmount value={activeItem.spent} sign="" overridePrecision={0} fontSize="0.88rem" />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--semantic-positive)' }} />
+                    <FoldAmount value={activeItem.savings} sign="+" overridePrecision={0} fontSize="0.88rem" color="var(--semantic-positive)" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean Dynamic Grouped Bars */}
+              <div style={{ display: 'flex', height: '126px', alignItems: 'flex-end', justifyContent: 'space-around', borderBottom: '1px solid var(--fold-divider)', paddingBottom: '0.5rem' }}>
+                {trendData.map((data, idx) => {
+                  const isActive = idx === activeIdx;
+                  const spentHeight = data.spent > 0 ? Math.max(4, (data.spent / maxVal) * 96) : 3;
+                  const savingsHeight = data.savings > 0 ? Math.max(4, (data.savings / maxVal) * 96) : 3;
+
+                  return (
+                    <button
+                      key={data.month}
+                      type="button"
+                      onClick={() => setSelectedTrendBar(idx)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        width: '23%',
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        opacity: isActive ? 1 : 0.48,
+                        transition: 'opacity 0.2s ease',
+                      }}
+                    >
+                      <div style={{ height: '98px', display: 'flex', alignItems: 'flex-end', gap: '5px' }}>
+                        <div
+                          style={{
+                            height: `${spentHeight}px`,
+                            width: '13px',
+                            background: 'var(--fold-navy-btn)',
+                            borderRadius: '6px 6px 2px 2px',
+                            transition: 'height 0.3s ease',
+                          }}
+                        />
+                        <div
+                          style={{
+                            height: `${savingsHeight}px`,
+                            width: '13px',
+                            background: data.savings > 0 ? 'var(--semantic-positive)' : 'var(--bg-well)',
+                            borderRadius: '6px 6px 2px 2px',
+                            transition: 'height 0.3s ease',
+                          }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.66rem',
+                          color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                          fontWeight: isActive ? 800 : 600,
+                        }}
+                      >
+                        {data.month.split(' ')[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', gap: '1.1rem', justifyContent: 'center', fontSize: '0.7rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--fold-navy-btn)' }} />
+                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Shared Outflow</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--semantic-positive)' }} />
+                  <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Goals Saved</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
       {/* Monthly Household Summary Box */}
-      <div className="glass-panel" style={{ 
-        background: 'linear-gradient(135deg, var(--primary-light) 0%, var(--bg-card) 100%)',
-        border: 'var(--border-weight, 1px) solid var(--border-color)'
-      }}>
-        <h3 style={{ fontSize: '0.85rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--primary)' }}>
-          <TrendingUp size={16} /> {currentMonthFullName} Summary
-        </h3>
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-          • Total spent together: <strong>{cSign}{totalJuneSharedSpent.toLocaleString()}</strong>. <br />
-          • Combined savings: <strong>{cSign}{totalSavingsThisMonth.toLocaleString()}</strong> (savings rate {Math.round(savingsRate)}%). <br />
-          • Largest category: <strong>{getCategoryName(categoryData[0]?.category) || 'None'}</strong> ({cSign}{categoryData[0]?.amount.toLocaleString() || 0}). <br />
-          • Dining expenses increased 10% compared to May. Reached 51% of vacation goal this month!
-        </p>
+      <div className="fold-well">
+        <div className="fold-inner-card" style={{ padding: '1rem' }}>
+          <h3 style={{ fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
+            <TrendingUp size={15} style={{ color: 'var(--accent)' }} /> {currentMonthFullName} Summary
+          </h3>
+          <p className="tabular" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: '1.55', margin: 0 }}>
+            • Total spent together: <strong>{cSign}{totalJuneSharedSpent.toLocaleString()}</strong>.<br />
+            • Combined savings: <strong>{cSign}{totalSavingsThisMonth.toLocaleString()}</strong> ({Math.round(savingsRate)}% rate).<br />
+            • Top category: <strong>{getCategoryName(categoryData[0]?.category) || 'None'}</strong> ({cSign}{categoryData[0]?.amount.toLocaleString() || 0}).
+          </p>
+        </div>
       </div>
 
       {/* Fairness & Equity Dashboard Integration */}
-      <hr style={{ border: 'none', borderTop: 'var(--border-weight, 1px) solid var(--border-color)', margin: '0.5rem 0' }} />
+      <div className="fold-hairline" style={{ margin: '0.25rem 0' }} />
       <Fairness />
 
     </div>

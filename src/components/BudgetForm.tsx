@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
-import { Check, X, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, X, Trash2 } from 'lucide-react';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
+import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
+import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
 
 interface BudgetFormProps {
   onClose: () => void;
@@ -14,7 +16,7 @@ interface BudgetFormProps {
 }
 
 export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, config }) => {
-  const { budgets, updateBudget, deleteBudget, categories, household, showAlert, showConfirm, profile } = useApp();
+  const { budgets, updateBudget, deleteBudget, categories, expenses, household, showAlert, showConfirm, profile } = useApp();
 
   const isSolo = profile?.status === 'solo';
 
@@ -28,6 +30,25 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
   });
   const [budgetType, setBudgetType] = useState<'shared' | 'personal'>('shared');
   const [limit, setLimit] = useState('');
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+
+  const catFreq = buildFrequencyMap(expenses, e => e.category);
+  const { quickItems: quickCategories, hasMore: hasMoreCategories } = getQuickPickSlice(
+    activeCategories,
+    selectedCategory,
+    catFreq,
+    4,
+  );
+  const categoryPickerItems: FoldPickerItem[] = sortByFrequency(
+    activeCategories,
+    selectedCategory,
+    catFreq,
+  ).map(cat => ({
+    id: cat.id,
+    label: cat.name,
+    icon: cat.icon,
+    keywords: cat.name,
+  }));
 
   // Sync state when config changes
   useEffect(() => {
@@ -193,21 +214,40 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
           border: 'var(--border-weight, 1px) solid var(--border-color)', 
           borderRadius: 'var(--radius-lg)' 
         }}>
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-opacity-03)',
-            border: 'var(--border-weight, 1px) solid var(--border-color)',
-            fontSize: '1.75rem',
-            flexShrink: 0
-          }}>
-            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={28} />
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowCategoryPicker(true)}
+            title="Choose category"
+            className="fold-icon-squircle"
+            style={{
+              flexDirection: 'column',
+              width: '56px',
+              height: '56px',
+              position: 'relative',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
+            <span
+              style={{
+                position: 'absolute',
+                bottom: '-4px',
+                right: '-4px',
+                width: '18px',
+                height: '18px',
+                borderRadius: '50%',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <ChevronDown size={11} />
+            </span>
+          </button>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Budget Limit ({cSign})</span>
             <input 
@@ -231,25 +271,36 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
               required
               autoFocus
             />
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-              Category: <strong>{selectedCategoryObj?.name || 'Unassigned'}</strong>
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowCategoryPicker(true)}
+              style={{
+                fontSize: '0.72rem',
+                color: 'var(--text-secondary)',
+                marginTop: '0.15rem',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.2rem',
+                alignSelf: 'flex-start',
+              }}
+            >
+              <span>Category: <strong style={{ color: 'var(--text-primary)' }}>{selectedCategoryObj?.name || 'Unassigned'}</strong></span>
+              <ChevronDown size={12} />
+            </button>
           </div>
         </div>
 
-        {/* Category Chip Slider */}
+        {/* Category Chip Slider (Top Used + All Picker) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
           <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
             Category
           </span>
-          <div style={chipRowStyle}>
-            {[...activeCategories].sort((x, y) => {
-              const isSelectedX = selectedCategory === x.id;
-              const isSelectedY = selectedCategory === y.id;
-              if (isSelectedX) return -1;
-              if (isSelectedY) return 1;
-              return x.name.localeCompare(y.name);
-            }).map(cat => (
+          <div style={chipRowStyle} className="no-scrollbar">
+            {quickCategories.map(cat => (
               <button
                 key={cat.id}
                 type="button"
@@ -261,6 +312,30 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
                 <span>{cat.name}</span>
               </button>
             ))}
+            {hasMoreCategories && (
+              <button
+                type="button"
+                onClick={() => setShowCategoryPicker(true)}
+                style={{
+                  flexShrink: 0,
+                  padding: '0.38rem 0.7rem',
+                  borderRadius: '20px',
+                  border: '1px solid var(--border-color)',
+                  background: 'var(--bg-well)',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.73rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.22rem',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>All</span>
+                <ChevronDown size={12} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -299,6 +374,18 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
           )}
         </div>
       </form>
+
+      <FoldPickerSheet
+        isOpen={showCategoryPicker}
+        onClose={() => setShowCategoryPicker(false)}
+        title="Select Category"
+        subtitle={`${activeCategories.length} categories`}
+        mode="grid"
+        items={categoryPickerItems}
+        selectedId={selectedCategory}
+        onSelect={(id) => setSelectedCategory(id)}
+        searchPlaceholder="Search categories..."
+      />
     </div>
   );
 };
