@@ -3,12 +3,98 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
 export type HapticType = 'light' | 'medium' | 'heavy' | 'selection' | 'success' | 'warning' | 'error';
 
+export interface HapticOptions {
+  /** Set true when triggered from a continuous scroll listener so iOS Safari doesn't lose scroll momentum on synthetic label clicks. */
+  fromScroll?: boolean;
+}
+
+let sharedAudioCtx: AudioContext | null = null;
+let unlockListenersAttached = false;
+
+const getAudioContextConstructor = (): typeof AudioContext | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  return window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+};
+
+const getOrCreateAudioContext = (): AudioContext | null => {
+  const AudioCtx = getAudioContextConstructor();
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    try {
+      sharedAudioCtx = new AudioCtx();
+    } catch {
+      return null;
+    }
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+};
+
+export const unlockHapticAudio = () => {
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+};
+
+if (typeof document !== 'undefined' && !unlockListenersAttached) {
+  unlockListenersAttached = true;
+  const onFirstGesture = () => {
+    unlockHapticAudio();
+  };
+  document.addEventListener('pointerdown', onFirstGesture, { passive: true });
+  document.addEventListener('touchstart', onFirstGesture, { passive: true });
+}
+
+const isIosWebKit = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+};
+
+const triggerIosSwitchHaptic = () => {
+  if (typeof document === 'undefined') return;
+  let iosSwitch = document.getElementById('ios-haptic-switch') as HTMLInputElement | null;
+  let iosLabel = document.getElementById('ios-haptic-label') as HTMLLabelElement | null;
+
+  if (!iosSwitch || !iosLabel) {
+    iosSwitch = document.createElement('input');
+    iosSwitch.type = 'checkbox';
+    iosSwitch.setAttribute('switch', '');
+    iosSwitch.id = 'ios-haptic-switch';
+    iosSwitch.tabIndex = -1;
+    iosSwitch.setAttribute('aria-hidden', 'true');
+    iosSwitch.style.cssText =
+      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;border:0;overflow:hidden;z-index:-1;';
+
+    iosLabel = document.createElement('label');
+    iosLabel.htmlFor = 'ios-haptic-switch';
+    iosLabel.id = 'ios-haptic-label';
+    iosLabel.setAttribute('aria-hidden', 'true');
+    iosLabel.style.cssText =
+      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;overflow:hidden;z-index:-1;';
+
+    document.body.appendChild(iosSwitch);
+    document.body.appendChild(iosLabel);
+  }
+
+  // On iOS 18+ Safari/PWA, native UISwitch Taptic feedback only fires via a label click inside a user gesture
+  iosLabel.click();
+};
+
 /**
  * Native Apple Taptic Engine feedback with graceful web fallbacks.
  * When running inside iOS Capacitor, triggers genuine hardware haptic motors (UIImpactFeedbackGenerator).
- * When running in web browsers, falls back to web vibration and tactile Web Audio clicks.
+ * When running in web browsers / PWAs, falls back to navigator.vibrate (Android), iOS 18+ switch click, and unlocked Web Audio clicks.
  */
-export const triggerNativeHaptic = async (type: HapticType = 'light', enabled: boolean = true) => {
+export const triggerNativeHaptic = async (
+  type: HapticType = 'light',
+  enabled: boolean = true,
+  options?: HapticOptions
+) => {
   if (!enabled) return;
 
   // 1. Genuine Native Apple Taptic Engine via Capacitor
@@ -48,7 +134,7 @@ export const triggerNativeHaptic = async (type: HapticType = 'light', enabled: b
   }
 
   // 2. Android / Chrome web vibration
-  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
       if (type === 'light' || type === 'selection') {
         navigator.vibrate(15);
@@ -64,38 +150,23 @@ export const triggerNativeHaptic = async (type: HapticType = 'light', enabled: b
     } catch { }
   }
 
-  // 3. iOS 18+ Safari Checkbox Switch Hack
-  try {
-    let iosSwitch = document.getElementById('ios-haptic-switch') as HTMLInputElement;
-    if (!iosSwitch) {
-      iosSwitch = document.createElement('input');
-      iosSwitch.type = 'checkbox';
-      iosSwitch.setAttribute('switch', '');
-      iosSwitch.id = 'ios-haptic-switch';
-      iosSwitch.style.position = 'absolute';
-      iosSwitch.style.opacity = '0';
-      iosSwitch.style.pointerEvents = 'none';
-      iosSwitch.style.width = '1px';
-      iosSwitch.style.height = '1px';
-      iosSwitch.style.left = '-999px';
-      iosSwitch.style.top = '-999px';
-      document.body.appendChild(iosSwitch);
-    }
-    iosSwitch.checked = !iosSwitch.checked;
-    iosSwitch.dispatchEvent(new Event('change', { bubbles: true }));
-  } catch { }
+  // 3. iOS 18+ Safari / PWA Checkbox Switch Taptic feedback (only safe on tap/gesture, not passive scroll)
+  if (!options?.fromScroll && isIosWebKit()) {
+    try {
+      triggerIosSwitchHaptic();
+    } catch { }
+  }
 
-  // 4. Web Audio API tactile tap fallback for desktop & browsers without hardware vibration
+  // 4. Singleton Web Audio API tactile tap fallback (unlocked on first touch/pointerdown)
   try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (AudioCtx) {
-      const ctx = new AudioCtx();
+    const ctx = getOrCreateAudioContext();
+    if (ctx && ctx.state === 'running') {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       const freq = type === 'light' || type === 'selection' ? 750 : type === 'medium' ? 550 : 350;
       const duration = type === 'light' || type === 'selection' ? 0.008 : type === 'medium' ? 0.015 : 0.025;
-      const volume = type === 'light' || type === 'selection' ? 0.02 : type === 'medium' ? 0.05 : 0.08;
+      const volume = type === 'light' || type === 'selection' ? 0.025 : type === 'medium' ? 0.05 : 0.08;
 
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, ctx.currentTime);

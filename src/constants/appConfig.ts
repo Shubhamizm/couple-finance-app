@@ -26,7 +26,8 @@ export const CURATED_COLORS = [
 ];
 
 export const DASHBOARD_WIDGETS_CONFIG = [
-  { id: 'netBalances', label: 'Net Balances & Cashflow Summary', desc: 'Net amount owed plus monthly spent and saved summary stats' },
+  { id: 'netBalances', label: 'Couple Pulse', desc: 'All-time settlement balance between partners and quick settle actions' },
+  { id: 'monthlyCashflow', label: 'Monthly Cashflow', desc: 'Your shared bill share, personal spend, and monthly savings summary' },
   { id: 'circularRingBudget', label: 'Unified Budget & Warnings', desc: 'Remaining budget circle ring, usage rate, and category warnings' },
   { id: 'spendingSplit', label: 'Shared Spending Split Gauge', desc: 'Visual bar showing the ratio of total shared expenses paid by each partner' },
   { id: 'topBuckets', label: `Top ${UI_TERMINOLOGY.bucketPlural} List`, desc: `List of top active spending ${UI_TERMINOLOGY.bucketPluralLower} sorted by amount spent` },

@@ -34,15 +34,17 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
       return {
         name: nameA,
         initial: nameA[0]?.toUpperCase() || 'A',
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.12)'
+        color: 'var(--fold-navy-btn-text)',
+        bg: 'var(--fold-navy-btn)',
+        border: '1px solid var(--fold-navy-btn)'
       };
     } else {
       return {
         name: nameB,
         initial: nameB[0]?.toUpperCase() || 'B',
-        color: '#8b5cf6',
-        bg: 'rgba(139, 92, 246, 0.12)'
+        color: 'var(--accent)',
+        bg: 'var(--accent-light)',
+        border: '1px solid var(--accent-border)'
       };
     }
   };
@@ -129,31 +131,43 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
           </div>
         ) : (
           Object.keys(groups).map(dateHeader => (
-            <div key={dateHeader} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div key={dateHeader} className="fold-well" style={{ padding: '0.85rem' }}>
               {/* Date Header */}
-              <h3 style={{ 
-                fontSize: '0.7rem', 
-                fontWeight: 700, 
-                textTransform: 'uppercase', 
-                letterSpacing: '0.05em', 
-                color: 'var(--text-secondary)',
-                margin: '0.75rem 0 0.25rem 0.25rem'
-              }}>
-                {dateHeader}
-              </h3>
-              
-              {/* Entries */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {groups[dateHeader].map(log => {
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', padding: '0 0.2rem' }}>
+                <span style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: 'var(--text-secondary)',
+                }}>
+                  {dateHeader}
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {groups[dateHeader].length} {groups[dateHeader].length === 1 ? 'update' : 'updates'}
+                </span>
+              </div>
+
+              {/* Grouped Entries Card */}
+              <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                {groups[dateHeader].map((log, idx) => {
                   const user = getUserDetails(log.userId);
                   const formattedTime = new Date(log.timestamp).toLocaleTimeString(undefined, {
                     hour: 'numeric',
                     minute: '2-digit',
                     hour12: true
                   });
-                  
+                  const badgeTone =
+                    log.action === 'create'
+                      ? { bg: 'var(--semantic-positive-bg)', color: 'var(--semantic-positive)', border: 'var(--semantic-positive-border)' }
+                      : log.action === 'update'
+                        ? { bg: 'var(--accent-light)', color: 'var(--accent)', border: 'var(--accent-border)' }
+                        : log.action === 'delete'
+                          ? { bg: 'var(--semantic-negative-bg)', color: 'var(--semantic-negative)', border: 'var(--semantic-negative-border)' }
+                          : { bg: 'var(--bg-well)', color: 'var(--text-secondary)', border: 'var(--border-color)' };
+
                   return (
-                    <div 
+                    <div
                       key={log.id}
                       style={{
                         display: 'flex',
@@ -161,45 +175,40 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
                         justifyContent: 'space-between',
                         gap: '0.75rem',
                         padding: '0.85rem 1rem',
-                        backgroundColor: 'var(--bg-card)',
-                        border: 'var(--border-weight) solid var(--border-color)',
-                        borderRadius: 'var(--radius-md)',
-                        boxShadow: 'var(--shadow-sm)',
-                        transition: 'background-color 0.2s, transform 0.2s',
+                        borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
                       }}
-                      className="activity-row"
                     >
                       {/* Left: Avatar & Action & Desc */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
                         {/* User Avatar */}
-                        <div 
+                        <div
                           style={{
-                            width: '2rem',
-                            height: '2rem',
+                            width: '32px',
+                            height: '32px',
                             borderRadius: '50%',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             fontWeight: 700,
-                            fontSize: '0.8rem',
+                            fontSize: '0.78rem',
                             backgroundColor: user.bg,
                             color: user.color,
                             flexShrink: 0,
-                            border: `1px solid ${user.color}22`
+                            border: user.border
                           }}
                           title={user.name}
                         >
                           {user.initial}
                         </div>
-                        
+
                         {/* Action Details */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0, flex: 1 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                             {/* User Name Label */}
-                            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                               {user.name}
                             </span>
-                            
+
                             {/* Action Badge */}
                             <span style={{
                               display: 'inline-flex',
@@ -207,46 +216,37 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
                               fontSize: '0.6rem',
                               fontWeight: 700,
                               textTransform: 'uppercase',
-                              padding: '0.1rem 0.45rem',
+                              letterSpacing: '0.03em',
+                              padding: '0.12rem 0.45rem',
                               borderRadius: 'var(--radius-full)',
-                              backgroundColor: log.action === 'create' ? 'rgba(16, 185, 129, 0.08)' :
-                                             log.action === 'update' ? 'rgba(245, 158, 11, 0.08)' :
-                                             log.action === 'delete' ? 'rgba(239, 68, 68, 0.08)' :
-                                             'rgba(139, 92, 246, 0.08)',
-                              color: log.action === 'create' ? '#10b981' :
-                                     log.action === 'update' ? '#f59e0b' :
-                                     log.action === 'delete' ? '#ef4444' :
-                                     '#8b5cf6',
-                              border: log.action === 'create' ? '1px solid rgba(16, 185, 129, 0.15)' :
-                                      log.action === 'update' ? '1px solid rgba(245, 158, 11, 0.15)' :
-                                      log.action === 'delete' ? '1px solid rgba(239, 68, 68, 0.15)' :
-                                      '1px solid rgba(139, 92, 246, 0.15)'
+                              backgroundColor: badgeTone.bg,
+                              color: badgeTone.color,
+                              border: `1px solid ${badgeTone.border}`
                             }}>
                               <ActionIcon action={log.action} />
                               {log.action === 'settings_change' ? 'config' : log.action}
                             </span>
                           </div>
-                          
+
                           {/* Content Description */}
-                          <span style={{ 
-                            fontSize: '0.85rem', 
-                            color: 'var(--text-primary)',
+                          <span style={{
+                            fontSize: '0.82rem',
+                            color: 'var(--text-secondary)',
                             wordBreak: 'break-word',
-                            lineHeight: '1.3'
+                            lineHeight: 1.35
                           }}>
                             {log.description}
                           </span>
                         </div>
                       </div>
-                      
+
                       {/* Right: Amount & Time */}
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 }}>
                         {log.amount !== undefined && (
-                          <span style={{ 
-                            fontSize: '0.85rem', 
-                            fontWeight: 700, 
+                          <span className="tabular" style={{
+                            fontSize: '0.85rem',
+                            fontWeight: 700,
                             color: 'var(--text-primary)',
-                            fontFamily: 'monospace',
                             marginBottom: '0.1rem'
                           }}>
                             {household.currency}{log.amount.toLocaleString()}
@@ -276,15 +276,15 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
             justifyContent: 'center',
             padding: '0.75rem',
             width: '100%',
-            backgroundColor: 'var(--bg-opacity-03)',
-            border: 'var(--border-weight) solid var(--border-color)',
-            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border-color)',
+            borderRadius: 'var(--radius-full)',
             color: 'var(--text-primary)',
-            fontSize: '0.85rem',
+            fontSize: '0.84rem',
             fontWeight: 600,
             cursor: 'pointer',
             transition: 'background-color 0.2s',
-            marginTop: '0.5rem'
+            marginTop: '0.25rem'
           }}
           className="hover-bg-opacity"
         >

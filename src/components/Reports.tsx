@@ -135,8 +135,8 @@ export const Reports: React.FC = () => {
       
       {/* Title */}
       <div>
-        <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700 }}>Analytics</h2>
-        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Monthly spending reports</p>
+        <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em' }}>Analytics</h2>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Monthly spending reports</p>
       </div>
 
       {/* Financial Health Summary Cards (Fold Well) */}

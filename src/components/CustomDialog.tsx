@@ -97,7 +97,7 @@ export const CustomDialog: React.FC = () => {
           -webkit-backdrop-filter: blur(8px);
         }
         .light-mode dialog.premium-dialog::backdrop {
-          background: rgba(42, 37, 32, 0.35);
+          background: rgba(32, 41, 76, 0.35);
         }
         @keyframes dialogReveal {
           from {
@@ -124,11 +124,11 @@ export const CustomDialog: React.FC = () => {
           
           {/* Header Icon */}
           <div style={{
-            width: '52px',
-            height: '52px',
-            borderRadius: '50%',
-            background: isDangerous ? 'var(--semantic-negative-bg, rgba(185, 28, 28, 0.08))' : 'var(--bg-opacity-05)',
-            border: `1.5px solid ${isDangerous ? 'var(--semantic-negative-border, rgba(185, 28, 28, 0.2))' : 'var(--border-color)'}`,
+            width: '50px',
+            height: '50px',
+            borderRadius: '14px',
+            background: isDangerous ? 'var(--semantic-negative-bg, rgba(239, 83, 80, 0.12))' : 'var(--bg-well)',
+            border: `1px solid ${isDangerous ? 'var(--semantic-negative-border, rgba(239, 83, 80, 0.24))' : 'var(--border-color)'}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -175,12 +175,10 @@ export const CustomDialog: React.FC = () => {
                 onClick={() => resolveModal(false)}
                 style={{
                   flex: 1,
-                  padding: '0.6rem',
-                  fontSize: '0.78rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
+                  padding: '0.68rem 1rem',
+                  fontSize: '0.84rem',
+                  borderRadius: 'var(--radius-full)',
+                  fontWeight: 600,
                   cursor: 'pointer'
                 }}
               >
@@ -193,17 +191,16 @@ export const CustomDialog: React.FC = () => {
               onClick={() => resolveModal(type === 'confirm' ? true : undefined)}
               style={{
                 flex: 1,
-                padding: '0.6rem',
-                fontSize: '0.78rem',
-                borderRadius: 'var(--radius-md)',
+                padding: '0.68rem 1rem',
+                fontSize: '0.84rem',
+                borderRadius: 'var(--radius-full)',
                 fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
                 cursor: 'pointer',
                 ...(isDangerous ? {} : {
-                  background: 'var(--accent)',
+                  background: 'var(--fold-navy-btn)',
                   border: 'none',
-                  color: '#ffffff'
+                  color: 'var(--fold-navy-btn-text)',
+                  boxShadow: 'var(--shadow-sm)'
                 })
               }}
             >

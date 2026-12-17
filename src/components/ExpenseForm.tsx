@@ -8,7 +8,7 @@ import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
-import { getBestCardRecommendation, calculateExpenseReward } from '../utils/cardRewardEngine';
+import { calculateExpenseReward } from '../utils/cardRewardEngine';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
 
 interface ExpenseFormProps {
@@ -938,19 +938,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const allActiveAccounts = accounts.filter(a => a.status === 'active');
   const eligibleAccounts = allActiveAccounts.filter(a => a.owner === 'joint' || a.owner === paidBy);
   const numAmountForRec = isMultiCurrency ? effectiveInrAmount : (parseFloat(amount.replace(/,/g, '')) || 0);
-  const bestCardRec = allActiveAccounts.length > 0
-    ? getBestCardRecommendation(
-        eligibleAccounts.length > 0 ? eligibleAccounts : allActiveAccounts,
-        {
-          amount: numAmountForRec,
-          categoryId: category,
-          categoryName: selectedCategoryObj?.name,
-          title,
-          notes,
-        },
-        expenses,
-      )
-    : null;
 
   const accFreq = buildFrequencyMap(expenses, e => e.accountId);
   const { quickItems: quickAccounts, hasMore: hasMoreAccounts } = getQuickPickSlice(
@@ -958,13 +945,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     selectedAccountId,
     accFreq,
     4,
-    bestCardRec?.account.id,
   );
   const accountPickerItems: FoldPickerItem[] = sortByFrequency(
     eligibleAccounts,
     selectedAccountId,
     accFreq,
-    bestCardRec?.account.id,
   ).map(acc => {
     const spent = getMonthlyAccountSpend(acc.id);
     const limit = acc.limit || 0;
@@ -978,7 +963,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       subtitle: `${ownerLabel} · ${typeLabel}`,
       rightTop: spent > 0 || limit > 0 ? `${cSign}${Math.round(spent).toLocaleString()}` : undefined,
       rightBottom: limit > 0 ? `of ${cSign}${Math.round(limit).toLocaleString()}` : undefined,
-      badge: bestCardRec?.account.id === acc.id ? '⭐ Best' : undefined,
       dotColor: isHighUtil ? 'var(--coral)' : undefined,
       keywords: `${acc.name} ${ownerLabel} ${typeLabel}`,
     };
@@ -1723,55 +1707,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    {/* Best Card Recommendation Banner */}
-                    {bestCardRec && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0.45rem 0.75rem',
-                        borderRadius: '10px',
-                        background: 'var(--accent-light)',
-                        border: '1px solid var(--accent-border)',
-                        gap: '0.5rem'
-                      }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                          <Sparkles size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            <strong style={{ color: 'var(--text-primary)' }}>Best Card: </strong>
-                            <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{bestCardRec.account.name}</span>
-                            {' '}
-                            <span>
-                              ({numAmount > 0
-                                ? `${bestCardRec.result.ratePercent}% · ~${cSign}${bestCardRec.result.valueInInr} ${bestCardRec.result.unitName}`
-                                : bestCardRec.result.ruleDescription.includes('%')
-                                  ? bestCardRec.result.ruleDescription
-                                  : `${bestCardRec.result.ratePercent}% · ${bestCardRec.result.ruleDescription}`})
-                            </span>
-                          </div>
-                        </div>
-                        {selectedAccountId !== bestCardRec.account.id && (
-                          <button
-                            type="button"
-                            onClick={() => setSelectedAccountId(bestCardRec.account.id)}
-                            style={{
-                              padding: '0.25rem 0.55rem',
-                              borderRadius: '12px',
-                              border: 'none',
-                              background: 'var(--accent)',
-                              color: '#fff',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              flexShrink: 0
-                            }}
-                          >
-                            Use Card
-                          </button>
-                        )}
-                      </div>
-                    )}
-
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
                         Account
@@ -1779,7 +1714,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
                         {quickAccounts.map(acc => {
                           const isSelected = selectedAccountId === acc.id;
-                          const isBestCard = bestCardRec?.account.id === acc.id;
                           const limit = acc.limit || 0;
                           const spent = getMonthlyAccountSpend(acc.id);
                           const isHighUtil = limit > 0 && (spent / limit) >= (accountsWarningThreshold / 100);
@@ -1789,24 +1723,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                               key={acc.id}
                               type="button"
                               onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
-                              style={{
-                                ...chipStyle(isSelected),
-                                border: isSelected
-                                  ? '1.5px solid var(--accent)'
-                                  : isBestCard
-                                    ? '1.5px dashed var(--accent)'
-                                    : '1px solid var(--border-color)',
-                                background: isSelected || isBestCard ? 'var(--accent-light)' : 'var(--bg-card)',
-                              }}
+                              style={chipStyle(isSelected)}
                             >
                               {isSelected && <Check size={12} />}
                               <CategoryIcon icon={acc.icon} size={14} />
                               <span>{acc.name}</span>
-                              {isBestCard && !isSelected && (
-                                <span title="Best reward card" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                                  <Sparkles size={11} style={{ color: 'var(--accent)' }} />
-                                </span>
-                              )}
                               {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
                             </button>
                           );
@@ -1825,8 +1746,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       </div>
                     </div>
 
-                    {/* Selected Card Reward Preview (hide if identical to Best Card banner) */}
-                    {selectedReward && selectedReward.ratePercent > 0 && selectedAccountId !== bestCardRec?.account.id && (
+                    {/* Selected Card Reward Preview */}
+                    {selectedReward && selectedReward.ratePercent > 0 && (
                       <div style={{
                         display: 'flex',
                         alignItems: 'center',

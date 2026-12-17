@@ -30,3 +30,4 @@ out/
 ios/App/App/public
 ios/App/Pods
 ios/App/Podfile.lock
+.env*

@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, getTagColor, CategoryIcon } from '../context/AppContext';
+import { useApp, CategoryIcon } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, Paperclip, ChevronUp, ChevronDown, User, Edit2, Trash2, CheckCircle2, Zap } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ArrowRight, MoreVertical, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, Paperclip, ChevronUp, ChevronDown, User, Edit2, Trash2, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldAmount } from './FoldAmount';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 import { getLocalDateString } from '../utils/dateHelpers';
+import { triggerNativeHaptic } from '../utils/nativeHaptics';
 
 
 interface LedgerProps {
@@ -21,20 +22,20 @@ interface LedgerProps {
   initialShowSettlementLedger?: boolean;
 }
 
-export const Ledger: React.FC<LedgerProps> = ({ 
-  onEditExpense, 
-  onLogUpcomingPrefilled, 
-  onBack, 
-  onOpenSettings,
+export const Ledger: React.FC<LedgerProps> = ({
+  onEditExpense,
+  onLogUpcomingPrefilled,
+  onBack,
+  onOpenSettings: _onOpenSettings,
   selectedMonth: propSelectedMonth,
   onSelectMonth: propOnSelectMonth,
   initialShowSettlementLedger
 }) => {
-  const { 
-    currentUser, 
-    household, 
-    expenses, 
-    addExpense, 
+  const {
+    currentUser,
+    household,
+    expenses,
+    addExpense,
     buckets,
     recurringExpenses,
     skipRecurringExpenseForMonth,
@@ -88,7 +89,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<string[]>([]);
   const [showAllUpcomingAccordionBills, setShowAllUpcomingAccordionBills] = useState(false);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
-  
+
   const pressTimeoutRef = React.useRef<any | null>(null);
   const pressActiveRef = React.useRef<boolean>(false);
   const hasTriggeredLongPressRef = React.useRef<boolean>(false);
@@ -99,13 +100,13 @@ export const Ledger: React.FC<LedgerProps> = ({
     pressActiveRef.current = true;
     hasTriggeredLongPressRef.current = false;
     touchMovedRef.current = false;
-    
+
     if (e) {
       const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
       touchStartPosRef.current = { x: clientX, y: clientY };
     }
-    
+
     pressTimeoutRef.current = setTimeout(() => {
       if (pressActiveRef.current) {
         hasTriggeredLongPressRef.current = true;
@@ -114,21 +115,20 @@ export const Ledger: React.FC<LedgerProps> = ({
           if (prev.includes(expenseId)) return prev;
           return [...prev, expenseId];
         });
-        if (navigator.vibrate) {
-          navigator.vibrate(30);
-        }
+        const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+        triggerNativeHaptic('medium', hapticsEnabled);
       }
     }, 600); // 600ms hold
   };
 
   const handleRowTouchMove = (e: React.MouseEvent | React.TouchEvent) => {
     if (!pressActiveRef.current) return;
-    
+
     const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
     const distX = Math.abs(clientX - touchStartPosRef.current.x);
     const distY = Math.abs(clientY - touchStartPosRef.current.y);
-    
+
     // If they moved by more than 8 pixels, consider it a drag/scroll gesture and cancel hold
     if (distX > 8 || distY > 8) {
       touchMovedRef.current = true;
@@ -144,12 +144,12 @@ export const Ledger: React.FC<LedgerProps> = ({
     if (pressTimeoutRef.current) {
       clearTimeout(pressTimeoutRef.current);
     }
-    
+
     if (touchMovedRef.current) {
       // It was a drag/scroll gesture, do not trigger tap or selection actions
       return;
     }
-    
+
     if (!hasTriggeredLongPressRef.current) {
       if (isSelectionMode) {
         e.preventDefault();
@@ -282,7 +282,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   ) => {
     const cats = useFilters ? selectedCategories : ['All'];
     const bucketsList = selectedBucketIds;
-    
+
     let paidA = 0;
     let paidB = 0;
     let shareA = 0;
@@ -460,8 +460,24 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   // Redesigned Switcher and History states
   const [activeMode, setActiveMode] = useState<'current' | 'history' | 'yearly'>('current');
-  const [historyPeriod, setHistoryPeriod] = useState<5 | 12>(5);
+  const [trendRangeMode, setTrendRangeMode] = useState<'monthly' | 'yearly'>('monthly');
+  const [showGraphConfigSheet, setShowGraphConfigSheet] = useState<boolean>(false);
+  const [showSavedSeries, setShowSavedSeries] = useState<boolean>(true);
+  const [showShareSeries, setShowShareSeries] = useState<boolean>(true);
+  const [showOutgoingSeries, setShowOutgoingSeries] = useState<boolean>(true);
+  const [mergeOutgoingAndSaved, setMergeOutgoingAndSaved] = useState<boolean>(false);
   const [selectedTrendIndex, setSelectedTrendIndex] = useState<number | null>(null);
+  const TREND_COL_WIDTH = 56;
+  const trendScrollRef = useRef<HTMLDivElement>(null);
+  const [trendViewportWidth, setTrendViewportWidth] = useState<number>(320);
+  const activeTrendIdxRef = useRef<number>(0);
+  const suppressTrendHapticRef = useRef<boolean>(true);
+  const dragScrollRef = useRef<{ active: boolean; startX: number; startScrollLeft: number; moved: boolean }>({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    moved: false,
+  });
   const [showSearchModal, setShowSearchModal] = useState<boolean>(false);
   const [selectedYear, setSelectedYear] = useState<string>(() => {
     const latestYear = expenses.reduce((latest, e) => {
@@ -530,7 +546,7 @@ export const Ledger: React.FC<LedgerProps> = ({
       return { hasSplit: false, userShare: expense.amount, userOriginalShare: expense.originalAmount };
     }
 
-    const isSplitActive = expense.ownership === 'ours' || 
+    const isSplitActive = expense.ownership === 'ours' ||
       (expense.splitMethod && expense.splitMethod !== 'none' && expense.ownership !== 'mine');
 
     if (!isSplitActive) {
@@ -614,8 +630,8 @@ export const Ledger: React.FC<LedgerProps> = ({
 
     const userShare = currentUser === 'A' ? shareA : shareB;
     const userRatio = amount > 0 ? userShare / amount : 0;
-    const userOriginalShare = expense.originalAmount !== undefined 
-      ? Math.round(expense.originalAmount * userRatio * 100) / 100 
+    const userOriginalShare = expense.originalAmount !== undefined
+      ? Math.round(expense.originalAmount * userRatio * 100) / 100
       : undefined;
 
     return {
@@ -733,11 +749,11 @@ export const Ledger: React.FC<LedgerProps> = ({
   const filteredExpenses = visibleExpenses.filter((expense) => {
     // 1. Date filter
     const isYearlyMode = activeMode === 'yearly' || (showSpendingDetail && spendingDetailType === 'yearly');
-    const matchesDate = isAllTime 
-      ? true 
-      : (isYearlyMode 
-          ? (expense.date && expense.date.startsWith(selectedYear))
-          : (expense.date >= startDate && expense.date <= endDate));
+    const matchesDate = isAllTime
+      ? true
+      : (isYearlyMode
+        ? (expense.date && expense.date.startsWith(selectedYear))
+        : (expense.date >= startDate && expense.date <= endDate));
 
     if (!matchesDate) return false;
 
@@ -813,7 +829,7 @@ export const Ledger: React.FC<LedgerProps> = ({
     if (dateCompare !== 0) return dateCompare;
     return (b.createdAt || '').localeCompare(a.createdAt || '');
   });
-  
+
   const groupedExpenses: Record<string, typeof filteredExpenses> = {};
   sortedFilteredExpenses.forEach((expense) => {
     const dateKey = expense.date;
@@ -842,19 +858,19 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   // --- RENDER METHODS ---
 
-  const hasAdvancedFilters = 
-    !selectedCategories.includes('All') || 
-    selectedBucketIds.length > 0 || 
-    !selectedOwnerships.includes('all') || 
+  const hasAdvancedFilters =
+    !selectedCategories.includes('All') ||
+    selectedBucketIds.length > 0 ||
+    !selectedOwnerships.includes('all') ||
     !selectedPaidBys.includes('all');
 
-  const hasActiveFilters = 
-    search !== '' || 
+  const hasActiveFilters =
+    search !== '' ||
     hasAdvancedFilters ||
     isAllTime;
 
   // --- Redesigned Calculations ---
-  
+
   // Calculate date range outcomes for Current View (strictly date-based for upcoming bills check)
   const rangeExpenses = visibleExpenses.filter(e => {
     if (isAllTime) return true;
@@ -868,8 +884,8 @@ export const Ledger: React.FC<LedgerProps> = ({
   const upcomingBills = recurringExpenses.filter(re => {
     if (!re.isActive) return false;
     if (re.skippedMonths?.includes(selectedMonth)) return false;
-    const isPaid = rangeExpenses.some(e => 
-      e.title.toLowerCase().includes(re.title.toLowerCase()) || 
+    const isPaid = rangeExpenses.some(e =>
+      e.title.toLowerCase().includes(re.title.toLowerCase()) ||
       re.title.toLowerCase().includes(e.title.toLowerCase())
     );
     return !isPaid;
@@ -877,32 +893,44 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   const upcomingCount = upcomingBills.length;
 
-  // History View Calculations
-  const getLastMonths = (n: number) => {
-    const baseMonth = selectedMonth || '2026-06';
-    const [yearStr, monthStr] = baseMonth.split('-');
-    const baseYear = parseInt(yearStr);
-    const baseMonthIdx = parseInt(monthStr) - 1;
-    
-    const list = [];
-    for (let i = n - 1; i >= 0; i--) {
-      const d = new Date(baseYear, baseMonthIdx - i, 1);
-      const y = d.getFullYear();
-      const m = d.getMonth() + 1;
-      const mStr = `${y}-${m < 10 ? '0' + m : m}`;
-      list.push(mStr);
-    }
-    return list;
-  };
-
+  // History View Calculations (Fold horizontally scrollable Jan–Dec or Yearly scrubber)
   const formatMonthLabel = (mStr: string) => {
+    if (!mStr.includes('-')) return mStr;
     const [, m] = mStr.split('-');
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return monthNames[parseInt(m) - 1];
+    return monthNames[parseInt(m, 10) - 1] || mStr;
   };
 
-  const monthsList = getLastMonths(historyPeriod);
-  const chartData = monthsList.map(mStr => {
+  const todayYear = getLocalDateString().substring(0, 4);
+  const todayMonthStr = getLocalDateString().substring(0, 7);
+
+  const availableTrendYears = (() => {
+    const yrs = new Set<string>([todayYear, selectedYear]);
+    visibleExpenses.forEach(e => {
+      if (e.date && e.date.length >= 4) yrs.add(e.date.substring(0, 4));
+    });
+    savingsGoals.forEach(g => {
+      g.contributions.forEach(c => {
+        if (c.date && c.date.length >= 4) yrs.add(c.date.substring(0, 4));
+      });
+    });
+    const sorted = Array.from(yrs).sort();
+    // Ensure at least 5 consecutive years for a balanced scrollable Yearly view
+    const maxY = parseInt(sorted[sorted.length - 1] || todayYear, 10);
+    const minY = Math.min(parseInt(sorted[0] || todayYear, 10), maxY - 4);
+    const filled: string[] = [];
+    for (let y = minY; y <= maxY; y++) {
+      filled.push(String(y));
+    }
+    return filled;
+  })();
+
+  const trendPeriods =
+    trendRangeMode === 'monthly'
+      ? Array.from({ length: 12 }, (_, idx) => `${selectedYear}-${String(idx + 1).padStart(2, '0')}`)
+      : availableTrendYears;
+
+  const chartData = trendPeriods.map(mStr => {
     const monthExpenses = visibleExpenses.filter(e => e.date && e.date.startsWith(mStr) && !e.isSettlement);
     const outflow = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
     const yourShare = monthExpenses.reduce((sum, e) => sum + getUserShareDetails(e).userShare, 0);
@@ -920,19 +948,52 @@ export const Ledger: React.FC<LedgerProps> = ({
     };
   });
 
-  const allSeriesValues = chartData.flatMap(d => [d.outflow, isSolo ? 0 : d.yourShare, d.saved]);
+  const defaultTrendIdx = (() => {
+    if (trendRangeMode === 'monthly') {
+      if (selectedMonth && selectedMonth.startsWith(selectedYear)) {
+        const idx = parseInt(selectedMonth.split('-')[1], 10) - 1;
+        if (idx >= 0 && idx < 12) return idx;
+      }
+      if (selectedYear === todayYear) {
+        const idx = parseInt(todayMonthStr.split('-')[1], 10) - 1;
+        if (idx >= 0 && idx < 12) return idx;
+      }
+      return 11;
+    }
+    const yIdx = chartData.findIndex(d => d.month === selectedYear);
+    return yIdx >= 0 ? yIdx : Math.max(0, chartData.length - 1);
+  })();
+
+  const halfTrendViewport = trendViewportWidth / 2;
+  const totalTrendTrackWidth = Math.max(
+    trendViewportWidth,
+    trendViewportWidth + Math.max(0, chartData.length - 1) * TREND_COL_WIDTH
+  );
+
+  const showSavedPlot = showSavedSeries && !mergeOutgoingAndSaved;
+  const showSharePlot = !isSolo && showShareSeries;
+  const showOutgoingPlot = showOutgoingSeries || mergeOutgoingAndSaved;
+
+  const allSeriesValues = chartData.flatMap(d => {
+    const vals: number[] = [];
+    if (showSavedPlot) vals.push(d.saved);
+    if (showSharePlot) vals.push(d.yourShare);
+    if (showOutgoingPlot) vals.push(mergeOutgoingAndSaved ? d.outflow + d.saved : d.outflow);
+    return vals;
+  });
   const maxSeriesVal = Math.max(1000, ...allSeriesValues) * 1.12;
   const toY = (val: number) => 18 + 86 * (1 - Math.max(0, val) / maxSeriesVal);
 
   const points = chartData.map((d, i) => {
-    const x = 16 + (i * (268 / Math.max(1, chartData.length - 1)));
+    const x = halfTrendViewport + i * TREND_COL_WIDTH;
+    const effectiveOutflow = mergeOutgoingAndSaved ? d.outflow + d.saved : d.outflow;
     return {
       x,
-      yOutflow: toY(d.outflow),
+      yOutflow: toY(effectiveOutflow),
       yShare: toY(d.yourShare),
       ySaved: toY(d.saved),
       month: d.month,
-      val: d.outflow,
+      val: effectiveOutflow,
       yourShare: d.yourShare,
       saved: d.saved
     };
@@ -942,12 +1003,75 @@ export const Ledger: React.FC<LedgerProps> = ({
   const shareLinePts = points.map(p => `${p.x},${p.yShare}`).join(' ');
   const savedLinePts = points.map(p => `${p.x},${p.ySaved}`).join(' ');
 
+  // Measure horizontal chart viewport width on mount/resize
+  useEffect(() => {
+    if (activeMode !== 'history') return;
+    const el = trendScrollRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      if (el.clientWidth > 0) {
+        setTrendViewportWidth(el.clientWidth);
+      }
+    };
+    updateWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateWidth);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [activeMode]);
+
+  // Center the initial active month/year whenever opening Trends or switching range/year
+  useEffect(() => {
+    if (activeMode !== 'history') return;
+    const el = trendScrollRef.current;
+    if (!el) return;
+
+    const rafId = requestAnimationFrame(() => {
+      suppressTrendHapticRef.current = true;
+      activeTrendIdxRef.current = defaultTrendIdx;
+      setSelectedTrendIndex(defaultTrendIdx);
+      el.scrollLeft = defaultTrendIdx * TREND_COL_WIDTH;
+      requestAnimationFrame(() => {
+        suppressTrendHapticRef.current = false;
+      });
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [activeMode, trendRangeMode, selectedYear, defaultTrendIdx]);
+
+  const handleTrendScroll = () => {
+    const el = trendScrollRef.current;
+    if (!el || points.length === 0) return;
+    const rawIdx = Math.round(el.scrollLeft / TREND_COL_WIDTH);
+    const clampedIdx = Math.max(0, Math.min(points.length - 1, rawIdx));
+    if (clampedIdx !== activeTrendIdxRef.current) {
+      activeTrendIdxRef.current = clampedIdx;
+      setSelectedTrendIndex(clampedIdx);
+      if (!suppressTrendHapticRef.current) {
+        const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+        triggerNativeHaptic('selection', hapticsEnabled, { fromScroll: true });
+      }
+    }
+  };
+
+  const scrollToTrendIndex = (idx: number) => {
+    const el = trendScrollRef.current;
+    const clamped = Math.max(0, Math.min(points.length - 1, idx));
+    if (!el) return;
+    const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+    triggerNativeHaptic('selection', hapticsEnabled);
+    el.scrollTo({ left: clamped * TREND_COL_WIDTH, behavior: 'smooth' });
+  };
+
   const shellElement = isMounted ? (document.querySelector('.mobile-shell') || document.body) : null;
 
   // Settlement Ledger: compute month-by-month data
   const settlementLedgerData = (() => {
     if (!showSettlementLedger) return [];
-    
+
     // Get all unique months from shared expenses, sorted chronologically (oldest first)
     const allMonths = Array.from(
       new Set(
@@ -1039,17 +1163,17 @@ export const Ledger: React.FC<LedgerProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button 
+            <button
               type="button"
               onClick={() => setShowSpendingDetail(false)}
-              style={{ 
-                background: 'none', border: 'none', color: 'var(--text-primary)', 
+              style={{
+                background: 'none', border: 'none', color: 'var(--text-primary)',
                 cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
               }}
             >
               <ArrowLeft size={20} />
             </button>
-            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Spending Details</h2>
+            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Spending Details</h2>
           </div>
           <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.5rem 0 0 0', paddingLeft: '2.45rem' }}>
             {spendingDetailType === 'yearly' ? `${selectedYear} (Annual Outflows)` : formatMonth(selectedMonth)}
@@ -1508,17 +1632,17 @@ export const Ledger: React.FC<LedgerProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button 
+            <button
               type="button"
               onClick={() => setShowSettlementLedger(false)}
-              style={{ 
-                background: 'none', border: 'none', color: 'var(--text-primary)', 
+              style={{
+                background: 'none', border: 'none', color: 'var(--text-primary)',
                 cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%'
               }}
             >
               <ArrowLeft size={20} />
             </button>
-            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Settlement Ledger</h2>
+            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Settlement Ledger</h2>
           </div>
 
           <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.55rem 0 0 2.45rem' }}>
@@ -1964,609 +2088,531 @@ export const Ledger: React.FC<LedgerProps> = ({
           </div>
         </div>
       ) : (
-      <>
+        <>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {onBack && (
-            <button 
-              type="button"
-              onClick={onBack}
-              style={{ 
-                background: 'none', 
-                border: 'none', 
-                color: 'var(--text-primary)', 
-                cursor: 'pointer', 
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '50%'
-              }}
-            >
-              <ArrowLeft size={20} />
-            </button>
-          )}
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Summary</h2>
-        </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: onBack ? '2.5rem' : '0' }}>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Shared & personal accounts</p>
-            <button
-              type="button"
-              onClick={() => {
-                const nextVal = !showInfo;
-                setShowInfo(nextVal);
-                localStorage.setItem('hide_ledger_info_toggle', nextVal ? 'false' : 'true');
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '2px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '4px',
-                transition: 'all 0.2s'
-              }}
-              title="Toggle help information"
-            >
-              <Info size={14} />
-            </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.25rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    padding: '0.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%'
+                  }}
+                >
+                  <ArrowLeft size={20} />
+                </button>
+              )}
+              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Summary</h2>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: onBack ? '2.5rem' : '0' }}>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>Shared & personal accounts</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextVal = !showInfo;
+                    setShowInfo(nextVal);
+                    localStorage.setItem('hide_ledger_info_toggle', nextVal ? 'false' : 'true');
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '2px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '4px',
+                    transition: 'all 0.2s'
+                  }}
+                  title="Toggle help information"
+                >
+                  <Info size={14} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowSearchModal(true)}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: 'var(--radius-full)',
+                    background: showSearchModal ? 'var(--accent-glow)' : 'var(--bg-card)',
+                    border: `var(--border-weight, 1px) solid ${showSearchModal ? 'var(--accent)' : 'var(--border-color)'}`,
+                    color: showSearchModal ? 'var(--accent)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    outline: 'none',
+                    padding: 0
+                  }}
+                >
+                  <Search size={18} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowFilterSheet(true)}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: 'var(--radius-full)',
+                    background: hasAdvancedFilters ? 'var(--primary-glow)' : 'var(--bg-card)',
+                    border: `var(--border-weight, 1px) solid ${hasAdvancedFilters ? 'var(--primary)' : 'var(--border-color)'}`,
+                    color: hasAdvancedFilters ? 'var(--primary)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    outline: 'none',
+                    padding: 0
+                  }}
+                >
+                  <Filter size={18} />
+                </button>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('');
+                      setSelectedCategories(['All']);
+                      setSelectedBucketIds([]);
+                      setSelectedOwnerships(['all']);
+                      setSelectedPaidBys(['all']);
+                      setIsAllTime(false);
+                      const range = getMonthRange(selectedMonth);
+                      setStartDate(range.start);
+                      setEndDate(range.end);
+                      setTempStartDate(range.start);
+                      setTempEndDate(range.end);
+                    }}
+                    style={{
+                      background: 'var(--semantic-negative-bg)',
+                      border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
+                      color: 'var(--semantic-negative)',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: 'var(--radius-full)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-          
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => setShowSearchModal(true)}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: 'var(--radius-full)',
-                background: showSearchModal ? 'var(--accent-glow)' : 'var(--bg-card)',
-                border: `var(--border-weight, 1px) solid ${showSearchModal ? 'var(--accent)' : 'var(--border-color)'}`,
-                color: showSearchModal ? 'var(--accent)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                outline: 'none',
-                padding: 0
-              }}
-            >
-              <Search size={18} />
-            </button>
-            
-            <button
-              type="button"
-              onClick={() => setShowFilterSheet(true)}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: 'var(--radius-full)',
-                background: hasAdvancedFilters ? 'var(--primary-glow)' : 'var(--bg-card)',
-                border: `var(--border-weight, 1px) solid ${hasAdvancedFilters ? 'var(--primary)' : 'var(--border-color)'}`,
-                color: hasAdvancedFilters ? 'var(--primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                outline: 'none',
-                padding: 0
-              }}
-            >
-              <Filter size={18} />
-            </button>
 
-            {hasActiveFilters && (
+          {showInfo && (
+            <div className="info-banner-card animate-fade-in" style={{ marginBottom: '1.25rem' }}>
+              <div className="info-banner-header">
+                <div className="info-banner-title">
+                  <Info size={16} style={{ color: 'var(--accent)' }} />
+                  <span>Summary</span>
+                </div>
+                <button
+                  type="button"
+                  className="info-banner-close"
+                  onClick={() => {
+                    localStorage.setItem('hide_ledger_info_toggle', 'true');
+                    setShowInfo(false);
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <p className="info-banner-body">
+                Browse your complete cashflow records in a double-sorted chronological order (latest first). Use the tabs to toggle between the current month's transactions, historical archives, and yearly aggregate summaries. You can filter the ledger by category, payment owner, or specific search keywords, split individual expenses retroactively, and export data summaries.
+              </p>
+            </div>
+          )}
+
+          {/* Switcher Tabs & Date Capsule Container */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'nowrap' }}>
+            <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setSelectedCategories(['All']);
-                  setSelectedBucketIds([]);
-                  setSelectedOwnerships(['all']);
-                  setSelectedPaidBys(['all']);
-                  setIsAllTime(false);
-                  const range = getMonthRange(selectedMonth);
-                  setStartDate(range.start);
-                  setEndDate(range.end);
-                  setTempStartDate(range.start);
-                  setTempEndDate(range.end);
-                }}
+                className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
+                onClick={() => setActiveMode('current')}
+              >
+                Current
+              </button>
+              <button
+                type="button"
+                className={`segment-tab ${activeMode === 'history' ? 'active' : ''}`}
+                onClick={() => setActiveMode('history')}
+              >
+                History
+              </button>
+              <button
+                type="button"
+                className={`segment-tab ${activeMode === 'yearly' ? 'active' : ''}`}
+                onClick={() => setActiveMode('yearly')}
+              >
+                Yearly
+              </button>
+            </div>
+
+            {/* Date Selector Capsule next to tabs */}
+            {activeMode === 'current' && (
+              <div
                 style={{
-                  background: 'var(--semantic-negative-bg)',
-                  border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
-                  color: 'var(--semantic-negative)',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: 'var(--radius-full)',
-                  cursor: 'pointer'
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  background: 'var(--bg-well)',
+                  padding: '0.32rem 0.55rem',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--border-color)'
                 }}
               >
-                Reset
-              </button>
+                <button
+                  type="button"
+                  onClick={handlePrevMonth}
+                  disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1 }}
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '62px', textAlign: 'center' }}>
+                  {formatMonth(selectedMonth).split(' ')[0]} &apos;{formatMonth(selectedMonth).split(' ')[1].substring(2)}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  disabled={uniqueMonths.indexOf(selectedMonth) === 0}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1 }}
+                  aria-label="Next month"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
+
+            {activeMode === 'yearly' && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  background: 'var(--bg-well)',
+                  padding: '0.32rem 0.55rem',
+                  borderRadius: '9999px',
+                  border: '1px solid var(--border-color)'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = uniqueYears.indexOf(selectedYear);
+                    if (idx < uniqueYears.length - 1) {
+                      setSelectedYear(uniqueYears[idx + 1]);
+                    }
+                  }}
+                  disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1 ? 0.3 : 1 }}
+                  aria-label="Previous year"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '54px', textAlign: 'center' }}>
+                  {selectedYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idx = uniqueYears.indexOf(selectedYear);
+                    if (idx > 0) {
+                      setSelectedYear(uniqueYears[idx - 1]);
+                    }
+                  }}
+                  disabled={uniqueYears.indexOf(selectedYear) === 0}
+                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === 0 ? 0.3 : 1 }}
+                  aria-label="Next year"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {showInfo && (
-        <div className="info-banner-card animate-fade-in" style={{ marginBottom: '1.25rem' }}>
-          <div className="info-banner-header">
-            <div className="info-banner-title">
-              <Info size={16} style={{ color: 'var(--accent)' }} />
-              <span>Summary</span>
-            </div>
-            <button 
-              type="button" 
-              className="info-banner-close"
-              onClick={() => {
-                localStorage.setItem('hide_ledger_info_toggle', 'true');
-                setShowInfo(false);
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-          <p className="info-banner-body">
-            Browse your complete cashflow records in a double-sorted chronological order (latest first). Use the tabs to toggle between the current month's transactions, historical archives, and yearly aggregate summaries. You can filter the ledger by category, payment owner, or specific search keywords, split individual expenses retroactively, and export data summaries.
-          </p>
-        </div>
-      )}
-
-      {/* Switcher Tabs & Date Capsule Container */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'nowrap' }}>
-        <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
-          <button
-            type="button"
-            className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
-            onClick={() => setActiveMode('current')}
-          >
-            Current
-          </button>
-          <button
-            type="button"
-            className={`segment-tab ${activeMode === 'history' ? 'active' : ''}`}
-            onClick={() => setActiveMode('history')}
-          >
-            History
-          </button>
-          <button
-            type="button"
-            className={`segment-tab ${activeMode === 'yearly' ? 'active' : ''}`}
-            onClick={() => setActiveMode('yearly')}
-          >
-            Yearly
-          </button>
-        </div>
-
-        {/* Date Selector Capsule next to tabs */}
-        {activeMode === 'current' && (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              background: 'var(--bg-well)',
-              padding: '0.32rem 0.55rem',
-              borderRadius: '9999px',
-              border: '1px solid var(--border-color)'
-            }}
-          >
-            <button
-              type="button"
-              onClick={handlePrevMonth}
-              disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
-              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1 }}
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '62px', textAlign: 'center' }}>
-              {formatMonth(selectedMonth).split(' ')[0]} &apos;{formatMonth(selectedMonth).split(' ')[1].substring(2)}
-            </span>
-            <button
-              type="button"
-              onClick={handleNextMonth}
-              disabled={uniqueMonths.indexOf(selectedMonth) === 0}
-              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1 }}
-              aria-label="Next month"
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        )}
-
-        {activeMode === 'yearly' && (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              background: 'var(--bg-well)',
-              padding: '0.32rem 0.55rem',
-              borderRadius: '9999px',
-              border: '1px solid var(--border-color)'
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                const idx = uniqueYears.indexOf(selectedYear);
-                if (idx < uniqueYears.length - 1) {
-                  setSelectedYear(uniqueYears[idx + 1]);
-                }
-              }}
-              disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
-              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1 ? 0.3 : 1 }}
-              aria-label="Previous year"
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '54px', textAlign: 'center' }}>
-              {selectedYear}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const idx = uniqueYears.indexOf(selectedYear);
-                if (idx > 0) {
-                  setSelectedYear(uniqueYears[idx - 1]);
-                }
-              }}
-              disabled={uniqueYears.indexOf(selectedYear) === 0}
-              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === 0 ? 0.3 : 1 }}
-              aria-label="Next year"
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        )}
-      </div>
 
 
 
-      {/* Render Current View */}
-      {activeMode === 'current' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {/* Render Current View */}
+          {activeMode === 'current' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
 
 
 
-          {/* Cards (Hides during searching/filtering to show clean search result rows) */}
-          {search === '' && (
-            <>
-              {/* Card 1: Spending Summary (Fold Well) */}
-              <div
-                className="fold-well"
-                onClick={() => {
-                  setShowSpendingDetail(true);
-                  setSpendingDetailType('monthly');
-                }}
-                style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                    {hasActiveFilters ? 'Spent (Filtered)' : 'Spent This Month'}
-                  </span>
-                  <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
-                    <span>Details</span>
-                    <ChevronRight size={11} />
-                  </span>
-                </div>
-
-                {(() => {
-                  const filteredMonthlyShared = filteredExpenses
-                    .filter(e => !e.isSettlement && e.visibility === 'shared')
-                    .reduce((sum, e) => sum + e.amount, 0);
-
-                  const filteredMonthlyPersonal = filteredExpenses
-                    .filter(e => !e.isSettlement && (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser)
-                    .reduce((sum, e) => sum + e.amount, 0);
-
-                  return (
-                    <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
-                      {isSolo ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
-                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Spent</span>
-                          <FoldAmount value={Math.round(filteredMonthlyShared + filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.65rem" />
-                        </div>
-                      ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingRight: '0.75rem' }}>
-                            <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Shared</span>
-                            <FoldAmount value={Math.round(filteredMonthlyShared)} sign="" overridePrecision={0} fontSize="1.4rem" />
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                            <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Your Personal</span>
-                            <FoldAmount value={Math.round(filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.4rem" />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
- 
-              {/* Card 2: Settlement Card (hidden when filtering personal only) */}
-              {!isSolo && !(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine') && (() => {
-                const totalOwed = allTimeBalances.totalOwed;
-                const isSettled = Math.abs(totalOwed) < 1;
-                const youAreOwed = totalOwed > 0;
-                const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
-
-                const monthShiftMeta = selectedMonth !== 'all' ? (() => {
-                  const monthBal = getActiveBalances(selectedMonth, false);
-                  const monthNetA = (monthBal.paid.A - monthBal.shares.A) + (monthBal.settlements.A - monthBal.settlements.B);
-                  const monthNet = currentUser === 'A' ? monthNetA : -monthNetA;
-                  const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
-                  return { monthNet, monthNameStr };
-                })() : null;
-
-                return (
+              {/* Cards (Hides during searching/filtering to show clean search result rows) */}
+              {search === '' && (
+                <>
+                  {/* Card 1: Spending Summary (Fold Well) */}
                   <div
-                    className="fold-well clickable"
-                    onClick={() => setShowSettlementLedger(true)}
-                    style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
+                    className="fold-well"
+                    onClick={() => {
+                      setShowSpendingDetail(true);
+                      setSpendingDetailType('monthly');
+                    }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                        Outstanding Balance
+                      <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                        {hasActiveFilters ? 'Spent (Filtered)' : 'Spent This Month'}
                       </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        History <ChevronRight size={13} />
+                      <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+                        <span>Details</span>
+                        <ChevronRight size={11} />
                       </span>
                     </div>
 
-                    <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1, minWidth: 0 }}>
-                          <span style={{ fontSize: '0.84rem', color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)', fontWeight: 600 }}>
-                            {isSettled
-                              ? 'All settled between you'
-                              : youAreOwed
-                                ? `${partnerName} owes ${currentUserName}`
-                                : `${currentUserName} owes ${partnerName}`}
-                          </span>
-                          {isSettled ? (
-                            <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--semantic-positive)', fontFamily: 'var(--font-title)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.1rem' }}>
-                              <CheckCircle2 size={18} /> Balanced
-                            </span>
+                    {(() => {
+                      const filteredMonthlyShared = filteredExpenses
+                        .filter(e => !e.isSettlement && e.visibility === 'shared')
+                        .reduce((sum, e) => sum + e.amount, 0);
+
+                      const filteredMonthlyPersonal = filteredExpenses
+                        .filter(e => !e.isSettlement && (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser)
+                        .reduce((sum, e) => sum + e.amount, 0);
+
+                      return (
+                        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
+                          {isSolo ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
+                              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Spent</span>
+                              <FoldAmount value={Math.round(filteredMonthlyShared + filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.8rem" />
+                            </div>
                           ) : (
-                            <div style={{ marginTop: '0.1rem' }}>
-                              <FoldAmount
-                                value={Math.round(Math.abs(totalOwed))}
-                                sign=""
-                                overridePrecision={0}
-                                fontSize="1.75rem"
-                                color="var(--text-primary)"
-                              />
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingRight: '0.75rem' }}>
+                                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Shared</span>
+                                <FoldAmount value={Math.round(filteredMonthlyShared)} sign="" overridePrecision={0} fontSize="1.55rem" />
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
+                                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Your Personal</span>
+                                <FoldAmount value={Math.round(filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.55rem" />
+                              </div>
                             </div>
                           )}
                         </div>
+                      );
+                    })()}
+                  </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                          <div style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            background: 'var(--fold-navy-btn)',
-                            color: '#ffffff',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: '0.76rem',
-                            border: '2px solid var(--bg-card)'
-                          }}>
-                            {household.nameA ? household.nameA[0] : 'A'}
-                          </div>
-                          <div style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            background: 'var(--bg-well)',
-                            color: 'var(--text-primary)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: '0.76rem',
-                            border: '2px solid var(--bg-card)',
-                            marginLeft: '-9px',
-                            position: 'relative',
-                            zIndex: 1
-                          }}>
-                            {household.nameB ? household.nameB[0] : 'B'}
-                          </div>
-                        </div>
-                      </div>
+                  {/* Card 2: Settlement Card (hidden when filtering personal only) */}
+                  {!isSolo && !(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine') && (() => {
+                    const totalOwed = allTimeBalances.totalOwed;
+                    const isSettled = Math.abs(totalOwed) < 1;
+                    const youAreOwed = totalOwed > 0;
+                    const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
 
-                      {monthShiftMeta && (
-                        <div>
-                          <span
-                            className="fold-tag-pill"
-                            style={{
-                              color: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
-                              background: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-bg)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
-                              borderColor: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-border)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)',
-                            }}
-                          >
-                            {monthShiftMeta.monthNet > 0
-                              ? `+${cSign}${Math.round(monthShiftMeta.monthNet).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
-                              : monthShiftMeta.monthNet < 0
-                                ? `-${cSign}${Math.round(Math.abs(monthShiftMeta.monthNet)).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
-                                : `${cSign}0 net shift in ${monthShiftMeta.monthNameStr}`}
+                    const monthShiftMeta = selectedMonth !== 'all' ? (() => {
+                      const monthBal = getActiveBalances(selectedMonth, false);
+                      const monthNetA = (monthBal.paid.A - monthBal.shares.A) + (monthBal.settlements.A - monthBal.settlements.B);
+                      const monthNet = currentUser === 'A' ? monthNetA : -monthNetA;
+                      const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
+                      return { monthNet, monthNameStr };
+                    })() : null;
+
+                    return (
+                      <div
+                        className="fold-well clickable"
+                        onClick={() => setShowSettlementLedger(true)}
+                        style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                            Outstanding Balance
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                            History <ChevronRight size={13} />
                           </span>
                         </div>
-                      )}
 
-                      {!isSettled && (
+                        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1, minWidth: 0 }}>
+                              <span style={{ fontSize: '0.84rem', color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)', fontWeight: 600 }}>
+                                {isSettled
+                                  ? 'All settled between you'
+                                  : youAreOwed
+                                    ? `${partnerName} owes ${currentUserName}`
+                                    : `${currentUserName} owes ${partnerName}`}
+                              </span>
+                              {isSettled ? (
+                                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--semantic-positive)', fontFamily: 'var(--font-title)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.1rem' }}>
+                                  <CheckCircle2 size={18} /> Balanced
+                                </span>
+                              ) : (
+                                <div style={{ marginTop: '0.1rem' }}>
+                                  <FoldAmount
+                                    value={Math.round(Math.abs(totalOwed))}
+                                    sign=""
+                                    overridePrecision={0}
+                                    fontSize="1.75rem"
+                                    color="var(--text-primary)"
+                                  />
+                                </div>
+                              )}
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                              <div style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '50%',
+                                background: 'var(--fold-navy-btn)',
+                                color: '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.76rem',
+                                border: '2px solid var(--bg-card)'
+                              }}>
+                                {household.nameA ? household.nameA[0] : 'A'}
+                              </div>
+                              <div style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '50%',
+                                background: 'var(--bg-well)',
+                                color: 'var(--text-primary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.76rem',
+                                border: '2px solid var(--bg-card)',
+                                marginLeft: '-9px',
+                                position: 'relative',
+                                zIndex: 1
+                              }}>
+                                {household.nameB ? household.nameB[0] : 'B'}
+                              </div>
+                            </div>
+                          </div>
+
+                          {monthShiftMeta && (
+                            <div>
+                              <span
+                                className="fold-tag-pill"
+                                style={{
+                                  color: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
+                                  background: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-bg)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
+                                  borderColor: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-border)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)',
+                                }}
+                              >
+                                {monthShiftMeta.monthNet > 0
+                                  ? `+${cSign}${Math.round(monthShiftMeta.monthNet).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
+                                  : monthShiftMeta.monthNet < 0
+                                    ? `-${cSign}${Math.round(Math.abs(monthShiftMeta.monthNet)).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
+                                    : `${cSign}0 net shift in ${monthShiftMeta.monthNameStr}`}
+                              </span>
+                            </div>
+                          )}
+
+                          {!isSettled && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSettleUp();
+                              }}
+                              className="fold-pill-navy"
+                              style={{
+                                width: '100%',
+                                padding: '0.62rem 0.9rem',
+                                fontSize: '0.78rem',
+                                justifyContent: 'center',
+                                gap: '0.4rem',
+                              }}
+                            >
+                              <ArrowRightLeft size={14} />
+                              Settle Up
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Upcoming Bills Accordion Banner (Fold Well) */}
+                  {upcomingCount > 0 && (
+                    <div className="fold-well" style={{ padding: '0.45rem' }}>
+                      <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                        {/* Collapsed banner */}
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSettleUp();
-                          }}
-                          className="fold-pill-navy"
+                          onClick={() => setExpandedUpcomingBills(!expandedUpcomingBills)}
                           style={{
                             width: '100%',
-                            padding: '0.62rem 0.9rem',
-                            fontSize: '0.78rem',
-                            justifyContent: 'center',
-                            gap: '0.4rem',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.72rem 0.85rem',
+                            background: 'none',
+                            border: 'none',
+                            color: 'var(--text-primary)',
+                            cursor: 'pointer'
                           }}
                         >
-                          <ArrowRightLeft size={14} />
-                          Settle Up
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+                            <div className="fold-icon-squircle" style={{ width: '32px', height: '32px' }}>
+                              <Zap size={14} style={{ color: 'var(--text-primary)' }} />
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem', flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+                                {upcomingCount} upcoming bill{upcomingCount > 1 ? 's' : ''}
+                              </span>
+                              <FoldAmount
+                                value={Math.round(upcomingBills.reduce((s, b) => s + b.amount, 0))}
+                                sign=""
+                                overridePrecision={0}
+                                fontSize="0.82rem"
+                                color="var(--text-secondary)"
+                              />
+                            </div>
+                          </div>
+                          <ChevronRight size={14} style={{
+                            color: 'var(--text-muted)',
+                            transform: expandedUpcomingBills ? 'rotate(90deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.2s ease'
+                          }} />
                         </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
 
-              {/* Upcoming Bills Accordion Banner (Fold Well) */}
-              {upcomingCount > 0 && (
-                <div className="fold-well" style={{ padding: '0.45rem' }}>
-                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                    {/* Collapsed banner */}
-                    <button
-                      type="button"
-                      onClick={() => setExpandedUpcomingBills(!expandedUpcomingBills)}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '0.72rem 0.85rem',
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
-                        <div className="fold-icon-squircle" style={{ width: '32px', height: '32px' }}>
-                          <Zap size={14} style={{ color: 'var(--text-primary)' }} />
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                            {upcomingCount} upcoming bill{upcomingCount > 1 ? 's' : ''}
-                          </span>
-                          <FoldAmount
-                            value={Math.round(upcomingBills.reduce((s, b) => s + b.amount, 0))}
-                            sign=""
-                            overridePrecision={0}
-                            fontSize="0.82rem"
-                            color="var(--text-secondary)"
-                          />
-                        </div>
-                      </div>
-                      <ChevronRight size={14} style={{
-                        color: 'var(--text-muted)',
-                        transform: expandedUpcomingBills ? 'rotate(90deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease'
-                      }} />
-                    </button>
-
-                    {/* Expanded bill rows */}
-                    {expandedUpcomingBills && (
-                      <div style={{ padding: '0 0.85rem 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.2rem', borderTop: '1px solid var(--fold-divider)' }}>
-                        {(() => {
-                          const showMoreAccordionBtn = upcomingBills.length > 2;
-                          const displayedAccordionBills = showMoreAccordionBtn && !showAllUpcomingAccordionBills
-                            ? upcomingBills.slice(0, 2)
-                            : upcomingBills;
-                          return (
-                            <>
-                              {displayedAccordionBills.map((re, index) => {
-                                return (
-                                  <div
-                                    key={re.id}
-                                    onClick={() => {
-                                      let logDate = new Date().toISOString().split('T')[0];
-                                      if (selectedMonth && selectedMonth !== 'all') {
-                                        logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
-                                      }
-                                      onLogUpcomingPrefilled({
-                                        title: re.title,
-                                        amount: re.amount,
-                                        category: re.category,
-                                        date: logDate,
-                                        paidBy: re.paidBy,
-                                        ownership: re.ownership,
-                                        splitMethod: re.splitMethod,
-                                        splitDetails: re.splitDetails,
-                                        bucketId: re.bucketId || 'b-1',
-                                        accountId: re.accountId,
-                                        tags: re.tags,
-                                        isRecurring: true,
-                                        recurringType: re.type || 'Recurring',
-                                        recurringExpenseId: re.id
-                                      });
-                                    }}
-                                    style={{
-                                      display: 'flex',
-                                      justifyContent: 'space-between',
-                                      alignItems: 'center',
-                                      padding: '0.6rem 0',
-                                      gap: '0.5rem',
-                                      borderBottom: index === displayedAccordionBills.length - 1 ? 'none' : '1px solid var(--fold-divider)',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: 1, minWidth: 0 }}>
-                                      <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                                        <CategoryIcon icon={getCategoryIcon(re.category)} size={16} color="var(--text-primary)" />
-                                      </div>
-                                      <div style={{ minWidth: 0 }}>
-                                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</div>
-                                        <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
-                                          <span>Day {re.dueDateDay}</span>
-                                          <span>•</span>
-                                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
-                                            {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
-                                            {re.type === 'Subscription' ? 'Sub' : 'Bill'}
-                                          </span>
-                                          {!isSolo && (
-                                            <>
-                                              <span>•</span>
-                                              <span>{re.paidBy === 'A' ? household.nameA : household.nameB}</span>
-                                            </>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                                      <FoldAmount value={Math.round(re.amount)} sign="" overridePrecision={0} fontSize="0.86rem" color="var(--text-primary)" />
-                                      <button
-                                        type="button"
-                                        onClick={async (e) => {
-                                          e.stopPropagation();
-                                          const confirm = await showConfirm(
-                                            'Skip Bill',
-                                            `Skip this upcoming bill for ${formatMonth(selectedMonth)}?`,
-                                            'Skip',
-                                            'Keep'
-                                          );
-                                          if (confirm) {
-                                            skipRecurringExpenseForMonth(re.id, selectedMonth);
-                                          }
-                                        }}
-                                        className="fold-pill-slate"
-                                        style={{ padding: '0.26rem 0.55rem', fontSize: '0.64rem' }}
-                                      >
-                                        Skip
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
+                        {/* Expanded bill rows */}
+                        {expandedUpcomingBills && (
+                          <div style={{ padding: '0 0.85rem 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.2rem', borderTop: '1px solid var(--fold-divider)' }}>
+                            {(() => {
+                              const showMoreAccordionBtn = upcomingBills.length > 2;
+                              const displayedAccordionBills = showMoreAccordionBtn && !showAllUpcomingAccordionBills
+                                ? upcomingBills.slice(0, 2)
+                                : upcomingBills;
+                              return (
+                                <>
+                                  {displayedAccordionBills.map((re, index) => {
+                                    return (
+                                      <div
+                                        key={re.id}
+                                        onClick={() => {
                                           let logDate = new Date().toISOString().split('T')[0];
                                           if (selectedMonth && selectedMonth !== 'all') {
                                             logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
@@ -2588,718 +2634,988 @@ export const Ledger: React.FC<LedgerProps> = ({
                                             recurringExpenseId: re.id
                                           });
                                         }}
-                                        className="fold-pill-navy"
-                                        style={{ padding: '0.26rem 0.6rem', fontSize: '0.64rem' }}
+                                        style={{
+                                          display: 'flex',
+                                          justifyContent: 'space-between',
+                                          alignItems: 'center',
+                                          padding: '0.6rem 0',
+                                          gap: '0.5rem',
+                                          borderBottom: index === displayedAccordionBills.length - 1 ? 'none' : '1px solid var(--fold-divider)',
+                                          cursor: 'pointer'
+                                        }}
                                       >
-                                        Log
-                                      </button>
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: 1, minWidth: 0 }}>
+                                          <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
+                                            <CategoryIcon icon={getCategoryIcon(re.category)} size={16} color="var(--text-primary)" />
+                                          </div>
+                                          <div style={{ minWidth: 0 }}>
+                                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</div>
+                                            <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
+                                              <span>Day {re.dueDateDay}</span>
+                                              <span>•</span>
+                                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+                                                {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
+                                                {re.type === 'Subscription' ? 'Sub' : 'Bill'}
+                                              </span>
+                                              {!isSolo && (
+                                                <>
+                                                  <span>•</span>
+                                                  <span>{re.paidBy === 'A' ? household.nameA : household.nameB}</span>
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                                          <FoldAmount value={Math.round(re.amount)} sign="" overridePrecision={0} fontSize="0.86rem" color="var(--text-primary)" />
+                                          <button
+                                            type="button"
+                                            onClick={async (e) => {
+                                              e.stopPropagation();
+                                              const confirm = await showConfirm(
+                                                'Skip Bill',
+                                                `Skip this upcoming bill for ${formatMonth(selectedMonth)}?`,
+                                                'Skip',
+                                                'Keep'
+                                              );
+                                              if (confirm) {
+                                                skipRecurringExpenseForMonth(re.id, selectedMonth);
+                                              }
+                                            }}
+                                            className="fold-pill-slate"
+                                            style={{ padding: '0.26rem 0.55rem', fontSize: '0.64rem' }}
+                                          >
+                                            Skip
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              let logDate = new Date().toISOString().split('T')[0];
+                                              if (selectedMonth && selectedMonth !== 'all') {
+                                                logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
+                                              }
+                                              onLogUpcomingPrefilled({
+                                                title: re.title,
+                                                amount: re.amount,
+                                                category: re.category,
+                                                date: logDate,
+                                                paidBy: re.paidBy,
+                                                ownership: re.ownership,
+                                                splitMethod: re.splitMethod,
+                                                splitDetails: re.splitDetails,
+                                                bucketId: re.bucketId || 'b-1',
+                                                accountId: re.accountId,
+                                                tags: re.tags,
+                                                isRecurring: true,
+                                                recurringType: re.type || 'Recurring',
+                                                recurringExpenseId: re.id
+                                              });
+                                            }}
+                                            className="fold-pill-navy"
+                                            style={{ padding: '0.26rem 0.6rem', fontSize: '0.64rem' }}
+                                          >
+                                            Log
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
 
-                              {showMoreAccordionBtn && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setShowAllUpcomingAccordionBills(!showAllUpcomingAccordionBills);
-                                  }}
-                                  className="fold-pill-slate"
-                                  style={{
-                                    width: '100%',
-                                    padding: '0.45rem',
-                                    fontSize: '0.7rem',
-                                    marginTop: '0.25rem',
-                                    justifyContent: 'center',
-                                    gap: '0.25rem'
-                                  }}
-                                >
-                                  {showAllUpcomingAccordionBills ? (
-                                    <>
-                                      <ChevronUp size={12} />
-                                      <span>Show Less</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <ChevronDown size={12} />
-                                      <span>Show More ({upcomingBills.length - 2} more)</span>
-                                    </>
+                                  {showMoreAccordionBtn && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowAllUpcomingAccordionBills(!showAllUpcomingAccordionBills);
+                                      }}
+                                      className="fold-pill-slate"
+                                      style={{
+                                        width: '100%',
+                                        padding: '0.45rem',
+                                        fontSize: '0.7rem',
+                                        marginTop: '0.25rem',
+                                        justifyContent: 'center',
+                                        gap: '0.25rem'
+                                      }}
+                                    >
+                                      {showAllUpcomingAccordionBills ? (
+                                        <>
+                                          <ChevronUp size={12} />
+                                          <span>Show Less</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <ChevronDown size={12} />
+                                          <span>Show More ({upcomingBills.length - 2} more)</span>
+                                        </>
+                                      )}
+                                    </button>
                                   )}
-                                </button>
-                              )}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-          {/* Grouped Transaction List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {dateKeys.length === 0 ? (
-              <div className="fold-well" style={{ padding: '0.5rem' }}>
-                <div className="fold-inner-card" style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-                  No transactions found matching the filters.
-                </div>
-              </div>
-            ) : (
-              dateKeys.map((dateKey) => {
-                const dayTotal = groupedExpenses[dateKey]
-                  .filter(e => !e.isSettlement)
-                  .reduce((sum, e) => sum + e.amount, 0);
-                
-                return (
-                <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div className="date-section-header" style={{ marginBottom: '0.45rem' }}>
-                    <span>{formatDateGroupHeader(dateKey)}</span>
-                    {dayTotal > 0 && (
-                      <span className="day-total tabular">-{cSign}{dayTotal.toLocaleString()}</span>
-                    )}
-                  </div>
-                  <div className="fold-well" style={{ padding: '0.4rem', marginBottom: '0.5rem' }}>
-                    <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                  {groupedExpenses[dateKey].map((expense, rowIdx) => {
-                    const isSettlement = expense.isSettlement;
-                    const cardEmoji = getCategoryIcon(expense.category);
-                    const isLastRow = rowIdx === groupedExpenses[dateKey].length - 1;
-
-                    return (
-                      <div 
-                        key={expense.id} 
-                        onMouseDown={(e) => handleRowTouchStart(expense.id, e)}
-                        onMouseMove={(e) => handleRowTouchMove(e)}
-                        onMouseUp={(e) => handleRowTouchEnd(expense.id, e)}
-                        onMouseLeave={() => {
-                          pressActiveRef.current = false;
-                          if (pressTimeoutRef.current) clearTimeout(pressTimeoutRef.current);
-                        }}
-                        onTouchStart={(e) => handleRowTouchStart(expense.id, e)}
-                        onTouchMove={(e) => handleRowTouchMove(e)}
-                        onTouchEnd={(e) => handleRowTouchEnd(expense.id, e)}
-                        onContextMenu={(e) => e.preventDefault()}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '0.8rem 0.9rem',
-                          gap: '0.8rem',
-                          cursor: 'pointer',
-                          background: selectedExpenseIds.includes(expense.id) ? 'var(--accent-light)' : 'transparent',
-                          borderBottom: isLastRow ? 'none' : '1px solid var(--fold-divider)',
-                          transition: 'background 0.2s ease',
-                          userSelect: 'none',
-                          WebkitUserSelect: 'none',
-                          WebkitTouchCallout: 'none'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
-                          {/* Selection Checkbox */}
-                          {isSelectionMode && (
-                            <div 
-                              style={{ 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                justifyContent: 'center',
-                                marginRight: '0.15rem',
-                                flexShrink: 0
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={selectedExpenseIds.includes(expense.id)}
-                                readOnly
-                                style={{
-                                  width: '18px',
-                                  height: '18px',
-                                  accentColor: 'var(--accent)',
-                                  borderRadius: 'var(--radius-sm)',
-                                  cursor: 'pointer'
-                                }}
-                              />
-                            </div>
-                          )}
-                          {/* Fold-style neutral monochrome icon squircle */}
-                          <div 
-                            className="fold-icon-squircle"
-                            style={{ 
-                              width: '40px', 
-                              height: '40px', 
-                            }}
-                          >
-                            {isSettlement ? <ArrowRightLeft size={18} strokeWidth={1.7} /> : <CategoryIcon icon={cardEmoji} size={18} color="var(--text-primary)" />}
-                          </div>
-                          
-                          {/* Title and simplified details row */}
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <h4 style={{ 
-                              fontSize: '0.9rem', 
-                              fontWeight: 700, 
-                              color: 'var(--text-primary)', 
-                              whiteSpace: 'nowrap', 
-                              overflow: 'hidden', 
-                              textOverflow: 'ellipsis', 
-                              letterSpacing: '-0.01em',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.35rem'
-                            }}>
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {isSettlement 
-                                  ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
-                                  : expense.title}
-                              </span>
-                              {expense.isRecurring && (
-                                <span
-                                  className="fold-tag-pill"
-                                  title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'}
-                                  style={{ flexShrink: 0 }}
-                                >
-                                  {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
-                                </span>
-                              )}
-                            </h4>
-                            
-                            <div style={{ marginTop: '0.28rem' }}>
-                              {isSettlement ? (
-                                <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
-                              ) : (
-                                renderExpensePills(expense)
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                          {expense.receipt && (
-                            <div 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPreviewReceiptUrl(expense.receipt || null);
-                                setPreviewReceiptTitle(expense.title);
-                              }}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '4px',
-                                borderRadius: '6px',
-                                background: 'var(--bg-well)',
-                                border: '1px solid var(--border-color)',
-                                color: 'var(--text-secondary)',
-                                flexShrink: 0,
-                                cursor: 'pointer'
-                              }}
-                              title="Click to view receipt"
-                            >
-                              <Paperclip size={12} />
-                            </div>
-                          )}
-                          {expense.notes && (
-                            <div 
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '4px',
-                                borderRadius: '6px',
-                                background: 'var(--bg-opacity-04)',
-                                color: 'var(--text-muted)',
-                                flexShrink: 0
-                              }}
-                              title="Notes attached"
-                            >
-                              <FileText size={12} />
-                            </div>
-                          )}
-                          <div style={{ textAlign: 'right' }}>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'flex-end',
-                              }}
-                            >
-                              <FoldAmount
-                                value={expense.amount}
-                                sign={isSettlement ? (expense.paidBy === currentUser ? '-' : '+') : '-'}
-                                fontSize="1.02rem"
-                                color={isSettlement
-                                  ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)')
-                                  : 'var(--text-primary)'}
-                              />
-                            </div>
-                            {(() => {
-                              const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
-                              if (!hasSplit) return null;
-                              return (
-                                <div style={{ 
-                                  fontSize: '0.64rem', 
-                                  color: 'var(--text-secondary)', 
-                                  fontFamily: 'var(--font-sans)',
-                                  fontVariantNumeric: 'tabular-nums', 
-                                  fontWeight: 500,
-                                  marginTop: '0.08rem',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'flex-end',
-                                  gap: '0.2rem'
-                                }}>
-                                  <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
-                                  <span>{formatMoney(userShare)}</span>
-                                  {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
-                                    <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
-                                      ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
-                                    </span>
-                                  )}
-                                </div>
+                                </>
                               );
                             })()}
-                            {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                              <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                                Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
-                              </div>
-                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              {/* Grouped Transaction List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {dateKeys.length === 0 ? (
+                  <div className="fold-well" style={{ padding: '0.5rem' }}>
+                    <div className="fold-inner-card" style={{ padding: '3rem 1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      No transactions found matching the filters.
+                    </div>
+                  </div>
+                ) : (
+                  dateKeys.map((dateKey) => {
+                    const dayTotal = groupedExpenses[dateKey]
+                      .filter(e => !e.isSettlement)
+                      .reduce((sum, e) => sum + e.amount, 0);
+
+                    return (
+                      <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="date-section-header" style={{ marginBottom: '0.45rem' }}>
+                          <span>{formatDateGroupHeader(dateKey)}</span>
+                          {dayTotal > 0 && (
+                            <span className="day-total tabular">-{cSign}{dayTotal.toLocaleString()}</span>
+                          )}
+                        </div>
+                        <div className="fold-well" style={{ padding: '0.4rem', marginBottom: '0.5rem' }}>
+                          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                            {groupedExpenses[dateKey].map((expense, rowIdx) => {
+                              const isSettlement = expense.isSettlement;
+                              const cardEmoji = getCategoryIcon(expense.category);
+                              const isLastRow = rowIdx === groupedExpenses[dateKey].length - 1;
+
+                              return (
+                                <div
+                                  key={expense.id}
+                                  onMouseDown={(e) => handleRowTouchStart(expense.id, e)}
+                                  onMouseMove={(e) => handleRowTouchMove(e)}
+                                  onMouseUp={(e) => handleRowTouchEnd(expense.id, e)}
+                                  onMouseLeave={() => {
+                                    pressActiveRef.current = false;
+                                    if (pressTimeoutRef.current) clearTimeout(pressTimeoutRef.current);
+                                  }}
+                                  onTouchStart={(e) => handleRowTouchStart(expense.id, e)}
+                                  onTouchMove={(e) => handleRowTouchMove(e)}
+                                  onTouchEnd={(e) => handleRowTouchEnd(expense.id, e)}
+                                  onContextMenu={(e) => e.preventDefault()}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    padding: '0.8rem 0.9rem',
+                                    gap: '0.8rem',
+                                    cursor: 'pointer',
+                                    background: selectedExpenseIds.includes(expense.id) ? 'var(--accent-light)' : 'transparent',
+                                    borderBottom: isLastRow ? 'none' : '1px solid var(--fold-divider)',
+                                    transition: 'background 0.2s ease',
+                                    userSelect: 'none',
+                                    WebkitUserSelect: 'none',
+                                    WebkitTouchCallout: 'none'
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
+                                    {/* Selection Checkbox */}
+                                    {isSelectionMode && (
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          marginRight: '0.15rem',
+                                          flexShrink: 0
+                                        }}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={selectedExpenseIds.includes(expense.id)}
+                                          readOnly
+                                          style={{
+                                            width: '18px',
+                                            height: '18px',
+                                            accentColor: 'var(--accent)',
+                                            borderRadius: 'var(--radius-sm)',
+                                            cursor: 'pointer'
+                                          }}
+                                        />
+                                      </div>
+                                    )}
+                                    {/* Fold-style neutral monochrome icon squircle */}
+                                    <div
+                                      className="fold-icon-squircle"
+                                      style={{
+                                        width: '40px',
+                                        height: '40px',
+                                      }}
+                                    >
+                                      {isSettlement ? <ArrowRightLeft size={18} strokeWidth={1.7} /> : <CategoryIcon icon={cardEmoji} size={18} color="var(--text-primary)" />}
+                                    </div>
+
+                                    {/* Title and simplified details row */}
+                                    <div style={{ minWidth: 0, flex: 1 }}>
+                                      <h4 style={{
+                                        fontSize: '0.96rem',
+                                        fontWeight: 600,
+                                        color: 'var(--text-primary)',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis',
+                                        letterSpacing: '-0.01em',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.35rem'
+                                      }}>
+                                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          {isSettlement
+                                            ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received')
+                                            : expense.title}
+                                        </span>
+                                        {expense.isRecurring && (
+                                          <span
+                                            className="fold-tag-pill"
+                                            title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'}
+                                            style={{ flexShrink: 0 }}
+                                          >
+                                            {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
+                                          </span>
+                                        )}
+                                      </h4>
+
+                                      <div style={{ marginTop: '0.28rem' }}>
+                                        {isSettlement ? (
+                                          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
+                                        ) : (
+                                          renderExpensePills(expense)
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                                    {expense.receipt && (
+                                      <div
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setPreviewReceiptUrl(expense.receipt || null);
+                                          setPreviewReceiptTitle(expense.title);
+                                        }}
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          padding: '4px',
+                                          borderRadius: '6px',
+                                          background: 'var(--bg-well)',
+                                          border: '1px solid var(--border-color)',
+                                          color: 'var(--text-secondary)',
+                                          flexShrink: 0,
+                                          cursor: 'pointer'
+                                        }}
+                                        title="Click to view receipt"
+                                      >
+                                        <Paperclip size={12} />
+                                      </div>
+                                    )}
+                                    {expense.notes && (
+                                      <div
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          padding: '4px',
+                                          borderRadius: '6px',
+                                          background: 'var(--bg-opacity-04)',
+                                          color: 'var(--text-muted)',
+                                          flexShrink: 0
+                                        }}
+                                        title="Notes attached"
+                                      >
+                                        <FileText size={12} />
+                                      </div>
+                                    )}
+                                    <div style={{ textAlign: 'right' }}>
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'flex-end',
+                                        }}
+                                      >
+                                        <FoldAmount
+                                          value={expense.amount}
+                                          sign={isSettlement ? (expense.paidBy === currentUser ? '-' : '+') : '-'}
+                                          fontSize="1.2rem"
+                                          color={isSettlement
+                                            ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)')
+                                            : 'var(--text-primary)'}
+                                        />
+                                      </div>
+                                      {(() => {
+                                        const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
+                                        if (!hasSplit) return null;
+                                        return (
+                                          <div style={{
+                                            fontSize: '0.72rem',
+                                            color: 'var(--text-secondary)',
+                                            fontFamily: 'var(--font-sans)',
+                                            fontVariantNumeric: 'tabular-nums',
+                                            fontWeight: 500,
+                                            marginTop: '0.12rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'flex-end',
+                                            gap: '0.2rem'
+                                          }}>
+                                            <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
+                                            <span>{formatMoney(userShare)}</span>
+                                            {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
+                                              <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
+                                                ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
+                                              </span>
+                                            )}
+                                          </div>
+                                        );
+                                      })()}
+                                      {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
+                                        <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                                          Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       </div>
                     );
-                  })}
-                    </div>
-                  </div>
+                  })
+                )}
+              </div>
+
+              {/* Bottom Summary & Date Range Capsule */}
+              <div className="summary-capsule-row">
+                <p className="summary-capsule-totals">
+                  Total spending: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
+                    {formatMoney(totalCashFlow)}
+                  </span>
+                  {' • '}
+                  <span>{filteredExpenses.length} transactions</span>
+                </p>
+
+                <div
+                  className="date-range-capsule"
+                  onClick={() => setShowDatePicker(true)}
+                >
+                  <Calendar size={13} />
+                  <span>
+                    {isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} - ${formatDateCapsule(endDate)}`}
+                  </span>
                 </div>
-              );
-              })
-            )}
-          </div>
-
-          {/* Bottom Summary & Date Range Capsule */}
-          <div className="summary-capsule-row">
-            <p className="summary-capsule-totals">
-              Total spending: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
-                {formatMoney(totalCashFlow)}
-              </span>
-              {' • '}
-              <span>{filteredExpenses.length} transactions</span>
-            </p>
-
-            <div 
-              className="date-range-capsule" 
-              onClick={() => setShowDatePicker(true)}
-            >
-              <Calendar size={13} />
-              <span>
-                {isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} - ${formatDateCapsule(endDate)}`}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Render History View */}
-      {activeMode === 'history' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          {/* Period Selector */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '0.25rem' }}>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Trend Period:</span>
-              <div className="segment-tabs" style={{ width: 'auto', padding: '0.15rem' }}>
-                <button
-                  type="button"
-                  className={`segment-tab ${historyPeriod === 5 ? 'active' : ''}`}
-                  onClick={() => {
-                    setHistoryPeriod(5);
-                    setSelectedTrendIndex(null);
-                  }}
-                  style={{ padding: '0.25rem 0.65rem', fontSize: '0.7rem' }}
-                >
-                  5 Months
-                </button>
-                <button
-                  type="button"
-                  className={`segment-tab ${historyPeriod === 12 ? 'active' : ''}`}
-                  onClick={() => {
-                    setHistoryPeriod(12);
-                    setSelectedTrendIndex(null);
-                  }}
-                  style={{ padding: '0.25rem 0.65rem', fontSize: '0.7rem' }}
-                >
-                  12 Months
-                </button>
               </div>
             </div>
-            
-            <button 
-              type="button"
-              onClick={onOpenSettings}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                padding: '0.25rem'
-              }}
-              title="Transactions Settings"
-            >
-              <Settings size={15} />
-            </button>
-          </div>
+          )}
 
-          {/* Fold Cash Flow Graph Card (matching Fold Screenshot 1) */}
-          {(() => {
-            const activeIdx =
-              selectedTrendIndex !== null && selectedTrendIndex >= 0 && selectedTrendIndex < points.length
-                ? selectedTrendIndex
-                : points.length - 1;
-            const activePoint = points[activeIdx];
-            const [ay, am] = activePoint.month.split('-');
-            const activeMonthTitle = new Date(parseInt(ay), parseInt(am) - 1, 1).toLocaleDateString('en-US', {
-              month: 'long',
-              year: 'numeric',
-            });
-            const stepWidth = 268 / Math.max(1, points.length - 1);
-            const hGridYs = [18, 40, 62, 84, 104];
-
-            const activeSeries = [
-              { key: 'saved', pts: savedLinePts, getY: (p: typeof points[number]) => p.ySaved, color: '#16a34a' },
-              ...(!isSolo ? [{ key: 'share', pts: shareLinePts, getY: (p: typeof points[number]) => p.yShare, color: '#2e8cff' }] : []),
-              { key: 'outflow', pts: outflowLinePts, getY: (p: typeof points[number]) => p.yOutflow, color: '#ef5350' },
-            ];
-
-            return (
-              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Cash Flow Graph
-                  </span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                    {activeMonthTitle}
-                  </span>
-                </div>
-
-                <div className="fold-inner-card" style={{ padding: '0.9rem 0.85rem 0.7rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0' }}>
-                  {/* Fold Tab-Ear Tray above the active month needle */}
-                  <div
-                    className="fold-tray"
-                    style={{
-                      gridTemplateColumns: isSolo ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
-                      marginBottom: '0.1rem',
-                    }}
-                  >
-                    <div className="fold-ear-col">
-                      <span className="fold-ear-tab" style={{ background: '#7ae597', color: '#0b4a1e' }}>Saved</span>
-                      <div className="fold-ear-body" style={{ background: '#13b145' }}>
-                        +{cSign}{Math.round(activePoint.saved).toLocaleString()}
-                      </div>
-                    </div>
-                    {!isSolo && (
-                      <div className="fold-ear-col">
-                        <span className="fold-ear-tab" style={{ background: '#7bb9ff', color: '#0b3366' }}>Your Share</span>
-                        <div className="fold-ear-body" style={{ background: '#2c8aff' }}>
-                          {cSign}{Math.round(activePoint.yourShare).toLocaleString()}
-                        </div>
-                      </div>
-                    )}
-                    <div className="fold-ear-col">
-                      <span className="fold-ear-tab" style={{ background: '#d9b5b0', color: '#4e1c17' }}>Outgoing</span>
-                      <div className="fold-ear-body" style={{ background: '#f05243' }}>
-                        -{cSign}{Math.round(activePoint.val).toLocaleString()}
-                      </div>
-                    </div>
+          {/* Render History View */}
+          {activeMode === 'history' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+              {/* Fold Range & Year Controls (replacing 5M/12M tabs) */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="segment-tabs" style={{ width: 'auto', padding: '0.16rem' }}>
+                    <button
+                      type="button"
+                      className={`segment-tab ${trendRangeMode === 'monthly' ? 'active' : ''}`}
+                      onClick={() => {
+                        setTrendRangeMode('monthly');
+                        setSelectedTrendIndex(null);
+                      }}
+                      style={{ padding: '0.28rem 0.7rem', fontSize: '0.72rem' }}
+                    >
+                      Monthly
+                    </button>
+                    <button
+                      type="button"
+                      className={`segment-tab ${trendRangeMode === 'yearly' ? 'active' : ''}`}
+                      onClick={() => {
+                        setTrendRangeMode('yearly');
+                        setSelectedTrendIndex(null);
+                      }}
+                      style={{ padding: '0.28rem 0.7rem', fontSize: '0.72rem' }}
+                    >
+                      Yearly
+                    </button>
                   </div>
 
-                  {/* Graph-Paper Grid + 3px Segmented Lines + Hollow/Filled Nodes */}
-                  <div style={{ position: 'relative', width: '100%' }}>
-                    <svg viewBox="0 0 300 128" width="100%" height="auto" style={{ overflow: 'visible', display: 'block' }}>
-                      {/* Horizontal gridlines */}
-                      {hGridYs.map((gy) => (
-                        <line
-                          key={`hg-${gy}`}
-                          x1="6"
-                          y1={gy}
-                          x2="294"
-                          y2={gy}
-                          stroke="var(--fold-divider)"
-                          strokeWidth="1"
-                        />
-                      ))}
+                  {trendRangeMode === 'monthly' && (
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.15rem',
+                      background: 'var(--bg-well)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-full)',
+                      padding: '0.16rem 0.3rem',
+                    }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextY = String(parseInt(selectedYear, 10) - 1);
+                          setSelectedYear(nextY);
+                          setSelectedTrendIndex(null);
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-secondary)',
+                          cursor: 'pointer',
+                          padding: '0.15rem',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                        title="Previous year"
+                      >
+                        <ChevronLeft size={13} />
+                      </button>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)', padding: '0 0.15rem' }}>
+                        {selectedYear}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextY = String(parseInt(selectedYear, 10) + 1);
+                          if (parseInt(nextY, 10) <= parseInt(todayYear, 10) + 1) {
+                            setSelectedYear(nextY);
+                            setSelectedTrendIndex(null);
+                          }
+                        }}
+                        disabled={parseInt(selectedYear, 10) >= parseInt(todayYear, 10)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-secondary)',
+                          cursor: parseInt(selectedYear, 10) >= parseInt(todayYear, 10) ? 'default' : 'pointer',
+                          opacity: parseInt(selectedYear, 10) >= parseInt(todayYear, 10) ? 0.35 : 1,
+                          padding: '0.15rem',
+                          display: 'flex',
+                          alignItems: 'center'
+                        }}
+                        title="Next year"
+                      >
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                      {/* Vertical gridlines */}
-                      {points.map((p) => (
-                        <line
-                          key={`vg-${p.month}`}
-                          x1={p.x}
-                          y1="8"
-                          x2={p.x}
-                          y2="108"
-                          stroke="var(--fold-divider)"
-                          strokeWidth="1"
-                        />
-                      ))}
+                <button
+                  type="button"
+                  onClick={() => setShowGraphConfigSheet(true)}
+                  style={{
+                    background: 'var(--bg-well)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '10px',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0.35rem 0.45rem'
+                  }}
+                  title="Graph Options"
+                  aria-label="Graph Options"
+                >
+                  <Settings size={15} />
+                </button>
+              </div>
 
-                      {/* Active scrubbing needle with top circular knob */}
+              {/* Fold Horizontally Scrollable Cash Flow Graph Card */}
+              {(() => {
+                const activeIdx =
+                  selectedTrendIndex !== null && selectedTrendIndex >= 0 && selectedTrendIndex < points.length
+                    ? selectedTrendIndex
+                    : defaultTrendIdx;
+                const activePoint = points[activeIdx];
+                const activeTitle = activePoint
+                  ? activePoint.month.includes('-')
+                    ? (() => {
+                      const [ay, am] = activePoint.month.split('-');
+                      return new Date(parseInt(ay, 10), parseInt(am, 10) - 1, 1).toLocaleDateString('en-US', {
+                        month: 'long',
+                        year: 'numeric',
+                      });
+                    })()
+                    : `Year ${activePoint.month}`
+                  : '';
+                const hGridYs = [18, 40, 62, 84, 104];
+
+                const activeSeries = [
+                  ...(showSavedPlot ? [{ key: 'saved', pts: savedLinePts, getY: (p: typeof points[number]) => p.ySaved, color: '#16a34a' }] : []),
+                  ...(showSharePlot ? [{ key: 'share', pts: shareLinePts, getY: (p: typeof points[number]) => p.yShare, color: '#2e8cff' }] : []),
+                  ...(showOutgoingPlot ? [{ key: 'outflow', pts: outflowLinePts, getY: (p: typeof points[number]) => p.yOutflow, color: '#ef5350' }] : []),
+                ];
+                const trayColCount = (showSavedPlot ? 1 : 0) + (showSharePlot ? 1 : 0) + (showOutgoingPlot ? 1 : 0);
+
+                return (
+                  <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Cash Flow Graph
+                      </span>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 700 }}>
+                        {activeTitle}
+                      </span>
+                    </div>
+
+                    <div className="fold-inner-card" style={{ padding: '0.9rem 0.65rem 0.65rem 0.65rem', display: 'flex', flexDirection: 'column', gap: '0' }}>
+                      {/* Stationary Fold Tab-Ear Tray above the fixed center crosshair */}
                       {activePoint && (
-                        <g>
+                        <div
+                          className="fold-tray"
+                          style={{
+                            gridTemplateColumns: `repeat(${Math.max(1, trayColCount)}, 1fr)`,
+                            marginBottom: '0.15rem',
+                            marginInline: '0.2rem'
+                          }}
+                        >
+                          {showSavedPlot && (
+                            <div className="fold-ear-col">
+                              <span className="fold-ear-tab" style={{ background: '#7ae597', color: '#0b4a1e' }}>Saved</span>
+                              <div className="fold-ear-body" style={{ background: '#13b145' }}>
+                                +{cSign}{Math.round(activePoint.saved).toLocaleString()}
+                              </div>
+                            </div>
+                          )}
+                          {showSharePlot && (
+                            <div className="fold-ear-col">
+                              <span className="fold-ear-tab" style={{ background: '#7bb9ff', color: '#0b3366' }}>Your Share</span>
+                              <div className="fold-ear-body" style={{ background: '#2c8aff' }}>
+                                {cSign}{Math.round(activePoint.yourShare).toLocaleString()}
+                              </div>
+                            </div>
+                          )}
+                          {showOutgoingPlot && (
+                            <div className="fold-ear-col">
+                              <span className="fold-ear-tab" style={{ background: '#d9b5b0', color: '#4e1c17' }}>
+                                {mergeOutgoingAndSaved ? 'Outgoing + Saved' : 'Outgoing'}
+                              </span>
+                              <div className="fold-ear-body" style={{ background: '#f05243' }}>
+                                -{cSign}{Math.round(activePoint.val).toLocaleString()}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Interactive Horizontally Scrollable Chart Viewport with Fixed Center Crosshair */}
+                      <div style={{ position: 'relative', width: '100%', height: '134px', overflow: 'hidden' }}>
+                        {/* Fixed Full-Width Horizontal Gridlines */}
+                        <svg
+                          width="100%"
+                          height="134"
+                          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}
+                        >
+                          {hGridYs.map((gy) => (
+                            <line
+                              key={`hg-${gy}`}
+                              x1="0"
+                              y1={gy}
+                              x2="100%"
+                              y2={gy}
+                              stroke="var(--fold-divider)"
+                              strokeWidth="1"
+                            />
+                          ))}
+                        </svg>
+
+                        {/* Horizontally Scrollable Timeline + Snap Columns */}
+                        <div
+                          ref={trendScrollRef}
+                          onScroll={handleTrendScroll}
+                          onPointerDown={(e) => {
+                            if (e.pointerType !== 'mouse') return;
+                            const el = trendScrollRef.current;
+                            if (!el) return;
+                            dragScrollRef.current = {
+                              active: true,
+                              startX: e.clientX,
+                              startScrollLeft: el.scrollLeft,
+                              moved: false,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            if (!dragScrollRef.current.active || e.pointerType !== 'mouse') return;
+                            const el = trendScrollRef.current;
+                            if (!el) return;
+                            const dx = e.clientX - dragScrollRef.current.startX;
+                            if (Math.abs(dx) > 4) dragScrollRef.current.moved = true;
+                            el.scrollLeft = dragScrollRef.current.startScrollLeft - dx;
+                          }}
+                          onPointerUp={() => {
+                            dragScrollRef.current.active = false;
+                          }}
+                          onPointerCancel={() => {
+                            dragScrollRef.current.active = false;
+                          }}
+                          className="no-scrollbar"
+                          style={{
+                            position: 'relative',
+                            width: '100%',
+                            height: '134px',
+                            overflowX: 'auto',
+                            overflowY: 'hidden',
+                            scrollSnapType: 'x mandatory',
+                            WebkitOverflowScrolling: 'touch',
+                            touchAction: 'pan-x',
+                            userSelect: 'none',
+                            cursor: 'grab',
+                            zIndex: 1
+                          }}
+                        >
+                          <div
+                            style={{
+                              position: 'relative',
+                              width: `${totalTrendTrackWidth}px`,
+                              height: '134px',
+                              display: 'flex',
+                              alignItems: 'stretch',
+                              paddingLeft: `${Math.max(0, halfTrendViewport - TREND_COL_WIDTH / 2)}px`,
+                              paddingRight: `${Math.max(0, halfTrendViewport - TREND_COL_WIDTH / 2)}px`,
+                              boxSizing: 'border-box'
+                            }}
+                          >
+                            {/* Snap columns + tap-to-center hit areas */}
+                            {points.map((p, idx) => (
+                              <div
+                                key={`snap-${p.month}`}
+                                onClick={() => {
+                                  if (dragScrollRef.current.moved) return;
+                                  scrollToTrendIndex(idx);
+                                }}
+                                style={{
+                                  width: `${TREND_COL_WIDTH}px`,
+                                  height: '134px',
+                                  flexShrink: 0,
+                                  scrollSnapAlign: 'center',
+                                  cursor: 'pointer'
+                                }}
+                              />
+                            ))}
+
+                            {/* Foreground SVG: Vertical Gridlines, Polylines, Hollow/Filled Dots, Month Labels */}
+                            <svg
+                              width={totalTrendTrackWidth}
+                              height={134}
+                              style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                pointerEvents: 'none',
+                                overflow: 'visible'
+                              }}
+                            >
+                              {/* Vertical gridlines */}
+                              {points.map((p) => (
+                                <line
+                                  key={`vg-${p.month}`}
+                                  x1={p.x}
+                                  y1="8"
+                                  x2={p.x}
+                                  y2="108"
+                                  stroke="var(--fold-divider)"
+                                  strokeWidth="1"
+                                />
+                              ))}
+
+                              {/* Multi-series 3px polylines & nodes */}
+                              {activeSeries.map((series) => (
+                                <g key={series.key}>
+                                  <polyline
+                                    fill="none"
+                                    stroke={series.color}
+                                    strokeWidth="2.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={series.pts}
+                                  />
+                                  {points.map((p, idx) => {
+                                    const isActive = idx === activeIdx;
+                                    const cy = series.getY(p);
+                                    return (
+                                      <circle
+                                        key={`${series.key}-${p.month}`}
+                                        cx={p.x}
+                                        cy={cy}
+                                        r={isActive ? 4.6 : 3.8}
+                                        fill={isActive ? series.color : 'var(--bg-card)'}
+                                        stroke={series.color}
+                                        strokeWidth="2.6"
+                                      />
+                                    );
+                                  })}
+                                </g>
+                              ))}
+
+                              {/* Month / Year Labels */}
+                              {points.map((p, idx) => {
+                                const isActive = idx === activeIdx;
+                                return (
+                                  <text
+                                    key={`lbl-${p.month}`}
+                                    x={p.x}
+                                    y="124"
+                                    textAnchor="middle"
+                                    fontSize="11"
+                                    fill={isActive ? 'var(--text-primary)' : 'var(--text-muted)'}
+                                    fontWeight={isActive ? '800' : '500'}
+                                  >
+                                    {formatMonthLabel(p.month)}
+                                  </text>
+                                );
+                              })}
+                            </svg>
+                          </div>
+                        </div>
+
+                        {/* Stationary Center Vertical Crosshair Line + Knob */}
+                        <svg
+                          width="14"
+                          height="112"
+                          viewBox="0 0 14 112"
+                          style={{
+                            position: 'absolute',
+                            left: '50%',
+                            top: 0,
+                            transform: 'translateX(-50%)',
+                            pointerEvents: 'none',
+                            zIndex: 3,
+                            overflow: 'visible'
+                          }}
+                        >
                           <line
-                            x1={activePoint.x}
+                            x1="7"
                             y1="6"
-                            x2={activePoint.x}
+                            x2="7"
                             y2="108"
                             stroke="var(--text-muted)"
                             strokeWidth="1.6"
                           />
                           <circle
-                            cx={activePoint.x}
+                            cx="7"
                             cy="6"
-                            r="3.8"
+                            r="4.2"
                             fill="var(--text-muted)"
                             stroke="var(--bg-card)"
-                            strokeWidth="1.6"
+                            strokeWidth="1.8"
                           />
-                        </g>
-                      )}
+                        </svg>
+                      </div>
 
-                      {/* Multi-series 3px straight polylines */}
-                      {activeSeries.map((series) => (
-                        <g key={series.key}>
-                          <polyline
-                            fill="none"
-                            stroke={series.color}
-                            strokeWidth="2.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            points={series.pts}
-                          />
-                          {points.map((p, idx) => {
-                            const isActive = idx === activeIdx;
-                            const cy = series.getY(p);
-                            return (
-                              <circle
-                                key={`${series.key}-${p.month}`}
-                                cx={p.x}
-                                cy={cy}
-                                r={isActive ? 4.4 : 3.6}
-                                fill={isActive ? series.color : 'var(--bg-card)'}
-                                stroke={series.color}
-                                strokeWidth="2.5"
-                              />
-                            );
-                          })}
-                        </g>
-                      ))}
+                      <span style={{
+                        fontSize: '0.64rem',
+                        color: 'var(--text-muted)',
+                        textAlign: 'center',
+                        marginTop: '0.2rem',
+                        fontWeight: 500
+                      }}>
+                        {trendRangeMode === 'monthly'
+                          ? 'Swipe left or right to scrub through months'
+                          : 'Swipe left or right to scrub through years'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
-                      {/* Invisible tap/scrub hit columns + month labels */}
-                      {points.map((p, idx) => {
-                        const isActive = idx === activeIdx;
-                        const showLabel = historyPeriod <= 5 || idx % 2 === 0 || isActive;
-                        return (
-                          <g key={`hit-${p.month}`}>
-                            <rect
-                              x={p.x - stepWidth / 2}
-                              y={0}
-                              width={stepWidth}
-                              height={128}
-                              fill="transparent"
-                              style={{ cursor: 'pointer' }}
-                              onClick={() => setSelectedTrendIndex(idx)}
-                            />
-                            {showLabel && (
-                              <text
-                                x={p.x}
-                                y="121"
-                                textAnchor="middle"
-                                fontSize={historyPeriod > 6 ? '6.5' : '8'}
-                                fill={isActive ? 'var(--text-primary)' : 'var(--text-muted)'}
-                                fontWeight={isActive ? '800' : '600'}
-                                style={{ pointerEvents: 'none' }}
-                              >
-                                {formatMonthLabel(p.month)}
-                              </text>
-                            )}
-                          </g>
-                        );
-                      })}
-                    </svg>
+              {/* Past Month / Year Listing (Fold Well) */}
+              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    {trendRangeMode === 'monthly' ? `Monthly Summary (${selectedYear})` : 'Yearly Summary History'}
+                  </span>
+                </div>
+                <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
+                  {[...chartData]
+                    .filter(d => trendRangeMode === 'yearly' || d.month <= todayMonthStr || d.outflow > 0 || d.saved > 0)
+                    .reverse()
+                    .map((d, idx, arr) => {
+                      const isMonth = d.month.includes('-');
+                      const displayTitle = isMonth
+                        ? (() => {
+                          const [year, month] = d.month.split('-');
+                          const monthDate = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+                          return monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                        })()
+                        : `Year ${d.month}`;
+                      const isLast = idx === arr.length - 1;
+
+                      return (
+                        <div
+                          key={d.month}
+                          onClick={() => {
+                            if (isMonth) {
+                              setSelectedMonth(d.month);
+                              setActiveMode('current');
+                            } else {
+                              setSelectedYear(d.month);
+                              setTrendRangeMode('monthly');
+                            }
+                          }}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.82rem 0',
+                            borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
+                            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {displayTitle}
+                            </span>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              {isMonth ? 'Tap to view month breakdown' : 'Tap to inspect monthly breakdown'}
+                            </span>
+                          </div>
+                          <FoldAmount value={Math.round(d.outflow)} sign="" overridePrecision={0} fontSize="0.96rem" />
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Render Yearly View */}
+          {activeMode === 'yearly' && (() => {
+            const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
+
+            const yearlyOutflows = yearlyExpenses
+              .filter(e => !e.isSettlement)
+              .reduce((sum, e) => sum + e.amount, 0);
+
+            const yearlyOutflowsCount = yearlyExpenses.filter(e => !e.isSettlement).length;
+
+            const yearlySettlements = yearlyExpenses.filter(e => e.isSettlement);
+            const settlementsA = yearlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
+            const settlementsB = yearlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
+
+            const rawPaidByA = yearlyExpenses
+              .filter(e => !e.isSettlement && e.paidBy === 'A')
+              .reduce((sum, e) => sum + e.amount, 0);
+
+            const rawPaidByB = yearlyExpenses
+              .filter(e => !e.isSettlement && e.paidBy === 'B')
+              .reduce((sum, e) => sum + e.amount, 0);
+
+            const yearlyPaidByA = Math.max(0, rawPaidByA + settlementsA - settlementsB);
+            const yearlyPaidByB = Math.max(0, rawPaidByB + settlementsB - settlementsA);
+
+            const categoryTotals: Record<string, number> = {};
+            yearlyExpenses.forEach(e => {
+              if (e.isSettlement) return;
+              categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+            });
+
+            const yearlyCategories = Object.entries(categoryTotals)
+              .map(([category, amount]) => ({
+                category,
+                amount,
+                percentage: yearlyOutflows > 0 ? Math.round((amount / yearlyOutflows) * 100) : 0
+              }))
+              .sort((a, b) => b.amount - a.amount);
+
+            const yearlyChartData = yearlyCategories.map(({ category, amount }) => ({
+              category: getCategoryName(category),
+              amount,
+              percentage: yearlyOutflows > 0 ? (amount / yearlyOutflows) * 100 : 0,
+              color: getCategoryColor(category),
+              emoji: getCategoryIcon(category),
+            }));
+
+            return (
+              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                {/* Annual Summary Well */}
+                <div
+                  className="fold-well"
+                  onClick={() => {
+                    setShowSpendingDetail(true);
+                    setSpendingDetailType('yearly');
+                  }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Annual Outflows ({selectedYear})
+                    </span>
+                    <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+                      <span>{yearlyOutflowsCount} txs</span>
+                      <ChevronRight size={11} />
+                    </span>
+                  </div>
+
+                  <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                    <FoldAmount value={Math.round(yearlyOutflows)} sign="" overridePrecision={0} fontSize="1.9rem" />
+
+                    {!isSolo && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingRight: '0.75rem' }}>
+                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameA} Paid</span>
+                          <FoldAmount value={Math.round(yearlyPaidByA)} sign="" overridePrecision={0} fontSize="1.02rem" />
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
+                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameB} Paid</span>
+                          <FoldAmount value={Math.round(yearlyPaidByB)} sign="" overridePrecision={0} fontSize="1.02rem" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Yearly Category Breakdown (Reusing Fold Allocation Tray & Squircles) */}
+                <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                    <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, margin: 0 }}>
+                      Category Breakdown
+                    </h4>
+                    <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                      % of annual spend
+                    </span>
+                  </div>
+
+                  <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                    {yearlyChartData.length === 0 ? (
+                      <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                        No transaction data available for this year.
+                      </div>
+                    ) : (
+                      <>
+                        <CategorySegmentedBar
+                          data={yearlyChartData}
+                          totalAmount={yearlyOutflows}
+                          cSign={cSign}
+                        />
+                        <div className="fold-hairline" />
+                        <CategoryProgressList
+                          data={yearlyChartData}
+                          cSign={cSign}
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
             );
           })()}
-
-          {/* Past Month Listing (Fold Well) */}
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Monthly Summary History
-              </span>
-            </div>
-            <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
-              {[...chartData].reverse().map((d, idx, arr) => {
-                const [year, month] = d.month.split('-');
-                const monthDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-                const monthName = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-                const isLast = idx === arr.length - 1;
-
-                return (
-                  <div
-                    key={d.month}
-                    onClick={() => {
-                      setSelectedMonth(d.month);
-                      setActiveMode('current');
-                    }}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.82rem 0',
-                      borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {monthName}
-                      </span>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                        Tap to view month breakdown
-                      </span>
-                    </div>
-                    <FoldAmount value={Math.round(d.outflow)} sign="" overridePrecision={0} fontSize="0.96rem" />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Render Yearly View */}
-      {activeMode === 'yearly' && (() => {
-        const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
-
-        const yearlyOutflows = yearlyExpenses
-          .filter(e => !e.isSettlement)
-          .reduce((sum, e) => sum + e.amount, 0);
-
-        const yearlyOutflowsCount = yearlyExpenses.filter(e => !e.isSettlement).length;
-
-        const yearlySettlements = yearlyExpenses.filter(e => e.isSettlement);
-        const settlementsA = yearlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
-        const settlementsB = yearlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
-
-        const rawPaidByA = yearlyExpenses
-          .filter(e => !e.isSettlement && e.paidBy === 'A')
-          .reduce((sum, e) => sum + e.amount, 0);
-
-        const rawPaidByB = yearlyExpenses
-          .filter(e => !e.isSettlement && e.paidBy === 'B')
-          .reduce((sum, e) => sum + e.amount, 0);
-
-        const yearlyPaidByA = Math.max(0, rawPaidByA + settlementsA - settlementsB);
-        const yearlyPaidByB = Math.max(0, rawPaidByB + settlementsB - settlementsA);
-
-        const categoryTotals: Record<string, number> = {};
-        yearlyExpenses.forEach(e => {
-          if (e.isSettlement) return;
-          categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
-        });
-
-        const yearlyCategories = Object.entries(categoryTotals)
-          .map(([category, amount]) => ({
-            category,
-            amount,
-            percentage: yearlyOutflows > 0 ? Math.round((amount / yearlyOutflows) * 100) : 0
-          }))
-          .sort((a, b) => b.amount - a.amount);
-
-        const yearlyChartData = yearlyCategories.map(({ category, amount }) => ({
-          category: getCategoryName(category),
-          amount,
-          percentage: yearlyOutflows > 0 ? (amount / yearlyOutflows) * 100 : 0,
-          color: getCategoryColor(category),
-          emoji: getCategoryIcon(category),
-        }));
-
-        return (
-          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-            {/* Annual Summary Well */}
-            <div
-              className="fold-well"
-              onClick={() => {
-                setShowSpendingDetail(true);
-                setSpendingDetailType('yearly');
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Annual Outflows ({selectedYear})
-                </span>
-                <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
-                  <span>{yearlyOutflowsCount} txs</span>
-                  <ChevronRight size={11} />
-                </span>
-              </div>
-
-              <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                <FoldAmount value={Math.round(yearlyOutflows)} sign="" overridePrecision={0} fontSize="1.9rem" />
-
-                {!isSolo && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingRight: '0.75rem' }}>
-                      <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameA} Paid</span>
-                      <FoldAmount value={Math.round(yearlyPaidByA)} sign="" overridePrecision={0} fontSize="1.02rem" />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                      <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameB} Paid</span>
-                      <FoldAmount value={Math.round(yearlyPaidByB)} sign="" overridePrecision={0} fontSize="1.02rem" />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Yearly Category Breakdown (Reusing Fold Allocation Tray & Squircles) */}
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, margin: 0 }}>
-                  Category Breakdown
-                </h4>
-                <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                  % of annual spend
-                </span>
-              </div>
-
-              <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                {yearlyChartData.length === 0 ? (
-                  <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                    No transaction data available for this year.
-                  </div>
-                ) : (
-                  <>
-                    <CategorySegmentedBar
-                      data={yearlyChartData}
-                      totalAmount={yearlyOutflows}
-                      cSign={cSign}
-                    />
-                    <div className="fold-hairline" />
-                    <CategoryProgressList
-                      data={yearlyChartData}
-                      cSign={cSign}
-                    />
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-      </>
+        </>
       )}
 
       {/* Portaled Overlays (Modals & Bottom Sheet) to avoid positioning contexts inside scroll contents */}
@@ -3307,7 +3623,7 @@ export const Ledger: React.FC<LedgerProps> = ({
         createPortal(
           <>
             {/* Custom Date Range Picker Modal */}
-            <div 
+            <div
               className={`date-picker-overlay ${showDatePicker ? 'show' : ''}`}
               onClick={() => {
                 setShowDatePicker(false);
@@ -3315,7 +3631,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 setTempEndDate(endDate);
               }}
             >
-              <div 
+              <div
                 className="date-picker-modal"
                 onClick={(e) => e.stopPropagation()}
                 style={{
@@ -3365,7 +3681,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 </div>
 
                 <div className="date-range-display" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', margin: '0.5rem 0' }}>
-                  <div 
+                  <div
                     onClick={async () => {
                       const selectedStart = await globalShowDatePicker(tempStartDate, 'Select Start Date', 'Choose the beginning of your search range');
                       if (selectedStart) {
@@ -3376,12 +3692,12 @@ export const Ledger: React.FC<LedgerProps> = ({
                         }
                       }
                     }}
-                    className="date-input-field" 
-                    style={{ 
-                      display: 'flex', 
-                      flexDirection: 'column', 
-                      gap: '0.35rem', 
-                      flex: 1, 
+                    className="date-input-field"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.35rem',
+                      flex: 1,
                       position: 'relative',
                       cursor: 'pointer'
                     }}
@@ -3412,17 +3728,17 @@ export const Ledger: React.FC<LedgerProps> = ({
 
                   <ArrowRight size={16} style={{ color: 'var(--text-muted)', marginTop: '1.1rem', flexShrink: 0 }} />
 
-                  <div 
+                  <div
                     onClick={async () => {
                       const selected = await globalShowDatePicker(tempEndDate, 'Select End Date', 'Choose the end of your search range');
                       if (selected) setTempEndDate(selected);
                     }}
-                    className="date-input-field" 
-                    style={{ 
-                      display: 'flex', 
-                      flexDirection: 'column', 
-                      gap: '0.35rem', 
-                      flex: 1, 
+                    className="date-input-field"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.35rem',
+                      flex: 1,
                       position: 'relative',
                       cursor: 'pointer'
                     }}
@@ -3503,17 +3819,17 @@ export const Ledger: React.FC<LedgerProps> = ({
 
 
             {/* Advanced Filters Bottom Sheet */}
-            <div 
+            <div
               className={`bottom-sheet-backdrop ${showFilterSheet ? 'show' : ''}`}
               onClick={() => setShowFilterSheet(false)}
               style={{ zIndex: 110 }}
             />
-            <div 
+            <div
               className={`bottom-sheet-panel ${showFilterSheet ? 'show' : ''}`}
               style={{ padding: '1.25rem 1.25rem 2rem 1.25rem', zIndex: 111 }}
             >
               <div className="bottom-sheet-grab" />
-              
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
                 <div>
                   <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Advanced Filters</h3>
@@ -3522,15 +3838,10 @@ export const Ledger: React.FC<LedgerProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowFilterSheet(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    padding: '0.3rem'
-                  }}
+                  className="fold-pill-slate"
+                  style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem', cursor: 'pointer' }}
                 >
-                  <X size={18} />
+                  Close
                 </button>
               </div>
 
@@ -3547,7 +3858,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                           onClick={() => toggleCategoryFilter(cat)}
                           className={`filter-chip-item ${isActive ? 'active' : ''}`}
                         >
-                           {cat === 'All' ? (
+                          {cat === 'All' ? (
                             'All Categories'
                           ) : (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -3580,7 +3891,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                       });
                       const activeBuckets = userBuckets.filter(b => b.status !== 'closed');
                       const closedBuckets = userBuckets.filter(b => b.status === 'closed');
-                      
+
                       const bucketsToRender = [
                         ...activeBuckets,
                         ...closedBuckets.filter(b => showArchivedSpacesInFilter || selectedBucketIds.includes(b.id))
@@ -3598,16 +3909,20 @@ export const Ledger: React.FC<LedgerProps> = ({
                                 onClick={() => toggleBucketFilter(b.id)}
                                 className={`filter-chip-item ${isActive ? 'active' : ''}`}
                                 style={{
-                                  borderColor: isActive ? b.color : 'var(--border-color)',
                                   opacity: isClosed && !isActive ? 0.6 : 1,
-                                  fontStyle: isClosed ? 'italic' : 'normal'
+                                  fontStyle: isClosed ? 'italic' : 'normal',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.32rem'
                                 }}
                               >
-                                {b.icon} {b.name}{isClosed && ' 📁'}
+                                <CategoryIcon icon={b.icon} size={13} />
+                                <span>{b.name}</span>
+                                {isClosed && <Archive size={11} style={{ opacity: 0.7 }} />}
                               </button>
                             );
                           })}
-                          
+
                           {closedBuckets.length > 0 && (
                             <button
                               type="button"
@@ -3620,10 +3935,11 @@ export const Ledger: React.FC<LedgerProps> = ({
                                 background: showArchivedSpacesInFilter ? 'var(--accent-light)' : 'transparent',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: '0.25rem'
+                                gap: '0.28rem'
                               }}
                             >
-                              {showArchivedSpacesInFilter ? '📁 Hide Closed' : '📁 Show Closed'}
+                              <Archive size={12} />
+                              <span>{showArchivedSpacesInFilter ? 'Hide Closed' : 'Show Closed'}</span>
                             </button>
                           )}
                         </>
@@ -3702,9 +4018,10 @@ export const Ledger: React.FC<LedgerProps> = ({
                             type="button"
                             onClick={() => toggleAccountFilter(acc.id)}
                             className={`filter-chip-item ${isActive ? 'active' : ''}`}
-                            style={{ borderColor: isActive ? acc.color : 'var(--border-color)' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem' }}
                           >
-                            {acc.icon} {acc.name}
+                            <CategoryIcon icon={acc.icon} size={13} />
+                            <span>{acc.name}</span>
                           </button>
                         );
                       })}
@@ -3724,10 +4041,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                             type="button"
                             onClick={() => toggleTagFilter(tag)}
                             className={`filter-chip-item ${isActive ? 'active' : ''}`}
-                            style={{ 
-                              background: isActive ? getTagColor(tag) : 'var(--bg-card)',
-                              color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                              borderColor: isActive ? 'transparent' : 'var(--border-color)',
+                            style={{
                               borderStyle: isActive ? 'solid' : 'dashed'
                             }}
                           >
@@ -3756,7 +4070,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 >
                   Reset Filters
                 </button>
-                
+
                 <button
                   type="button"
                   onClick={() => setShowFilterSheet(false)}
@@ -3769,19 +4083,19 @@ export const Ledger: React.FC<LedgerProps> = ({
             </div>
 
             {/* Search Modal full height overlay */}
-            <div 
+            <div
               className={`bottom-sheet-backdrop ${showSearchModal ? 'show' : ''}`}
               onClick={() => setShowSearchModal(false)}
               style={{ zIndex: 105 }}
             />
-            <div 
+            <div
               className={`bottom-sheet-panel ${showSearchModal ? 'show' : ''}`}
-              style={{ 
-                height: '100%', 
-                maxHeight: '100%', 
-                top: 0, 
-                bottom: 0, 
-                borderRadius: 0, 
+              style={{
+                height: '100%',
+                maxHeight: '100%',
+                top: 0,
+                bottom: 0,
+                borderRadius: 0,
                 padding: 'calc(env(safe-area-inset-top, 0px) + 0.85rem) 1.25rem 1.5rem 1.25rem',
                 display: 'flex',
                 flexDirection: 'column',
@@ -3906,188 +4220,188 @@ export const Ledger: React.FC<LedgerProps> = ({
                       .reduce((sum, e) => sum + e.amount, 0);
 
                     return (
-                    <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
-                      <div className="date-section-header">
-                        <span>{formatDateGroupHeader(dateKey)}</span>
-                        {dayTotal > 0 && (
-                          <span className="day-total">-{cSign}{dayTotal.toLocaleString()}</span>
-                        )}
-                      </div>
+                      <div key={dateKey} style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="date-section-header">
+                          <span>{formatDateGroupHeader(dateKey)}</span>
+                          {dayTotal > 0 && (
+                            <span className="day-total">-{cSign}{dayTotal.toLocaleString()}</span>
+                          )}
+                        </div>
 
-                      {groupedExpenses[dateKey].map((expense) => {
-                        const isSettlement = expense.isSettlement;
-                        const cardEmoji = getCategoryIcon(expense.category);
+                        {groupedExpenses[dateKey].map((expense) => {
+                          const isSettlement = expense.isSettlement;
+                          const cardEmoji = getCategoryIcon(expense.category);
 
-                        return (
-                          <div 
-                            key={expense.id} 
-                            onClick={() => {
-                              setShowSearchModal(false);
-                              onEditExpense(expense.id);
-                            }}
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              padding: '0.75rem 0.15rem',
-                              gap: '0.85rem',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                              {/* Fold-style neutral monochrome icon squircle */}
-                              <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
-                                {isSettlement ? (
-                                  <ArrowRightLeft size={18} strokeWidth={1.7} />
-                                ) : (
-                                  <CategoryIcon icon={cardEmoji} size={18} color="var(--text-primary)" />
-                                )}
-                              </div>
-
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <h4 style={{ 
-                                  fontSize: '0.9rem', 
-                                  fontWeight: 700, 
-                                  color: 'var(--text-primary)', 
-                                  whiteSpace: 'nowrap', 
-                                  overflow: 'hidden', 
-                                  textOverflow: 'ellipsis', 
-                                  letterSpacing: '-0.01em',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem'
-                                }}>
-                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {isSettlement 
-                                      ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received') 
-                                      : expense.title}
-                                  </span>
-                                  {expense.isRecurring && (
-                                    <span
-                                      className="fold-tag-pill"
-                                      title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'}
-                                      style={{ flexShrink: 0 }}
-                                    >
-                                      {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
-                                    </span>
-                                  )}
-                                </h4>
-                                <div style={{ marginTop: '0.28rem' }}>
+                          return (
+                            <div
+                              key={expense.id}
+                              onClick={() => {
+                                setShowSearchModal(false);
+                                onEditExpense(expense.id);
+                              }}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '0.75rem 0.15rem',
+                                gap: '0.85rem',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                                {/* Fold-style neutral monochrome icon squircle */}
+                                <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
                                   {isSettlement ? (
-                                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
+                                    <ArrowRightLeft size={18} strokeWidth={1.7} />
                                   ) : (
-                                    renderExpensePills(expense)
+                                    <CategoryIcon icon={cardEmoji} size={18} color="var(--text-primary)" />
                                   )}
                                 </div>
-                              </div>
-                            </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
-                              {expense.receipt && (
-                                <div 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPreviewReceiptUrl(expense.receipt || null);
-                                    setPreviewReceiptTitle(expense.title);
-                                  }}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    padding: '4px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(59, 130, 246, 0.15)',
-                                    color: 'rgba(59, 130, 246, 0.85)',
-                                    flexShrink: 0,
-                                    cursor: 'pointer'
-                                  }}
-                                  title="Click to view receipt"
-                                >
-                                  <Paperclip size={12} />
-                                </div>
-                              )}
-                              {expense.notes && (
-                                <div 
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    padding: '4px',
-                                    borderRadius: '6px',
-                                    background: 'var(--bg-opacity-04)',
-                                    color: 'var(--text-muted)',
-                                    flexShrink: 0
-                                  }}
-                                >
-                                  <FileText size={12} />
-                                </div>
-                              )}
-                              <div style={{ textAlign: 'right' }}>
-                                <div 
-                                  style={{ 
-                                    fontSize: '0.95rem', 
-                                    fontWeight: 700, 
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <h4 style={{
+                                    fontSize: '0.96rem',
+                                    fontWeight: 600,
+                                    color: 'var(--text-primary)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    letterSpacing: '-0.01em',
                                     display: 'flex',
                                     alignItems: 'center',
-                                    justifyContent: 'flex-end',
-                                    gap: '0.15rem',
-                                    fontFamily: 'var(--font-title)',
-                                    letterSpacing: '-0.02em'
-                                  }}
-                                >
-                                  <span style={{ 
-                                    color: isSettlement 
-                                      ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)') 
-                                      : 'var(--text-primary)' 
+                                    gap: '0.35rem'
                                   }}>
-                                    {isSettlement 
-                                      ? (expense.paidBy === currentUser ? '-' : '+') 
-                                      : ''}
-                                    {formatMoney(expense.amount)}
-                                  </span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {isSettlement
+                                        ? (expense.paidBy === currentUser ? 'Settlement Sent' : 'Settlement Received')
+                                        : expense.title}
+                                    </span>
+                                    {expense.isRecurring && (
+                                      <span
+                                        className="fold-tag-pill"
+                                        title={expense.recurringType === 'Subscription' ? 'Paid via active subscription' : 'Paid via recurring bill'}
+                                        style={{ flexShrink: 0 }}
+                                      >
+                                        {expense.recurringType === 'Subscription' ? 'Sub' : 'Bill'}
+                                      </span>
+                                    )}
+                                  </h4>
+                                  <div style={{ marginTop: '0.28rem' }}>
+                                    {isSettlement ? (
+                                      <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{expense.paidBy === currentUser ? `You paid ${partnerName}` : `${partnerName} paid you`}</div>
+                                    ) : (
+                                      renderExpensePills(expense)
+                                    )}
+                                  </div>
                                 </div>
-                                {(() => {
-                                  const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
-                                  if (!hasSplit) return null;
-                                  return (
-                                    <div style={{ 
-                                      fontSize: '0.62rem', 
-                                      color: 'var(--text-secondary)', 
-                                      fontFamily: 'var(--font-mono)', 
-                                      fontWeight: 500,
-                                      marginTop: '0.08rem',
+                              </div>
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                                {expense.receipt && (
+                                  <div
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setPreviewReceiptUrl(expense.receipt || null);
+                                      setPreviewReceiptTitle(expense.title);
+                                    }}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      padding: '4px',
+                                      borderRadius: '6px',
+                                      background: 'rgba(59, 130, 246, 0.15)',
+                                      color: 'rgba(59, 130, 246, 0.85)',
+                                      flexShrink: 0,
+                                      cursor: 'pointer'
+                                    }}
+                                    title="Click to view receipt"
+                                  >
+                                    <Paperclip size={12} />
+                                  </div>
+                                )}
+                                {expense.notes && (
+                                  <div
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      padding: '4px',
+                                      borderRadius: '6px',
+                                      background: 'var(--bg-opacity-04)',
+                                      color: 'var(--text-muted)',
+                                      flexShrink: 0
+                                    }}
+                                  >
+                                    <FileText size={12} />
+                                  </div>
+                                )}
+                                <div style={{ textAlign: 'right' }}>
+                                  <div
+                                    style={{
+                                      fontSize: '1.18rem',
+                                      fontWeight: 800,
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'flex-end',
-                                      gap: '0.2rem'
+                                      gap: '0.15rem',
+                                      fontFamily: 'var(--font-title)',
+                                      letterSpacing: '-0.02em'
+                                    }}
+                                  >
+                                    <span style={{
+                                      color: isSettlement
+                                        ? (expense.paidBy === currentUser ? 'var(--text-primary)' : 'var(--primary)')
+                                        : 'var(--text-primary)'
                                     }}>
-                                      <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
-                                      <span>{formatMoney(userShare)}</span>
-                                      {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
-                                        <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
-                                          ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })()}
-                                {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                                  <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                                    Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                                      {isSettlement
+                                        ? (expense.paidBy === currentUser ? '-' : '+')
+                                        : ''}
+                                      {formatMoney(expense.amount)}
+                                    </span>
                                   </div>
-                                )}
+                                  {(() => {
+                                    const { hasSplit, userShare, userOriginalShare } = getUserShareDetails(expense);
+                                    if (!hasSplit) return null;
+                                    return (
+                                      <div style={{
+                                        fontSize: '0.72rem',
+                                        color: 'var(--text-secondary)',
+                                        fontFamily: 'var(--font-mono)',
+                                        fontWeight: 500,
+                                        marginTop: '0.12rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'flex-end',
+                                        gap: '0.2rem'
+                                      }}>
+                                        <User size={10} style={{ opacity: 0.8, flexShrink: 0 }} />
+                                        <span>{formatMoney(userShare)}</span>
+                                        {userOriginalShare !== undefined && expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && (
+                                          <span style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: '0.15rem' }}>
+                                            ({formatMoney(userOriginalShare, undefined, getCurrencySymbol(expense.originalCurrency))})
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
+                                  {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
+                                    <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                                      Total: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
+                          );
+                        })}
+                      </div>
+                    );
                   })
                 )}
 
                 {/* Search result summary */}
-                <div 
+                <div
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -4107,10 +4421,10 @@ export const Ledger: React.FC<LedgerProps> = ({
                     {filteredExpenses.length} transactions
                   </p>
 
-                  <div 
-                    className="date-range-capsule" 
+                  <div
+                    className="date-range-capsule"
                     onClick={() => setShowDatePicker(true)}
-                    style={{ 
+                    style={{
                       marginTop: '0.35rem',
                       background: 'var(--bg-opacity-04)',
                       border: 'var(--border-weight, 1px) solid var(--border-color)',
@@ -4128,17 +4442,17 @@ export const Ledger: React.FC<LedgerProps> = ({
             </div>
 
             {/* Custom Settle Up Bottom Sheet */}
-            <div 
+            <div
               className={`bottom-sheet-backdrop ${showSettleUpForm ? 'show' : ''}`}
               onClick={() => setShowSettleUpForm(false)}
               style={{ zIndex: 110 }}
             />
-            <div 
+            <div
               className={`bottom-sheet-panel ${showSettleUpForm ? 'show' : ''}`}
               style={{ padding: '1.25rem 1.25rem 2rem 1.25rem', zIndex: 111 }}
             >
               <div className="bottom-sheet-grab" />
-              
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <div>
                   <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)' }}>Settle Up Ledger</h3>
@@ -4147,36 +4461,27 @@ export const Ledger: React.FC<LedgerProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowSettleUpForm(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    padding: '0.3rem'
-                  }}
+                  className="fold-pill-slate"
+                  style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem', cursor: 'pointer' }}
                 >
-                  <X size={18} />
+                  Close
                 </button>
               </div>
 
               <form onSubmit={handleSaveSettlement} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                {/* Hero balance summary */}
-                <div style={{
-                  padding: '0.75rem 1rem',
-                  background: 'var(--bg-opacity-02)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  textAlign: 'center'
-                }}>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Outstanding Balance</span>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent)', margin: '0.15rem 0', fontFamily: 'var(--font-title)' }}>
-                    {cSign}{Math.round(Math.abs(allTimeBalances.totalOwed)).toLocaleString()}
+                {/* Hero balance summary (Fold Well) */}
+                <div className="fold-well" style={{ padding: '0.35rem' }}>
+                  <div className="fold-inner-card" style={{ padding: '0.85rem 1rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
+                    <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                      Outstanding Balance
+                    </span>
+                    <FoldAmount value={Math.round(Math.abs(allTimeBalances.totalOwed))} sign="" overridePrecision={0} fontSize="1.65rem" color="var(--accent)" />
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      {allTimeBalances.totalOwed < 0
+                        ? `You owe ${partnerName}`
+                        : `${partnerName} owes you`}
+                    </span>
                   </div>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                    {allTimeBalances.totalOwed < 0 
-                      ? `You owe ${partnerName}` 
-                      : `${partnerName} owes you`}
-                  </span>
                 </div>
 
                 {/* Amount input */}
@@ -4191,12 +4496,12 @@ export const Ledger: React.FC<LedgerProps> = ({
                     alignItems: 'center',
                     gap: '0.5rem'
                   }}>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       inputMode="decimal"
-                      placeholder="0.00" 
-                      value={settleAmount} 
-                      onChange={(e) => handleNumberInputChange(e, setSettleAmount)} 
+                      placeholder="0.00"
+                      value={settleAmount}
+                      onChange={(e) => handleNumberInputChange(e, setSettleAmount)}
                       style={{
                         flex: 1,
                         background: 'none',
@@ -4220,42 +4525,36 @@ export const Ledger: React.FC<LedgerProps> = ({
                     Paid by
                   </span>
                   <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
-                    <button 
-                      type="button" 
-                      onClick={() => setSettlePayer('A')} 
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '20px',
-                        border: settlePayer === 'A' ? 'var(--border-weight, 1.5px) solid var(--primary)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                        background: settlePayer === 'A' ? 'var(--primary-light)' : 'var(--bg-card)',
-                        color: settlePayer === 'A' ? 'var(--primary)' : 'var(--text-secondary)',
-                        fontSize: '0.75rem',
-                        fontWeight: settlePayer === 'A' ? 600 : 500,
-                        cursor: 'pointer',
-                        textAlign: 'center'
-                      }}
-                    >
-                      {household.nameA}
-                    </button>
-                    <button 
-                      type="button" 
-                      onClick={() => setSettlePayer('B')} 
-                      style={{
-                        flex: 1,
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '20px',
-                        border: settlePayer === 'B' ? 'var(--border-weight, 1.5px) solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                        background: settlePayer === 'B' ? 'var(--accent-light)' : 'var(--bg-card)',
-                        color: settlePayer === 'B' ? 'var(--accent)' : 'var(--text-secondary)',
-                        fontSize: '0.75rem',
-                        fontWeight: settlePayer === 'B' ? 600 : 500,
-                        cursor: 'pointer',
-                        textAlign: 'center'
-                      }}
-                    >
-                      {household.nameB}
-                    </button>
+                    {(['A', 'B'] as const).map((payerKey) => {
+                      const active = settlePayer === payerKey;
+                      const label = payerKey === 'A' ? household.nameA : household.nameB;
+                      return (
+                        <button
+                          key={payerKey}
+                          type="button"
+                          onClick={() => setSettlePayer(payerKey)}
+                          style={{
+                            flex: 1,
+                            padding: '0.42rem 0.75rem',
+                            borderRadius: '20px',
+                            border: active ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
+                            background: active ? 'var(--accent-light)' : 'var(--bg-card)',
+                            color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                            fontSize: '0.75rem',
+                            fontWeight: active ? 700 : 500,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.3rem',
+                            transition: 'all 0.16s ease'
+                          }}
+                        >
+                          {active && <Check size={12} />}
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -4264,14 +4563,14 @@ export const Ledger: React.FC<LedgerProps> = ({
                   {/* Date field */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                     <span className="form-label" style={{ fontSize: '0.65rem' }}>Date</span>
-                    <div 
+                    <div
                       onClick={async () => {
                         const selected = await globalShowDatePicker(settleDate);
                         if (selected) setSettleDate(selected);
                       }}
-                      style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '0.5rem 0.75rem',
                         background: 'var(--bg-card)',
@@ -4306,11 +4605,11 @@ export const Ledger: React.FC<LedgerProps> = ({
                     alignItems: 'center',
                     gap: '0.5rem'
                   }}>
-                    <input 
-                      type="text" 
-                      placeholder="Notes (optional)" 
-                      value={settleNotes} 
-                      onChange={(e) => setSettleNotes(e.target.value)} 
+                    <input
+                      type="text"
+                      placeholder="Notes (optional)"
+                      value={settleNotes}
+                      onChange={(e) => setSettleNotes(e.target.value)}
                       style={{
                         flex: 1,
                         background: 'none',
@@ -4354,7 +4653,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
             {/* Floating Selection Action Panel */}
             {isSelectionMode && (
-              <div 
+              <div
                 style={{
                   position: 'fixed',
                   bottom: onBack ? '20px' : '95px',
@@ -4615,6 +4914,287 @@ export const Ledger: React.FC<LedgerProps> = ({
                 </>
               );
             })()}
+            {/* Fold Cash Flow Graph Config Sheet (matching Fold second screenshot) */}
+            <div
+              className={`bottom-sheet-backdrop ${showGraphConfigSheet ? 'show' : ''}`}
+              onClick={() => setShowGraphConfigSheet(false)}
+              style={{ zIndex: 130 }}
+            />
+            <div
+              className={`bottom-sheet-panel ${showGraphConfigSheet ? 'show' : ''}`}
+              style={{ padding: '0.85rem 1.15rem 2rem 1.15rem', zIndex: 131 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="bottom-sheet-grab" />
+              {showGraphConfigSheet && (() => {
+                const activeVarCount =
+                  (showSavedSeries && !mergeOutgoingAndSaved ? 1 : 0) +
+                  (!isSolo && showShareSeries ? 1 : 0) +
+                  (showOutgoingSeries || mergeOutgoingAndSaved ? 1 : 0);
+
+                const renderFoldSwitch = (checked: boolean, onToggle: () => void, disabled = false) => (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    disabled={disabled}
+                    onClick={onToggle}
+                    style={{
+                      width: '48px',
+                      height: '28px',
+                      borderRadius: '9999px',
+                      background: checked ? 'var(--fold-navy-btn)' : 'var(--fold-tray-bg)',
+                      border: 'none',
+                      padding: '3px',
+                      cursor: disabled ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: checked ? 'flex-end' : 'flex-start',
+                      transition: 'background-color 0.2s ease',
+                      opacity: disabled ? 0.55 : 1,
+                      flexShrink: 0
+                    }}
+                  >
+                    <span style={{
+                      width: '22px',
+                      height: '22px',
+                      borderRadius: '50%',
+                      background: '#ffffff',
+                      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
+                      display: 'block'
+                    }} />
+                  </button>
+                );
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1.05rem', marginTop: '0.25rem' }}>
+                    {/* Header */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>
+                        Graph Options
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowGraphConfigSheet(false)}
+                        className="fold-pill-slate"
+                        style={{ padding: '0.35rem 0.85rem', fontSize: '0.74rem', fontWeight: 700 }}
+                      >
+                        Done
+                      </button>
+                    </div>
+
+                    {/* Range & For year Card */}
+                    <div className="fold-well" style={{ padding: '0.35rem' }}>
+                      <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                        {/* Range row */}
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '0.75rem 0.9rem'
+                        }}>
+                          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            Range
+                          </span>
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            {(['monthly', 'yearly'] as const).map((mode) => {
+                              const active = trendRangeMode === mode;
+                              return (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  onClick={() => {
+                                    setTrendRangeMode(mode);
+                                    setSelectedTrendIndex(null);
+                                  }}
+                                  style={{
+                                    padding: '0.4rem 0.85rem',
+                                    borderRadius: '10px',
+                                    border: 'none',
+                                    background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                    color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                    fontSize: '0.8rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.16s ease'
+                                  }}
+                                >
+                                  {mode === 'monthly' ? 'Monthly' : 'Yearly'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* For year row */}
+                        {trendRangeMode === 'monthly' && (
+                          <div style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.75rem 0.9rem',
+                            borderTop: '1px solid var(--fold-divider)'
+                          }}>
+                            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              For year
+                            </span>
+                            <div style={{
+                              position: 'relative',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              background: 'var(--fold-slate-btn)',
+                              color: 'var(--text-primary)',
+                              padding: '0.4rem 0.78rem',
+                              borderRadius: '10px',
+                              fontSize: '0.82rem',
+                              fontWeight: 700
+                            }}>
+                              <select
+                                value={selectedYear}
+                                onChange={(e) => {
+                                  setSelectedYear(e.target.value);
+                                  setSelectedTrendIndex(null);
+                                }}
+                                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                                aria-label="Select year"
+                              >
+                                {[...availableTrendYears].reverse().map(yr => (
+                                  <option key={yr} value={yr}>{yr}</option>
+                                ))}
+                              </select>
+                              <span className="tabular">{selectedYear}</span>
+                              <ChevronDown size={13} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Variables Section */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-secondary)', paddingLeft: '0.2rem' }}>
+                        Variables
+                      </span>
+                      <div className="fold-well" style={{ padding: '0.35rem' }}>
+                        <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                          {/* Saved */}
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.78rem 0.9rem',
+                              opacity: mergeOutgoingAndSaved ? 0.5 : 1
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#13b145', display: 'inline-block' }} />
+                              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                Saved
+                              </span>
+                              {mergeOutgoingAndSaved && (
+                                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>(Merged)</span>
+                              )}
+                            </div>
+                            {renderFoldSwitch(
+                              showSavedSeries && !mergeOutgoingAndSaved,
+                              () => {
+                                if (mergeOutgoingAndSaved) {
+                                  setMergeOutgoingAndSaved(false);
+                                  setShowSavedSeries(true);
+                                  return;
+                                }
+                                if (showSavedSeries && activeVarCount <= 1) return;
+                                setShowSavedSeries(!showSavedSeries);
+                              }
+                            )}
+                          </div>
+
+                          {/* Outgoing */}
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.78rem 0.9rem',
+                              borderTop: '1px solid var(--fold-divider)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#f05243', display: 'inline-block' }} />
+                              <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                {mergeOutgoingAndSaved ? 'Outgoing + Saved' : 'Outgoing'}
+                              </span>
+                            </div>
+                            {renderFoldSwitch(
+                              showOutgoingSeries || mergeOutgoingAndSaved,
+                              () => {
+                                if (mergeOutgoingAndSaved) return;
+                                if (showOutgoingSeries && activeVarCount <= 1) return;
+                                setShowOutgoingSeries(!showOutgoingSeries);
+                              },
+                              mergeOutgoingAndSaved
+                            )}
+                          </div>
+
+                          {/* Your Share (couples mode only) */}
+                          {!isSolo && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '0.78rem 0.9rem',
+                                borderTop: '1px solid var(--fold-divider)'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#2c8aff', display: 'inline-block' }} />
+                                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                  Your Share
+                                </span>
+                              </div>
+                              {renderFoldSwitch(
+                                showShareSeries,
+                                () => {
+                                  if (showShareSeries && activeVarCount <= 1) return;
+                                  setShowShareSeries(!showShareSeries);
+                                }
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <p style={{ margin: '0.1rem 0.25rem 0 0.25rem', fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                        {isSolo
+                          ? 'Savings goal contributions are counted toward Saved.'
+                          : 'Savings goal contributions count toward Saved, and your split portion counts toward Your Share.'}
+                      </p>
+                    </div>
+
+                    {/* Merge Outgoing & Saved Card */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      <div className="fold-well" style={{ padding: '0.35rem' }}>
+                        <div className="fold-inner-card" style={{ padding: '0.78rem 0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            Merge outgoing &amp; saved
+                          </span>
+                          {renderFoldSwitch(mergeOutgoingAndSaved, () => {
+                            const next = !mergeOutgoingAndSaved;
+                            setMergeOutgoingAndSaved(next);
+                            if (next) setShowOutgoingSeries(true);
+                          })}
+                        </div>
+                      </div>
+                      <p style={{ margin: '0.05rem 0.25rem 0 0.25rem', fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                        Combine and see Saved and Outgoing graphs as a single curve.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
           </>,
           shellElement
         )

@@ -247,8 +247,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
         <div>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700 }}>More</h2>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Additional features & customize navigation</p>
+          <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em' }}>More</h2>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Additional features & customize navigation</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', color: 'var(--text-muted)', position: 'relative' }}>
           <HelpCircle size={18} style={{ cursor: 'pointer' }} onClick={() => setShowModeGuide(true)} />
