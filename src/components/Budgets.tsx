@@ -446,7 +446,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <span className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
+                      <span className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
                         {cSign}{Math.round(b.actualSpent).toLocaleString()}
                       </span>
                       <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>

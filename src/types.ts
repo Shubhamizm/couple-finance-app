@@ -58,6 +58,7 @@ export interface Expense {
   createdAt?: string;
   idempotencyKey?: string;
   recurringExpenseId?: string;
+  icon?: string; // Optional manual icon / OTT brand override for this transaction
 }
 
 export interface Budget {
@@ -137,6 +138,7 @@ export interface RecurringExpense {
   status?: 'active' | 'paused';
   tags?: string[];
   accountId?: string;
+  icon?: string; // Optional manual icon / OTT brand override for this recurring item
 }
 
 export interface ActivityLogEntry {

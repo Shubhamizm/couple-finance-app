@@ -121,6 +121,20 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
       .reduce((sum, e) => sum + e.amount, 0);
   };
 
+  // Helper: get latest activity timestamps for a space (for descending activity sort)
+  const getBucketLatestActivity = (bucketId: string) => {
+    let latestDateMs = 0;
+    let latestCreatedMs = 0;
+    for (const e of visibleExpenses) {
+      if (e.bucketId !== bucketId || e.isSettlement) continue;
+      const dMs = e.date ? new Date(e.date).getTime() : 0;
+      const cMs = e.createdAt ? new Date(e.createdAt).getTime() : 0;
+      if (!isNaN(dMs) && dMs > latestDateMs) latestDateMs = dMs;
+      if (!isNaN(cMs) && cMs > latestCreatedMs) latestCreatedMs = cMs;
+    }
+    return { latestDateMs, latestCreatedMs };
+  };
+
   // Helper: calculate total transactions count in a bucket (optionally month-filtered, excluding settlements)
   const getBucketTransactionsCount = (bucketId: string, month: string) => {
     return visibleExpenses
@@ -403,6 +417,14 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
               [...filteredBuckets].sort((x, y) => {
                 if (x.id === 'b-1') return -1;
                 if (y.id === 'b-1') return 1;
+                const actX = getBucketLatestActivity(x.id);
+                const actY = getBucketLatestActivity(y.id);
+                if (actY.latestDateMs !== actX.latestDateMs) {
+                  return actY.latestDateMs - actX.latestDateMs;
+                }
+                if (actY.latestCreatedMs !== actX.latestCreatedMs) {
+                  return actY.latestCreatedMs - actX.latestCreatedMs;
+                }
                 return x.name.localeCompare(y.name);
               }).map((b) => {
                 const totalSpent = getBucketTotalSpent(b.id, selectedMonth);

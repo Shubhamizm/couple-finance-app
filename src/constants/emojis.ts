@@ -339,6 +339,11 @@ export const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
   { char: '🏩', tags: ['motel', 'hotel', 'stay', 'travel', 'accommodation', 'lodging'] }
 ];
 
+export const OTT_BRAND_ICONS: string[] = [
+  'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney',
+  'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
+];
+
 export const EMOJI_CATEGORIES = {
   smileys: [
     '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', 
@@ -373,7 +378,7 @@ export const EMOJI_CATEGORIES = {
     '⛹️', '🧗', '🏇', '🏌️', '🏄', '🏊', '🚴', '🏆', '🥇', '🥈', '🥉', '🏅', '🎟️', '🎬', 
     '🎨', '🎹', '🥁', '🎷', '🎺', '🎸', '🎻', '🎮', '🎰', '🧩', '🎤', '🎧', '🎼', '🎭',
     '🍿', '🎥', '📽️', '🕹️', '👾', '🎲', '🎯', '🎳', '🎵', '🎶', '🪗', '🥁', '🥳', '🎪', 
-    '🎡', '🎢', '🎫', '📺', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney', 'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
+    '🎡', '🎢', '🎫', '📺', '🎞️', '▶️'
   ],
   objects: [
     '⌚', '📱', '💻', '🖥️', '🖨️', '💿', '📀', '🎥', '📞', '📺', '📻', '🎙️', '⏱️', '⏰', 
@@ -381,7 +386,7 @@ export const EMOJI_CATEGORIES = {
     '🛠️', '⚙️', '💈', '🔭', '📡', '💉', '💊', '🩹', '🩺', '🔑', '🗝️', '🚪', '🪞', '🛏️', 
     '🛋️', '🪑', '🚽', '🚿', '🛁', '🧹', '🧼', '🧯', '🛒', '💡', '🔦', '🕯️', '🧳', '☂️', 
     '🎈', '🎀', '🪄', '🔮', '🧸', '🪡', '🧵', '🪛', '🧲', '🪜', '🪣', '🧺', '🧻', '🛡️',
-    '🛜', '🌐', '🗑️', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'appletv', 'applemusic'
+    '🛜', '🌐', '🗑️', '🎞️', '▶️'
   ],
   finance: [
     '💰', '💵', '💶', '💷', '💴', '🪙', '💳', '💸', '📈', '📉', '🏦', '🧾', '💎', '⚖️', 
@@ -395,7 +400,7 @@ export const EMOJI_CATEGORIES = {
     '💍', '👗', '👟', '🕶️', '💇', '💈', '🍼', '👶', '🛹', '🧴', '🪒', '🚪', '🪟', '🌻', 
     '🌹', '🌷', '💐', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '💄', '👜',
     '🧑‍🍳', '🧑‍💻', '🧑‍✈️', '🧑‍⚕️', '🎲', '🥳', '🛜', '🌐', '📡', '🏔️', '⛰️', '🌋', '🏕️', '🗺️', '🗑️',
-    '🎫', '🏩', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦', '📺', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney', 'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
+    '🎫', '🏩', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦', '📺', '🎞️', '▶️'
   ],
   nature: [
     '🌱', '🌲', '🌳', '🌴', '🌵', '🌿', '☘️', '🍀', '🍁', '🍂', '🍃', '🍄', '🐚', '🪨', 

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
+import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift, Smile } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -16,9 +16,10 @@ interface ExpenseFormProps {
   prefilledData?: Partial<Expense>; // If creating from template
   onClose: () => void;
   triggerHaptic?: (type?: 'light' | 'medium' | 'heavy') => void;
+  onOpenIconPicker?: (currentIcon: string, color: string, callback: (emoji: string) => void, onReset?: () => void) => void;
 }
 
-export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose, triggerHaptic }) => {
+export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose, triggerHaptic, onOpenIconPicker }) => {
   const { 
     currentUser, 
     household, 
@@ -54,6 +55,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   // Form states
   const [amount, setAmount] = useState<string>('');
   const [title, setTitle] = useState<string>('');
+  const [customIcon, setCustomIcon] = useState<string | undefined>(() => editingExpense?.icon || prefilledData?.icon || undefined);
   const [category, setCategory] = useState<string>(() => {
     if (prefilledData && prefilledData.category) {
       const matched = categories.find(c => 
@@ -428,6 +430,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setExactDebitedAmount('');
       }
       setTitle(editingExpense.title);
+      setCustomIcon(editingExpense.icon || undefined);
       setCategory(editingExpense.category);
       setDate(editingExpense.date);
       setNotes(editingExpense.notes || '');
@@ -463,6 +466,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setExpenseCurrency(primaryCurrency);
       }
       if (prefilledData.title) setTitle(prefilledData.title);
+      setCustomIcon(prefilledData.icon || undefined);
       if (prefilledData.category) {
         const matched = categories.find(c =>
           c.id === prefilledData.category ||
@@ -758,6 +762,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       isRecurring: !!selectedRecurringId || (isEditing ? (editingExpense?.isRecurring || false) : (prefilledData?.isRecurring || false)),
       recurringType: selectedRecurringId ? (recurringExpenses.find(re => re.id === selectedRecurringId)?.type || 'Recurring') : (isEditing ? (editingExpense?.recurringType || undefined) : (prefilledData?.recurringType || undefined)),
       recurringExpenseId: selectedRecurringId || undefined,
+      icon: customIcon || undefined,
       ...(isMultiCurrency ? {
         originalAmount: amt,
         originalCurrency: expenseCurrency,
@@ -1056,41 +1061,59 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           position: 'relative',
           overflow: 'hidden'
         }}>
-          {/* Category Icon (tap to open full picker) */}
-          <button
-            type="button"
-            data-fold-picker-trigger="true"
-            onClick={() => setPickerMode('category')}
-            title="Choose category"
-            className="fold-icon-squircle"
-            style={{
-              width: '52px',
-              height: '52px',
-              position: 'relative',
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            <CategoryIcon icon={getBrandIconForTitle(title) || selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
-            <span
-              style={{
-                position: 'absolute',
-                bottom: '-4px',
-                right: '-4px',
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <ChevronDown size={11} />
-            </span>
-          </button>
+          {/* Item Icon Override (tap to pick OTT brand or custom icon) */}
+          {(() => {
+            const displayIcon = resolveItemIcon({ icon: customIcon, title }, selectedCategoryObj?.icon);
+            const isBrand = isBrandIconKey(displayIcon);
+            return (
+              <button
+                type="button"
+                data-fold-picker-trigger="true"
+                onClick={() => {
+                  if (onOpenIconPicker) {
+                    onOpenIconPicker(
+                      displayIcon,
+                      'var(--accent)',
+                      (chosen) => setCustomIcon(chosen),
+                      customIcon ? () => setCustomIcon(undefined) : undefined
+                    );
+                  } else {
+                    setPickerMode('category');
+                  }
+                }}
+                title={customIcon ? 'Custom icon (tap to change or reset)' : 'Tap to customize icon'}
+                className="fold-icon-squircle"
+                style={{
+                  width: '52px',
+                  height: '52px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  padding: 0,
+                  borderColor: customIcon ? 'var(--accent)' : undefined,
+                }}
+              >
+                <CategoryIcon icon={displayIcon} size={isBrand ? 26 : 24} color="var(--text-primary)" />
+                <span
+                  style={{
+                    position: 'absolute',
+                    bottom: '-4px',
+                    right: '-4px',
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    background: customIcon ? 'var(--accent)' : 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: customIcon ? '#ffffff' : 'var(--text-secondary)',
+                  }}
+                >
+                  <Smile size={10} />
+                </span>
+              </button>
+            );
+          })()}
 
           {/* Amount + Category Name */}
           <div style={{ 

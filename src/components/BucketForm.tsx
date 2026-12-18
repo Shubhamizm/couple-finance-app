@@ -20,8 +20,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     household,
     addBucket,
     editBucket,
-    deleteBucket,
-    showConfirm,
     showAlert,
     profile
   } = useApp();
@@ -31,7 +29,12 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
 
   const [bucketName, setBucketName] = useState('');
   const [bucketDesc, setBucketDesc] = useState('');
-  const [bucketColor, setBucketColor] = useState('#0a2d67');
+  const [bucketColor, setBucketColor] = useState(() => {
+    if (bucketId) return '#0a2d67';
+    const usedColors = new Set(buckets.map(b => b.color?.toLowerCase()));
+    const unused = FOLD_SPACE_SHADES.find(c => !usedColors.has(c.toLowerCase()));
+    return unused || FOLD_SPACE_SHADES[buckets.length % FOLD_SPACE_SHADES.length];
+  });
   const [bucketType, setBucketType] = useState<'shared' | 'personal'>('shared');
   const [bucketOwnership, setBucketOwnership] = useState<'mine' | 'ours' | 'partner'>('ours');
   const [bucketSplitMethod, setBucketSplitMethod] = useState<SplitMethod>('equal');
@@ -133,21 +136,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     onClose();
   };
 
-  const handleDelete = async () => {
-    if (!bucketId) return;
-    const confirm = await showConfirm(
-      'Archive Space',
-      `Are you sure you want to archive this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category history but lose their ${UI_TERMINOLOGY.bucketLower} link.`,
-      'Archive',
-      'Cancel',
-      true
-    );
-    if (confirm) {
-      deleteBucket(bucketId);
-      onClose();
-    }
-  };
-
   const foldPillStyle = (isSelected: boolean, disabled = false): React.CSSProperties => ({
     flexShrink: 0,
     padding: '0.44rem 0.85rem',
@@ -170,12 +158,8 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
 
   const chipRowStyle: React.CSSProperties = {
     display: 'flex',
+    flexWrap: 'wrap',
     gap: '0.42rem',
-    overflowX: 'auto',
-    paddingBottom: '0.1rem',
-    WebkitOverflowScrolling: 'touch',
-    scrollbarWidth: 'none',
-    msOverflowStyle: 'none',
     flex: 1
   };
 
@@ -324,35 +308,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
           </div>
 
           <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            {/* Calm Shade Picker */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={labelStyle}>Shade</span>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', flex: 1 }}>
-                {FOLD_SPACE_SHADES.map(color => {
-                  const isSelected = bucketColor === color;
-                  return (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setBucketColor(color)}
-                      aria-label={`Select shade ${color}`}
-                      style={{
-                        flexShrink: 0,
-                        width: '26px',
-                        height: '26px',
-                        borderRadius: '50%',
-                        backgroundColor: color,
-                        border: isSelected ? '2px solid var(--bg-card)' : 'none',
-                        outline: isSelected ? '2px solid var(--fold-navy-btn)' : 'none',
-                        cursor: 'pointer',
-                        padding: 0
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Scope (Shared vs Personal) */}
             {!isSolo && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -548,8 +503,8 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
           </div>
         </div>
 
-        {/* Fold Navy CTA + Secondary Actions */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.25rem' }}>
+        {/* Fold Navy Primary CTA */}
+        <div style={{ marginTop: '0.25rem' }}>
           <button
             type="submit"
             className="fold-pill-navy"
@@ -565,45 +520,6 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
             <Check size={16} />
             <span>{isEditing ? 'Save Changes' : 'Create Space'}</span>
           </button>
-
-          <div style={{ display: 'grid', gridTemplateColumns: (isEditing && bucketId !== 'b-1') ? '1fr 1fr' : '1fr', gap: '0.6rem' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="fold-pill-slate"
-              style={{
-                width: '100%',
-                padding: '0.78rem',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                justifyContent: 'center',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-secondary)'
-              }}
-            >
-              Cancel
-            </button>
-            {isEditing && bucketId !== 'b-1' && (
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="fold-pill-slate"
-                style={{
-                  width: '100%',
-                  padding: '0.78rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  justifyContent: 'center',
-                  color: 'var(--semantic-negative)',
-                  border: '1px solid var(--semantic-negative-border)',
-                  background: 'var(--semantic-negative-bg)'
-                }}
-              >
-                Archive
-              </button>
-            )}
-          </div>
         </div>
       </form>
 

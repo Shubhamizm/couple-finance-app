@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { useApp, CategoryIcon, getMappedLucideIconName, getBrandIconForTitle } from './context/AppContext';
+import { useApp, CategoryIcon, getMappedLucideIconName, resolveItemIcon, isBrandIconKey } from './context/AppContext';
 import { Dashboard } from './components/Dashboard';
 import { BucketsTab } from './components/BucketsTab';
 import { MoreTab } from './components/MoreTab';
@@ -93,7 +93,7 @@ import {
 
 
 
-import { EMOJI_CATEGORIES, EMOJI_LIST_WITH_TAGS } from './constants/emojis';
+import { EMOJI_CATEGORIES, EMOJI_LIST_WITH_TAGS, OTT_BRAND_ICONS } from './constants/emojis';
 import { CURATED_COLORS, DASHBOARD_WIDGETS_CONFIG, tabMetadata, UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from './constants/appConfig';
 import { getFormattedDueDateOnly, getDaysRemainingOnly, getLocalDateString, getNextMonthStr } from './utils/dateHelpers';
 import { formatNumberString, handleNumberInputChange } from './utils/numberHelpers';
@@ -508,7 +508,8 @@ const App: React.FC = () => {
     notificationPreferences,
     subscribeToPushNotifications,
     unsubscribeFromPushNotifications,
-    updateNotificationPreference
+    updateNotificationPreference,
+    deleteBucket
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
@@ -1011,6 +1012,8 @@ const App: React.FC = () => {
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [pickerIcon, setPickerIcon] = useState('🏠');
   const [onSelectIcon, setOnSelectIcon] = useState<((emoji: string) => void) | null>(null);
+  const [onResetIcon, setOnResetIcon] = useState<(() => void) | null>(null);
+  const [showIconPickerBrands, setShowIconPickerBrands] = useState(false);
   const [emojiSearchQuery, setEmojiSearchQuery] = useState('');
   const [emojiCategoryBucket, setEmojiCategoryBucket] = useState<'smileys' | 'food' | 'travel' | 'activities' | 'objects' | 'finance' | 'lifestyle'>('finance');
 
@@ -1401,11 +1404,13 @@ const App: React.FC = () => {
   const [recSplitMethod, setRecSplitMethod] = useState<'equal' | 'income' | 'percentage'>('equal');
   const [editingRecId, setEditingRecId] = useState<string | null>(null);
   const [recPeriod, setRecPeriod] = useState<'monthly' | 'yearly'>('monthly');
+  const [recTypeFilter, setRecTypeFilter] = useState<'all' | 'bills' | 'subs'>('all');
   const [recFrequency, setRecFrequency] = useState<'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'>('monthly');
   const [recType, setRecType] = useState<'Recurring' | 'Subscription'>('Subscription');
   const [recTags, setRecTags] = useState<string[]>([]);
   const [recTagInput, setRecTagInput] = useState('');
   const [recAccountId, setRecAccountId] = useState('');
+  const [recIcon, setRecIcon] = useState<string | undefined>(undefined);
   const [recPickerMode, setRecPickerMode] = useState<'category' | 'account' | null>(null);
   const recAmountInputRef = useRef<HTMLInputElement>(null);
   const [selectedDetailRec, setSelectedDetailRec] = useState<RecurringExpense | null>(null);
@@ -1547,9 +1552,17 @@ const App: React.FC = () => {
   const activeBucketEmojis = EMOJI_CATEGORIES[emojiCategoryBucket] || [];
   const bucketGridItems = buildUniqueIconGrid(emojiSearchQuery, activeBucketEmojis, pickerIcon);
 
-  const handleOpenIconPicker = (currentIcon: string, _color: string, callback: (emoji: string) => void) => {
+  const handleOpenIconPicker = (
+    currentIcon: string,
+    _color: string,
+    callback: (emoji: string) => void,
+    onReset?: () => void,
+    showBrands = false
+  ) => {
     setPickerIcon(currentIcon);
     setOnSelectIcon(() => callback);
+    setOnResetIcon(() => (onReset || null));
+    setShowIconPickerBrands(showBrands);
     setShowIconPicker(true);
     setEmojiSearchQuery('');
     setEmojiCategoryBucket('finance');
@@ -1712,7 +1725,8 @@ const App: React.FC = () => {
       bucketId: 'b-1', // Default General Household
       type: recType,
       tags: recTags.length > 0 ? recTags : undefined,
-      accountId: recAccountId || undefined
+      accountId: recAccountId || undefined,
+      icon: recIcon || undefined
     };
 
     if (editingRecId) {
@@ -1732,12 +1746,14 @@ const App: React.FC = () => {
     setRecTags([]);
     setRecTagInput('');
     setRecAccountId('');
+    setRecIcon(undefined);
     setShowAddRecForm(false);
   };
 
   const handleStartEditRecurring = (re: any) => {
     setEditingRecId(re.id);
     setRecTitle(re.title);
+    setRecIcon(re.icon || undefined);
     setRecDueDate(re.dueDateDay ? re.dueDateDay.toString() : '');
     setRecAmount(formatNumberString(re.amount.toString()));
     setRecCategory(re.category);
@@ -1772,6 +1788,7 @@ const App: React.FC = () => {
     setRecTags([]);
     setRecTagInput('');
     setRecAccountId('');
+    setRecIcon(undefined);
     setShowAddRecForm(false);
   };
 
@@ -1876,13 +1893,13 @@ const App: React.FC = () => {
     };
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div style={{ textAlign: 'center', fontWeight: 700, fontSize: '0.95rem', color: 'var(--accent)', fontFamily: 'var(--font-title)' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <div style={{ textAlign: 'center', fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>
           {monthName} {currentYear}
         </div>
 
         {/* Days of the week header */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center', fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center', fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
           {weekdayHeaders.map(d => (
             <div key={d} style={{ padding: '0.25rem' }}>{d}</div>
           ))}
@@ -1903,20 +1920,20 @@ const App: React.FC = () => {
             return (
               <div
                 key={`day-${day}`}
-                onClick={() => setSelectedCalendarDay(day)}
+                onClick={() => setSelectedCalendarDay(isSelected ? null : day)}
                 style={{
                   aspectRatio: '1',
-                  borderRadius: 'var(--radius-sm)',
+                  borderRadius: '12px',
                   background: isSelected
-                    ? 'var(--accent-glow)'
+                    ? 'var(--fold-navy-btn)'
                     : isToday
-                      ? 'var(--primary-glow)'
-                      : 'var(--bg-opacity-02)',
+                      ? 'var(--accent-light)'
+                      : 'var(--bg-card)',
                   border: isSelected
-                    ? 'var(--border-weight, 1.5px) solid var(--accent)'
+                    ? '1px solid var(--fold-navy-btn)'
                     : isToday
-                      ? 'var(--border-weight, 1px) solid var(--primary)'
-                      : 'var(--border-weight, 1px) solid var(--border-color)',
+                      ? '1.5px solid var(--accent)'
+                      : '1px solid var(--border-color)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -1926,14 +1943,13 @@ const App: React.FC = () => {
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}
-                className="glass-panel-hover"
                 title={hasBills ? dayBills.map(b => `${b.title} (${currency}${b.amount})`).join(', ') : undefined}
               >
                 {/* Day Number */}
-                <span style={{
-                  fontSize: '0.75rem',
-                  fontWeight: isToday || isSelected ? 800 : 500,
-                  color: isSelected ? 'var(--accent)' : isToday ? 'var(--primary)' : 'var(--text-primary)'
+                <span className="tabular" style={{
+                  fontSize: '0.76rem',
+                  fontWeight: isToday || isSelected ? 800 : 600,
+                  color: isSelected ? '#ffffff' : isToday ? 'var(--accent)' : 'var(--text-primary)'
                 }}>
                   {day}
                 </span>
@@ -1948,12 +1964,12 @@ const App: React.FC = () => {
                           width: '5px',
                           height: '5px',
                           borderRadius: '50%',
-                          backgroundColor: 'var(--text-primary)'
+                          backgroundColor: isSelected ? '#ffffff' : 'var(--accent)'
                         }}
                       />
                     ))}
                     {dayBills.length > 3 && (
-                      <span style={{ fontSize: '0.5rem', color: 'var(--text-muted)', lineHeight: 1 }}>+</span>
+                      <span style={{ fontSize: '0.5rem', color: isSelected ? '#ffffff' : 'var(--text-muted)', lineHeight: 1 }}>+</span>
                     )}
                   </div>
                 )}
@@ -2040,8 +2056,11 @@ const App: React.FC = () => {
                         fontSize: '0.75rem'
                       }}>
                         {(() => {
-                          const brandIcon = getBrandIconForTitle(re.title);
-                          return brandIcon ? <CategoryIcon icon={brandIcon} size={16} /> : getCategoryIcon(re.category);
+                          const catIcon = categories.find(c => c.id === re.category)?.icon;
+                          const resolved = resolveItemIcon(re, catIcon);
+                          return isBrandIconKey(resolved) || re.icon
+                            ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 16 : 14} />
+                            : getCategoryIcon(re.category);
                         })()}
                       </div>
                       <div>
@@ -2183,6 +2202,16 @@ const App: React.FC = () => {
     const periodSuffix = recPeriod === 'monthly' ? '/mo' : '/yr';
     const pausedRecs = recurringExpenses.filter(re => !re.isActive);
 
+    const matchesTypeFilter = (re: RecurringExpense) => {
+      if (recTypeFilter === 'all') return true;
+      const isBill = Boolean(re.type && re.type !== 'Subscription');
+      return recTypeFilter === 'bills' ? isBill : !isBill;
+    };
+
+    const filteredBills = activeBills.filter(matchesTypeFilter);
+    const filteredSubs = activeSubs.filter(matchesTypeFilter);
+    const filteredPaused = pausedRecs.filter(matchesTypeFilter);
+
     const renderCommitmentRow = (re: RecurringExpense, isLast: boolean, isPaused = false) => {
       const isSplit =
         re.splitMethod === 'equal' ||
@@ -2191,9 +2220,10 @@ const App: React.FC = () => {
       const dueLabel = getFormattedDueDateOnly(re.dueDateDay, getTargetMonthForSub(re));
       const freqLabel = re.frequency.charAt(0).toUpperCase() + re.frequency.slice(1);
       const splitLabel =
-        re.splitMethod === 'equal' ? 'Equal' :
+        re.splitMethod === 'equal' ? '50/50' :
         re.splitMethod === 'income' ? 'Income' :
         re.splitMethod === 'none' ? 'No Split' : 'Custom';
+      const payerName = re.paidBy === 'A' ? household.nameA : household.nameB;
 
       return (
         <div
@@ -2203,7 +2233,7 @@ const App: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0.82rem 0',
+            padding: '0.8rem 0',
             borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
             gap: '0.75rem',
             cursor: 'pointer',
@@ -2211,42 +2241,39 @@ const App: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
-            <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
+            <div className="fold-icon-squircle" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
               {(() => {
-                const brandIcon = getBrandIconForTitle(re.title);
-                return brandIcon
-                  ? <CategoryIcon icon={brandIcon} size={22} />
+                const catIcon = categories.find(c => c.id === re.category)?.icon;
+                const resolved = resolveItemIcon(re, catIcon);
+                return resolved && (isBrandIconKey(resolved) || re.icon)
+                  ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 22 : 18} color={isPaused ? 'var(--text-muted)' : 'var(--text-primary)'} />
                   : getCategoryIcon(re.category, 18, isPaused ? 'var(--text-muted)' : 'var(--text-primary)');
               })()}
             </div>
 
-            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.26rem' }}>
+            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
               <p
                 style={{
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
                   color: isPaused ? 'var(--text-muted)' : 'var(--text-primary)',
                   margin: 0,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  lineHeight: 1.2,
+                  lineHeight: 1.25,
                   textDecoration: isPaused ? 'line-through' : 'none',
+                  letterSpacing: '-0.01em'
                 }}
                 title={re.title}
               >
                 {re.title}
               </p>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', flexWrap: 'wrap' }}>
-                <span className="fold-tag-pill">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {dueLabel} · {freqLabel}
                 </span>
-                {isSplit && (
-                  <span className="fold-tag-pill">
-                    {splitLabel}
-                  </span>
-                )}
                 {isPaused && (
                   <span
                     className="fold-tag-pill"
@@ -2254,6 +2281,8 @@ const App: React.FC = () => {
                       color: 'var(--semantic-negative)',
                       background: 'var(--semantic-negative-bg)',
                       borderColor: 'var(--semantic-negative-border)',
+                      fontSize: '0.62rem',
+                      padding: '1px 6px'
                     }}
                   >
                     Paused
@@ -2263,17 +2292,17 @@ const App: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.14rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem', flexShrink: 0 }}>
             <FoldAmount
               value={re.amount}
               sign=""
               overridePrecision={0}
-              fontSize="0.96rem"
+              fontSize="0.98rem"
               color={isPaused ? 'var(--text-muted)' : 'var(--text-primary)'}
             />
             {!isSolo && (
-              <span style={{ fontSize: '0.62rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                {re.paidBy === 'A' ? household.nameA : household.nameB} pays
+              <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                {payerName}{isSplit ? ` · ${splitLabel}` : ''}
               </span>
             )}
           </div>
@@ -2282,93 +2311,134 @@ const App: React.FC = () => {
     };
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+        {/* Top Period Switcher + Calendar Button + Filter Pills */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+            <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
+              {(['monthly', 'yearly'] as const).map(p => (
+                <button
+                  key={p}
+                  type="button"
+                  className={`segment-tab ${recPeriod === p ? 'active' : ''}`}
+                  onClick={() => setRecPeriod(p)}
+                  style={{ textTransform: 'capitalize' }}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
 
-        {/* COMMITMENTS */}
+            <button
+              type="button"
+              onClick={() => setShowCalendarModal(true)}
+              className="fold-tag-pill"
+              style={{
+                cursor: 'pointer',
+                background: 'var(--bg-well)',
+                color: 'var(--text-primary)',
+                padding: '0.32rem 0.72rem',
+                fontSize: '0.73rem'
+              }}
+            >
+              <Calendar size={13} />
+              <span>Calendar</span>
+            </button>
+          </div>
+
+          {recurringExpenses.length > 0 && (
+            <div className="fold-filter-pill-row" role="tablist" aria-label="Recurring type filter">
+              {([
+                { id: 'all', label: `All (${activeRecs.length})` },
+                { id: 'bills', label: `Bills (${activeBills.length})` },
+                { id: 'subs', label: `Subscriptions (${activeSubs.length})` },
+              ] as const).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={recTypeFilter === pill.id}
+                  onClick={() => setRecTypeFilter(pill.id)}
+                  className={`fold-filter-pill ${recTypeFilter === pill.id ? 'active' : ''}`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Compact Commitments Summary Card (no truncation on partner shares) */}
         {recurringExpenses.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                {periodLabel}
-              </span>
-              <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
-                {activeRecs.length} active
-              </span>
-            </div>
-            <div className="fold-inner-card" style={{ padding: '1.05rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
-                <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.95rem" />
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
-              </div>
-
-              {!isSolo && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--fold-navy-btn)' }} />
-                    <span style={{ color: 'var(--text-secondary)' }}>{household.nameA}:</span>
-                    <strong className="tabular" style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareA).toLocaleString()}</strong>
-                    <span style={{ color: 'var(--text-muted)' }}>({recSharePctA}%)</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
-                    <span style={{ color: 'var(--text-secondary)' }}>{household.nameB}:</span>
-                    <strong className="tabular" style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareB).toLocaleString()}</strong>
-                    <span style={{ color: 'var(--text-muted)' }}>({recSharePctB}%)</span>
-                  </div>
+          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+            <div style={{ padding: '0.82rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {periodLabel}
                 </div>
-              )}
+                <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.12rem' }}>
+                  {activeRecs.length} active · {activeBills.length} bills · {activeSubs.length} subs
+                </div>
+              </div>
 
-              {/* Fold Segmented Monthly / Yearly Switch */}
-              <div className="segment-tabs" style={{ marginBottom: 0 }}>
-                {(['monthly', 'yearly'] as const).map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`segment-tab ${recPeriod === p ? 'active' : ''}`}
-                    onClick={() => setRecPeriod(p)}
-                    style={{ textTransform: 'capitalize', padding: '0.42rem 0.75rem', fontSize: '0.74rem' }}
-                  >
-                    {p}
-                  </button>
-                ))}
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.18rem', flexShrink: 0 }}>
+                <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.38rem" color="var(--text-primary)" />
+                <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
               </div>
             </div>
+
+            {!isSolo && (
+              <div
+                className="tabular"
+                style={{
+                  borderTop: '1px solid var(--fold-divider)',
+                  padding: '0.62rem 1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  fontSize: '0.72rem',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)', flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {household.nameA} <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareA).toLocaleString()}</strong> ({recSharePctA}%)
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {household.nameB} <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareB).toLocaleString()}</strong> ({recSharePctB}%)
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* NEXT DUE & OVERDUE OBLIGATIONS */}
         {pendingRecs.length > 0 && (
-          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             <div
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '0.15rem 0.35rem 0 0.35rem' }}
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '0.1rem 0.25rem 0 0.25rem' }}
               onClick={() => setUnpaidExpanded(!unpaidExpanded)}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <CircleAlert size={14} style={{ color: 'var(--coral)', flexShrink: 0 }} />
                 <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                  Unpaid Obligations ({pendingRecs.length})
+                  Unpaid Due ({pendingRecs.length})
                 </h4>
-                <ChevronDown
-                  size={14}
-                  style={{
-                    color: 'var(--text-muted)',
-                    transform: unpaidExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowCalendarModal(true);
+              <ChevronDown
+                size={15}
+                style={{
+                  color: 'var(--text-muted)',
+                  transform: unpaidExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.2s ease',
                 }}
-                className="fold-tag-pill"
-                style={{ cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--text-primary)' }}
-              >
-                <Calendar size={12} />
-                <span>Calendar</span>
-              </button>
+              />
             </div>
 
             {unpaidExpanded && (
@@ -2388,7 +2458,7 @@ const App: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          padding: '0.8rem 0',
+                          padding: '0.78rem 0',
                           borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
                           cursor: 'pointer',
                           gap: '0.75rem'
@@ -2405,16 +2475,17 @@ const App: React.FC = () => {
                           </div>
 
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <p style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
+                            <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
                               {(() => {
-                                const brandIcon = getBrandIconForTitle(re.title);
-                                return brandIcon
-                                  ? <CategoryIcon icon={brandIcon} size={16} />
+                                const catIcon = categories.find(c => c.id === re.category)?.icon;
+                                const resolved = resolveItemIcon(re, catIcon);
+                                return resolved && (isBrandIconKey(resolved) || re.icon)
+                                  ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 16 : 14} color="var(--text-secondary)" />
                                   : getCategoryIcon(re.category, 14, 'var(--text-secondary)');
                               })()}
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</span>
                             </p>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.24rem', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
                               <span
                                 className="fold-tag-pill"
                                 style={{
@@ -2425,7 +2496,7 @@ const App: React.FC = () => {
                               >
                                 {formatDaysUntil(itemDaysUntil)}
                               </span>
-                              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                                 {getFormattedDueDateOnly(re.dueDateDay, currentMonthStr)}
                               </span>
                             </div>
@@ -2433,7 +2504,7 @@ const App: React.FC = () => {
                         </div>
 
                         <div style={{ flexShrink: 0 }}>
-                          <FoldAmount value={re.amount} sign="" overridePrecision={0} fontSize="0.96rem" />
+                          <FoldAmount value={re.amount} sign="" overridePrecision={0} fontSize="0.98rem" />
                         </div>
                       </div>
                     );
@@ -2445,21 +2516,35 @@ const App: React.FC = () => {
 
         {/* ACTIVE COMMITMENTS - Bills & Subscriptions */}
         {activeRecs.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-              <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                Active Commitments
-              </h4>
+          <div className="fold-inner-card" style={{ padding: '2rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              No active commitments yet. Tap + below to track bills or subscriptions.
             </div>
-            <div className="fold-inner-card" style={{ padding: '1.75rem 1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              No active commitments yet. Add one below to track bills or subscriptions.
-            </div>
+            <button
+              type="button"
+              className="fold-pill-navy"
+              onClick={() => {
+                setEditingRecId(null);
+                setRecTitle('');
+                setRecAmount('');
+                setRecDueDate(new Date().toISOString().split('T')[0]);
+                setRecPaidBy(currentUser);
+                setRecSplitMethod('equal');
+                setRecFrequency('monthly');
+                setRecIcon(undefined);
+                setShowAddRecForm(true);
+              }}
+              style={{ padding: '0.58rem 1.15rem', fontSize: '0.78rem' }}
+            >
+              <Plus size={14} />
+              <span>Add Recurring Commitment</span>
+            </button>
           </div>
         ) : (
           <>
-            {activeBills.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+            {filteredBills.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Receipt size={13} style={{ color: 'var(--text-secondary)' }} />
                     <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
@@ -2467,18 +2552,18 @@ const App: React.FC = () => {
                     </h4>
                   </div>
                   <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                    {activeBills.length}
+                    {filteredBills.length}
                   </span>
                 </div>
                 <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
-                  {activeBills.map((re, idx) => renderCommitmentRow(re, idx === activeBills.length - 1))}
+                  {filteredBills.map((re, idx) => renderCommitmentRow(re, idx === filteredBills.length - 1))}
                 </div>
               </div>
             )}
 
-            {activeSubs.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+            {filteredSubs.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <CreditCard size={13} style={{ color: 'var(--text-secondary)' }} />
                     <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
@@ -2486,59 +2571,39 @@ const App: React.FC = () => {
                     </h4>
                   </div>
                   <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                    {activeSubs.length}
+                    {filteredSubs.length}
                   </span>
                 </div>
                 <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
-                  {activeSubs.map((re, idx) => renderCommitmentRow(re, idx === activeSubs.length - 1))}
+                  {filteredSubs.map((re, idx) => renderCommitmentRow(re, idx === filteredSubs.length - 1))}
                 </div>
+              </div>
+            )}
+
+            {filteredBills.length === 0 && filteredSubs.length === 0 && (
+              <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                No {recTypeFilter === 'bills' ? 'recurring bills' : 'subscriptions'} found.
               </div>
             )}
           </>
         )}
 
         {/* PAUSED ITEMS */}
-        {pausedRecs.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+        {filteredPaused.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
               <h4 style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                 Paused Items
               </h4>
               <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                {pausedRecs.length}
+                {filteredPaused.length}
               </span>
             </div>
             <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
-              {pausedRecs.map((re, idx) => renderCommitmentRow(re, idx === pausedRecs.length - 1, true))}
+              {filteredPaused.map((re, idx) => renderCommitmentRow(re, idx === filteredPaused.length - 1, true))}
             </div>
           </div>
         )}
-
-        {/* Primary Fold CTA to add bill or subscription */}
-        <button
-          type="button"
-          className="fold-pill-navy"
-          onClick={() => {
-            setEditingRecId(null);
-            setRecTitle('');
-            setRecAmount('');
-            setRecDueDate(new Date().toISOString().split('T')[0]);
-            setRecPaidBy(currentUser);
-            setRecSplitMethod('equal');
-            setRecFrequency('monthly');
-            setShowAddRecForm(true);
-          }}
-          style={{
-            width: '100%',
-            justifyContent: 'center',
-            padding: '0.78rem 1rem',
-            borderRadius: '12px',
-            fontSize: '0.84rem',
-          }}
-        >
-          <Plus size={16} />
-          <span>Add Recurring Commitment</span>
-        </button>
       </div>
     );
   };
@@ -3616,12 +3681,11 @@ const App: React.FC = () => {
               style={{
                 alignSelf: 'flex-start',
                 padding: '0.6rem 1.2rem',
-                fontSize: '0.75rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 borderRadius: 'var(--radius-full)',
-                fontFamily: 'var(--font-mono)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em'
+                fontFamily: 'var(--font-sans)',
+                letterSpacing: '0.01em'
               }}
             >
               Sign Up or Log In
@@ -3766,7 +3830,7 @@ const App: React.FC = () => {
                           {member.display_name} ({roleLabel})
                         </span>
                         {member.email && (
-                          <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }}>
+                          <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-sans)', fontSize: '0.68rem' }}>
                             {member.email}
                           </span>
                         )}
@@ -3790,9 +3854,7 @@ const App: React.FC = () => {
                 fontWeight: 700,
                 alignSelf: 'center',
                 borderRadius: 'var(--radius-full)',
-                fontFamily: 'var(--font-mono)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
+                fontFamily: 'var(--font-sans)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.4rem',
@@ -3834,7 +3896,7 @@ const App: React.FC = () => {
         {!partnerInvited && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.2rem' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-sans)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.2rem' }}>
                 Your Invite Code
               </span>
               <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: 0, fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
@@ -3861,11 +3923,9 @@ const App: React.FC = () => {
                 onClick={handleCopyCode}
                 style={{
                   padding: '0.6rem 1.2rem',
-                  fontSize: '0.75rem',
+                  fontSize: '0.78rem',
                   fontWeight: 700,
-                  fontFamily: 'var(--font-mono)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-sans)',
                   borderRadius: 'var(--radius-md)',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -3883,7 +3943,7 @@ const App: React.FC = () => {
         {/* ENTER PARTNER INVITE CODE */}
         {!partnerInvited && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-sans)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
               Enter Partner's Invite Code
             </span>
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end' }}>
@@ -3915,11 +3975,9 @@ const App: React.FC = () => {
                 className="btn btn-primary"
                 style={{
                   padding: '0.65rem 1.2rem',
-                  fontSize: '0.75rem',
+                  fontSize: '0.78rem',
                   fontWeight: 700,
-                  fontFamily: 'var(--font-mono)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
+                  fontFamily: 'var(--font-sans)',
                   borderRadius: 'var(--radius-md)',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -4043,7 +4101,7 @@ const App: React.FC = () => {
               <ArrowLeft size={20} />
             </button>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-              <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
                 {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
               </h2>
               {!showAccountForm && (
@@ -5400,6 +5458,7 @@ const App: React.FC = () => {
               expenseId={editExpenseId}
               prefilledData={prefilledExpenseData}
               triggerHaptic={triggerHaptic}
+              onOpenIconPicker={(curr, color, cb, onReset) => handleOpenIconPicker(curr, color, cb, onReset, true)}
               onClose={() => {
                 setShowExpenseForm(false);
                 setPrefilledExpenseData(undefined);
@@ -5409,34 +5468,74 @@ const App: React.FC = () => {
         ) : isAddingBucket || editingBucketId !== null ? (
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingTop: '0.4rem' }}>
             {/* Local Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.5rem' }}>
-              <button
-                type="button"
-                onClick={handleFloatingBackClick}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer',
-                  padding: '0.25rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: '50%',
-                  transition: 'background 0.2s',
-                  flexShrink: 0
-                }}
-              >
-                <ArrowLeft size={20} />
-              </button>
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
-                  {editingBucketId ? `Edit ${UI_TERMINOLOGY.bucket}` : `New ${UI_TERMINOLOGY.bucket}`}
-                </h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
-                  {editingBucketId ? `Modify ${UI_TERMINOLOGY.bucket.toLowerCase()} details and split defaults` : `Create a new shared or personal ${UI_TERMINOLOGY.bucket.toLowerCase()}`}
-                </p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem', marginBottom: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
+                <button
+                  type="button"
+                  onClick={handleFloatingBackClick}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    padding: '0.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    transition: 'background 0.2s',
+                    flexShrink: 0
+                  }}
+                >
+                  <ArrowLeft size={20} />
+                </button>
+                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
+                    {editingBucketId ? `Edit ${UI_TERMINOLOGY.bucket}` : `New ${UI_TERMINOLOGY.bucket}`}
+                  </h2>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
+                    {editingBucketId ? `Modify ${UI_TERMINOLOGY.bucket.toLowerCase()} details and split defaults` : `Create a new shared or personal ${UI_TERMINOLOGY.bucket.toLowerCase()}`}
+                  </p>
+                </div>
               </div>
+              {editingBucketId && editingBucketId !== 'b-1' && (
+                <button
+                  type="button"
+                  aria-label={`Archive ${UI_TERMINOLOGY.bucket.toLowerCase()}`}
+                  title={`Archive ${UI_TERMINOLOGY.bucket}`}
+                  onClick={async () => {
+                    const confirm = await showConfirm(
+                      `Archive ${UI_TERMINOLOGY.bucket}`,
+                      `Are you sure you want to archive this ${UI_TERMINOLOGY.bucketLower}? All linked expenses will retain their category history but lose their ${UI_TERMINOLOGY.bucketLower} link.`,
+                      'Archive',
+                      'Cancel',
+                      true
+                    );
+                    if (confirm) {
+                      deleteBucket(editingBucketId);
+                      setIsAddingBucket(false);
+                      setEditingBucketId(null);
+                      setSelectedDetailBucketId(null);
+                    }
+                  }}
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '50%',
+                    background: 'var(--semantic-negative-bg)',
+                    border: '1px solid var(--semantic-negative-border)',
+                    color: 'var(--semantic-negative)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    padding: 0,
+                  }}
+                >
+                  <Archive size={16} />
+                </button>
+              )}
             </div>
             <BucketForm
               bucketId={editingBucketId || undefined}
@@ -5840,40 +5939,53 @@ const App: React.FC = () => {
                     position: 'relative',
                     overflow: 'hidden'
                   }}>
-                    <button
-                      type="button"
-                      onClick={() => setRecPickerMode('category')}
-                      className="fold-icon-squircle"
-                      style={{
-                        width: '52px',
-                        height: '52px',
-                        position: 'relative',
-                        cursor: 'pointer',
-                        padding: 0,
-                        flexShrink: 0
-                      }}
-                      title="Choose category"
-                    >
-                      <CategoryIcon icon={getBrandIconForTitle(recTitle) || selectedRecCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '-4px',
-                          right: '-4px',
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '50%',
-                          background: 'var(--bg-card)',
-                          border: '1px solid var(--border-color)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        <ChevronDown size={11} />
-                      </span>
-                    </button>
+                    {(() => {
+                      const displayRecIcon = resolveItemIcon({ icon: recIcon, title: recTitle }, selectedRecCategoryObj?.icon);
+                      const isRecBrand = isBrandIconKey(displayRecIcon);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenIconPicker(
+                            displayRecIcon,
+                            'var(--accent)',
+                            (chosen) => setRecIcon(chosen),
+                            recIcon ? () => setRecIcon(undefined) : undefined,
+                            true
+                          )}
+                          className="fold-icon-squircle"
+                          style={{
+                            width: '52px',
+                            height: '52px',
+                            position: 'relative',
+                            cursor: 'pointer',
+                            padding: 0,
+                            flexShrink: 0,
+                            borderColor: recIcon ? 'var(--accent)' : undefined
+                          }}
+                          title={recIcon ? 'Custom icon (tap to change or reset)' : 'Tap to customize icon'}
+                        >
+                          <CategoryIcon icon={displayRecIcon} size={isRecBrand ? 26 : 24} color="var(--text-primary)" />
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '-4px',
+                              right: '-4px',
+                              width: '18px',
+                              height: '18px',
+                              borderRadius: '50%',
+                              background: recIcon ? 'var(--accent)' : 'var(--bg-card)',
+                              border: '1px solid var(--border-color)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: recIcon ? '#ffffff' : 'var(--text-secondary)',
+                            }}
+                          >
+                            <Smile size={10} />
+                          </span>
+                        </button>
+                      );
+                    })()}
 
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', minWidth: 0 }}>
                       <div
@@ -6441,11 +6553,9 @@ const App: React.FC = () => {
                           style={{
                             padding: '0.75rem',
                             borderRadius: 'var(--radius-full)',
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '0.78rem',
+                            fontFamily: 'var(--font-sans)',
+                            fontSize: '0.82rem',
                             fontWeight: 700,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
                             width: '100%',
                             color: 'var(--coral)',
                             border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
@@ -6524,17 +6634,18 @@ const App: React.FC = () => {
               ) => {
                 return (
                   <div style={{
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
-                    background: 'var(--bg-opacity-04)',
+                    background: 'var(--bg-well)',
                     color: 'var(--text-primary)',
-                    padding: '0.35rem 0.85rem',
+                    padding: '0.34rem 0.78rem',
                     borderRadius: 'var(--radius-full)',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
                     position: 'relative',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)'
+                    border: '1px solid var(--border-color)',
+                    flexShrink: 0
                   }}>
                     <select
                       value={value}
@@ -6566,33 +6677,56 @@ const App: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '0.5rem 0.25rem',
+                      gap: '0.75rem',
+                      padding: '0.8rem 0.95rem',
                       cursor: onClick ? 'pointer' : 'default',
-                      transition: 'background 0.2s',
-                      borderRadius: '8px'
+                      transition: 'background 0.15s ease',
                     }}
                     className={onClick ? "settings-hover-row" : undefined}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '24px', height: '24px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                      <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
                         {icon}
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 500 }}>{label}</span>
-                        {description && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>{description}</span>}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
+                        <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>{label}</span>
+                        {description && <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>{description}</span>}
                       </div>
                     </div>
-                    {control}
+                    <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                      {control}
+                    </div>
                   </div>
                 );
               };
 
               const renderSettingsSection = (title: string, rows: React.ReactNode[]) => {
+                const validRows = rows.filter(Boolean);
+                if (validRows.length === 0) return null;
                 return (
-                  <div style={{ marginBottom: '1.5rem' }}>
-                    <h4 style={{ color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 600, letterSpacing: '0.05em', marginBottom: '0.75rem', textTransform: 'uppercase', margin: '0 0 0.75rem 0' }}>{title}</h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                      {rows}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1.15rem' }}>
+                    <h4 style={{
+                      color: 'var(--text-secondary)',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.05em',
+                      textTransform: 'uppercase',
+                      margin: 0,
+                      paddingLeft: '0.2rem'
+                    }}>
+                      {title}
+                    </h4>
+                    <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                      {validRows.map((row, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                          }}
+                        >
+                          {row}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 );
@@ -6603,28 +6737,30 @@ const App: React.FC = () => {
                   <button
                     type="button"
                     onClick={onToggle}
+                    aria-pressed={checked}
                     style={{
-                      width: '46px',
+                      width: '44px',
                       height: '24px',
-                      borderRadius: '12px',
-                      background: checked ? 'var(--primary)' : 'var(--bg-opacity-15)',
-                      border: 'none',
+                      borderRadius: '9999px',
+                      background: checked ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
+                      border: `1px solid ${checked ? 'transparent' : 'var(--border-color)'}`,
                       cursor: 'pointer',
                       position: 'relative',
-                      transition: 'background 0.3s ease',
-                      padding: 0
+                      transition: 'background 0.2s ease, border-color 0.2s ease',
+                      padding: 0,
+                      flexShrink: 0
                     }}
                   >
                     <div style={{
                       width: '18px',
                       height: '18px',
                       borderRadius: '50%',
-                      background: 'white',
+                      background: '#ffffff',
                       position: 'absolute',
-                      top: '3px',
-                      left: checked ? '25px' : '3px',
-                      transition: 'left 0.3s ease',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
+                      top: '2px',
+                      left: checked ? '22px' : '2px',
+                      transition: 'left 0.2s cubic-bezier(0.32, 0.72, 0, 1)',
+                      boxShadow: '0 1px 3px rgba(10, 45, 103, 0.22)'
                     }} />
                   </button>
                 );
@@ -6637,7 +6773,7 @@ const App: React.FC = () => {
                       transition: background 0.15s ease;
                     }
                     .settings-hover-row:hover {
-                      background: var(--bg-opacity-04) !important;
+                      background: var(--bg-well) !important;
                     }
                   `}</style>
 
@@ -6974,7 +7110,7 @@ const App: React.FC = () => {
 
                           {renderSettingsSection("Number Format", [
                             renderSettingsRow(
-                              <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: '0.85rem', color: 'var(--primary)', width: '24px', display: 'flex', justifyContent: 'center' }}>1X</span>,
+                              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 'bold', fontSize: '0.85rem', color: 'var(--primary)', width: '24px', display: 'flex', justifyContent: 'center' }}>1X</span>,
                               "Number Format",
                               renderPillSelect(numberFormatStyle, setNumberFormatStyle, [
                                 { value: 'Prefix', label: `${cSign}1,234.56` },
@@ -6982,7 +7118,7 @@ const App: React.FC = () => {
                               ])
                             ),
                             renderSettingsRow(
-                              <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: '0.85rem', color: 'var(--primary)', width: '24px', display: 'flex', justifyContent: 'center' }}>.00</span>,
+                              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 'bold', fontSize: '0.85rem', color: 'var(--primary)', width: '24px', display: 'flex', justifyContent: 'center' }}>.00</span>,
                               "Transaction Amount Decimal Precision",
                               <div style={{
                                 display: 'flex',
@@ -7102,7 +7238,8 @@ const App: React.FC = () => {
                               margin: 0,
                               fontSize: '2.25rem',
                               fontWeight: 800,
-                              fontFamily: 'monospace',
+                              fontFamily: 'var(--font-title)',
+                              fontVariantNumeric: 'tabular-nums',
                               color: 'var(--text-primary)',
                               letterSpacing: '-0.02em'
                             }}>
@@ -7133,7 +7270,8 @@ const App: React.FC = () => {
                                       justifyContent: 'space-between',
                                       padding: '0.55rem 0.25rem',
                                       cursor: 'pointer',
-                                      fontFamily: 'monospace',
+                                      fontFamily: 'var(--font-sans)',
+                                      fontVariantNumeric: 'tabular-nums',
                                       fontSize: '0.92rem',
                                       borderRadius: '6px',
                                       transition: 'background 0.15s ease'
@@ -7577,37 +7715,15 @@ const App: React.FC = () => {
                               >
                                 <ArrowLeft size={20} />
                               </button>
-                              <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
+                              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
                             </div>
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingRecId(null);
-                                setRecTitle('');
-                                setRecAmount('');
-                                setRecDueDate(new Date().toISOString().split('T')[0]);
-                                setRecPaidBy(currentUser);
-                                setRecSplitMethod('equal');
-                                setRecFrequency('monthly');
-                                setShowAddRecForm(true);
-                              }}
-                              style={{
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                border: 'var(--border-weight, 1px) solid rgba(16, 185, 129, 0.25)',
-                                color: 'var(--primary)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.35rem',
-                                padding: '0.3rem 0.65rem',
-                                borderRadius: 'var(--radius-sm)',
-                                fontSize: '0.72rem',
-                                fontWeight: 700,
-                                transition: 'all 0.2s ease'
-                              }}
+                              onClick={() => setShowRecConfigSheet(true)}
+                              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+                              aria-label="Recurring settings"
                             >
-                              <Plus size={13} />
-                              <span>Add</span>
+                              <MoreVertical size={20} />
                             </button>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
@@ -7679,7 +7795,7 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
+                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
                             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
@@ -7791,7 +7907,7 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
                               {isSolo ? 'Profile & Income' : 'Partner Incomes'}
                             </h2>
                           </div>
@@ -8892,8 +9008,18 @@ const App: React.FC = () => {
               >
                 <X size={16} />
               </button>
-              <div className="fold-sheet-title-wrap" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-                <h3 className="fold-sheet-title">{selectedDetailRec.title}</h3>
+              <div className="fold-sheet-title-wrap" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.28rem' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {(() => {
+                    const detailCatIcon = categories.find(c => c.id === selectedDetailRec.category)?.icon;
+                    const resolvedDetailIcon = resolveItemIcon(selectedDetailRec, detailCatIcon);
+                    if (isBrandIconKey(resolvedDetailIcon) || selectedDetailRec.icon) {
+                      return <CategoryIcon icon={resolvedDetailIcon} size={18} color="var(--text-primary)" />;
+                    }
+                    return null;
+                  })()}
+                  <h3 className="fold-sheet-title">{selectedDetailRec.title}</h3>
+                </div>
                 <span className="fold-tag-pill" style={{
                   fontSize: '0.68rem',
                   fontWeight: 700,
@@ -9050,19 +9176,20 @@ const App: React.FC = () => {
       <div className={`bottom-sheet-panel ${showCalendarModal ? 'show' : ''}`} style={{ maxHeight: '90%', paddingBottom: '2rem' }}>
         <div className="bottom-sheet-grab" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Repeating Bills Calendar</h3>
-              <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Due dates for active subscriptions</p>
-            </div>
+          <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
             <button
               type="button"
-              className="fold-pill-slate"
               onClick={() => setShowCalendarModal(false)}
-              style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem' }}
+              aria-label="Close bills calendar"
+              className="fold-circle-close-btn"
             >
-              Close
+              <X size={16} />
             </button>
+            <div className="fold-sheet-title-wrap">
+              <h3 className="fold-sheet-title">Bills Calendar</h3>
+              <p className="fold-sheet-subtitle">Due dates for active commitments</p>
+            </div>
+            <span style={{ width: '36px' }} />
           </div>
 
           {/* Calendar Grid */}
@@ -9463,6 +9590,8 @@ const App: React.FC = () => {
         onClick={() => {
           setShowIconPicker(false);
           setOnSelectIcon(null);
+          setOnResetIcon(null);
+          setShowIconPickerBrands(false);
           setEmojiSearchQuery('');
         }}
       />
@@ -9471,7 +9600,7 @@ const App: React.FC = () => {
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '1.25rem',
+          gap: '1rem',
           paddingBottom: '2.5rem',
           zIndex: 1201,
           maxHeight: '85vh',
@@ -9480,10 +9609,88 @@ const App: React.FC = () => {
       >
         <div className="bottom-sheet-grab" />
 
-        {/* Select Icon Title */}
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, textAlign: 'center', fontFamily: 'var(--font-title)' }}>
-          Select Icon
-        </h3>
+        {/* Select Icon Header */}
+        <div className="fold-sheet-header" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className="fold-circle-close-btn"
+            aria-label="Close icon picker"
+            onClick={() => {
+              setShowIconPicker(false);
+              setOnSelectIcon(null);
+              setOnResetIcon(null);
+              setShowIconPickerBrands(false);
+              setEmojiSearchQuery('');
+            }}
+          >
+            <X size={16} />
+          </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">Select Icon</h3>
+          </div>
+          {onResetIcon ? (
+            <button
+              type="button"
+              onClick={() => {
+                onResetIcon();
+                setShowIconPicker(false);
+                setOnSelectIcon(null);
+                setOnResetIcon(null);
+                setShowIconPickerBrands(false);
+                setEmojiSearchQuery('');
+              }}
+              className="fold-pill-slate"
+              style={{ padding: '0.28rem 0.62rem', fontSize: '0.7rem', justifySelf: 'end' }}
+              title="Reset to automatic icon"
+            >
+              Auto
+            </button>
+          ) : (
+            <span />
+          )}
+        </div>
+
+        {/* Streaming & Apps Quick Strip (when customizing an expense or recurring item) */}
+        {showIconPickerBrands && !emojiSearchQuery.trim() && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Streaming & Apps
+            </span>
+            <div className="no-scrollbar" style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
+              {OTT_BRAND_ICONS.map((brand) => {
+                const isSelected = pickerIcon === brand;
+                return (
+                  <button
+                    key={brand}
+                    type="button"
+                    onClick={() => {
+                      if (onSelectIcon) {
+                        onSelectIcon(brand);
+                      }
+                      setShowIconPicker(false);
+                      setOnSelectIcon(null);
+                      setOnResetIcon(null);
+                      setShowIconPickerBrands(false);
+                      setEmojiSearchQuery('');
+                    }}
+                    className="fold-icon-squircle hover-scale"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      cursor: 'pointer',
+                      padding: 0,
+                      background: isSelected ? 'var(--accent-light)' : undefined,
+                      border: isSelected ? '2px solid var(--accent)' : undefined,
+                    }}
+                    title={brand}
+                  >
+                    <CategoryIcon icon={brand} size={23} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Search Bar Container */}
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -9633,6 +9840,8 @@ const App: React.FC = () => {
                     }
                     setShowIconPicker(false);
                     setOnSelectIcon(null);
+                    setOnResetIcon(null);
+                    setShowIconPickerBrands(false);
                     setEmojiSearchQuery('');
                   }}
                   className="fold-icon-squircle hover-scale"
@@ -10317,7 +10526,7 @@ const App: React.FC = () => {
                 step="any"
                 value={editingRateValue}
                 onChange={(e) => setEditingRateValue(e.target.value)}
-                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.95rem', fontFamily: 'monospace', fontWeight: 600 }}
+                style={{ flex: 1, background: 'none', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: '0.95rem', fontFamily: 'var(--font-sans)', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
                 autoFocus
               />
               <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent)' }}>{editingRateCode}</span>
@@ -10376,7 +10585,7 @@ const App: React.FC = () => {
                 placeholder="e.g. 0.44"
                 value={newRateValue}
                 onChange={(e) => setNewRateValue(e.target.value)}
-                style={{ background: 'var(--bg-well)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.85rem', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none', fontFamily: 'monospace' }}
+                style={{ background: 'var(--bg-well)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '0.65rem 0.85rem', color: 'var(--text-primary)', fontSize: '0.9rem', outline: 'none', fontFamily: 'var(--font-sans)', fontVariantNumeric: 'tabular-nums' }}
               />
             </div>
             <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
@@ -10582,14 +10791,13 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
               flex: 1,
               background: 'none',
               border: 'none',
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: '0.75rem',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '0.82rem',
               fontWeight: 700,
               color: !isSignUp ? 'var(--accent)' : 'var(--text-muted)',
               padding: '0.4rem 0',
               cursor: 'pointer',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
+              letterSpacing: '0.01em',
               borderBottom: !isSignUp ? '2px solid var(--accent)' : '2px solid transparent',
               marginBottom: '-0.45rem',
               transition: 'all 0.2s ease'
@@ -10604,14 +10812,13 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
               flex: 1,
               background: 'none',
               border: 'none',
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: '0.75rem',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '0.82rem',
               fontWeight: 700,
               color: isSignUp ? 'var(--accent)' : 'var(--text-muted)',
               padding: '0.4rem 0',
               cursor: 'pointer',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
+              letterSpacing: '0.01em',
               borderBottom: isSignUp ? '2px solid var(--accent)' : '2px solid transparent',
               marginBottom: '-0.45rem',
               transition: 'all 0.2s ease'
@@ -10980,11 +11187,9 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
               background: 'var(--accent)',
               border: 'none',
               color: '#ffffff',
-              fontSize: '0.85rem',
+              fontSize: '0.88rem',
               fontWeight: 700,
-              fontFamily: "'IBM Plex Mono', monospace",
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
+              fontFamily: 'var(--font-sans)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -11008,11 +11213,9 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
               background: 'none',
               border: '1.5px solid var(--border-color)',
               color: 'var(--text-primary)',
-              fontSize: '0.85rem',
+              fontSize: '0.88rem',
               fontWeight: 700,
-              fontFamily: "'IBM Plex Mono', monospace",
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
+              fontFamily: 'var(--font-sans)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -11058,7 +11261,7 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
         >
           <ArrowLeft size={20} />
         </button>
-        <span style={{ fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-sans)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
           Link Partner
         </span>
         <div style={{ width: '20px' }}></div> {/* Spacer */}
@@ -11088,7 +11291,7 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
             border: 'var(--border-weight, 1px) solid var(--border-color)',
             borderRadius: 'var(--radius-sm)',
             padding: '0.65rem 1rem',
-            fontFamily: "'IBM Plex Mono', monospace"
+            fontFamily: 'var(--font-mono)'
           }}>
             <span style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.05em' }}>{profile.invite_code}</span>
             <button
@@ -11131,7 +11334,7 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
                 padding: '0.5rem 0.85rem',
                 color: 'var(--text-primary)',
                 fontSize: '0.85rem',
-                fontFamily: "'IBM Plex Mono', monospace",
+                fontFamily: 'var(--font-mono)',
                 outline: 'none'
               }}
             />

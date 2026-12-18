@@ -157,7 +157,7 @@ export const DatePickerSheet: React.FC = () => {
         </div>
 
         {/* Presets Row */}
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.15rem' }}>
           {[
             { label: 'Today', action: () => applyPreset('today') },
             { label: 'Yesterday', action: () => applyPreset('yesterday') },
@@ -168,15 +168,10 @@ export const DatePickerSheet: React.FC = () => {
               key={idx}
               type="button"
               onClick={p.action}
-              className="filter-chip-item"
+              className="fold-pill-slate"
               style={{
-                padding: '0.35rem 0.65rem',
-                fontSize: '0.68rem',
-                fontWeight: 600,
-                borderRadius: 'var(--radius-sm)',
-                border: 'var(--border-weight, 1px) solid var(--border-color)',
-                cursor: 'pointer',
-                background: 'none'
+                padding: '0.36rem 0.78rem',
+                fontSize: '0.72rem',
               }}
             >
               {p.label}
@@ -185,7 +180,7 @@ export const DatePickerSheet: React.FC = () => {
         </div>
 
         {/* Calendar Picker Panel */}
-        <div className="glass-panel" style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           
           {/* Calendar Navigation Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -235,7 +230,7 @@ export const DatePickerSheet: React.FC = () => {
                   fontSize: '0.62rem', 
                   fontWeight: 700, 
                   color: 'var(--text-muted)',
-                  fontFamily: 'var(--font-mono, monospace)',
+                  fontFamily: 'var(--font-sans)',
                   textTransform: 'uppercase'
                 }}
               >
@@ -272,22 +267,22 @@ export const DatePickerSheet: React.FC = () => {
                   type="button"
                   onClick={() => selectDate(day)}
                   style={{
-                    background: selected ? 'var(--accent)' : 'none',
-                    border: current ? '1px solid var(--accent)' : '1.5px solid transparent',
-                    borderRadius: 'var(--radius-sm)',
-                    color: selected ? '#ffffff' : 'var(--text-primary)',
+                    background: selected ? 'var(--fold-navy-btn)' : current ? 'var(--accent-light)' : 'transparent',
+                    border: current && !selected ? '1.5px solid var(--accent)' : '1.5px solid transparent',
+                    borderRadius: '10px',
+                    color: selected ? '#ffffff' : current ? 'var(--accent)' : 'var(--text-primary)',
                     fontFamily: 'var(--font-sans)',
-                    fontSize: '0.8rem',
+                    fontSize: '0.82rem',
                     fontWeight: selected || current ? 700 : 500,
-                    padding: '0.45rem 0',
+                    padding: '0.48rem 0',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     transition: 'all 0.15s ease',
-                    boxShadow: selected ? '0 1px 3px rgba(0,0,0,0.12)' : 'none'
+                    fontVariantNumeric: 'tabular-nums'
                   }}
-                  className="calendar-day-btn"
+                  className={selected ? undefined : 'calendar-day-btn'}
                 >
                   {day}
                 </button>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Download, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface ReceiptPreviewModalProps {
   imageUrl: string | null;
@@ -93,16 +94,18 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
       onClick={onClose}
     >
       <div 
-        className="date-picker-modal glass-panel" 
+        className="fold-inner-card" 
         style={{ 
           width: '100%', 
-          maxWidth: '680px', 
+          maxWidth: '640px', 
           maxHeight: '90vh', 
+          borderRadius: '22px',
           display: 'flex', 
           flexDirection: 'column', 
           padding: 0, 
           overflow: 'hidden',
-          animation: 'slideUp 0.3s ease'
+          boxShadow: 'var(--shadow-lg)',
+          animation: 'slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1)'
         }} 
         onClick={(e) => e.stopPropagation()}
       >
@@ -112,35 +115,28 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
             display: 'flex', 
             alignItems: 'center', 
             justifyContent: 'space-between', 
-            padding: '16px 20px', 
-            borderBottom: '1px solid var(--border-color)',
-            background: 'var(--bg-well)'
+            gap: '0.75rem',
+            padding: '0.9rem 1.1rem', 
+            borderBottom: '1px solid var(--fold-divider)',
+            background: 'var(--bg-card)'
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ margin: 0, fontFamily: 'var(--font-title)', fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <h3 style={{ margin: 0, fontFamily: 'var(--font-title)', fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {title}
             </h3>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)', fontWeight: 500 }}>
               Receipt Attachment
             </span>
           </div>
           <button 
+            type="button"
             onClick={onClose}
-            className="icon-btn-pill"
-            style={{ 
-              border: 'none', 
-              cursor: 'pointer', 
-              width: '32px', 
-              height: '32px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
-              borderRadius: '50%'
-            }}
+            className="fold-circle-close-btn"
+            aria-label="Close receipt preview"
             title="Close"
           >
-            ✕
+            <X size={16} />
           </button>
         </div>
 
@@ -201,77 +197,83 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
         {/* Controls Bar */}
         <div 
           style={{ 
-            padding: '12px 20px', 
-            borderTop: '1px solid var(--border-color)',
+            padding: '0.8rem 1.1rem', 
+            borderTop: '1px solid var(--fold-divider)',
             display: 'flex', 
             alignItems: 'center', 
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '12px',
+            gap: '0.65rem',
             background: 'var(--bg-card)'
           }}
         >
           {/* Zoom & Rotation controls */}
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
             <button 
+              type="button"
               onClick={handleZoomOut}
-              className="icon-btn-pill"
-              style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+              className="fold-pill-slate"
+              style={{ padding: '0.42rem 0.65rem', fontSize: '0.76rem' }}
+              aria-label="Zoom out"
               title="Zoom Out"
             >
-              <span>➖</span>
+              <ZoomOut size={15} />
             </button>
             <button 
+              type="button"
               onClick={handleZoomIn}
-              className="icon-btn-pill"
-              style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+              className="fold-pill-slate"
+              style={{ padding: '0.42rem 0.65rem', fontSize: '0.76rem' }}
+              aria-label="Zoom in"
               title="Zoom In"
             >
-              <span>➕</span>
+              <ZoomIn size={15} />
             </button>
             <button 
+              type="button"
               onClick={handleRotate}
-              className="icon-btn-pill"
-              style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+              className="fold-pill-slate"
+              style={{ padding: '0.42rem 0.65rem', fontSize: '0.76rem' }}
+              aria-label="Rotate 90 degrees"
               title="Rotate 90°"
             >
-              <span>🔄</span>
+              <RotateCw size={15} />
             </button>
             {(zoom !== 1 || rotation !== 0) && (
               <button 
+                type="button"
                 onClick={handleReset}
-                className="icon-btn-pill"
-                style={{ padding: '6px 10px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                className="fold-pill-slate"
+                style={{ padding: '0.42rem 0.72rem', fontSize: '0.74rem' }}
                 title="Reset View"
               >
-                <span>Reset</span>
+                Reset
               </button>
             )}
           </div>
 
           {/* Action buttons */}
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
             <a 
               href={imageUrl} 
               download={`receipt-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'download'}`}
               target="_blank" 
               rel="noreferrer"
-              className="btn btn-primary"
+              className="fold-pill-navy"
               style={{ 
-                padding: '6px 14px', 
-                fontSize: '0.78rem', 
+                padding: '0.45rem 0.9rem', 
+                fontSize: '0.76rem', 
                 textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px'
               }}
             >
-              <span>📥</span> Download
+              <Download size={14} />
+              <span>Download</span>
             </a>
             <button 
+              type="button"
               onClick={onClose}
-              className="btn"
-              style={{ padding: '6px 14px', fontSize: '0.78rem' }}
+              className="fold-pill-slate"
+              style={{ padding: '0.45rem 0.9rem', fontSize: '0.76rem' }}
             >
               Close
             </button>

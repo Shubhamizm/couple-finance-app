@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
+import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { 
   PieChart,
@@ -667,7 +667,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                           onClick={() => setDetailExpenseId(exp.id)}
                           style={{
                             display: 'flex',
-                            justifyContent: 'space-between',
                             alignItems: 'center',
                             padding: '0.8rem 0.9rem',
                             gap: '0.75rem',
@@ -675,50 +674,63 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                             cursor: 'pointer'
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                            <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
-                              {(() => {
-                                const brandIcon = !exp.isSettlement ? getBrandIconForTitle(exp.title) : null;
-                                return <CategoryIcon icon={brandIcon || catIcon} size={brandIcon ? 22 : 18} color="var(--text-primary)" />;
-                              })()}
-                            </div>
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div className="fold-icon-squircle" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
+                            {(() => {
+                              const resolved = !exp.isSettlement ? resolveItemIcon(exp, catIcon) : catIcon;
+                              return <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 22 : 18} color="var(--text-primary)" />;
+                            })()}
+                          </div>
+
+                          {/* Fold 2-Tier Row Body */}
+                          <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.32rem' }}>
+                            {/* Tier 1: Title left + Payer · Date right */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                              <p style={{
+                                fontSize: '0.92rem',
+                                fontWeight: 600,
+                                color: 'var(--text-primary)',
+                                margin: 0,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                letterSpacing: '-0.01em'
+                              }}>
                                 {exp.title}
                               </p>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.18rem', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                                  {isSolo ? formatDate(exp.date) : `${payer} · ${formatDate(exp.date)}`}
-                                </span>
-                                <span className="fold-tag-pill" style={{ color: 'var(--text-primary)' }}>
-                                  {catName}
-                                </span>
-                                {!isSolo && (
-                                  <span className="fold-tag-pill">
-                                    {splitBadge}
+                              <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                {isSolo ? formatDate(exp.date) : `${payer} · ${formatDate(exp.date)}`}
+                              </span>
+                            </div>
+
+                            {/* Tier 2: Hero Amount left + Category & Split pills right */}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flexShrink: 0 }}>
+                                <FoldAmount
+                                  value={exp.amount}
+                                  sign="-"
+                                  fontSize="1.15rem"
+                                  color={exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)'}
+                                />
+                                {exp.originalCurrency && exp.originalCurrency !== primaryCurrency && exp.originalAmount !== undefined && (
+                                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.06rem' }}>
+                                    Total: {formatMoney(exp.originalAmount, undefined, getCurrencySymbol(exp.originalCurrency))}
                                   </span>
                                 )}
                               </div>
-                            </div>
-                          </div>
 
-                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                            <FoldAmount
-                              value={exp.amount}
-                              sign="-"
-                              fontSize="0.95rem"
-                              color={exp.isSettlement ? 'var(--primary)' : 'var(--text-primary)'}
-                            />
-                            {exp.originalCurrency && exp.originalCurrency !== (household.primaryCurrencyCode || 'INR') && exp.originalAmount !== undefined && (
-                              <span className="tabular" style={{ fontSize: '0.66rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.05rem' }}>
-                                {formatMoney(exp.originalAmount, undefined, getCurrencySymbol(exp.originalCurrency))}
-                              </span>
-                            )}
-                            {!exp.originalCurrency && isMultiCurrency && (
-                              <span style={{ fontSize: '0.62rem', color: 'var(--accent)', fontWeight: 600, display: 'block', marginTop: '0.05rem' }}>
-                                {primaryCurrency} direct
-                              </span>
-                            )}
+                              {!exp.isSettlement && (
+                                <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', minWidth: 0 }}>
+                                  <span className="fold-tag-pill" style={{ color: 'var(--text-primary)' }}>
+                                    {catName}
+                                  </span>
+                                  {!isSolo && (
+                                    <span className="fold-tag-pill">
+                                      {splitBadge}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );

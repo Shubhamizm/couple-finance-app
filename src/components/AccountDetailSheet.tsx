@@ -9,7 +9,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { CategoryIcon, getBrandIconForTitle, useApp } from '../context/AppContext';
+import { CategoryIcon, resolveItemIcon, isBrandIconKey, useApp } from '../context/AppContext';
 import { calculateMonthlyAccountRewards } from '../utils/cardRewardEngine';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
 import type { Account, Expense } from '../types';
@@ -386,7 +386,7 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
             <div className="fold-inner-card" style={{ padding: '0.1rem 0.95rem', overflow: 'hidden' }}>
               {accountMonthlyExpenses.map((exp, idx) => {
                 const cat = categories.find((c) => c.id === exp.category);
-                const brandIcon = getBrandIconForTitle(exp.title);
+                const resolvedIcon = resolveItemIcon(exp, cat?.icon || '💳');
                 return (
                   <div
                     key={exp.id}
@@ -406,7 +406,7 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
                       <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                        <CategoryIcon icon={brandIcon || cat?.icon || '💳'} size={15} color="var(--text-primary)" />
+                        <CategoryIcon icon={resolvedIcon} size={isBrandIconKey(resolvedIcon) ? 19 : 15} color="var(--text-primary)" />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

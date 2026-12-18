@@ -573,9 +573,9 @@ button:active,
 }
 
 .rearrange-active {
-  border: 1.5px dashed rgba(255, 255, 255, 0.2) !important;
-  background: rgba(255, 255, 255, 0.02) !important;
-  opacity: 0.8;
+  border: 1.5px dashed var(--accent) !important;
+  background: var(--bg-card) !important;
+  opacity: 0.88;
 }
 
 .rearrange-dragging {

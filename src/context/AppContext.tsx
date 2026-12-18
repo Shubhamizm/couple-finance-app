@@ -29,6 +29,31 @@ const isValidUUID = (str?: string): boolean => {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
 };
 
+const ITEM_ICON_STORAGE_KEY = 'us_finance_item_icons';
+
+const readItemIconsMap = (): Record<string, string> => {
+  try {
+    const raw = localStorage.getItem(ITEM_ICON_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeItemIcon = (id: string, icon?: string) => {
+  try {
+    const current = readItemIconsMap();
+    if (icon) {
+      current[id] = icon;
+    } else {
+      delete current[id];
+    }
+    localStorage.setItem(ITEM_ICON_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 export interface ModalOptions {
   type: 'alert' | 'confirm';
   title?: string;
@@ -1372,6 +1397,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setAccounts(finalAccs);
 
+      const itemIconsMap = readItemIconsMap();
+
       const exps = expsRes.data;
       if (exps) {
         setExpenses(exps.map(e => {
@@ -1414,7 +1441,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recurringExpenseId: e.recurring_expense_id || undefined,
             originalAmount: e.original_amount ? parseFloat(e.original_amount) : undefined,
             originalCurrency: e.original_currency || undefined,
-            exchangeRate: e.exchange_rate ? parseFloat(e.exchange_rate) : undefined
+            exchangeRate: e.exchange_rate ? parseFloat(e.exchange_rate) : undefined,
+            icon: itemIconsMap[e.id] || undefined
           };
         }));
       }
@@ -1479,7 +1507,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           skippedMonths: re.skipped_months || [],
           status: re.status as any,
           tags: re.tags || [],
-          accountId: re.account_id || undefined
+          accountId: re.account_id || undefined,
+          icon: itemIconsMap[re.id] || undefined
         })));
       }
 
@@ -2022,7 +2051,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             isRecurring: true,
             recurringType: re.type || 'Recurring',
             idempotencyKey: `re-auto-${re.id}-${currentMonthStr}`,
-            recurringExpenseId: re.id
+            recurringExpenseId: re.id,
+            icon: re.icon
           });
         }
       }
@@ -2270,6 +2300,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addExpense = async (expense: Omit<Expense, 'id'>) => {
     const newId = generateUUID();
+    writeItemIcon(newId, expense.icon);
     const newExpense: Expense = {
       ...expense,
       id: newId,
@@ -2408,6 +2439,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const editExpense = async (id: string, updated: Omit<Expense, 'id'>) => {
+    writeItemIcon(id, updated.icon);
     const oldExpense = expenses.find(e => e.id === id);
     const prevExpenses = expenses;
     const updatedExpense: Expense = {
@@ -3129,6 +3161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addRecurringExpense = async (expense: Omit<RecurringExpense, 'id' | 'isActive'>) => {
     const newId = generateUUID();
+    writeItemIcon(newId, expense.icon);
     if (profile?.household_id) {
       const { error } = await safeSupabaseCall(() =>
         supabase.from('recurring_expenses').insert({
@@ -3186,6 +3219,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const editRecurringExpense = async (id: string, updated: Partial<Omit<RecurringExpense, 'id'>>) => {
+    if ('icon' in updated) {
+      writeItemIcon(id, updated.icon);
+    }
     const oldRE = recurringExpenses.find(r => r.id === id);
     if (profile?.household_id) {
       const payload: any = {};
@@ -3300,7 +3336,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       accountId: re.accountId,
       tags: re.tags,
       isRecurring: true,
-      recurringType: re.type || 'Recurring'
+      recurringType: re.type || 'Recurring',
+      icon: re.icon
     });
   };
 
@@ -4184,6 +4221,16 @@ export function getMappedLucideIconName(icon: string): string {
   return EMOJI_TO_LUCIDE[normalized] || EMOJI_TO_LUCIDE[normalized.replace(/\uFE0F/g, '')] || normalized;
 }
 
+export const BRAND_ICON_KEYS = new Set([
+  'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney',
+  'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
+]);
+
+/** True when icon key renders a custom full-bleed brand SVG badge. */
+export function isBrandIconKey(icon?: string): boolean {
+  return !!icon && BRAND_ICON_KEYS.has(icon);
+}
+
 /** Match popular OTT / streaming subscription names cleanly to custom brand SVG icon keys. */
 export function getBrandIconForTitle(title?: string): string | null {
   const t = (title || '').trim().toLowerCase();
@@ -4202,6 +4249,17 @@ export function getBrandIconForTitle(title?: string): string | null {
   if (t.includes('crunchyroll')) return 'crunchyroll';
   if (t.includes('hbo') || /\bhbo max\b/.test(t)) return 'hbo';
   return null;
+}
+
+/**
+ * Resolve the icon to display for a transaction or recurring commitment:
+ * 1) Explicit manual icon override (`item.icon`),
+ * 2) Auto-detected brand logo from `item.title`,
+ * 3) Fallback category icon.
+ */
+export function resolveItemIcon(item?: { icon?: string; title?: string } | null, fallbackIcon?: string): string {
+  if (item?.icon) return item.icon;
+  return getBrandIconForTitle(item?.title) || fallbackIcon || '❓';
 }
 
 export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties; strokeWidth?: number }> = ({

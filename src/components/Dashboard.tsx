@@ -26,6 +26,7 @@ import {
   PiggyBank
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
+import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 
@@ -140,7 +141,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const setSelectedMonth = propOnSelectMonth || setLocalSelectedMonth;
 
   const [expandedUpcoming, setExpandedUpcoming] = useState(false);
-  const [expandedLabels, setExpandedLabels] = useState(false);
 
   const [yStr, mStrNum] = selectedMonth.split('-');
   const selectedMonthName = new Date(parseInt(yStr), parseInt(mStrNum) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
@@ -649,7 +649,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           {h.emoji}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span className="tabular" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
+                          <span className="tabular" style={{ fontSize: '1.15rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', lineHeight: 1.1 }}>
                             {h.count}
                           </span>
                           <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -1482,10 +1482,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             );
 
           case 'labelsBreakdown':
-            const limitLabels = 4;
-            const visibleLabels = expandedLabels ? tagData : tagData.slice(0, limitLabels);
-            const hasMoreLabels = tagData.length > limitLabels;
-
             return (
               <div key="labelsBreakdown" className="fold-widget-frame">
                 {renderWidgetHeader(
@@ -1500,118 +1496,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       No labels tagged on transactions this month
                     </p>
                   ) : (
-                    <>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                        {visibleLabels.map((item) => {
-                          const percentageRounded = Math.round(item.percentage) || 0;
-                          return (
-                            <div key={item.tag} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
-                                  <div
-                                    style={{
-                                      width: '30px',
-                                      height: '30px',
-                                      borderRadius: '10px',
-                                      background: `${item.color}15`,
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      fontSize: '0.85rem',
-                                      fontWeight: 800,
-                                      color: item.color,
-                                      border: `1px dashed ${item.color}35`,
-                                      flexShrink: 0
-                                    }}
-                                  >
-                                    #
-                                  </div>
-                                  <span
-                                    style={{
-                                      fontSize: '0.82rem',
-                                      fontWeight: 700,
-                                      color: 'var(--text-primary)',
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis'
-                                    }}
-                                  >
-                                    {item.tag}
-                                  </span>
-                                </div>
-
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
-                                  <span className="tabular" style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                                    {formatMoney(item.amount, 0)}
-                                  </span>
-                                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                                    ({percentageRounded}%)
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div
-                                style={{
-                                  width: '100%',
-                                  height: '5px',
-                                  background: 'var(--bg-well)',
-                                  borderRadius: 'var(--radius-full)',
-                                  overflow: 'hidden',
-                                  position: 'relative'
-                                }}
-                              >
-                                <div
-                                  style={{
-                                    width: `${percentageRounded}%`,
-                                    height: '100%',
-                                    background: item.color,
-                                    borderRadius: 'var(--radius-full)',
-                                    opacity: 0.9
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {hasMoreLabels && (
-                        <button
-                          type="button"
-                          onClick={() => setExpandedLabels(!expandedLabels)}
-                          style={{
-                            background: 'var(--bg-well)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: 'var(--radius-full)',
-                            color: 'var(--text-secondary)',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            padding: '0.35rem 0.85rem',
-                            alignSelf: 'center',
-                            outline: 'none',
-                            marginTop: '0.1rem',
-                            transition: 'all 0.2s',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.25rem'
-                          }}
-                          className="btn-secondary"
-                        >
-                          {expandedLabels ? (
-                            <>
-                              <ChevronUp size={12} />
-                              <span>Show Less</span>
-                            </>
-                          ) : (
-                            <>
-                              <ChevronDown size={12} />
-                              <span>+ {tagData.length - limitLabels} more labels</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </>
+                    <CategoryProgressList
+                      data={tagData.map((item) => ({
+                        id: item.tag,
+                        category: item.tag,
+                        amount: item.amount,
+                        percentage: item.percentage,
+                        color: item.color,
+                        emoji: '#',
+                      }))}
+                      cSign={cSign}
+                      itemType="labels"
+                    />
                   )}
                 </div>
               </div>
@@ -1714,7 +1610,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               tags: re.tags,
                               isRecurring: true,
                               recurringType: re.type || 'Recurring',
-                              recurringExpenseId: re.id
+                              recurringExpenseId: re.id,
+                              icon: re.icon
                             });
                           }
                         }}

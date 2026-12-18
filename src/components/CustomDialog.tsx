@@ -80,8 +80,8 @@ export const CustomDialog: React.FC = () => {
       <style>{`
         dialog.premium-dialog {
           background: var(--bg-sheet);
-          border: var(--border-weight, 1.5px) solid var(--border-color);
-          border-radius: var(--radius-lg);
+          border: 1px solid var(--border-color);
+          border-radius: 22px;
           padding: 1.5rem;
           max-width: 380px;
           width: calc(100% - 2.5rem);
@@ -163,23 +163,21 @@ export const CustomDialog: React.FC = () => {
           {/* Action Buttons */}
           <div style={{
             display: 'flex',
-            gap: '0.65rem',
+            gap: '0.6rem',
             width: '100%',
-            marginTop: '0.6rem',
+            marginTop: '0.45rem',
             justifyContent: 'center'
           }}>
             {type === 'confirm' && (
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="fold-pill-slate"
                 onClick={() => resolveModal(false)}
                 style={{
                   flex: 1,
-                  padding: '0.68rem 1rem',
-                  fontSize: '0.84rem',
-                  borderRadius: 'var(--radius-full)',
-                  fontWeight: 600,
-                  cursor: 'pointer'
+                  padding: '0.7rem 1rem',
+                  fontSize: '0.82rem',
+                  justifyContent: 'center',
                 }}
               >
                 {cancelText || 'Cancel'}
@@ -187,21 +185,17 @@ export const CustomDialog: React.FC = () => {
             )}
             <button
               type="button"
-              className={isDangerous ? "btn btn-danger" : "btn btn-primary"}
+              className="fold-pill-navy"
               onClick={() => resolveModal(type === 'confirm' ? true : undefined)}
               style={{
                 flex: 1,
-                padding: '0.68rem 1rem',
-                fontSize: '0.84rem',
-                borderRadius: 'var(--radius-full)',
-                fontWeight: 700,
-                cursor: 'pointer',
-                ...(isDangerous ? {} : {
-                  background: 'var(--fold-navy-btn)',
-                  border: 'none',
-                  color: 'var(--fold-navy-btn-text)',
-                  boxShadow: 'var(--shadow-sm)'
-                })
+                padding: '0.7rem 1rem',
+                fontSize: '0.82rem',
+                justifyContent: 'center',
+                ...(isDangerous ? {
+                  background: 'var(--semantic-negative)',
+                  color: '#ffffff',
+                } : {})
               }}
             >
               {confirmText || 'OK'}

@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CategoryIcon, getBrandIconForTitle, useApp } from '../context/AppContext';
+import { CategoryIcon, resolveItemIcon, useApp } from '../context/AppContext';
 import { getCurrencySymbol } from '../constants/appConfig';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
 import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
@@ -312,7 +312,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   title="Tap to change category"
                 >
                   <CategoryIcon
-                    icon={getBrandIconForTitle(expense.title) || catIcon}
+                    icon={resolveItemIcon(expense, catIcon)}
                     size={14}
                     color="var(--text-secondary)"
                   />

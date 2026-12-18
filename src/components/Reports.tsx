@@ -151,7 +151,7 @@ export const Reports: React.FC = () => {
 
         <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
           <span className="stat-label">Savings Rate</span>
-          <span className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
+          <span className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--semantic-positive)' }}>
             {Math.round(savingsRate)}%
           </span>
           <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>

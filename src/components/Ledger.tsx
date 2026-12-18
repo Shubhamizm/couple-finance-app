@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
+import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ArrowRight, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -2673,7 +2673,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                                             tags: re.tags,
                                             isRecurring: true,
                                             recurringType: re.type || 'Recurring',
-                                            recurringExpenseId: re.id
+                                            recurringExpenseId: re.id,
+                                            icon: re.icon
                                           });
                                         }}
                                         style={{
@@ -2688,7 +2689,10 @@ export const Ledger: React.FC<LedgerProps> = ({
                                       >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flex: 1, minWidth: 0 }}>
                                           <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                                            <CategoryIcon icon={getCategoryIcon(re.category)} size={16} color="var(--text-primary)" />
+                                            {(() => {
+                                              const resolved = resolveItemIcon(re, getCategoryIcon(re.category));
+                                              return <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 19 : 16} color="var(--text-primary)" />;
+                                            })()}
                                           </div>
                                           <div style={{ minWidth: 0 }}>
                                             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</div>
@@ -2751,7 +2755,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                                                 tags: re.tags,
                                                 isRecurring: true,
                                                 recurringType: re.type || 'Recurring',
-                                                recurringExpenseId: re.id
+                                                recurringExpenseId: re.id,
+                                                icon: re.icon
                                               });
                                             }}
                                             className="fold-pill-navy"
@@ -3025,8 +3030,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                                       <ArrowRightLeft size={18} strokeWidth={1.7} />
                                     ) : (
                                       (() => {
-                                        const brandIcon = getBrandIconForTitle(expense.title);
-                                        return <CategoryIcon icon={brandIcon || cardEmoji} size={brandIcon ? 22 : 18} color="var(--text-primary)" />;
+                                        const resolved = resolveItemIcon(expense, cardEmoji);
+                                        return <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 22 : 18} color="var(--text-primary)" />;
                                       })()
                                     )}
                                   </div>
@@ -3812,35 +3817,66 @@ export const Ledger: React.FC<LedgerProps> = ({
       {shellElement ? (
         createPortal(
           <>
-            {/* Custom Date Range Picker Modal */}
+            {/* Custom Date Range Fold Bottom Sheet */}
             <div
-              className={`date-picker-overlay ${showDatePicker ? 'show' : ''}`}
+              className={`bottom-sheet-backdrop ${showDatePicker ? 'show' : ''}`}
               onClick={() => {
                 setShowDatePicker(false);
                 setTempStartDate(startDate);
                 setTempEndDate(endDate);
               }}
+              style={{ zIndex: 115 }}
+            />
+            <div
+              className={`bottom-sheet-panel ${showDatePicker ? 'show' : ''}`}
+              onClick={(e) => e.stopPropagation()}
+              style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 116 }}
             >
-              <div
-                className="date-picker-modal"
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-lg)',
-                  boxShadow: 'var(--shadow-lg)',
-                  padding: '1.5rem',
-                  width: '95%',
-                  maxWidth: '360px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1.25rem',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Select range</h3>
+              <div className="bottom-sheet-grab" />
+
+              {/* Signature Fold [✕] Title [✓] Header */}
+              <div className="fold-sheet-header" style={{ marginBottom: '0.85rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDatePicker(false);
+                    setTempStartDate(startDate);
+                    setTempEndDate(endDate);
+                  }}
+                  aria-label="Cancel date range"
+                  className="fold-circle-close-btn"
+                >
+                  <X size={16} />
+                </button>
+                <div className="fold-sheet-title-wrap">
+                  <h3 className="fold-sheet-title">Date Range</h3>
+                  <p className="fold-sheet-subtitle">Filter transactions by period</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (tempStartDate && tempEndDate) {
+                      const nextStart = tempStartDate <= tempEndDate ? tempStartDate : tempEndDate;
+                      const nextEnd = tempStartDate <= tempEndDate ? tempEndDate : tempStartDate;
+                      setStartDate(nextStart);
+                      setEndDate(nextEnd);
+                      setTempStartDate(nextStart);
+                      setTempEndDate(nextEnd);
+                      setIsAllTime(false);
+                      setShowDatePicker(false);
+                      triggerNativeHaptic('light');
+                    }
+                  }}
+                  aria-label="Apply date range"
+                  className="fold-circle-confirm-btn"
+                >
+                  <Check size={16} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {/* Grouped Hairline-Divided From / To Card */}
+                <div className="fold-inner-card" style={{ overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                   <button
                     type="button"
                     onClick={async () => {
@@ -3856,190 +3892,111 @@ export const Ledger: React.FC<LedgerProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      padding: '4px',
-                      color: 'var(--accent)',
+                      borderRight: '1px solid var(--fold-divider)',
+                      padding: '0.85rem 0.95rem',
+                      textAlign: 'left',
                       cursor: 'pointer',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '6px'
-                    }}
-                    title="Select range from calendar"
-                  >
-                    <Calendar size={16} />
-                  </button>
-                </div>
-
-                <div className="date-range-display" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', margin: '0.5rem 0' }}>
-                  <div
-                    onClick={async () => {
-                      const selectedStart = await globalShowDatePicker(tempStartDate, 'Select Start Date', 'Choose the beginning of your search range');
-                      if (selectedStart) {
-                        setTempStartDate(selectedStart);
-                        const selectedEnd = await globalShowDatePicker(tempEndDate || selectedStart, 'Select End Date', 'Choose the end of your search range');
-                        if (selectedEnd) {
-                          setTempEndDate(selectedEnd);
-                        }
-                      }
-                    }}
-                    className="date-input-field"
-                    style={{
-                      display: 'flex',
                       flexDirection: 'column',
-                      gap: '0.35rem',
-                      flex: 1,
-                      position: 'relative',
-                      cursor: 'pointer'
+                      gap: '0.2rem'
                     }}
                   >
-                    <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>Start Date</span>
-                    <div style={{
-                      background: 'var(--bg-opacity-02)',
-                      borderBottom: '2px solid var(--bg-opacity-10)',
-                      borderRadius: '4px 4px 0 0',
-                      color: 'var(--text-primary)',
-                      fontFamily: 'var(--font-title)',
-                      fontSize: '0.85rem',
-                      fontWeight: 700,
-                      padding: '0.5rem 0.25rem',
-                      textAlign: 'center',
-                      minHeight: '28px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}>
-                      <Calendar size={13} style={{ color: 'var(--accent)', opacity: 0.8 }} />
+                    <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                      From
+                    </span>
+                    <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <Calendar size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                       <span>
                         {tempStartDate ? new Date(tempStartDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select'}
                       </span>
                     </div>
-                  </div>
+                  </button>
 
-                  <ArrowRight size={16} style={{ color: 'var(--text-muted)', marginTop: '1.1rem', flexShrink: 0 }} />
-
-                  <div
+                  <button
+                    type="button"
                     onClick={async () => {
                       const selected = await globalShowDatePicker(tempEndDate, 'Select End Date', 'Choose the end of your search range');
                       if (selected) setTempEndDate(selected);
                     }}
-                    className="date-input-field"
                     style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: '0.85rem 0.95rem',
+                      textAlign: 'left',
+                      cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '0.35rem',
-                      flex: 1,
-                      position: 'relative',
-                      cursor: 'pointer'
+                      gap: '0.2rem'
                     }}
                   >
-                    <span style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'center' }}>End Date</span>
-                    <div style={{
-                      background: 'var(--bg-opacity-02)',
-                      borderBottom: '2px solid var(--bg-opacity-10)',
-                      borderRadius: '4px 4px 0 0',
-                      color: 'var(--text-primary)',
-                      fontFamily: 'var(--font-title)',
-                      fontSize: '0.85rem',
-                      fontWeight: 700,
-                      padding: '0.5rem 0.25rem',
-                      textAlign: 'center',
-                      minHeight: '28px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem'
-                    }}>
-                      <Calendar size={13} style={{ color: 'var(--accent)', opacity: 0.8 }} />
+                    <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                      To
+                    </span>
+                    <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <Calendar size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                       <span>
                         {tempEndDate ? new Date(tempEndDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Select'}
                       </span>
                     </div>
-                  </div>
-                </div>
-
-                {/* Quick Date Range Presets (1-Tap Month / Year) */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.2rem' }}>
-                  {(() => {
-                    const today = new Date();
-                    const curYear = String(today.getFullYear());
-                    const prevYear = String(today.getFullYear() - 1);
-                    const curMonthStr = getLocalDateString().substring(0, 7);
-                    const curMonthRange = getMonthRange(curMonthStr);
-                    const presets = [
-                      { label: 'This Month', start: curMonthRange.start, end: curMonthRange.end },
-                      { label: `This Year (${curYear})`, start: `${curYear}-01-01`, end: `${curYear}-12-31` },
-                      { label: `Last Year (${prevYear})`, start: `${prevYear}-01-01`, end: `${prevYear}-12-31` }
-                    ];
-                    return presets.map((p) => {
-                      const isActive = !isAllTime && startDate === p.start && endDate === p.end;
-                      return (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => {
-                            triggerNativeHaptic('light');
-                            setStartDate(p.start);
-                            setEndDate(p.end);
-                            setTempStartDate(p.start);
-                            setTempEndDate(p.end);
-                            setIsAllTime(false);
-                            setShowDatePicker(false);
-                          }}
-                          className={isActive ? 'fold-pill-navy' : 'fold-pill-slate'}
-                          style={{ padding: '0.38rem 0.78rem', fontSize: '0.73rem', fontWeight: 700 }}
-                        >
-                          {p.label}
-                        </button>
-                      );
-                    });
-                  })()}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.35rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAllTime(true);
-                      setShowDatePicker(false);
-                    }}
-                    className="fold-pill-slate"
-                    style={{ padding: '0.5rem 0.95rem', fontSize: '0.75rem' }}
-                  >
-                    <Calendar size={12} />
-                    <span>All Time</span>
                   </button>
+                </div>
 
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowDatePicker(false);
-                        setTempStartDate(startDate);
-                        setTempEndDate(endDate);
-                      }}
-                      className="fold-pill-slate"
-                      style={{ padding: '0.5rem 0.95rem', fontSize: '0.75rem', background: 'none' }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (tempStartDate && tempEndDate) {
-                          setStartDate(tempStartDate);
-                          setEndDate(tempEndDate);
-                          setIsAllTime(false);
-                          setShowDatePicker(false);
-                        } else {
-                          alert('Please select valid dates.');
-                        }
-                      }}
-                      className="fold-pill-navy"
-                      style={{ padding: '0.5rem 1.2rem', fontSize: '0.75rem' }}
-                    >
-                      OK
-                    </button>
+                {/* Quick 1-Tap Presets */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', paddingLeft: '0.15rem' }}>
+                    Quick Presets
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    {(() => {
+                      const today = new Date();
+                      const curYear = String(today.getFullYear());
+                      const prevYear = String(today.getFullYear() - 1);
+                      const curMonthStr = getLocalDateString().substring(0, 7);
+                      const curMonthRange = getMonthRange(curMonthStr);
+                      const presets = [
+                        { label: 'This Month', start: curMonthRange.start, end: curMonthRange.end },
+                        { label: `This Year (${curYear})`, start: `${curYear}-01-01`, end: `${curYear}-12-31` },
+                        { label: `Last Year (${prevYear})`, start: `${prevYear}-01-01`, end: `${prevYear}-12-31` }
+                      ];
+                      return (
+                        <>
+                          {presets.map((p) => {
+                            const isActive = !isAllTime && startDate === p.start && endDate === p.end;
+                            return (
+                              <button
+                                key={p.label}
+                                type="button"
+                                onClick={() => {
+                                  triggerNativeHaptic('light');
+                                  setStartDate(p.start);
+                                  setEndDate(p.end);
+                                  setTempStartDate(p.start);
+                                  setTempEndDate(p.end);
+                                  setIsAllTime(false);
+                                  setShowDatePicker(false);
+                                }}
+                                className={isActive ? 'fold-pill-navy' : 'fold-pill-slate'}
+                                style={{ padding: '0.42rem 0.85rem', fontSize: '0.74rem' }}
+                              >
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              triggerNativeHaptic('light');
+                              setIsAllTime(true);
+                              setShowDatePicker(false);
+                            }}
+                            className={isAllTime ? 'fold-pill-navy' : 'fold-pill-slate'}
+                            style={{ padding: '0.42rem 0.85rem', fontSize: '0.74rem' }}
+                          >
+                            All Time
+                          </button>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

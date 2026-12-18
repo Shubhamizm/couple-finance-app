@@ -20,7 +20,9 @@ import {
   User,
   GripVertical,
   LogOut,
-  CreditCard
+  CreditCard,
+  Lock,
+  Pin
 } from 'lucide-react';
 
 interface MoreTabProps {
@@ -221,7 +223,15 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       desc: 'Generate invite code or sync timelines',
       icon: Share2,
       color: 'var(--text-primary)',
-      badge: isLocalMode ? <span style={{ fontSize: '0.55rem', color: 'var(--text-muted)', fontWeight: 600 }}>🔒 Offline</span> : (partnerInvited ? <span style={{ fontSize: '0.55rem', color: 'var(--semantic-positive)', fontWeight: 600 }}>Linked</span> : undefined),
+      badge: isLocalMode ? (
+        <span className="fold-tag-pill" style={{ fontSize: '0.58rem', padding: '2px 7px' }}>
+          <Lock size={9} /> Offline
+        </span>
+      ) : partnerInvited ? (
+        <span className="fold-tag-pill" style={{ fontSize: '0.58rem', padding: '2px 7px', color: 'var(--semantic-positive)', background: 'var(--semantic-positive-bg)', borderColor: 'var(--semantic-positive-border)' }}>
+          Linked
+        </span>
+      ) : undefined,
       onClick: () => onNavigateSubScreen('partnerLink')
     },
     incomes: {
@@ -282,20 +292,17 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 }}
               />
               <div 
-                className="glass-panel animate-fade-in"
+                className="fold-inner-card animate-fade-in"
                 style={{
                   position: 'absolute',
-                  top: '1.5rem',
+                  top: '1.65rem',
                   right: 0,
-                  width: '160px',
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '0.25rem',
+                  width: '170px',
+                  padding: '0.3rem',
                   zIndex: 100,
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.1rem',
+                  gap: '0.15rem',
                   boxShadow: 'var(--shadow-lg)'
                 }}
               >
@@ -355,9 +362,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           </div>
           <button
             type="button"
-            className="btn btn-primary"
+            className="fold-pill-navy"
             onClick={() => setIsRearranging(false)}
-            style={{ padding: '0.4rem 1.15rem', fontSize: '0.72rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}
+            style={{ padding: '0.4rem 1.05rem', fontSize: '0.72rem' }}
           >
             Done
           </button>
@@ -438,7 +445,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '0.55rem',
-                    fontWeight: 900
+                    fontWeight: 800
                   }}>
                     {currentUser === 'A' ? 'B' : 'A'}
                   </span>
@@ -490,24 +497,26 @@ export const MoreTab: React.FC<MoreTabProps> = ({
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
                 <div style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--primary-glow)',
-                  border: '1.5px solid var(--primary)',
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  background: 'var(--fold-navy-btn)',
+                  color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '1.3rem'
+                  fontSize: '0.96rem',
+                  fontWeight: 800,
+                  flexShrink: 0
                 }}>
-                  {currentUser === 'A' ? '🍯' : '🐝'}
+                  {((isLocalMode ? 'O' : (profile?.display_name || (currentUser === 'A' ? household.nameA : household.nameB) || 'U'))[0] || 'U').toUpperCase()}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {isLocalMode ? 'Device-Only Offline Mode' : (profile?.display_name || (currentUser === 'A' ? household.nameA : household.nameB))}
                   </span>
-                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {isLocalMode ? '🔒 Device-Only (100% Private)' : (session?.user?.email || 'Cloud Mode')}
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {isLocalMode ? 'Device-Only (100% Private)' : (session?.user?.email || 'Cloud Mode')}
                   </span>
                 </div>
               </div>
@@ -525,22 +534,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                       setIsLocalMode(false);
                     }
                   }}
+                  className="fold-pill-navy"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    background: 'var(--accent-light)',
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 'var(--radius-full)',
-                    cursor: 'pointer',
-                    border: '1px solid var(--accent-border)',
-                    transition: 'all 0.2s ease',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.7rem',
-                    fontWeight: 700
+                    padding: '0.38rem 0.78rem',
+                    fontSize: '0.71rem',
+                    flexShrink: 0
                   }}
                 >
-                  <Share2 size={13} style={{ color: 'var(--primary)' }} />
+                  <Share2 size={12} />
                   <span>Go Cloud</span>
                 </button>
               ) : (
@@ -558,22 +559,14 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                       signOut();
                     }
                   }}
+                  className="fold-pill-slate"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    background: 'var(--bg-opacity-04)',
-                    padding: '0.4rem 0.8rem',
-                    borderRadius: 'var(--radius-full)',
-                    cursor: 'pointer',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    transition: 'all 0.2s ease',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.7rem',
-                    fontWeight: 700
+                    padding: '0.38rem 0.78rem',
+                    fontSize: '0.71rem',
+                    flexShrink: 0
                   }}
                 >
-                  <LogOut size={13} style={{ color: 'var(--accent)' }} />
+                  <LogOut size={12} style={{ color: 'var(--text-secondary)' }} />
                   <span>Log Out</span>
                 </button>
               )}
@@ -585,16 +578,16 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
       {/* Mode Guide Banner Modal */}
       {showModeGuide && (
-        <div className="glass-panel animate-fade-in" style={{ background: 'var(--bg-card)', padding: '1rem', border: 'var(--border-weight, 1px) solid var(--accent)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div className="fold-inner-card animate-fade-in" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-              <Info size={14} /> money modes guide
+            <h4 style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}>
+              <Info size={14} style={{ color: 'var(--accent)' }} /> Money Modes Guide
             </h4>
-            <button type="button" onClick={() => setShowModeGuide(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <button type="button" onClick={() => setShowModeGuide(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.15rem' }}>
               <X size={14} />
             </button>
           </div>
-          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+          <p style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', lineHeight: '1.45', margin: 0 }}>
             <strong>Fully Shared:</strong> Both partners share all logged expenses 50/50.<br />
             <strong>Income-Based:</strong> Splits expenses dynamically based on partner income ratio (current: {household.incomeA} vs {household.incomeB}).<br />
             <strong>Shared Only:</strong> Shared transactions are split equally; personal items remain completely private.
@@ -604,10 +597,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
 
 
-      {/* Dynamic Grid Flow (All 10 Cards) */}
+      {/* Dynamic Grid Flow */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {!isRearranging && (
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
             {isSolo ? 'App Features & Tools' : 'Couples Features & Tools'}
           </span>
         )}
@@ -640,16 +633,22 @@ export const MoreTab: React.FC<MoreTabProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Icon size={16} style={{ color: tile.color }} />
+                    <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
+                      <Icon size={16} style={{ color: tile.color }} />
+                    </div>
                     {isRearranging && (
                       <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
-                        <GripVertical size={12} />
+                        <GripVertical size={13} />
                       </span>
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
                     {tile.badge}
-                    {isPinned(tileId) && <span style={{ fontSize: '0.55rem', opacity: 0.6 }}>📌 Pinned</span>}
+                    {isPinned(tileId) && (
+                      <span className="fold-tag-pill" style={{ fontSize: '0.58rem', padding: '2px 7px' }}>
+                        <Pin size={9} /> Pinned
+                      </span>
+                    )}
                   </div>
                 </div>
                 <span className="more-card-title" style={{ marginTop: '0.15rem' }}>

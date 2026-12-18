@@ -231,7 +231,10 @@ html.fold-theme h6 {
   letter-spacing: -0.025em;
 }
 
-html.fold-theme .tabular,
+html.fold-theme .tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 html.fold-theme .net-total-amount,
 html.fold-theme .total-spent-amount,
 html.fold-theme .amount-text,
@@ -240,7 +243,7 @@ html.fold-theme .bucket-card-balance,
 html.fold-theme .flow-breakdown-amount,
 html.fold-theme .history-month-total,
 html.fold-theme .summary-capsule-totals {
-  font-family: var(--font-sans) !important;
+  font-family: var(--font-title) !important;
   font-variant-numeric: tabular-nums;
 }
 
