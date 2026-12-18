@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift } from 'lucide-react';
+import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -111,7 +111,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const [shellElement, setShellElement] = useState<Element | null>(null);
   const [isAdditionalDetailsOpen, setIsAdditionalDetailsOpen] = useState<boolean>(isEditing);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
-  const [pickerMode, setPickerMode] = useState<'category' | 'account' | null>(null);
+  const [pickerMode, setPickerMode] = useState<'space' | 'category' | 'account' | null>(null);
   const [selectedRecurringId, setSelectedRecurringId] = useState<string>(
     prefilledData?.recurringExpenseId || editingExpense?.recurringExpenseId || ''
   );
@@ -912,12 +912,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   const filteredCategories = categories.filter(c => !c.isArchived || c.id === category);
   const catFreq = buildFrequencyMap(expenses, e => e.category);
-  const { quickItems: quickCategories, hasMore: hasMoreCategories } = getQuickPickSlice(
-    filteredCategories,
-    category,
-    catFreq,
-    4,
-  );
   const categoryPickerItems: FoldPickerItem[] = sortByFrequency(
     filteredCategories,
     category,
@@ -927,6 +921,26 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     label: cat.name,
     icon: cat.icon,
     keywords: cat.name,
+  }));
+
+  const filteredBuckets = buckets.filter(b => {
+    if (b.status !== 'active' && b.id !== bucketId) return false;
+    if (ownership === 'ours') {
+      return b.type !== 'personal';
+    }
+    return true;
+  });
+  const bucketFreq = buildFrequencyMap(expenses, e => e.bucketId);
+  const spacePickerItems: FoldPickerItem[] = sortByFrequency(
+    filteredBuckets,
+    bucketId,
+    bucketFreq,
+  ).map(b => ({
+    id: b.id,
+    label: b.name,
+    icon: b.icon || '📂',
+    subtitle: b.type === 'personal' ? 'Personal Space' : 'Shared Space',
+    keywords: b.name,
   }));
 
   const currentMonthKey = new Date().toISOString().slice(0, 7);
@@ -1479,76 +1493,89 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.6 }} />
             </div>
 
-            {/* Space (Bucket) Chip Row */}
-            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            {/* Space (Bucket) Selector Row */}
+            <button
+              type="button"
+              data-fold-picker-trigger="true"
+              onClick={() => {
+                setIsNumPadOpen(false);
+                triggerHaptic?.('light');
+                setPickerMode('space');
+              }}
+              className="fold-form-row"
+              style={{
+                width: '100%',
+                background: 'none',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.65rem',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                 {UI_TERMINOLOGY.bucket}
               </span>
-              <div style={chipRowStyle} className="no-scrollbar">
-                {(() => {
-                  const filteredBuckets = buckets.filter(b => {
-                    if (b.status !== 'active' && b.id !== bucketId) return false;
-                    if (ownership === 'ours') {
-                      return b.type !== 'personal';
-                    } else {
-                      return true;
-                    }
-                  });
-                  if (filteredBuckets.length === 0) {
-                    return (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.25rem 0' }}>
-                        No personal spaces found. Create one in Spaces!
-                      </span>
-                    );
-                  }
-                  const sortedBuckets = [...filteredBuckets].sort((x, y) => (x.id === bucketId ? -1 : y.id === bucketId ? 1 : 0));
-                  return sortedBuckets.map(b => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => handleBucketChange(b.id)}
-                      style={chipStyle(bucketId === b.id)}
-                    >
-                      {bucketId === b.id && <Check size={12} />}
-                      <CategoryIcon icon={b.icon} size={14} />
-                      <span>{b.name}</span>
-                    </button>
-                  ));
-                })()}
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                {selectedBucketObj ? (
+                  <>
+                    <CategoryIcon icon={selectedBucketObj.icon || '📂'} size={15} color="var(--text-secondary)" />
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {selectedBucketObj.name}
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                    Select {UI_TERMINOLOGY.bucketLower}
+                  </span>
+                )}
+                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               </div>
-            </div>
+            </button>
 
-            {/* Category Chip Row */}
-            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            {/* Category Selector Row */}
+            <button
+              type="button"
+              data-fold-picker-trigger="true"
+              onClick={() => {
+                setIsNumPadOpen(false);
+                triggerHaptic?.('light');
+                setPickerMode('category');
+              }}
+              className="fold-form-row"
+              style={{
+                width: '100%',
+                background: 'none',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.65rem',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                 Category
               </span>
-              <div style={chipRowStyle} className="no-scrollbar">
-                {quickCategories.map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategory(cat.id)}
-                    style={chipStyle(category === cat.id)}
-                  >
-                    {category === cat.id && <Check size={12} />}
-                    <CategoryIcon icon={cat.icon} size={14} />
-                    <span>{cat.name}</span>
-                  </button>
-                ))}
-                {hasMoreCategories && (
-                  <button
-                    type="button"
-                    data-fold-picker-trigger="true"
-                    onClick={() => setPickerMode('category')}
-                    style={allChipStyle}
-                  >
-                    <span>All</span>
-                    <ChevronDown size={12} />
-                  </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                {selectedCategoryObj ? (
+                  <>
+                    <CategoryIcon icon={selectedCategoryObj.icon} size={15} color="var(--text-secondary)" />
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {selectedCategoryObj.name}
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                    Select category
+                  </span>
                 )}
+                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               </div>
-            </div>
+            </button>
 
             {/* Type (Ownership) Chip Row */}
             {!isSolo && showFormSplits && !isPersonalBucket && (
@@ -1692,46 +1719,55 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     )
                   : null;
 
+                const selectedAccHighUtil = selectedAcc && (selectedAcc.limit || 0) > 0
+                  ? (getMonthlyAccountSpend(selectedAcc.id) / (selectedAcc.limit || 1)) >= (accountsWarningThreshold / 100)
+                  : false;
+
                 return (
-                  <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    <button
+                      type="button"
+                      data-fold-picker-trigger="true"
+                      onClick={() => {
+                        setIsNumPadOpen(false);
+                        triggerHaptic?.('light');
+                        setPickerMode('account');
+                      }}
+                      style={{
+                        width: '100%',
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.65rem',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                         Account
                       </span>
-                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.1rem', scrollbarWidth: 'none' }}>
-                        {quickAccounts.map(acc => {
-                          const isSelected = selectedAccountId === acc.id;
-                          const limit = acc.limit || 0;
-                          const spent = getMonthlyAccountSpend(acc.id);
-                          const isHighUtil = limit > 0 && (spent / limit) >= (accountsWarningThreshold / 100);
-
-                          return (
-                            <button
-                              key={acc.id}
-                              type="button"
-                              onClick={() => setSelectedAccountId(isSelected ? '' : acc.id)}
-                              style={chipStyle(isSelected)}
-                            >
-                              {isSelected && <Check size={12} />}
-                              <CategoryIcon icon={acc.icon} size={14} />
-                              <span>{acc.name}</span>
-                              {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
-                            </button>
-                          );
-                        })}
-                        {hasMoreAccounts && (
-                          <button
-                            type="button"
-                            data-fold-picker-trigger="true"
-                            onClick={() => setPickerMode('account')}
-                            style={allChipStyle}
-                          >
-                            <span>All</span>
-                            <ChevronDown size={12} />
-                          </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                        {selectedAcc ? (
+                          <>
+                            <CategoryIcon icon={selectedAcc.icon || '💳'} size={15} color="var(--text-secondary)" />
+                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {selectedAcc.name}
+                            </span>
+                            {selectedAccHighUtil && (
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)', flexShrink: 0 }} title="High utilization warning" />
+                            )}
+                          </>
+                        ) : (
+                          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                            Select card / account
+                          </span>
                         )}
+                        <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                       </div>
-                    </div>
+                    </button>
 
                     {/* Selected Card Reward Preview */}
                     {selectedReward && selectedReward.ratePercent > 0 && (
@@ -1741,7 +1777,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         gap: '0.35rem',
                         fontSize: '0.68rem',
                         color: 'var(--accent)',
-                        paddingLeft: '58px'
+                        justifyContent: 'flex-end'
                       }}>
                         <Sparkles size={11} />
                         <span>
@@ -2285,6 +2321,21 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           title={title || 'Receipt Preview'}
         />
       )}
+
+      <FoldPickerSheet
+        isOpen={pickerMode === 'space'}
+        onClose={() => setPickerMode(null)}
+        title={`Select ${UI_TERMINOLOGY.bucket}`}
+        subtitle={`${filteredBuckets.length} ${filteredBuckets.length === 1 ? UI_TERMINOLOGY.bucketLower : UI_TERMINOLOGY.bucketPluralLower}`}
+        mode="list"
+        items={spacePickerItems}
+        selectedId={bucketId}
+        onSelect={(id) => {
+          handleBucketChange(id);
+          triggerHaptic?.('light');
+        }}
+        searchPlaceholder={`Search ${UI_TERMINOLOGY.bucketPluralLower}...`}
+      />
 
       <FoldPickerSheet
         isOpen={pickerMode === 'category'}

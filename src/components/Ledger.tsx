@@ -462,8 +462,8 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
   const [selectedLedgerYear, setSelectedLedgerYear] = useState<string>('');
 
-  // Redesigned Switcher and History states
-  const [activeMode, setActiveMode] = useState<'current' | 'history' | 'yearly'>('current');
+  // Redesigned Switcher and Trends states (Transactions | Trends -> Monthly / Yearly)
+  const [activeMode, setActiveMode] = useState<'current' | 'trends'>('current');
   const [trendRangeMode, setTrendRangeMode] = useState<'monthly' | 'yearly'>('monthly');
   const [showGraphConfigSheet, setShowGraphConfigSheet] = useState<boolean>(false);
   const [showSavedSeries, setShowSavedSeries] = useState<boolean>(true);
@@ -622,7 +622,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   // --- DETAILED LIST VIEW FILTERING ---
   const filteredExpenses = visibleExpenses.filter((expense) => {
     // 1. Date filter
-    const isYearlyMode = activeMode === 'yearly' || (showSpendingDetail && spendingDetailType === 'yearly');
+    const isYearlyMode = (activeMode === 'trends' && trendRangeMode === 'yearly') || (showSpendingDetail && spendingDetailType === 'yearly');
     const matchesDate = isAllTime
       ? true
       : (isYearlyMode
@@ -887,7 +887,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   // Measure horizontal chart viewport width on mount/resize
   useEffect(() => {
-    if (activeMode !== 'history') return;
+    if (activeMode !== 'trends') return;
     const el = trendScrollRef.current;
     if (!el) return;
 
@@ -907,7 +907,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   // Center the initial active month/year whenever opening Trends or switching range/year
   useEffect(() => {
-    if (activeMode !== 'history') return;
+    if (activeMode !== 'trends') return;
     const el = trendScrollRef.current;
     if (!el) return;
 
@@ -2263,29 +2263,28 @@ export const Ledger: React.FC<LedgerProps> = ({
             </div>
           )}
 
-          {/* Switcher Tabs & Date Capsule Container */}
+          {/* Switcher Tabs & Period Capsule Container */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
             <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
               <button
                 type="button"
                 className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
-                onClick={() => setActiveMode('current')}
+                onClick={() => {
+                  triggerNativeHaptic('light');
+                  setActiveMode('current');
+                }}
               >
-                Current
+                Transactions
               </button>
               <button
                 type="button"
-                className={`segment-tab ${activeMode === 'history' ? 'active' : ''}`}
-                onClick={() => setActiveMode('history')}
+                className={`segment-tab ${activeMode === 'trends' ? 'active' : ''}`}
+                onClick={() => {
+                  triggerNativeHaptic('light');
+                  setActiveMode('trends');
+                }}
               >
-                History
-              </button>
-              <button
-                type="button"
-                className={`segment-tab ${activeMode === 'yearly' ? 'active' : ''}`}
-                onClick={() => setActiveMode('yearly')}
-              >
-                Yearly
+                Trends
               </button>
             </div>
 
@@ -2399,7 +2398,7 @@ export const Ledger: React.FC<LedgerProps> = ({
               </div>
             )}
 
-            {activeMode === 'yearly' && (
+            {activeMode === 'trends' && (
               <div
                 style={{
                   display: 'inline-flex',
@@ -2417,6 +2416,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                     const idx = uniqueYears.indexOf(selectedYear);
                     if (idx < uniqueYears.length - 1) {
                       setSelectedYear(uniqueYears[idx + 1]);
+                      setSelectedTrendIndex(null);
                     }
                   }}
                   disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
@@ -2425,7 +2425,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 >
                   <ChevronLeft size={14} />
                 </button>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '54px', textAlign: 'center' }}>
+                <span className="tabular" style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '46px', textAlign: 'center' }}>
                   {selectedYear}
                 </span>
                 <button
@@ -2434,6 +2434,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                     const idx = uniqueYears.indexOf(selectedYear);
                     if (idx > 0) {
                       setSelectedYear(uniqueYears[idx - 1]);
+                      setSelectedTrendIndex(null);
                     }
                   }}
                   disabled={uniqueYears.indexOf(selectedYear) === 0}
@@ -3119,96 +3120,36 @@ export const Ledger: React.FC<LedgerProps> = ({
             </div>
           )}
 
-          {/* Render History View */}
-          {activeMode === 'history' && (
+          {/* Render Unified Trends View (Monthly Scroll Chart + Yearly Breakdown) */}
+          {activeMode === 'trends' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-              {/* Fold Range & Year Controls (replacing 5M/12M tabs) */}
+              {/* Monthly / Yearly Toggle + Chart Settings */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div className="segment-tabs" style={{ width: 'auto', padding: '0.16rem' }}>
-                    <button
-                      type="button"
-                      className={`segment-tab ${trendRangeMode === 'monthly' ? 'active' : ''}`}
-                      onClick={() => {
-                        setTrendRangeMode('monthly');
-                        setSelectedTrendIndex(null);
-                      }}
-                      style={{ padding: '0.28rem 0.7rem', fontSize: '0.72rem' }}
-                    >
-                      Monthly
-                    </button>
-                    <button
-                      type="button"
-                      className={`segment-tab ${trendRangeMode === 'yearly' ? 'active' : ''}`}
-                      onClick={() => {
-                        setTrendRangeMode('yearly');
-                        setSelectedTrendIndex(null);
-                      }}
-                      style={{ padding: '0.28rem 0.7rem', fontSize: '0.72rem' }}
-                    >
-                      Yearly
-                    </button>
-                  </div>
-
-                  {trendRangeMode === 'monthly' && (
-                    <div style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.15rem',
-                      background: 'var(--bg-well)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 'var(--radius-full)',
-                      padding: '0.16rem 0.3rem',
-                    }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextY = String(parseInt(selectedYear, 10) - 1);
-                          setSelectedYear(nextY);
-                          setSelectedTrendIndex(null);
-                        }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--text-secondary)',
-                          cursor: 'pointer',
-                          padding: '0.15rem',
-                          display: 'flex',
-                          alignItems: 'center'
-                        }}
-                        title="Previous year"
-                      >
-                        <ChevronLeft size={13} />
-                      </button>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)', padding: '0 0.15rem' }}>
-                        {selectedYear}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextY = String(parseInt(selectedYear, 10) + 1);
-                          if (parseInt(nextY, 10) <= parseInt(todayYear, 10) + 1) {
-                            setSelectedYear(nextY);
-                            setSelectedTrendIndex(null);
-                          }
-                        }}
-                        disabled={parseInt(selectedYear, 10) >= parseInt(todayYear, 10)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: 'var(--text-secondary)',
-                          cursor: parseInt(selectedYear, 10) >= parseInt(todayYear, 10) ? 'default' : 'pointer',
-                          opacity: parseInt(selectedYear, 10) >= parseInt(todayYear, 10) ? 0.35 : 1,
-                          padding: '0.15rem',
-                          display: 'flex',
-                          alignItems: 'center'
-                        }}
-                        title="Next year"
-                      >
-                        <ChevronRight size={13} />
-                      </button>
-                    </div>
-                  )}
+                <div className="segment-tabs" style={{ width: 'auto', padding: '0.16rem' }}>
+                  <button
+                    type="button"
+                    className={`segment-tab ${trendRangeMode === 'monthly' ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerNativeHaptic('light');
+                      setTrendRangeMode('monthly');
+                      setSelectedTrendIndex(null);
+                    }}
+                    style={{ padding: '0.28rem 0.78rem', fontSize: '0.73rem' }}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    className={`segment-tab ${trendRangeMode === 'yearly' ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerNativeHaptic('light');
+                      setTrendRangeMode('yearly');
+                      setSelectedTrendIndex(null);
+                    }}
+                    style={{ padding: '0.28rem 0.78rem', fontSize: '0.73rem' }}
+                  >
+                    Yearly
+                  </button>
                 </div>
 
                 <button
@@ -3530,6 +3471,273 @@ export const Ledger: React.FC<LedgerProps> = ({
                 );
               })()}
 
+              {/* Yearly Breakdown & Merchants Drill-Down (shown directly beneath chart in Trends -> Yearly) */}
+              {trendRangeMode === 'yearly' && (() => {
+                const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
+
+                const yearlyOutflows = yearlyExpenses
+                  .filter(e => !e.isSettlement)
+                  .reduce((sum, e) => sum + e.amount, 0);
+
+                const yearlyOutflowsCount = yearlyExpenses.filter(e => !e.isSettlement).length;
+
+                const yearlySettlements = yearlyExpenses.filter(e => e.isSettlement);
+                const settlementsA = yearlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
+                const settlementsB = yearlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
+
+                const rawPaidByA = yearlyExpenses
+                  .filter(e => !e.isSettlement && e.paidBy === 'A')
+                  .reduce((sum, e) => sum + e.amount, 0);
+
+                const rawPaidByB = yearlyExpenses
+                  .filter(e => !e.isSettlement && e.paidBy === 'B')
+                  .reduce((sum, e) => sum + e.amount, 0);
+
+                const yearlyPaidByA = Math.max(0, rawPaidByA + settlementsA - settlementsB);
+                const yearlyPaidByB = Math.max(0, rawPaidByB + settlementsB - settlementsA);
+
+                const categoryTotals: Record<string, number> = {};
+                yearlyExpenses.forEach(e => {
+                  if (e.isSettlement) return;
+                  categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+                });
+
+                const yearlyCategories = Object.entries(categoryTotals)
+                  .map(([category, amount]) => ({
+                    category,
+                    amount,
+                    percentage: yearlyOutflows > 0 ? Math.round((amount / yearlyOutflows) * 100) : 0
+                  }))
+                  .sort((a, b) => b.amount - a.amount);
+
+                const yearlyChartData = yearlyCategories.map(({ category, amount }) => ({
+                  id: category,
+                  category: getCategoryName(category),
+                  amount,
+                  percentage: yearlyOutflows > 0 ? (amount / yearlyOutflows) * 100 : 0,
+                  color: getCategoryColor(category),
+                  emoji: getCategoryIcon(category),
+                }));
+
+                return (
+                  <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                    {/* Annual Summary */}
+                    <div
+                      onClick={() => {
+                        setShowSpendingDetail(true);
+                        setSpendingDetailType('yearly');
+                      }}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Annual Outflows ({selectedYear})
+                        </span>
+                        <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+                          <span>{yearlyOutflowsCount} txs</span>
+                          <ChevronRight size={11} />
+                        </span>
+                      </div>
+
+                      <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        <FoldAmount value={Math.round(yearlyOutflows)} sign="" overridePrecision={0} fontSize="1.9rem" />
+
+                        {!isSolo && (
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingRight: '0.75rem' }}>
+                              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameA} Paid</span>
+                              <FoldAmount value={Math.round(yearlyPaidByA)} sign="" overridePrecision={0} fontSize="1.02rem" />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
+                              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameB} Paid</span>
+                              <FoldAmount value={Math.round(yearlyPaidByB)} sign="" overridePrecision={0} fontSize="1.02rem" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Yearly Category Breakdown */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                        <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, margin: 0 }}>
+                          Category Breakdown ({selectedYear})
+                        </h4>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          Tap category for merchants
+                        </span>
+                      </div>
+
+                      <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                        {yearlyChartData.length === 0 ? (
+                          <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                            No transaction data available for this year.
+                          </div>
+                        ) : (
+                          <>
+                            <CategorySegmentedBar
+                              data={yearlyChartData}
+                              totalAmount={yearlyOutflows}
+                              cSign={cSign}
+                            />
+                            <div className="fold-hairline" />
+                            <CategoryProgressList
+                              data={yearlyChartData}
+                              cSign={cSign}
+                              expandedKey={expandedDetailCategoryId}
+                              onItemClick={(item) => {
+                                triggerNativeHaptic('light');
+                                const key = item.id || item.category;
+                                setExpandedDetailCategoryId(prev => (prev === key ? null : key));
+                              }}
+                              renderExpanded={(item) => {
+                                const catId = item.id || item.category;
+                                const catExps = yearlyExpenses.filter(e => !e.isSettlement && e.category === catId);
+                                const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
+                                const labelMap: Record<string, { amount: number; count: number }> = {};
+
+                                catExps.forEach(e => {
+                                  const cleanTitle = (e.title || item.category).trim();
+                                  const titleKey = cleanTitle.toLowerCase();
+                                  if (!merchantMap[titleKey]) {
+                                    merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
+                                  }
+                                  merchantMap[titleKey].amount += e.amount;
+                                  merchantMap[titleKey].count += 1;
+
+                                  (e.tags || []).forEach(tag => {
+                                    if (!tag) return;
+                                    if (!labelMap[tag]) labelMap[tag] = { amount: 0, count: 0 };
+                                    labelMap[tag].amount += e.amount;
+                                    labelMap[tag].count += 1;
+                                  });
+                                });
+
+                                const topMerchants = Object.values(merchantMap)
+                                  .sort((a, b) => b.amount - a.amount)
+                                  .slice(0, 6);
+                                const topLabels = Object.entries(labelMap)
+                                  .sort((a, b) => b[1].amount - a[1].amount)
+                                  .slice(0, 5);
+
+                                const applyYearlyDrilldown = (opts: { searchTitle?: string; tag?: string }) => {
+                                  const range = { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-31` };
+                                  setIsAllTime(false);
+                                  setStartDate(range.start);
+                                  setEndDate(range.end);
+                                  setTempStartDate(range.start);
+                                  setTempEndDate(range.end);
+                                  setSelectedCategories([catId]);
+                                  setSelectedTags(opts.tag ? [opts.tag] : []);
+                                  setSearch(opts.searchTitle || '');
+                                  setActiveMode('current');
+                                };
+
+                                return (
+                                  <div
+                                    style={{
+                                      marginTop: '0.25rem',
+                                      padding: '0.65rem 0.8rem',
+                                      borderRadius: '14px',
+                                      background: 'var(--bg-well)',
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '0.45rem'
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+                                        {selectedYear} Merchants in {item.category}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => applyYearlyDrilldown({})}
+                                        style={{
+                                          background: 'none',
+                                          border: 'none',
+                                          padding: 0,
+                                          fontSize: '0.72rem',
+                                          fontWeight: 700,
+                                          color: 'var(--accent)',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        View all {catExps.length} txs →
+                                      </button>
+                                    </div>
+
+                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                      {topMerchants.map((m, idx) => {
+                                        const sharePct = item.amount > 0 ? Math.round((m.amount / item.amount) * 100) : 0;
+                                        return (
+                                          <button
+                                            key={m.label.toLowerCase()}
+                                            type="button"
+                                            onClick={() => applyYearlyDrilldown({ searchTitle: m.label })}
+                                            style={{
+                                              display: 'flex',
+                                              justifyContent: 'space-between',
+                                              alignItems: 'center',
+                                              background: 'transparent',
+                                              border: 'none',
+                                              borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                                              padding: '0.46rem 0.1rem',
+                                              cursor: 'pointer',
+                                              textAlign: 'left',
+                                              gap: '0.5rem'
+                                            }}
+                                          >
+                                            <div style={{ minWidth: 0, flex: 1 }}>
+                                              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                {m.label}
+                                              </div>
+                                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                                                {m.count} {m.count === 1 ? 'tx' : 'txs'} · {sharePct}% of {item.category}
+                                              </div>
+                                            </div>
+                                            <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', flexShrink: 0 }}>
+                                              {cSign}{Math.round(m.amount).toLocaleString()}
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+
+                                    {topLabels.length > 0 && (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', paddingTop: '0.35rem', borderTop: '1px solid var(--fold-divider)' }}>
+                                        <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+                                          By Labels
+                                        </span>
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                                          {topLabels.map(([tag, info]) => (
+                                            <button
+                                              key={tag}
+                                              type="button"
+                                              onClick={() => applyYearlyDrilldown({ tag })}
+                                              className="fold-tag-pill"
+                                              style={{ background: 'var(--bg-card)', cursor: 'pointer', fontSize: '0.71rem', padding: '0.24rem 0.6rem' }}
+                                            >
+                                              <span>#{tag}</span>
+                                              <span className="tabular" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+                                                {cSign}{Math.round(info.amount).toLocaleString()}
+                                              </span>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              }}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Past Month / Year Listing */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
@@ -3543,6 +3751,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                     .reverse()
                     .map((d, idx, arr) => {
                       const isMonth = d.month.includes('-');
+                      const isSelectedYearRow = !isMonth && d.month === selectedYear;
                       const displayTitle = isMonth
                         ? (() => {
                           const [year, month] = d.month.split('-');
@@ -3561,7 +3770,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                               setActiveMode('current');
                             } else {
                               setSelectedYear(d.month);
-                              setTrendRangeMode('monthly');
+                              setSelectedTrendIndex(null);
                             }
                           }}
                           style={{
@@ -3574,11 +3783,18 @@ export const Ledger: React.FC<LedgerProps> = ({
                           }}
                         >
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
-                            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                              {displayTitle}
-                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: isSelectedYearRow ? 'var(--accent)' : 'var(--text-primary)' }}>
+                                {displayTitle}
+                              </span>
+                              {isSelectedYearRow && (
+                                <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-light)', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
+                                  Selected
+                                </span>
+                              )}
+                            </div>
                             <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                              {isMonth ? 'Tap to view month breakdown' : 'Tap to inspect monthly breakdown'}
+                              {isMonth ? 'Tap to view month transactions' : 'Tap to inspect breakdown above'}
                             </span>
                           </div>
                           <FoldAmount value={Math.round(d.outflow)} sign="" overridePrecision={0} fontSize="0.96rem" />
@@ -3589,273 +3805,6 @@ export const Ledger: React.FC<LedgerProps> = ({
               </div>
             </div>
           )}
-
-          {/* Render Yearly View */}
-          {activeMode === 'yearly' && (() => {
-            const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
-
-            const yearlyOutflows = yearlyExpenses
-              .filter(e => !e.isSettlement)
-              .reduce((sum, e) => sum + e.amount, 0);
-
-            const yearlyOutflowsCount = yearlyExpenses.filter(e => !e.isSettlement).length;
-
-            const yearlySettlements = yearlyExpenses.filter(e => e.isSettlement);
-            const settlementsA = yearlySettlements.filter(e => e.paidBy === 'A').reduce((sum, e) => sum + e.amount, 0);
-            const settlementsB = yearlySettlements.filter(e => e.paidBy === 'B').reduce((sum, e) => sum + e.amount, 0);
-
-            const rawPaidByA = yearlyExpenses
-              .filter(e => !e.isSettlement && e.paidBy === 'A')
-              .reduce((sum, e) => sum + e.amount, 0);
-
-            const rawPaidByB = yearlyExpenses
-              .filter(e => !e.isSettlement && e.paidBy === 'B')
-              .reduce((sum, e) => sum + e.amount, 0);
-
-            const yearlyPaidByA = Math.max(0, rawPaidByA + settlementsA - settlementsB);
-            const yearlyPaidByB = Math.max(0, rawPaidByB + settlementsB - settlementsA);
-
-            const categoryTotals: Record<string, number> = {};
-            yearlyExpenses.forEach(e => {
-              if (e.isSettlement) return;
-              categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
-            });
-
-            const yearlyCategories = Object.entries(categoryTotals)
-              .map(([category, amount]) => ({
-                category,
-                amount,
-                percentage: yearlyOutflows > 0 ? Math.round((amount / yearlyOutflows) * 100) : 0
-              }))
-              .sort((a, b) => b.amount - a.amount);
-
-            const yearlyChartData = yearlyCategories.map(({ category, amount }) => ({
-              id: category,
-              category: getCategoryName(category),
-              amount,
-              percentage: yearlyOutflows > 0 ? (amount / yearlyOutflows) * 100 : 0,
-              color: getCategoryColor(category),
-              emoji: getCategoryIcon(category),
-            }));
-
-            return (
-              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-                {/* Annual Summary */}
-                <div
-                  onClick={() => {
-                    setShowSpendingDetail(true);
-                    setSpendingDetailType('yearly');
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      Annual Outflows ({selectedYear})
-                    </span>
-                    <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
-                      <span>{yearlyOutflowsCount} txs</span>
-                      <ChevronRight size={11} />
-                    </span>
-                  </div>
-
-                  <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    <FoldAmount value={Math.round(yearlyOutflows)} sign="" overridePrecision={0} fontSize="1.9rem" />
-
-                    {!isSolo && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingRight: '0.75rem' }}>
-                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameA} Paid</span>
-                          <FoldAmount value={Math.round(yearlyPaidByA)} sign="" overridePrecision={0} fontSize="1.02rem" />
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameB} Paid</span>
-                          <FoldAmount value={Math.round(yearlyPaidByB)} sign="" overridePrecision={0} fontSize="1.02rem" />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Yearly Category Breakdown */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                    <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, margin: 0 }}>
-                      Category Breakdown
-                    </h4>
-                    <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      Tap category for merchants
-                    </span>
-                  </div>
-
-                  <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                    {yearlyChartData.length === 0 ? (
-                      <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                        No transaction data available for this year.
-                      </div>
-                    ) : (
-                      <>
-                        <CategorySegmentedBar
-                          data={yearlyChartData}
-                          totalAmount={yearlyOutflows}
-                          cSign={cSign}
-                        />
-                        <div className="fold-hairline" />
-                        <CategoryProgressList
-                          data={yearlyChartData}
-                          cSign={cSign}
-                          expandedKey={expandedDetailCategoryId}
-                          onItemClick={(item) => {
-                            triggerNativeHaptic('light');
-                            const key = item.id || item.category;
-                            setExpandedDetailCategoryId(prev => (prev === key ? null : key));
-                          }}
-                          renderExpanded={(item) => {
-                            const catId = item.id || item.category;
-                            const catExps = yearlyExpenses.filter(e => !e.isSettlement && e.category === catId);
-                            const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
-                            const labelMap: Record<string, { amount: number; count: number }> = {};
-
-                            catExps.forEach(e => {
-                              const cleanTitle = (e.title || item.category).trim();
-                              const titleKey = cleanTitle.toLowerCase();
-                              if (!merchantMap[titleKey]) {
-                                merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
-                              }
-                              merchantMap[titleKey].amount += e.amount;
-                              merchantMap[titleKey].count += 1;
-
-                              (e.tags || []).forEach(tag => {
-                                if (!tag) return;
-                                if (!labelMap[tag]) labelMap[tag] = { amount: 0, count: 0 };
-                                labelMap[tag].amount += e.amount;
-                                labelMap[tag].count += 1;
-                              });
-                            });
-
-                            const topMerchants = Object.values(merchantMap)
-                              .sort((a, b) => b.amount - a.amount)
-                              .slice(0, 6);
-                            const topLabels = Object.entries(labelMap)
-                              .sort((a, b) => b[1].amount - a[1].amount)
-                              .slice(0, 5);
-
-                            const applyYearlyDrilldown = (opts: { searchTitle?: string; tag?: string }) => {
-                              const range = { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-31` };
-                              setIsAllTime(false);
-                              setStartDate(range.start);
-                              setEndDate(range.end);
-                              setTempStartDate(range.start);
-                              setTempEndDate(range.end);
-                              setSelectedCategories([catId]);
-                              setSelectedTags(opts.tag ? [opts.tag] : []);
-                              setSearch(opts.searchTitle || '');
-                              setActiveMode('current');
-                            };
-
-                            return (
-                              <div
-                                style={{
-                                  marginTop: '0.25rem',
-                                  padding: '0.65rem 0.8rem',
-                                  borderRadius: '14px',
-                                  background: 'var(--bg-well)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.45rem'
-                                }}
-                              >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                    {selectedYear} Merchants in {item.category}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => applyYearlyDrilldown({})}
-                                    style={{
-                                      background: 'none',
-                                      border: 'none',
-                                      padding: 0,
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      color: 'var(--accent)',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    View all {catExps.length} txs →
-                                  </button>
-                                </div>
-
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                  {topMerchants.map((m, idx) => {
-                                    const sharePct = item.amount > 0 ? Math.round((m.amount / item.amount) * 100) : 0;
-                                    return (
-                                      <button
-                                        key={m.label.toLowerCase()}
-                                        type="button"
-                                        onClick={() => applyYearlyDrilldown({ searchTitle: m.label })}
-                                        style={{
-                                          display: 'flex',
-                                          justifyContent: 'space-between',
-                                          alignItems: 'center',
-                                          background: 'transparent',
-                                          border: 'none',
-                                          borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                                          padding: '0.46rem 0.1rem',
-                                          cursor: 'pointer',
-                                          textAlign: 'left',
-                                          gap: '0.5rem'
-                                        }}
-                                      >
-                                        <div style={{ minWidth: 0, flex: 1 }}>
-                                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {m.label}
-                                          </div>
-                                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                                            {m.count} {m.count === 1 ? 'tx' : 'txs'} · {sharePct}% of {item.category}
-                                          </div>
-                                        </div>
-                                        <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', flexShrink: 0 }}>
-                                          {cSign}{Math.round(m.amount).toLocaleString()}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {topLabels.length > 0 && (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', paddingTop: '0.35rem', borderTop: '1px solid var(--fold-divider)' }}>
-                                    <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                      By Labels
-                                    </span>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                                      {topLabels.map(([tag, info]) => (
-                                        <button
-                                          key={tag}
-                                          type="button"
-                                          onClick={() => applyYearlyDrilldown({ tag })}
-                                          className="fold-tag-pill"
-                                          style={{ background: 'var(--bg-card)', cursor: 'pointer', fontSize: '0.71rem', padding: '0.24rem 0.6rem' }}
-                                        >
-                                          <span>#{tag}</span>
-                                          <span className="tabular" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
-                                            {cSign}{Math.round(info.amount).toLocaleString()}
-                                          </span>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          }}
-                        />
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
         </>
       )}
 

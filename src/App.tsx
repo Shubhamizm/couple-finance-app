@@ -21,6 +21,7 @@ const ActivityHistory = lazy(() => import('./components/ActivityHistory').then(m
 const Reports = lazy(() => import('./components/Reports').then(m => ({ default: m.Reports })));
 const ExpenseForm = lazy(() => import('./components/ExpenseForm').then(m => ({ default: m.ExpenseForm })));
 const BucketDetailSheet = lazy(() => import('./components/BucketDetailSheet').then(m => ({ default: m.BucketDetailSheet })));
+const AccountDetailSheet = lazy(() => import('./components/AccountDetailSheet').then(m => ({ default: m.AccountDetailSheet })));
 import type { RecurringExpense, Account, AppNotification, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
@@ -539,6 +540,7 @@ const App: React.FC = () => {
   const [showSavingsSettingsSheet, setShowSavingsSettingsSheet] = useState(false);
   const [showBudgetsSettingsSheet, setShowBudgetsSettingsSheet] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
+  const [detailAccountId, setDetailAccountId] = useState<string | null>(null);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<'credit' | 'debit' | 'cash' | 'upi' | 'other'>('debit');
   const [accOwner, setAccOwner] = useState<'A' | 'B' | 'joint'>('A');
@@ -1486,6 +1488,9 @@ const App: React.FC = () => {
       setIsAddingBucket(false);
       setEditingBucketId(null);
       setSelectedDetailBucketId(null);
+    }
+    if (activeSubScreen !== 'accounts') {
+      setDetailAccountId(null);
     }
     setShowAddRecForm(false);
     setShowSettings(false);
@@ -4146,7 +4151,7 @@ const App: React.FC = () => {
                     {(['credit', 'debit', 'cash', 'upi', 'other'] as const).map((t) => {
                       const isSelected = accType === t;
                       const icon = t === 'credit' ? '💳' : t === 'debit' ? '🏦' : t === 'cash' ? '💵' : t === 'upi' ? '📱' : '🪙';
-                      const label = t === 'upi' ? 'UPI' : t.charAt(0).toUpperCase() + t.slice(1);
+                      const label = t === 'upi' ? 'UPI' : t === 'debit' ? 'Bank' : t.charAt(0).toUpperCase() + t.slice(1);
                       return (
                         <button
                           key={t}
@@ -4430,19 +4435,14 @@ const App: React.FC = () => {
                                   if (preset.icon) setAccIcon(preset.icon);
                                   if (preset.color) setAccColor(preset.color);
                                 }}
-                                className={`filter-chip-item ${isSelected ? 'active' : ''}`}
+                                className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
                                 style={{
                                   flexShrink: 0,
-                                  padding: '0.4rem 0.72rem',
+                                  padding: '0.35rem 0.72rem',
                                   fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.35rem',
                                 }}
                               >
-                                <CategoryIcon icon={preset.icon} size={13} color={isSelected ? '#ffffff' : 'var(--text-primary)'} />
+                                <CategoryIcon icon={preset.icon} size={13} color="currentColor" />
                                 <span>{preset.name}</span>
                               </button>
                             );
@@ -4621,12 +4621,211 @@ const App: React.FC = () => {
                   const res = calculateMonthlyAccountRewards(a, monthlyExpensesForSelectedMonth, categoryNameMap);
                   return sum + res.totalValueInInr;
                 }, 0);
+              const creditAccounts = [...filteredAccounts]
+                .filter(a => a.type === 'credit')
+                .sort((x, y) => x.name.localeCompare(y.name));
+              const bankAndWalletAccounts = [...filteredAccounts]
+                .filter(a => a.type !== 'credit')
+                .sort((x, y) => x.name.localeCompare(y.name));
+              const detailAccount = detailAccountId ? accounts.find(a => a.id === detailAccountId) || null : null;
+              const shellEl = typeof document !== 'undefined' ? (document.querySelector('.mobile-shell') || document.body) : null;
+
+              const renderAccountCard = (acc: Account) => {
+                const limit = acc.limit || 0;
+                const hasLimit = limit > 0;
+                const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
+                const spent = accExpenses.reduce((sum, e) => sum + e.amount, 0);
+                const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
+                const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+
+                const ownerName = acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB;
+                const typeLabel = (acc.type || '').toLowerCase() === 'upi'
+                  ? 'UPI'
+                  : (acc.type || '').toLowerCase() === 'debit'
+                    ? 'Bank'
+                    : (acc.type || '').charAt(0).toUpperCase() + (acc.type || '').slice(1);
+                const typeLower = (acc.type || '').toLowerCase();
+
+                return (
+                  <div
+                    key={acc.id}
+                    className="fold-inner-card clickable"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setDetailAccountId(acc.id);
+                    }}
+                    style={{
+                      padding: '0.95rem 1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.7rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {/* Card Header */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
+                        <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
+                          <CategoryIcon icon={acc.icon || '🏦'} size={19} color="var(--text-primary)" />
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
+                          <h4 style={{
+                            fontSize: '0.96rem',
+                            fontWeight: 700,
+                            color: 'var(--text-primary)',
+                            margin: 0,
+                            fontFamily: 'var(--font-title)',
+                            letterSpacing: '-0.01em',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}>
+                            {acc.name}
+                          </h4>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <span className="fold-tag-pill">{typeLabel}</span>
+                            {!isSolo && (
+                              <span className="fold-tag-pill">{ownerName}</span>
+                            )}
+                            {acc.defaultForPayer && (
+                              <span
+                                className="fold-tag-pill"
+                                style={{
+                                  background: 'var(--fold-navy-btn)',
+                                  borderColor: 'var(--fold-navy-btn)',
+                                  color: '#ffffff',
+                                }}
+                              >
+                                <Star size={10} fill="#ffffff" />
+                                {isSolo ? 'Default' : `${acc.defaultForPayer === 'A' ? household.nameA : household.nameB} default`}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Account Type Emblem + Tx Count Chevron */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', flexShrink: 0, marginTop: '0.15rem' }}>
+                        <span className="tabular" style={{ fontSize: '0.68rem', fontWeight: 600 }}>
+                          {accExpenses.length} {accExpenses.length === 1 ? 'tx' : 'txs'}
+                        </span>
+                        {typeLower.includes('upi') || typeLower.includes('qr') ? (
+                          <Zap size={14} />
+                        ) : typeLower.includes('cash') || typeLower.includes('wallet') ? (
+                          <Banknote size={15} />
+                        ) : typeLower.includes('savings') || typeLower.includes('bank') || typeLower.includes('debit') ? (
+                          <Landmark size={14} />
+                        ) : (
+                          <Wifi size={14} style={{ transform: 'rotate(90deg)' }} />
+                        )}
+                        <ChevronRight size={14} />
+                      </div>
+                    </div>
+
+                    {/* Hairline Spent & Limit Metrics */}
+                    <div style={{
+                      borderTop: '1px solid var(--fold-divider)',
+                      paddingTop: '0.65rem',
+                      display: 'grid',
+                      gridTemplateColumns: hasLimit ? '1fr 1fr' : '1fr',
+                      gap: '0.65rem',
+                      alignItems: 'center',
+                    }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          {hasLimit ? 'Monthly Spent' : 'Spent This Month'}
+                        </span>
+                        <FoldAmount value={Math.round(spent)} sign="" overridePrecision={0} fontSize="1.05rem" color="var(--text-primary)" />
+                      </div>
+
+                      {hasLimit && (
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-start',
+                          gap: '0.12rem',
+                          paddingLeft: '0.75rem',
+                          borderLeft: '1px solid var(--fold-divider)',
+                        }}>
+                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            Limit {currency}{limit.toLocaleString()}
+                          </span>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.28rem' }}>
+                            <FoldAmount
+                              value={Math.round(Math.abs(limit - spent))}
+                              sign={limit - spent < 0 ? '-' : ''}
+                              overridePrecision={0}
+                              fontSize="0.96rem"
+                              color={isHighUtil ? 'var(--semantic-negative)' : 'var(--text-primary)'}
+                            />
+                            <span style={{ fontSize: '0.66rem', fontWeight: 600, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-muted)' }}>
+                              {limit - spent < 0 ? 'over' : 'left'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Utilization Gauge */}
+                    {hasLimit && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          <span>Utilization</span>
+                          <span className="tabular" style={{ fontWeight: 700, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-secondary)' }}>
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="progress-container" style={{ width: '100%', height: '5px' }}>
+                          <div
+                            className="progress-bar"
+                            style={{
+                              width: `${pct}%`,
+                              background: isHighUtil ? 'var(--semantic-negative)' : 'var(--fold-navy-btn)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Card Rewards Row (if configured) */}
+                    {acc.rewardConfig && (() => {
+                      const reward = calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap);
+                      return (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingTop: '0.55rem',
+                          borderTop: '1px solid var(--fold-divider)',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
+                            <Sparkles size={12} style={{ color: 'var(--text-secondary)' }} />
+                            <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                              {acc.rewardConfig.unitName} Earned
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                            <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
+                              {reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
+                            </span>
+                            {acc.rewardConfig.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
+                              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                (~{currency}{reward.totalValueInInr.toLocaleString()})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                );
+              };
 
               return (
                 <>
-                  {/* Top Fold Accounts Overview Card */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  {/* Compact Single-Row Fold Accounts Summary Card */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.25rem 0 0.25rem' }}>
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         Monthly Spend
                       </span>
@@ -4638,7 +4837,7 @@ const App: React.FC = () => {
                         >
                           {accountMonths.map(month => {
                             const [year, monthNum] = month.split('-');
-                            const label = new Date(parseInt(year), parseInt(monthNum) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                            const label = new Date(parseInt(year, 10), parseInt(monthNum, 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
                             return (
                               <option key={month} value={month}>
                                 {label}
@@ -4649,114 +4848,53 @@ const App: React.FC = () => {
                         <span>
                           {(() => {
                             const [y, m] = accountMonthFilter.split('-');
-                            return new Date(parseInt(y), parseInt(m) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                            return new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
                           })()}
                         </span>
                         <ChevronDown size={11} style={{ color: 'var(--text-secondary)' }} />
                       </div>
                     </div>
 
-                    <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                      <div style={{ padding: '0.95rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                          {isSolo ? (
-                            <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                              <Wallet size={16} color="var(--text-primary)" />
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center' }}>
-                              <div style={{
-                                width: '30px', height: '30px', borderRadius: '50%',
-                                background: 'var(--fold-navy-btn)', color: '#ffffff',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: '0.74rem', fontWeight: 700, border: '2px solid var(--bg-card)'
-                              }}>
-                                {household.nameA ? household.nameA[0] : 'A'}
-                              </div>
-                              <div style={{
-                                width: '30px', height: '30px', borderRadius: '50%',
-                                background: 'var(--bg-well)', color: 'var(--text-primary)',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: '0.74rem', fontWeight: 700, border: '2px solid var(--bg-card)',
-                                marginLeft: '-9px'
-                              }}>
-                                {household.nameB ? household.nameB[0] : 'B'}
-                              </div>
-                            </div>
-                          )}
-                          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            Across active accounts
-                          </span>
+                    <div
+                      className="fold-inner-card"
+                      style={{
+                        padding: '0.82rem 1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
+                          {limitsCount > 0 ? ` · ${limitsCount} with limits` : ''}
                         </div>
-
-                        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem' }}>
-                          <FoldAmount value={Math.round(totalFilteredSpent)} sign="" overridePrecision={0} fontSize="1.5rem" color="var(--text-primary)" />
-                          <span style={{ fontSize: '0.66rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            Recorded total
-                          </span>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: totalRewardsThisMonthInr > 0 ? 'var(--semantic-positive)' : 'var(--text-muted)', marginTop: '0.12rem' }}>
+                          {totalRewardsThisMonthInr > 0
+                            ? `+${currency}${Math.round(totalRewardsThisMonthInr).toLocaleString()} card rewards earned`
+                            : 'Tap any account to view spend & txs'}
                         </div>
                       </div>
 
-                      <div className="fold-hairline" />
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: '0.72rem 1rem', gap: '0.5rem' }}>
-                        <div>
-                          <div className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                            {filteredAccounts.length}
-                          </div>
-                          <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                            Accounts
-                          </div>
-                        </div>
-                        <div>
-                          <div className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                            {limitsCount}
-                          </div>
-                          <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                            With Limits
-                          </div>
-                        </div>
-                        <div>
-                          <div className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: totalRewardsThisMonthInr > 0 ? 'var(--semantic-positive)' : 'var(--text-muted)' }}>
-                            {totalRewardsThisMonthInr > 0 ? `+${currency}${Math.round(totalRewardsThisMonthInr).toLocaleString()}` : '—'}
-                          </div>
-                          <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                            Rewards
-                          </div>
-                        </div>
-                      </div>
+                      <FoldAmount value={Math.round(totalFilteredSpent)} sign="" overridePrecision={0} fontSize="1.38rem" color="var(--text-primary)" />
                     </div>
                   </div>
 
-                  {/* Filter Chips */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <div style={{
-                      display: 'flex',
-                      gap: '0.4rem',
-                      overflowX: 'auto',
-                      paddingBottom: '0.15rem',
-                      scrollbarWidth: 'none',
-                      WebkitOverflowScrolling: 'touch'
-                    }}>
-                      {(['all', 'credit', 'debit', 'cash', 'upi', 'other'] as const).map((t) => {
+                  {/* Unified Fold Filter Pills */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div className="fold-filter-pill-row" role="tablist" aria-label="Account type filter">
+                      {(['all', 'credit', 'debit', 'upi', 'cash', 'other'] as const).map((t) => {
                         const isSelected = accountTypeFilter === t;
-                        const label = t === 'all' ? 'All' : t === 'upi' ? 'UPI' : t.charAt(0).toUpperCase() + t.slice(1);
+                        const label = t === 'all' ? 'All' : t === 'upi' ? 'UPI' : t === 'debit' ? 'Bank' : t.charAt(0).toUpperCase() + t.slice(1);
                         return (
                           <button
                             key={t}
                             type="button"
+                            role="tab"
+                            aria-selected={isSelected}
                             onClick={() => setAccountTypeFilter(t)}
-                            className={`filter-chip-item ${isSelected ? 'active' : ''}`}
-                            style={{
-                              flexShrink: 0,
-                              padding: '0 0.78rem',
-                              height: '28px',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              cursor: 'pointer'
-                            }}
+                            className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
                           >
                             {label}
                           </button>
@@ -4765,14 +4903,7 @@ const App: React.FC = () => {
                     </div>
 
                     {!isSolo && (
-                      <div style={{
-                        display: 'flex',
-                        gap: '0.4rem',
-                        overflowX: 'auto',
-                        paddingBottom: '0.15rem',
-                        scrollbarWidth: 'none',
-                        WebkitOverflowScrolling: 'touch'
-                      }}>
+                      <div className="fold-filter-pill-row" role="tablist" aria-label="Account owner filter">
                         {(['all', 'joint', 'A', 'B'] as const).map((owner) => {
                           const isSelected = accountOwnerFilter === owner;
                           const label = owner === 'all' ? 'All Owners' : owner === 'joint' ? 'Joint' : owner === 'A' ? household.nameA : household.nameB;
@@ -4780,18 +4911,10 @@ const App: React.FC = () => {
                             <button
                               key={owner}
                               type="button"
+                              role="tab"
+                              aria-selected={isSelected}
                               onClick={() => setAccountOwnerFilter(owner)}
-                              className={`filter-chip-item ${isSelected ? 'active' : ''}`}
-                              style={{
-                                flexShrink: 0,
-                                padding: '0 0.78rem',
-                                height: '28px',
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                cursor: 'pointer'
-                              }}
+                              className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
                             >
                               {label}
                             </button>
@@ -4801,197 +4924,64 @@ const App: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Accounts List */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {/* Grouped Accounts List (Credit Cards vs Bank, UPI & Wallets) */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                     {filteredAccounts.length === 0 ? (
                       <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                         No accounts match the selected filters.
                       </div>
-                    ) : (
-                      [...filteredAccounts].sort((x, y) => x.name.localeCompare(y.name)).map((acc) => {
-                        const limit = acc.limit || 0;
-                        const hasLimit = limit > 0;
-                        const spent = expenses
-                          .filter(e => e.accountId === acc.id && e.date.startsWith(accountMonthFilter) && !e.isSettlement)
-                          .reduce((sum, e) => sum + e.amount, 0);
-                        const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
-                        const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
-
-                        const ownerName = acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB;
-                        const typeLabel = (acc.type || '').toLowerCase() === 'upi'
-                          ? 'UPI'
-                          : (acc.type || '').charAt(0).toUpperCase() + (acc.type || '').slice(1);
-                        const typeLower = (acc.type || '').toLowerCase();
-
-                        return (
-                          <div
-                            key={acc.id}
-                            className="fold-inner-card clickable"
-                            onClick={() => triggerEditAccount(acc)}
-                            style={{
-                              padding: '0.95rem 1rem',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.7rem',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {/* Card Header */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
-                                <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
-                                  <CategoryIcon icon={acc.icon || '🏦'} size={19} color="var(--text-primary)" />
-                                </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                                  <h4 style={{
-                                    fontSize: '0.96rem',
-                                    fontWeight: 700,
-                                    color: 'var(--text-primary)',
-                                    margin: 0,
-                                    fontFamily: 'var(--font-title)',
-                                    letterSpacing: '-0.01em',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
-                                  }}>
-                                    {acc.name}
-                                  </h4>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                    <span className="fold-tag-pill">{typeLabel}</span>
-                                    {!isSolo && (
-                                      <span className="fold-tag-pill">{ownerName}</span>
-                                    )}
-                                    {acc.defaultForPayer && (
-                                      <span
-                                        className="fold-tag-pill"
-                                        style={{
-                                          background: 'var(--fold-navy-btn)',
-                                          borderColor: 'var(--fold-navy-btn)',
-                                          color: '#ffffff',
-                                        }}
-                                      >
-                                        <Star size={10} fill="#ffffff" />
-                                        {isSolo ? 'Default' : `${acc.defaultForPayer === 'A' ? household.nameA : household.nameB} default`}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Quiet Monochrome Account Type Emblem */}
-                              <div style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: '0.15rem' }}>
-                                {typeLower.includes('upi') || typeLower.includes('qr') ? (
-                                  <Zap size={16} />
-                                ) : typeLower.includes('cash') || typeLower.includes('wallet') ? (
-                                  <Banknote size={17} />
-                                ) : typeLower.includes('savings') || typeLower.includes('bank') || typeLower.includes('debit') ? (
-                                  <Landmark size={16} />
-                                ) : (
-                                  <Wifi size={16} style={{ transform: 'rotate(90deg)' }} />
-                                )}
-                              </div>
+                    ) : accountTypeFilter === 'all' ? (
+                      <>
+                        {creditAccounts.length > 0 && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
+                              Credit Cards ({creditAccounts.length})
+                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                              {creditAccounts.map(renderAccountCard)}
                             </div>
-
-                            {/* Hairline Spent & Limit Metrics */}
-                            <div style={{
-                              borderTop: '1px solid var(--fold-divider)',
-                              paddingTop: '0.65rem',
-                              display: 'grid',
-                              gridTemplateColumns: hasLimit ? '1fr 1fr' : '1fr',
-                              gap: '0.65rem',
-                              alignItems: 'center',
-                            }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
-                                <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                  {hasLimit ? 'Monthly Spent' : 'Spent This Month'}
-                                </span>
-                                <FoldAmount value={Math.round(spent)} sign="" overridePrecision={0} fontSize="1.05rem" color="var(--text-primary)" />
-                              </div>
-
-                              {hasLimit && (
-                                <div style={{
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  alignItems: 'flex-start',
-                                  gap: '0.12rem',
-                                  paddingLeft: '0.75rem',
-                                  borderLeft: '1px solid var(--fold-divider)',
-                                }}>
-                                  <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                    Limit {currency}{limit.toLocaleString()}
-                                  </span>
-                                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.28rem' }}>
-                                    <FoldAmount
-                                      value={Math.round(Math.abs(limit - spent))}
-                                      sign={limit - spent < 0 ? '-' : ''}
-                                      overridePrecision={0}
-                                      fontSize="0.96rem"
-                                      color={isHighUtil ? 'var(--semantic-negative)' : 'var(--text-primary)'}
-                                    />
-                                    <span style={{ fontSize: '0.66rem', fontWeight: 600, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-muted)' }}>
-                                      {limit - spent < 0 ? 'over' : 'left'}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Utilization Gauge */}
-                            {hasLimit && (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                  <span>Utilization</span>
-                                  <span className="tabular" style={{ fontWeight: 700, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-secondary)' }}>
-                                    {pct}%
-                                  </span>
-                                </div>
-                                <div className="progress-container" style={{ width: '100%', height: '5px' }}>
-                                  <div
-                                    className="progress-bar"
-                                    style={{
-                                      width: `${pct}%`,
-                                      background: isHighUtil ? 'var(--semantic-negative)' : 'var(--fold-navy-btn)',
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Card Rewards Row (if configured) */}
-                            {acc.rewardConfig && (() => {
-                              const reward = calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap);
-                              return (
-                                <div style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  paddingTop: '0.55rem',
-                                  borderTop: '1px solid var(--fold-divider)',
-                                }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
-                                    <Sparkles size={12} style={{ color: 'var(--text-secondary)' }} />
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                                      {acc.rewardConfig.unitName} Earned
-                                    </span>
-                                  </div>
-                                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                                    <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
-                                      {reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
-                                    </span>
-                                    {acc.rewardConfig.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
-                                      <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                        (~{currency}{reward.totalValueInInr.toLocaleString()})
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })()}
                           </div>
-                        );
-                      })
+                        )}
+
+                        {bankAndWalletAccounts.length > 0 && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
+                              Banks, UPI &amp; Wallets ({bankAndWalletAccounts.length})
+                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                              {bankAndWalletAccounts.map(renderAccountCard)}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                        {[...filteredAccounts].sort((x, y) => x.name.localeCompare(y.name)).map(renderAccountCard)}
+                      </div>
                     )}
                   </div>
+
+                  {/* Read-First Account Detail Sheet */}
+                  {detailAccount && (
+                    <AccountDetailSheet
+                      account={detailAccount}
+                      month={accountMonthFilter}
+                      onChangeMonth={setAccountMonthFilter}
+                      availableMonths={accountMonths}
+                      onClose={() => setDetailAccountId(null)}
+                      onEditAccount={(acc) => triggerEditAccount(acc)}
+                      onLogExpense={(acc) => {
+                        setEditExpenseId(undefined);
+                        setPrefilledExpenseData({
+                          accountId: acc.id,
+                          paidBy: acc.owner === 'B' ? 'B' : currentUser,
+                        } as any);
+                        setShowExpenseForm(true);
+                      }}
+                      onEditExpense={(id) => triggerEditExpense(id)}
+                      portalTarget={shellEl}
+                    />
+                  )}
                 </>
               );
             })()}

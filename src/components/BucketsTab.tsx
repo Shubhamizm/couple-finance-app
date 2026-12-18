@@ -33,7 +33,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
     currentUser,
     expenses, 
     buckets, 
-    household,
     spaceArchiveRules,
     profile
   } = useApp();
@@ -130,10 +129,10 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
       <>
           {/* Consolidated Header (2-Row Layout) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             {/* Row 1: Title and Add Button */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -217,61 +216,26 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
               alignItems: 'center', 
               gap: '0.5rem',
               width: '100%',
-              marginBottom: '0.25rem'
             }}>
               {/* Segmented Controller (Active vs Past) */}
-              <div className="segment-tabs" style={{ 
-                display: 'flex', 
-                width: 'auto', 
-                padding: '3px', 
-                background: 'var(--bg-well)', 
-                border: 'var(--border-weight, 1px) solid var(--border-color)', 
-                borderRadius: 'var(--radius-full)',
-                alignItems: 'center',
-                gap: '2px',
-                height: '32px'
-              }}>
+              <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
                 <button
                   type="button"
                   className={`segment-tab ${statusSegment === 'active' ? 'active' : ''}`}
                   onClick={() => setStatusSegment('active')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    padding: '0.35rem 0.85rem',
-                    fontSize: '0.72rem',
-                    height: '26px',
-                    lineHeight: 1,
-                    fontWeight: statusSegment === 'active' ? 700 : 500,
-                    background: statusSegment === 'active' ? 'var(--primary)' : 'none',
-                    color: statusSegment === 'active' ? '#ffffff' : 'var(--text-muted)'
-                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem' }}
                 >
-                  <Clock size={12} style={{ color: statusSegment === 'active' ? '#ffffff' : 'var(--text-muted)' }} />
-                  <span>ACTIVE</span>
+                  <Clock size={12} style={{ flexShrink: 0 }} />
+                  <span>Active</span>
                 </button>
                 <button
                   type="button"
                   className={`segment-tab ${statusSegment === 'past' ? 'active' : ''}`}
                   onClick={() => setStatusSegment('past')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    padding: '0.35rem 0.85rem',
-                    fontSize: '0.72rem',
-                    height: '26px',
-                    lineHeight: 1,
-                    fontWeight: statusSegment === 'past' ? 700 : 500,
-                    background: statusSegment === 'past' ? 'var(--primary)' : 'none',
-                    color: statusSegment === 'past' ? '#ffffff' : 'var(--text-muted)'
-                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem' }}
                 >
-                  <CheckCircle size={12} style={{ color: statusSegment === 'past' ? '#ffffff' : 'var(--text-muted)' }} />
-                  <span>PAST</span>
+                  <CheckCircle size={12} style={{ flexShrink: 0 }} />
+                  <span>Past</span>
                 </button>
               </div>
 
@@ -325,65 +289,36 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
               </div>
             </div>
 
-            {/* Row 3: Filter Chips for Personal & Shared */}
+            {/* Row 3: Fold Filter Pills for Personal & Shared */}
             {!isSolo && (
-              <div style={{ 
-                display: 'flex', 
-                gap: '0.45rem', 
-                alignItems: 'center', 
-                marginTop: '0.15rem',
-                marginBottom: '0.4rem'
-              }}>
+              <div className="fold-filter-pill-row" role="tablist" aria-label="Space type filter">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={typeFilter === 'all'}
                   onClick={() => setTypeFilter('all')}
-                  className={`filter-chip-item ${typeFilter === 'all' ? 'active' : ''}`}
-                  style={{
-                    padding: '0 0.78rem',
-                    fontSize: '0.7rem',
-                    height: '28px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className={`fold-filter-pill ${typeFilter === 'all' ? 'active' : ''}`}
                 >
                   All
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={typeFilter === 'shared'}
                   onClick={() => setTypeFilter('shared')}
-                  className={`filter-chip-item ${typeFilter === 'shared' ? 'active' : ''}`}
-                  style={{
-                    padding: '0 0.78rem',
-                    fontSize: '0.7rem',
-                    height: '28px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className={`fold-filter-pill ${typeFilter === 'shared' ? 'active' : ''}`}
                 >
-                  <Users size={11} />
+                  <Users size={12} />
                   <span>Shared</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={typeFilter === 'personal'}
                   onClick={() => setTypeFilter('personal')}
-                  className={`filter-chip-item ${typeFilter === 'personal' ? 'active' : ''}`}
-                  style={{
-                    padding: '0 0.78rem',
-                    fontSize: '0.7rem',
-                    height: '28px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
+                  className={`fold-filter-pill ${typeFilter === 'personal' ? 'active' : ''}`}
                 >
-                  <User size={11} />
+                  <User size={12} />
                   <span>Personal</span>
                 </button>
               </div>
@@ -414,80 +349,49 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
             </div>
           )}
 
-          {/* Fold Spaces Summary Header Card */}
-          {filteredBuckets.length > 0 && (
-            <div style={{ marginBottom: '1rem' }}>
-              <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                <div style={{ padding: '0.95rem 1.05rem', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <div style={{
-                        width: '30px', height: '30px', borderRadius: '50%',
-                        background: 'var(--fold-navy-btn)', color: '#ffffff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: '0.74rem', fontWeight: 700, border: '2px solid var(--bg-card)'
-                      }}>
-                        {household.nameA ? household.nameA[0] : 'A'}
-                      </div>
-                      {!isSolo && (
-                        <div style={{
-                          width: '30px', height: '30px', borderRadius: '50%',
-                          background: 'var(--fold-pill-bg)', color: 'var(--text-primary)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '0.74rem', fontWeight: 700, border: '2px solid var(--bg-card)',
-                          marginLeft: '-9px'
-                        }}>
-                          {household.nameB ? household.nameB[0] : 'B'}
-                        </div>
-                      )}
-                    </div>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                      {isSolo ? 'My Spaces' : `${household.nameA || 'Partner A'} & ${household.nameB || 'Partner B'}`}
-                    </span>
+          {/* Compact Single-Row Fold Spaces Summary Card */}
+          {filteredBuckets.length > 0 && (() => {
+            const totalSpentAllSpaces = Math.round(
+              filteredBuckets.reduce((acc, b) => acc + getBucketTotalSpent(b.id, selectedMonth), 0)
+            );
+            const totalTxAllSpaces = filteredBuckets.reduce(
+              (acc, b) => acc + getBucketTransactionsCount(b.id, selectedMonth),
+              0
+            );
+            const sharedCount = filteredBuckets.filter(b => (b.type || 'shared') === 'shared').length;
+
+            return (
+              <div
+                className="fold-inner-card"
+                style={{
+                  padding: '0.82rem 1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {formatMonth(selectedMonth)} Total
                   </div>
-                  <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem' }}>
-                    <FoldAmount
-                      value={Math.round(filteredBuckets.reduce((acc, b) => acc + getBucketTotalSpent(b.id, selectedMonth), 0))}
-                      sign=""
-                      overridePrecision={0}
-                      fontSize="1.5rem"
-                      color="var(--text-primary)"
-                    />
-                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                      {formatMonth(selectedMonth)} Total
-                    </div>
+                  <div className="tabular" style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    {filteredBuckets.length} {filteredBuckets.length === 1 ? UI_TERMINOLOGY.bucketLower : UI_TERMINOLOGY.bucketPluralLower}
+                    {!isSolo && typeFilter === 'all' ? ` (${sharedCount} shared)` : ''}
+                    {` · ${totalTxAllSpaces} ${totalTxAllSpaces === 1 ? 'tx' : 'txs'}`}
                   </div>
                 </div>
-                <div className="fold-hairline" />
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: '0.75rem 1.05rem', gap: '0.5rem' }}>
-                  <div>
-                    <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {filteredBuckets.length}
-                    </div>
-                    <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Active
-                    </div>
-                  </div>
-                  <div>
-                    <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {filteredBuckets.filter(b => (b.type || 'shared') === 'shared').length}
-                    </div>
-                    <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Shared
-                    </div>
-                  </div>
-                  <div>
-                    <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {filteredBuckets.reduce((acc, b) => acc + getBucketTransactionsCount(b.id, selectedMonth), 0)}
-                    </div>
-                    <div style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Txns
-                    </div>
-                  </div>
-                </div>
+
+                <FoldAmount
+                  value={totalSpentAllSpaces}
+                  sign=""
+                  overridePrecision={0}
+                  fontSize="1.38rem"
+                  color="var(--text-primary)"
+                />
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Buckets List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
