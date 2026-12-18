@@ -126,6 +126,7 @@ export interface RecurringExpense {
   category: string; // references Category.id
   frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
   dueDateDay: number; // 1-31
+  dueDate?: string; // YYYY-MM-DD anchor/next due date (preserves month & year for yearly/quarterly plans)
   paidBy: 'A' | 'B';
   ownership: OwnershipType;
   splitMethod: SplitMethod;

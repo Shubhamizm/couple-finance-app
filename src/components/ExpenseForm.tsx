@@ -10,16 +10,37 @@ import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { calculateExpenseReward } from '../utils/cardRewardEngine';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
+import { IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from '../utils/nativeHaptics';
+
+const NUMPAD_KEYS: Array<{ key: string; isOperator?: boolean; isBackspace?: boolean }> = [
+  { key: '7' },
+  { key: '8' },
+  { key: '9' },
+  { key: '÷', isOperator: true },
+  { key: '4' },
+  { key: '5' },
+  { key: '6' },
+  { key: '×', isOperator: true },
+  { key: '1' },
+  { key: '2' },
+  { key: '3' },
+  { key: '-', isOperator: true },
+  { key: '0' },
+  { key: '.' },
+  { key: '⌫', isOperator: true, isBackspace: true },
+  { key: '+', isOperator: true },
+];
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
   prefilledData?: Partial<Expense>; // If creating from template
   onClose: () => void;
-  triggerHaptic?: (type?: 'light' | 'medium' | 'heavy') => void;
+  triggerHaptic?: (type?: HapticType, options?: HapticOptions) => void;
+  hapticEnabled?: boolean;
   onOpenIconPicker?: (currentIcon: string, color: string, callback: (emoji: string) => void, onReset?: () => void) => void;
 }
 
-export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose, triggerHaptic, onOpenIconPicker }) => {
+export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledData, onClose, triggerHaptic, hapticEnabled = true, onOpenIconPicker }) => {
   const { 
     currentUser, 
     household, 
@@ -197,9 +218,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const handleNumPadPress = (key: string) => {
     if (triggerHaptic) {
       if (['⌫', 'clear', '='].includes(key)) {
-        triggerHaptic('medium');
+        triggerHaptic('medium', { skipIosSwitch: true });
       } else {
-        triggerHaptic('light');
+        triggerHaptic('light', { skipIosSwitch: true });
       }
     }
     const input = amountInputRef.current;
@@ -2174,10 +2195,31 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               paddingTop: '0.35rem',
               paddingBottom: '0.85rem'
             }}>
-              <button 
-                type="submit" 
-                disabled={isUploading}
-                style={primaryCtaStyle}
+              <label
+                htmlFor={hapticEnabled && !isUploading ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={isUploading ? -1 : 0}
+                aria-disabled={isUploading}
+                onClick={() => {
+                  if (isUploading) return;
+                  triggerHaptic?.('medium', { skipIosSwitch: true });
+                  handleSave();
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
+                    e.preventDefault();
+                    triggerHaptic?.('medium', { skipIosSwitch: true });
+                    handleSave();
+                  }
+                }}
+                style={{
+                  ...primaryCtaStyle,
+                  opacity: isUploading ? 0.65 : 1,
+                  pointerEvents: isUploading ? 'none' : 'auto',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  WebkitTouchCallout: 'none',
+                }}
               >
                 {isUploading ? (
                   <>
@@ -2190,7 +2232,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     <span>{isEditing ? 'Save Changes' : 'Add Transaction'}</span>
                   </>
                 )}
-              </button>
+              </label>
             </div>
           )}
 
@@ -2268,57 +2310,67 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
             </div>
           )}
 
-          {/* Key Grid */}
+          {/* Key Grid (direct <label htmlFor="ios-haptic-switch"> for native iOS 18+ Taptic feedback on tap) */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, 1fr)',
             gap: '0.4rem',
             padding: '0 0.25rem'
           }}>
-            {/* Row 1 */}
-            <button type="button" onClick={() => handleNumPadPress('7')} className="virtual-keypad-btn">7</button>
-            <button type="button" onClick={() => handleNumPadPress('8')} className="virtual-keypad-btn">8</button>
-            <button type="button" onClick={() => handleNumPadPress('9')} className="virtual-keypad-btn">9</button>
-            <button type="button" onClick={() => handleNumPadPress('÷')} className="virtual-keypad-btn virtual-keypad-operator">÷</button>
-
-            {/* Row 2 */}
-            <button type="button" onClick={() => handleNumPadPress('4')} className="virtual-keypad-btn">4</button>
-            <button type="button" onClick={() => handleNumPadPress('5')} className="virtual-keypad-btn">5</button>
-            <button type="button" onClick={() => handleNumPadPress('6')} className="virtual-keypad-btn">6</button>
-            <button type="button" onClick={() => handleNumPadPress('×')} className="virtual-keypad-btn virtual-keypad-operator">×</button>
-
-            {/* Row 3 */}
-            <button type="button" onClick={() => handleNumPadPress('1')} className="virtual-keypad-btn">1</button>
-            <button type="button" onClick={() => handleNumPadPress('2')} className="virtual-keypad-btn">2</button>
-            <button type="button" onClick={() => handleNumPadPress('3')} className="virtual-keypad-btn">3</button>
-            <button type="button" onClick={() => handleNumPadPress('-')} className="virtual-keypad-btn virtual-keypad-operator">-</button>
-
-            {/* Row 4 */}
-            <button type="button" onClick={() => handleNumPadPress('0')} className="virtual-keypad-btn">0</button>
-            <button type="button" onClick={() => handleNumPadPress('.')} className="virtual-keypad-btn">.</button>
-            <button
-              type="button"
-              onClick={() => handleNumPadPress('⌫')}
-              className="virtual-keypad-btn virtual-keypad-operator"
-              style={{
-                color: 'var(--coral)',
-                borderColor: 'var(--border-color)',
-                background: 'var(--bg-well)'
-              }}
-              title="Backspace"
-            >
-              ⌫
-            </button>
-            <button type="button" onClick={() => handleNumPadPress('+')} className="virtual-keypad-btn virtual-keypad-operator">+</button>
+            {NUMPAD_KEYS.map(({ key, isOperator, isBackspace }) => (
+              <label
+                key={key}
+                htmlFor={hapticEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleNumPadPress(key)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleNumPadPress(key);
+                  }
+                }}
+                className={`virtual-keypad-btn ${isOperator ? 'virtual-keypad-operator' : ''}`.trim()}
+                style={isBackspace ? {
+                  color: 'var(--coral)',
+                  borderColor: 'var(--border-color)',
+                  background: 'var(--bg-well)'
+                } : undefined}
+                title={isBackspace ? 'Backspace' : undefined}
+                aria-label={isBackspace ? 'Backspace' : key}
+              >
+                {key}
+              </label>
+            ))}
           </div>
 
           {/* Integrated Save Button */}
           <div style={{ padding: '0.25rem 0.25rem 0.5rem', marginTop: '0.2rem' }}>
-            <button 
-              type="button" 
-              onClick={() => handleSave()}
-              disabled={isUploading}
-              style={primaryCtaStyle}
+            <label
+              htmlFor={hapticEnabled && !isUploading ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={isUploading ? -1 : 0}
+              aria-disabled={isUploading}
+              onClick={() => {
+                if (isUploading) return;
+                triggerHaptic?.('medium', { skipIosSwitch: true });
+                handleSave();
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isUploading) {
+                  e.preventDefault();
+                  triggerHaptic?.('medium', { skipIosSwitch: true });
+                  handleSave();
+                }
+              }}
+              style={{
+                ...primaryCtaStyle,
+                opacity: isUploading ? 0.65 : 1,
+                pointerEvents: isUploading ? 'none' : 'auto',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+              }}
             >
               {isUploading ? (
                 <>
@@ -2331,7 +2383,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   <span>{isEditing ? 'Save Changes' : 'Add Transaction'}</span>
                 </>
               )}
-            </button>
+            </label>
           </div>
         </div>,
         shellElement

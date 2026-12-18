@@ -400,6 +400,7 @@ html.fold-theme .summary-capsule-totals {
   align-items: center;
   gap: 0.35rem;
   cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.15s ease;
 }
 
 .fold-pill-slate {
@@ -414,6 +415,7 @@ html.fold-theme .summary-capsule-totals {
   align-items: center;
   gap: 0.35rem;
   cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.15s ease;
 }
 
 .fold-pill-tertiary {
@@ -428,6 +430,13 @@ html.fold-theme .summary-capsule-totals {
   align-items: center;
   gap: 0.35rem;
   cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.fold-pill-navy:active,
+.fold-pill-slate:active,
+.fold-pill-tertiary:active {
+  transform: scale(0.96);
 }
 
 /* Fold Stacked List Items (Figma 12px outer, 4px inner corner radii) */
@@ -590,6 +599,16 @@ html.fold-theme .nav-item {
   padding: 0 4px;
   gap: 0.12rem;
   overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+html.fold-theme .nav-item:active {
+  transform: scale(0.95);
 }
 
 html.fold-theme .nav-item span {
@@ -940,6 +959,11 @@ html.fold-theme .fab-container .fold-fab-btn {
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 22px rgba(10, 45, 103, 0.26);
   overflow: visible;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
   transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.18s ease;
 }
 

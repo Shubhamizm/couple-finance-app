@@ -1559,6 +1559,7 @@ button:active,
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .virtual-keypad-btn:hover {

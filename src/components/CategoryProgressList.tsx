@@ -35,6 +35,9 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
   const limit = 4;
   const visibleItems = expanded ? sortedData : sortedData.slice(0, limit);
   const hasMore = sortedData.length > limit;
+  const maxAmount = sortedData[0]?.amount || 0;
+  const maxPct = sortedData[0]?.percentage || 0;
+  const maxFillPct = Math.max(60, Math.min(82, maxPct));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%' }}>
@@ -45,7 +48,10 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
           const itemKey = item.id || item.category;
           const isItemExpanded = !!expandedKey && expandedKey === itemKey;
           const isClickable = !!onItemClick;
-          const fillWidthPct = rawPct > 0 ? Math.max(8, rawPct) : 0;
+          const fillWidthPct =
+            item.amount > 0 && maxAmount > 0
+              ? Math.max(2, (item.amount / maxAmount) * maxFillPct)
+              : 0;
 
           return (
             <div key={itemKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>

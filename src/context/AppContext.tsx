@@ -4,6 +4,7 @@ import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { supabase } from '../utils/supabaseClient';
 import { generateUUID } from '../utils/uuid';
 import { CARD_REWARD_PRESETS } from '../utils/cardRewardPresets';
+import { isRecurringDueInMonth } from '../utils/dateHelpers';
 import { 
   getPushSubscription, 
   subscribeToPush, 
@@ -30,25 +31,26 @@ const isValidUUID = (str?: string): boolean => {
 };
 
 const ITEM_ICON_STORAGE_KEY = 'us_finance_item_icons';
+const RECURRING_DATES_STORAGE_KEY = 'us_finance_recurring_dates';
 
-const readItemIconsMap = (): Record<string, string> => {
+const readLocalStringMap = (storageKey: string): Record<string, string> => {
   try {
-    const raw = localStorage.getItem(ITEM_ICON_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
   }
 };
 
-const writeItemIcon = (id: string, icon?: string) => {
+const writeLocalStringEntry = (storageKey: string, id: string, value?: string) => {
   try {
-    const current = readItemIconsMap();
-    if (icon) {
-      current[id] = icon;
+    const current = readLocalStringMap(storageKey);
+    if (value) {
+      current[id] = value;
     } else {
       delete current[id];
     }
-    localStorage.setItem(ITEM_ICON_STORAGE_KEY, JSON.stringify(current));
+    localStorage.setItem(storageKey, JSON.stringify(current));
   } catch {
     // Ignore storage quota errors
   }
@@ -1397,7 +1399,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setAccounts(finalAccs);
 
-      const itemIconsMap = readItemIconsMap();
+      const itemIconsMap = readLocalStringMap(ITEM_ICON_STORAGE_KEY);
+      const recurringDatesMap = readLocalStringMap(RECURRING_DATES_STORAGE_KEY);
 
       const exps = expsRes.data;
       if (exps) {
@@ -1442,7 +1445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             originalAmount: e.original_amount ? parseFloat(e.original_amount) : undefined,
             originalCurrency: e.original_currency || undefined,
             exchangeRate: e.exchange_rate ? parseFloat(e.exchange_rate) : undefined,
-            icon: itemIconsMap[e.id] || undefined
+            icon: e.icon || itemIconsMap[e.id] || undefined
           };
         }));
       }
@@ -1496,6 +1499,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           category: re.category_id || '',
           frequency: re.frequency as any,
           dueDateDay: re.due_date_day,
+          dueDate: re.due_date || recurringDatesMap[re.id] || undefined,
           paidBy: re.paid_by as any,
           ownership: re.ownership as any,
           splitMethod: re.split_method as any,
@@ -1508,7 +1512,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           status: re.status as any,
           tags: re.tags || [],
           accountId: re.account_id || undefined,
-          icon: itemIconsMap[re.id] || undefined
+          icon: re.icon || itemIconsMap[re.id] || undefined
         })));
       }
 
@@ -2010,6 +2014,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     recurringExpenses.forEach((re, index) => {
       if (!re.isActive) return;
       if (autoPaidRef.current.has(re.id)) return; // Already processed in this session
+      if (!isRecurringDueInMonth(re, currentMonthStr, expenses, now)) return;
 
       if (currentDay >= re.dueDateDay) {
         const isPaid = expenses.some(e => 
@@ -2300,7 +2305,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addExpense = async (expense: Omit<Expense, 'id'>) => {
     const newId = generateUUID();
-    writeItemIcon(newId, expense.icon);
+    writeLocalStringEntry(ITEM_ICON_STORAGE_KEY, newId, expense.icon);
     const newExpense: Expense = {
       ...expense,
       id: newId,
@@ -2340,7 +2345,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recurring_expense_id: (expense.recurringExpenseId && isValidUUID(expense.recurringExpenseId)) ? expense.recurringExpenseId : null,
             original_amount: expense.originalAmount || null,
             original_currency: expense.originalCurrency || null,
-            exchange_rate: expense.exchangeRate || null
+            exchange_rate: expense.exchangeRate || null,
+            icon: expense.icon || null
           })
         );
 
@@ -2439,7 +2445,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const editExpense = async (id: string, updated: Omit<Expense, 'id'>) => {
-    writeItemIcon(id, updated.icon);
+    writeLocalStringEntry(ITEM_ICON_STORAGE_KEY, id, updated.icon);
     const oldExpense = expenses.find(e => e.id === id);
     const prevExpenses = expenses;
     const updatedExpense: Expense = {
@@ -2479,7 +2485,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             recurring_expense_id: (updatedExpense.recurringExpenseId && isValidUUID(updatedExpense.recurringExpenseId)) ? updatedExpense.recurringExpenseId : null,
             original_amount: updatedExpense.originalAmount || null,
             original_currency: updatedExpense.originalCurrency || null,
-            exchange_rate: updatedExpense.exchangeRate || null
+            exchange_rate: updatedExpense.exchangeRate || null,
+            icon: updated.icon || null
           }).eq('id', id)
         );
 
@@ -3161,7 +3168,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addRecurringExpense = async (expense: Omit<RecurringExpense, 'id' | 'isActive'>) => {
     const newId = generateUUID();
-    writeItemIcon(newId, expense.icon);
+    writeLocalStringEntry(ITEM_ICON_STORAGE_KEY, newId, expense.icon);
+    writeLocalStringEntry(RECURRING_DATES_STORAGE_KEY, newId, expense.dueDate);
     if (profile?.household_id) {
       const { error } = await safeSupabaseCall(() =>
         supabase.from('recurring_expenses').insert({
@@ -3172,6 +3180,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           category_id: expense.category,
           frequency: expense.frequency,
           due_date_day: expense.dueDateDay,
+          due_date: expense.dueDate || null,
           paid_by: expense.paidBy,
           ownership: expense.ownership,
           split_method: expense.splitMethod,
@@ -3181,7 +3190,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           type: expense.type,
           skipped_months: [],
           status: 'active',
-          account_id: expense.accountId || null
+          account_id: expense.accountId || null,
+          icon: expense.icon || null
         })
       );
       if (error) {
@@ -3220,7 +3230,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const editRecurringExpense = async (id: string, updated: Partial<Omit<RecurringExpense, 'id'>>) => {
     if ('icon' in updated) {
-      writeItemIcon(id, updated.icon);
+      writeLocalStringEntry(ITEM_ICON_STORAGE_KEY, id, updated.icon);
+    }
+    if ('dueDate' in updated) {
+      writeLocalStringEntry(RECURRING_DATES_STORAGE_KEY, id, updated.dueDate);
     }
     const oldRE = recurringExpenses.find(r => r.id === id);
     if (profile?.household_id) {
@@ -3230,6 +3243,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.category) payload.category_id = updated.category;
       if (updated.frequency) payload.frequency = updated.frequency;
       if (updated.dueDateDay !== undefined) payload.due_date_day = updated.dueDateDay;
+      if ('dueDate' in updated) payload.due_date = updated.dueDate || null;
+      if ('icon' in updated) payload.icon = updated.icon || null;
       if (updated.paidBy) payload.paid_by = updated.paidBy;
       if (updated.ownership) payload.ownership = updated.ownership;
       if (updated.splitMethod) payload.split_method = updated.splitMethod;

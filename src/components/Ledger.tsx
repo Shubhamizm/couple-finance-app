@@ -7,9 +7,10 @@ import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldAmount } from './FoldAmount';
+import { FoldSwitch } from './FoldSwitch';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
-import { getLocalDateString } from '../utils/dateHelpers';
+import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
 
@@ -765,12 +766,9 @@ export const Ledger: React.FC<LedgerProps> = ({
   // Dynamic Upcoming Bills from recurringExpenses templates
   const upcomingBills = recurringExpenses.filter(re => {
     if (!re.isActive) return false;
+    if (selectedMonth && selectedMonth !== 'all' && !isRecurringDueInMonth(re, selectedMonth, expenses)) return false;
     if (re.skippedMonths?.includes(selectedMonth)) return false;
-    const isPaid = rangeExpenses.some(e =>
-      e.title.toLowerCase().includes(re.title.toLowerCase()) ||
-      re.title.toLowerCase().includes(e.title.toLowerCase())
-    );
-    return !isPaid;
+    return !isRecurringPaidForMonth(re, rangeExpenses, '');
   });
 
   const upcomingCount = upcomingBills.length;
@@ -4604,37 +4602,11 @@ export const Ledger: React.FC<LedgerProps> = ({
                   (showOutgoingSeries || mergeOutgoingAndSaved ? 1 : 0);
 
                 const renderFoldSwitch = (checked: boolean, onToggle: () => void, disabled = false) => (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={checked}
+                  <FoldSwitch
+                    checked={checked}
                     disabled={disabled}
-                    onClick={onToggle}
-                    style={{
-                      width: '48px',
-                      height: '28px',
-                      borderRadius: '9999px',
-                      background: checked ? 'var(--fold-navy-btn)' : 'var(--fold-tray-bg)',
-                      border: 'none',
-                      padding: '3px',
-                      cursor: disabled ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: checked ? 'flex-end' : 'flex-start',
-                      transition: 'background-color 0.2s ease',
-                      opacity: disabled ? 0.55 : 1,
-                      flexShrink: 0
-                    }}
-                  >
-                    <span style={{
-                      width: '22px',
-                      height: '22px',
-                      borderRadius: '50%',
-                      background: '#ffffff',
-                      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
-                      display: 'block'
-                    }} />
-                  </button>
+                    onChange={() => onToggle()}
+                  />
                 );
 
                 return (

@@ -8,6 +8,7 @@ import { BucketForm } from './components/BucketForm';
 import { BudgetForm } from './components/BudgetForm';
 import { CustomDialog } from './components/CustomDialog';
 import { DatePickerSheet } from './components/DatePickerSheet';
+import { FoldSwitch } from './components/FoldSwitch';
 import { FoldAmount } from './components/FoldAmount';
 import { FoldPickerSheet, type FoldPickerItem } from './components/FoldPickerSheet';
 import { HoneylyLogo } from './components/HoneylyLogo';
@@ -25,7 +26,7 @@ const AccountDetailSheet = lazy(() => import('./components/AccountDetailSheet').
 import type { RecurringExpense, Account, AppNotification, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
-import { triggerNativeHaptic, type HapticType } from './utils/nativeHaptics';
+import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from './utils/nativeHaptics';
 import { initNativeCapabilities } from './utils/nativeInit';
 import {
   PiggyBank,
@@ -95,7 +96,7 @@ import {
 
 import { EMOJI_CATEGORIES, EMOJI_LIST_WITH_TAGS, OTT_BRAND_ICONS } from './constants/emojis';
 import { CURATED_COLORS, DASHBOARD_WIDGETS_CONFIG, tabMetadata, UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from './constants/appConfig';
-import { getFormattedDueDateOnly, getDaysRemainingOnly, getLocalDateString, getNextMonthStr } from './utils/dateHelpers';
+import { getLocalDateString, getNextRecurringDueInfo, isRecurringDueInMonth, isRecurringPaidForMonth } from './utils/dateHelpers';
 import { formatNumberString, handleNumberInputChange } from './utils/numberHelpers';
 
 // WebAuthn buffer conversion helpers
@@ -881,8 +882,6 @@ const App: React.FC = () => {
     const month = String(today.getMonth() + 1).padStart(2, '0');
     return `${year}-${month}`;
   });
-  const todayStr = new Date().toLocaleDateString('en-CA');
-  const currentCalendarMonth = todayStr.substring(0, 7);
   const [showReportsSheet, setShowReportsSheet] = useState(false);
   const [showRecConfigSheet, setShowRecConfigSheet] = useState(false);
   const [editExpenseId, setEditExpenseId] = useState<string | undefined>(undefined);
@@ -899,6 +898,8 @@ const App: React.FC = () => {
   const [isFabPressed, setIsFabPressed] = useState(false);
   const longPressTimeoutRef = useRef<any>(null);
   const isLongPressRef = useRef<boolean>(false);
+  const fabTouchMovedRef = useRef<boolean>(false);
+  const fabLastTouchTimeRef = useRef<number>(0);
   const touchStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Savings Goal details bottom sheet states
@@ -1046,8 +1047,8 @@ const App: React.FC = () => {
     return localStorage.getItem('us_finance_haptic_feedback') !== 'false';
   });
 
-  const triggerHaptic = (type: HapticType = 'light') => {
-    triggerNativeHaptic(type, hapticFeedback);
+  const triggerHaptic = (type: HapticType = 'light', options?: HapticOptions) => {
+    triggerNativeHaptic(type, hapticFeedback, options);
   };
 
   // Interactive iOS Edge-Swipe Back Gesture
@@ -1718,6 +1719,7 @@ const App: React.FC = () => {
       category: recCategory,
       frequency: recFrequency,
       dueDateDay: day,
+      dueDate: recDueDate,
       paidBy: isSolo ? 'A' : recPaidBy,
       ownership: isSolo ? ('mine' as const) : ('ours' as const),
       splitMethod: isSolo ? 'percentage' : recSplitMethod,
@@ -1754,14 +1756,13 @@ const App: React.FC = () => {
     setEditingRecId(re.id);
     setRecTitle(re.title);
     setRecIcon(re.icon || undefined);
-    setRecDueDate(re.dueDateDay ? re.dueDateDay.toString() : '');
     setRecAmount(formatNumberString(re.amount.toString()));
     setRecCategory(re.category);
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(re.dueDateDay).padStart(2, '0');
-    setRecDueDate(`${year}-${month}-${day}`);
+    setRecDueDate(re.dueDate || `${year}-${month}-${day}`);
     setRecPaidBy(re.paidBy);
     let method = re.splitMethod;
     if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
@@ -1889,7 +1890,9 @@ const App: React.FC = () => {
     const gridDays = [...blankDays, ...monthDays];
 
     const getBillsForDay = (day: number) => {
-      return recurringExpenses.filter(re => re.isActive && re.dueDateDay === day && !re.skippedMonths?.includes(currentMonthStr));
+      return recurringExpenses.filter(
+        re => re.isActive && re.dueDateDay === day && isRecurringDueInMonth(re, currentMonthStr, expenses) && !re.skippedMonths?.includes(currentMonthStr)
+      );
     };
 
     return (
@@ -2011,7 +2014,7 @@ const App: React.FC = () => {
               </div>
             ) : (() => {
               const filteredList = [...recurringExpenses]
-                .filter(re => re.isActive && !re.skippedMonths?.includes(currentMonthStr) && (selectedCalendarDay === null || re.dueDateDay === selectedCalendarDay))
+                .filter(re => re.isActive && isRecurringDueInMonth(re, currentMonthStr, expenses) && !re.skippedMonths?.includes(currentMonthStr) && (selectedCalendarDay === null || re.dueDateDay === selectedCalendarDay))
                 .sort((a, b) => a.dueDateDay - b.dueDateDay);
 
               if (filteredList.length === 0) {
@@ -2024,12 +2027,7 @@ const App: React.FC = () => {
 
               return filteredList.map(re => {
                 const isToday = new Date().getDate() === re.dueDateDay;
-                const isPaid = expenses.some(e =>
-                  e.date.startsWith(currentMonthStr) &&
-                  (e.title.toLowerCase().includes(re.title.toLowerCase()) ||
-                    re.title.toLowerCase().includes(e.title.toLowerCase()))
-                );
-                const targetMonth = isPaid ? getNextMonthStr(currentMonthStr) : currentMonthStr;
+                const dueInfo = getNextRecurringDueInfo(re, expenses);
                 return (
                   <div
                     key={re.id}
@@ -2066,7 +2064,7 @@ const App: React.FC = () => {
                       <div>
                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</div>
                         <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
-                          <span>Due on {getFormattedDueDateOnly(re.dueDateDay, targetMonth)}</span>
+                          <span>Due on {dueInfo.formattedDueDate}</span>
                           <span>•</span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
                             {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
@@ -2176,18 +2174,10 @@ const App: React.FC = () => {
     const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const pendingRecs = recurringExpenses.filter(re => {
       if (!re.isActive) return false;
+      if (!isRecurringDueInMonth(re, currentMonthStr, expenses, now)) return false;
       if (re.skippedMonths?.includes(currentMonthStr)) return false;
-      const isPaid = expenses.some(e =>
-        e.date.startsWith(currentMonthStr) &&
-        (e.title.toLowerCase().includes(re.title.toLowerCase()) ||
-          re.title.toLowerCase().includes(e.title.toLowerCase()))
-      );
-      return !isPaid;
+      return !isRecurringPaidForMonth(re, expenses, currentMonthStr);
     });
-    const getTargetMonthForSub = (re: RecurringExpense) => {
-      const isPending = pendingRecs.some(pr => pr.id === re.id);
-      return isPending ? currentMonthStr : getNextMonthStr(currentMonthStr);
-    };
     const currentDay = now.getDate(); // e.g., 9
 
     const formatDaysUntil = (days: number) => {
@@ -2217,7 +2207,7 @@ const App: React.FC = () => {
         re.splitMethod === 'equal' ||
         re.splitMethod === 'income' ||
         (re.splitMethod === 'percentage' && re.splitDetails && re.splitDetails.A !== 100 && re.splitDetails.B !== 100);
-      const dueLabel = getFormattedDueDateOnly(re.dueDateDay, getTargetMonthForSub(re));
+      const dueLabel = getNextRecurringDueInfo(re, expenses, now).formattedDueDate;
       const freqLabel = re.frequency.charAt(0).toUpperCase() + re.frequency.slice(1);
       const splitLabel =
         re.splitMethod === 'equal' ? '50/50' :
@@ -2497,7 +2487,7 @@ const App: React.FC = () => {
                                 {formatDaysUntil(itemDaysUntil)}
                               </span>
                               <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                                {getFormattedDueDateOnly(re.dueDateDay, currentMonthStr)}
+                                {getNextRecurringDueInfo(re, expenses, now).formattedDueDate}
                               </span>
                             </div>
                           </div>
@@ -5056,8 +5046,8 @@ const App: React.FC = () => {
   };
 
   // FAB Button Gestures: Click (context-appropriate form) vs. Long Press (Quick Actions Sheet)
-  const handleFabClick = () => {
-    triggerHaptic('light');
+  const handleFabClick = (hapticOptions?: HapticOptions) => {
+    triggerHaptic('light', hapticOptions);
     if (selectedDetailBucketId !== null) {
       setEditExpenseId(undefined);
       setPrefilledExpenseData({ bucketId: selectedDetailBucketId } as any);
@@ -5121,30 +5111,23 @@ const App: React.FC = () => {
     }, 500);
   };
 
-  const endPress = () => {
-    setIsFabPressed(false);
-    if (longPressTimeoutRef.current) {
-      clearTimeout(longPressTimeoutRef.current);
-      longPressTimeoutRef.current = null;
-    }
-    if (!isLongPressRef.current) {
-      handleFabClick();
-    }
-    isLongPressRef.current = false;
-  };
-
   const handleTouchStart = (e: React.TouchEvent) => {
-    e.preventDefault();
+    fabLastTouchTimeRef.current = Date.now();
+    fabTouchMovedRef.current = false;
     const touch = e.touches[0];
-    startPress(true, touch.clientX, touch.clientY);
+    if (touch) {
+      startPress(true, touch.clientX, touch.clientY);
+    }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!touchStartPosRef.current) return;
     const touch = e.touches[0];
+    if (!touch) return;
     const dx = touch.clientX - touchStartPosRef.current.x;
     const dy = touch.clientY - touchStartPosRef.current.y;
     if (Math.sqrt(dx * dx + dy * dy) > 10) {
+      fabTouchMovedRef.current = true;
       setIsFabPressed(false);
       if (longPressTimeoutRef.current) {
         clearTimeout(longPressTimeoutRef.current);
@@ -5154,8 +5137,17 @@ const App: React.FC = () => {
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    e.preventDefault();
-    endPress();
+    setIsFabPressed(false);
+    if (longPressTimeoutRef.current) {
+      clearTimeout(longPressTimeoutRef.current);
+      longPressTimeoutRef.current = null;
+    }
+    // Suppress the following click only if this gesture was a drag or already triggered long-press
+    if (isLongPressRef.current || fabTouchMovedRef.current) {
+      e.preventDefault();
+      isLongPressRef.current = false;
+      fabTouchMovedRef.current = false;
+    }
   };
 
   const handleTouchCancel = () => {
@@ -5165,16 +5157,24 @@ const App: React.FC = () => {
       longPressTimeoutRef.current = null;
     }
     isLongPressRef.current = false;
+    fabTouchMovedRef.current = false;
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || Date.now() - fabLastTouchTimeRef.current < 700) return;
     startPress(false);
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
-    endPress();
+    if (e.button !== 0 || Date.now() - fabLastTouchTimeRef.current < 700) return;
+    setIsFabPressed(false);
+    if (longPressTimeoutRef.current) {
+      clearTimeout(longPressTimeoutRef.current);
+      longPressTimeoutRef.current = null;
+    }
+    if (isLongPressRef.current) {
+      isLongPressRef.current = false;
+    }
   };
 
   const handleMouseLeave = () => {
@@ -5458,6 +5458,7 @@ const App: React.FC = () => {
               expenseId={editExpenseId}
               prefilledData={prefilledExpenseData}
               triggerHaptic={triggerHaptic}
+              hapticEnabled={hapticFeedback}
               onOpenIconPicker={(curr, color, cb, onReset) => handleOpenIconPicker(curr, color, cb, onReset, true)}
               onClose={() => {
                 setShowExpenseForm(false);
@@ -6734,35 +6735,12 @@ const App: React.FC = () => {
 
               const renderToggle = (checked: boolean, onToggle: () => void) => {
                 return (
-                  <button
-                    type="button"
-                    onClick={onToggle}
-                    aria-pressed={checked}
-                    style={{
-                      width: '44px',
-                      height: '24px',
-                      borderRadius: '9999px',
-                      background: checked ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                      border: `1px solid ${checked ? 'transparent' : 'var(--border-color)'}`,
-                      cursor: 'pointer',
-                      position: 'relative',
-                      transition: 'background 0.2s ease, border-color 0.2s ease',
-                      padding: 0,
-                      flexShrink: 0
-                    }}
-                  >
-                    <div style={{
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '50%',
-                      background: '#ffffff',
-                      position: 'absolute',
-                      top: '2px',
-                      left: checked ? '22px' : '2px',
-                      transition: 'left 0.2s cubic-bezier(0.32, 0.72, 0, 1)',
-                      boxShadow: '0 1px 3px rgba(10, 45, 103, 0.22)'
-                    }} />
-                  </button>
+                  <FoldSwitch
+                    checked={checked}
+                    compact
+                    hapticEnabled={hapticFeedback}
+                    onChange={() => onToggle()}
+                  />
                 );
               };
 
@@ -8051,7 +8029,10 @@ const App: React.FC = () => {
             zIndex: 85
           }}
         >
-          <button
+          <label
+            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={0}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -8059,6 +8040,20 @@ const App: React.FC = () => {
             onMouseDown={handleMouseDown}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseLeave}
+            onClick={() => {
+              if (isLongPressRef.current || fabTouchMovedRef.current) {
+                isLongPressRef.current = false;
+                fabTouchMovedRef.current = false;
+                return;
+              }
+              handleFabClick({ skipIosSwitch: true });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleFabClick({ skipIosSwitch: true });
+              }
+            }}
             title="Quick Actions (Hold for Options)"
             aria-label="Quick Actions"
             className={`btn btn-primary btn-icon fold-fab-btn animate-fade-in ${isFabPressed ? 'is-pressed' : ''}`}
@@ -8067,7 +8062,7 @@ const App: React.FC = () => {
               <circle cx="28" cy="28" r="26" />
             </svg>
             <Plus size={22} strokeWidth={2.4} style={{ color: '#ffffff' }} />
-          </button>
+          </label>
         </div>
       )}
 
@@ -8182,43 +8177,13 @@ const App: React.FC = () => {
                     Pre-select payer's default account when recording new transactions
                   </span>
                 </div>
-                <label style={{
-                  position: 'relative',
-                  display: 'inline-block',
-                  width: '42px',
-                  height: '24px',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}>
-                  <input
-                    type="checkbox"
-                    checked={accountsAutoSelect}
-                    onChange={() => setAccountsAutoSelect(!accountsAutoSelect)}
-                    style={{ opacity: 0, width: 0, height: 0 }}
-                  />
-                  <span style={{
-                    position: 'absolute',
-                    cursor: 'pointer',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: accountsAutoSelect ? 'var(--fold-navy-btn)' : 'var(--border-color)',
-                    transition: '.25s ease',
-                    borderRadius: '24px',
-                    border: 'var(--border-weight, 1.5px) solid var(--border-color)'
-                  }}>
-                    <span style={{
-                      position: 'absolute',
-                      content: '""',
-                      height: '14px',
-                      width: '14px',
-                      left: accountsAutoSelect ? '22px' : '4px',
-                      bottom: '3px',
-                      backgroundColor: '#fff',
-                      transition: '.25s ease',
-                      borderRadius: '50%',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.4)'
-                    }} />
-                  </span>
-                </label>
+                <FoldSwitch
+                  checked={accountsAutoSelect}
+                  compact
+                  hapticEnabled={hapticFeedback}
+                  ariaLabel="Auto-Select Default Card"
+                  onChange={(next) => setAccountsAutoSelect(next)}
+                />
               </div>
             </div>
 
@@ -8354,25 +8319,12 @@ const App: React.FC = () => {
                       Automatically split deposits to joint goals based on income ratio
                     </span>
                   </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '48px', height: '28px', cursor: 'pointer', flexShrink: 0 }}>
-                    <input
-                      type="checkbox"
-                      checked={autoSplitContributions}
-                      onChange={() => setAutoSplitContributions(!autoSplitContributions)}
-                      style={{ opacity: 0, width: 0, height: 0 }}
-                    />
-                    <span style={{
-                      position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
-                      backgroundColor: autoSplitContributions ? 'var(--fold-navy-btn)' : 'var(--fold-tray-bg)',
-                      transition: '.22s ease', borderRadius: '9999px'
-                    }}>
-                      <span style={{
-                        position: 'absolute', height: '22px', width: '22px',
-                        left: autoSplitContributions ? '23px' : '3px', bottom: '3px',
-                        backgroundColor: '#fff', transition: '.22s ease', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-                      }} />
-                    </span>
-                  </label>
+                  <FoldSwitch
+                    checked={autoSplitContributions}
+                    hapticEnabled={hapticFeedback}
+                    ariaLabel="Auto-Split Deposits"
+                    onChange={(next) => setAutoSplitContributions(next)}
+                  />
                 </div>
               </div>
             )}
@@ -8498,25 +8450,12 @@ const App: React.FC = () => {
                     Automatically roll over unspent monthly budget balances to next month
                   </span>
                 </div>
-                <label style={{ position: 'relative', display: 'inline-block', width: '48px', height: '28px', cursor: 'pointer', flexShrink: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={budgetRolloverEnabled}
-                    onChange={() => setBudgetRolloverEnabled(!budgetRolloverEnabled)}
-                    style={{ opacity: 0, width: 0, height: 0 }}
-                  />
-                  <span style={{
-                    position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: budgetRolloverEnabled ? 'var(--fold-navy-btn)' : 'var(--fold-tray-bg)',
-                    transition: '.22s ease', borderRadius: '9999px'
-                  }}>
-                    <span style={{
-                      position: 'absolute', height: '22px', width: '22px',
-                      left: budgetRolloverEnabled ? '23px' : '3px', bottom: '3px',
-                      backgroundColor: '#fff', transition: '.22s ease', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-                    }} />
-                  </span>
-                </label>
+                <FoldSwitch
+                  checked={budgetRolloverEnabled}
+                  hapticEnabled={hapticFeedback}
+                  ariaLabel="Budget Rollover"
+                  onChange={(next) => setBudgetRolloverEnabled(next)}
+                />
               </div>
             </div>
 
@@ -8991,12 +8930,7 @@ const App: React.FC = () => {
       <div className={`bottom-sheet-panel ${selectedDetailRec ? 'show' : ''}`} style={{ maxHeight: '90%', paddingBottom: '2.5rem' }}>
         <div className="bottom-sheet-grab" />
         {selectedDetailRec && (() => {
-          const isDetailRecPaid = expenses.some(e =>
-            e.date.startsWith(currentCalendarMonth) &&
-            (e.title.toLowerCase().includes(selectedDetailRec.title.toLowerCase()) ||
-              selectedDetailRec.title.toLowerCase().includes(e.title.toLowerCase()))
-          );
-          const targetDetailMonth = isDetailRecPaid ? getNextMonthStr(currentCalendarMonth) : currentCalendarMonth;
+          const detailDueInfo = getNextRecurringDueInfo(selectedDetailRec, expenses);
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem', padding: '0.35rem 0.15rem' }}>
             <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
@@ -9082,14 +9016,14 @@ const App: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0', borderTop: '1px solid var(--fold-divider)' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Next Due Date</span>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {getFormattedDueDateOnly(selectedDetailRec.dueDateDay, targetDetailMonth)}
+                    {detailDueInfo.formattedDueDate}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0', borderTop: '1px solid var(--fold-divider)' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Remaining Days</span>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {getDaysRemainingOnly(selectedDetailRec.dueDateDay, targetDetailMonth)}
+                    {detailDueInfo.daysRemainingText}
                   </span>
                 </div>
               </div>
@@ -9442,35 +9376,48 @@ const App: React.FC = () => {
             if (!meta) return null;
             const IconComp = meta.icon;
             const isActive = activeTab === tabId;
+            const selectNavTab = () => {
+              triggerHaptic('light', { skipIosSwitch: true });
+              setActiveTab(tabId);
+              setActiveSubScreen(null);
+              setShowSettings(false);
+              setShowReportsSheet(false);
+              setShowExpenseForm(false);
+              setShowAddRecForm(false);
+              setIsAddingBudget(false);
+              setIsAddingSavingsGoal(false);
+              setIsAddingBucket(false);
+              setIsAddingMilestone(false);
+              setIsAddingCategory(false);
+            };
             return (
-              <button
+              <label
                 key={tabId}
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
                 className={`nav-item ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setActiveTab(tabId);
-                  setActiveSubScreen(null);
-                  setShowSettings(false);
-                  setShowReportsSheet(false);
-                  setShowExpenseForm(false);
-                  setShowAddRecForm(false);
-                  setIsAddingBudget(false);
-                  setIsAddingSavingsGoal(false);
-                  setIsAddingBucket(false);
-                  setIsAddingMilestone(false);
-                  setIsAddingCategory(false);
+                onClick={selectNavTab}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    selectNavTab();
+                  }
                 }}
               >
                 <IconComp className="nav-icon" />
                 <span>{meta.label}</span>
-              </button>
+              </label>
             );
           })}
 
-          <button
+          <label
+            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={0}
             className={`nav-item ${activeTab === 'more' ? 'active' : ''}`}
             onClick={() => {
-              triggerHaptic('light');
+              triggerHaptic('light', { skipIosSwitch: true });
               setActiveTab('more');
               setActiveSubScreen(null);
               setShowSettings(false);
@@ -9483,10 +9430,27 @@ const App: React.FC = () => {
               setIsAddingMilestone(false);
               setIsAddingCategory(false);
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerHaptic('light', { skipIosSwitch: true });
+                setActiveTab('more');
+                setActiveSubScreen(null);
+                setShowSettings(false);
+                setShowReportsSheet(false);
+                setShowExpenseForm(false);
+                setShowAddRecForm(false);
+                setIsAddingBudget(false);
+                setIsAddingSavingsGoal(false);
+                setIsAddingBucket(false);
+                setIsAddingMilestone(false);
+                setIsAddingCategory(false);
+              }
+            }}
           >
             <MoreHorizontal className="nav-icon" />
             <span>More</span>
-          </button>
+          </label>
         </nav>
       )}
 
@@ -10077,34 +10041,12 @@ const App: React.FC = () => {
                 <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   Automatically Pay Recurring
                 </span>
-                <label style={{ position: 'relative', display: 'inline-block', width: '48px', height: '28px', cursor: 'pointer', flexShrink: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={autoPayRecurring}
-                    onChange={(e) => setAutoPayRecurring(e.target.checked)}
-                    style={{ opacity: 0, width: 0, height: 0 }}
-                  />
-                  <span style={{
-                    position: 'absolute',
-                    cursor: 'pointer',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: autoPayRecurring ? 'var(--fold-navy-btn)' : 'var(--fold-tray-bg)',
-                    transition: '0.22s ease',
-                    borderRadius: '9999px'
-                  }}>
-                    <span style={{
-                      position: 'absolute',
-                      height: '22px',
-                      width: '22px',
-                      left: autoPayRecurring ? '23px' : '3px',
-                      bottom: '3px',
-                      backgroundColor: '#ffffff',
-                      transition: '0.22s ease',
-                      borderRadius: '50%',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-                    }} />
-                  </span>
-                </label>
+                <FoldSwitch
+                  checked={autoPayRecurring}
+                  hapticEnabled={hapticFeedback}
+                  ariaLabel="Automatically Pay Recurring"
+                  onChange={(next) => setAutoPayRecurring(next)}
+                />
               </div>
               <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.35 }}>
                 Automatically log recurring payments to the ledger on or after their due date.

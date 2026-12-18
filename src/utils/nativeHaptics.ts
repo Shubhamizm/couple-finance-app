@@ -6,7 +6,12 @@ export type HapticType = 'light' | 'medium' | 'heavy' | 'selection' | 'success' 
 export interface HapticOptions {
   /** Set true when triggered from a continuous scroll listener so iOS Safari doesn't lose scroll momentum on synthetic label clicks. */
   fromScroll?: boolean;
+  /** Set true when the tapped element itself is already a native `<input type="checkbox" switch>` (avoids double-firing). */
+  skipIosSwitch?: boolean;
 }
+
+export const IOS_HAPTIC_SWITCH_ID = 'ios-haptic-switch';
+const IOS_HAPTIC_LABEL_ID = 'ios-haptic-label';
 
 let sharedAudioCtx: AudioContext | null = null;
 let unlockListenersAttached = false;
@@ -55,34 +60,50 @@ const isIosWebKit = (): boolean => {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 };
 
-const triggerIosSwitchHaptic = () => {
-  if (typeof document === 'undefined') return;
-  let iosSwitch = document.getElementById('ios-haptic-switch') as HTMLInputElement | null;
-  let iosLabel = document.getElementById('ios-haptic-label') as HTMLLabelElement | null;
+export const ensureIosHapticSwitch = (): HTMLLabelElement | null => {
+  if (typeof document === 'undefined') return null;
+  let iosSwitch = document.getElementById(IOS_HAPTIC_SWITCH_ID) as HTMLInputElement | null;
+  let iosLabel = document.getElementById(IOS_HAPTIC_LABEL_ID) as HTMLLabelElement | null;
 
-  if (!iosSwitch || !iosLabel) {
+  if (!iosSwitch) {
     iosSwitch = document.createElement('input');
     iosSwitch.type = 'checkbox';
     iosSwitch.setAttribute('switch', '');
-    iosSwitch.id = 'ios-haptic-switch';
+    iosSwitch.id = IOS_HAPTIC_SWITCH_ID;
     iosSwitch.tabIndex = -1;
     iosSwitch.setAttribute('aria-hidden', 'true');
     iosSwitch.style.cssText =
-      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;border:0;overflow:hidden;z-index:-1;';
+      'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;border:0;z-index:0;';
+    document.body.appendChild(iosSwitch);
+  }
 
+  if (!iosLabel) {
     iosLabel = document.createElement('label');
-    iosLabel.htmlFor = 'ios-haptic-switch';
-    iosLabel.id = 'ios-haptic-label';
+    iosLabel.htmlFor = IOS_HAPTIC_SWITCH_ID;
+    iosLabel.id = IOS_HAPTIC_LABEL_ID;
     iosLabel.setAttribute('aria-hidden', 'true');
     iosLabel.style.cssText =
-      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;overflow:hidden;z-index:-1;';
-
-    document.body.appendChild(iosSwitch);
+      'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;z-index:0;';
     document.body.appendChild(iosLabel);
   }
 
-  // On iOS 18+ Safari/PWA, native UISwitch Taptic feedback only fires via a label click inside a user gesture
-  iosLabel.click();
+  return iosLabel;
+};
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      ensureIosHapticSwitch();
+    }, { once: true });
+  } else {
+    ensureIosHapticSwitch();
+  }
+}
+
+const triggerIosSwitchHaptic = () => {
+  const iosLabel = ensureIosHapticSwitch();
+  // On iOS 18+ Safari/PWA, native UISwitch Taptic feedback fires via a label click inside a user gesture
+  iosLabel?.click();
 };
 
 /**
@@ -151,7 +172,7 @@ export const triggerNativeHaptic = async (
   }
 
   // 3. iOS 18+ Safari / PWA Checkbox Switch Taptic feedback (only safe on tap/gesture, not passive scroll)
-  if (!options?.fromScroll && isIosWebKit()) {
+  if (!options?.fromScroll && !options?.skipIosSwitch && isIosWebKit()) {
     try {
       triggerIosSwitchHaptic();
     } catch { }

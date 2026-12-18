@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon, getTagColor } from '../context/AppContext';
-import { getLocalDateString } from '../utils/dateHelpers';
+import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
 import { 
   ChevronLeft,
   ChevronRight, 
@@ -151,22 +151,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const monthlyBalances = getBalances(undefined, selectedMonth);
 
 
-  // Dynamic Upcoming Bills based on unpaid active obligations
+  // Dynamic Upcoming Bills based on unpaid active obligations due in selectedMonth
   const upcomingBills = recurringExpenses.filter(re => {
     if (!re.isActive) return false;
+    if (!isRecurringDueInMonth(re, selectedMonth, expenses)) return false;
     if (re.skippedMonths?.includes(selectedMonth)) return false;
-    
-    // Check pause timeline constraints:
-    // If paused, re.isActive is false, handled above.
-    // If it was paused in a month but we are viewing an active month, handled.
-    
-    // Check if there is an expense logged for this recurring item in the selected month
-    const isPaid = expenses.some(e => 
-      e.date.startsWith(selectedMonth) &&
-      (e.title.toLowerCase().includes(re.title.toLowerCase()) || 
-       re.title.toLowerCase().includes(e.title.toLowerCase()))
-    );
-    return !isPaid;
+    return !isRecurringPaidForMonth(re, expenses, selectedMonth);
   });
 
   const getFormattedDueDateText = (dueDateDay: number) => {
