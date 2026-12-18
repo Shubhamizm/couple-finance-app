@@ -4184,6 +4184,26 @@ export function getMappedLucideIconName(icon: string): string {
   return EMOJI_TO_LUCIDE[normalized] || EMOJI_TO_LUCIDE[normalized.replace(/\uFE0F/g, '')] || normalized;
 }
 
+/** Match popular OTT / streaming subscription names cleanly to custom brand SVG icon keys. */
+export function getBrandIconForTitle(title?: string): string | null {
+  const t = (title || '').trim().toLowerCase();
+  if (!t) return null;
+  if (t.includes('netflix')) return 'netflix';
+  if (t.includes('jiohotstar') || t.includes('hotstar')) return 'hotstar';
+  if (t.includes('jiocinema') || t.includes('jio cinema')) return 'jiocinema';
+  if (t.includes('prime video') || t.includes('amazon prime') || /\bprime\b/.test(t)) return 'prime';
+  if (t.includes('youtube') || t.includes('yt music') || t.includes('yt premium')) return 'youtube';
+  if (t.includes('spotify')) return 'spotify';
+  if (t.includes('apple tv')) return 'appletv';
+  if (t.includes('apple music')) return 'applemusic';
+  if (t.includes('sonyliv') || t.includes('sony liv')) return 'sonyliv';
+  if (t.includes('zee5') || t.includes('zee 5')) return 'zee5';
+  if (t.includes('disney')) return 'disney';
+  if (t.includes('crunchyroll')) return 'crunchyroll';
+  if (t.includes('hbo') || /\bhbo max\b/.test(t)) return 'hbo';
+  return null;
+}
+
 export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties; strokeWidth?: number }> = ({
   icon, size = 16, color, className, style, strokeWidth = 1.7
 }) => {
@@ -4204,6 +4224,111 @@ export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: strin
         <text x="12" y="10" fontSize="6.5" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif" fill="#ffffff" textAnchor="middle">prime</text>
         <path d="M5.5 13.5c3 2.5 8 2.5 11 0" stroke="#00A8E1" strokeWidth="1.5" strokeLinecap="round" fill="none" />
         <path d="M15.5 12.5l2 1.5-1-2.5z" fill="#00A8E1" />
+      </svg>
+    );
+  }
+  if (icon === 'hotstar') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <defs>
+          <linearGradient id="hotstarGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0C1B4D" />
+            <stop offset="55%" stopColor="#12389C" />
+            <stop offset="100%" stopColor="#E11D74" />
+          </linearGradient>
+        </defs>
+        <rect width="24" height="24" rx="5" fill="url(#hotstarGrad)" />
+        <path d="M12 4.8l1.65 4.4 4.65.18-3.65 2.86 1.28 4.46L12 14.12l-3.93 2.58 1.28-4.46L5.7 9.38l4.65-.18z" fill="#FFFFFF" />
+        <path d="M4.8 18.2c4.2-1.8 10.1-1.8 14.4 0" stroke="#38BDF8" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+  if (icon === 'youtube') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#FF0000" />
+        <path d="M9.6 7.8v8.4L16.6 12z" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (icon === 'spotify') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#1DB954" />
+        <path d="M6.4 9.5c3.8-1.1 7.9-.9 11.4.6" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        <path d="M7.5 12.7c3-.8 6.4-.6 9.1.5" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        <path d="M8.6 15.8c2.2-.5 4.7-.4 6.8.4" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+  if (icon === 'disney') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#071C4B" />
+        <path d="M5 12.5c3.8-4.2 10.6-4.2 14 .4" stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        <text x="12" y="16.5" fontSize="6.6" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif" fill="#FFFFFF" textAnchor="middle">D+</text>
+      </svg>
+    );
+  }
+  if (icon === 'sonyliv') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#141422" />
+        <rect x="4.5" y="6.5" width="3" height="11" rx="1.5" fill="#FACC15" />
+        <rect x="9" y="5" width="3" height="14" rx="1.5" fill="#EC4899" />
+        <rect x="13.5" y="7" width="3" height="10" rx="1.5" fill="#3B82F6" />
+        <rect x="18" y="9" width="2" height="6" rx="1" fill="#22C55E" />
+      </svg>
+    );
+  }
+  if (icon === 'zee5') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#7E22CE" />
+        <text x="12" y="15.2" fontSize="9.2" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif" fill="#FFFFFF" textAnchor="middle">Z5</text>
+      </svg>
+    );
+  }
+  if (icon === 'jiocinema') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#D9008D" />
+        <circle cx="12" cy="12" r="5.6" stroke="#FFFFFF" strokeWidth="1.6" fill="none" />
+        <path d="M10.5 9.6v4.8l4.1-2.4z" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (icon === 'appletv') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#111827" />
+        <text x="12" y="14.6" fontSize="7.6" fontWeight="800" fontFamily="system-ui, -apple-system, sans-serif" fill="#FFFFFF" textAnchor="middle">tv+</text>
+      </svg>
+    );
+  }
+  if (icon === 'applemusic') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#FA243C" />
+        <path d="M10 15.5V8.4l6.5-1.4v7.1" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <circle cx="8.4" cy="15.8" r="1.8" fill="#FFFFFF" />
+        <circle cx="14.9" cy="14.4" r="1.8" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (icon === 'crunchyroll') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#F47521" />
+        <path d="M14.5 6.8a5.6 5.6 0 1 0 3 9.7 4.4 4.4 0 1 1-3-9.7z" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (icon === 'hbo') {
+    return (
+      <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
+        <rect width="24" height="24" rx="5" fill="#002BE7" />
+        <text x="12" y="14.5" fontSize="6.8" fontWeight="900" fontFamily="system-ui, -apple-system, sans-serif" fill="#FFFFFF" textAnchor="middle">max</text>
       </svg>
     );
   }

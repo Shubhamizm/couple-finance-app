@@ -129,8 +129,19 @@ export const EMOJI_LIST_WITH_TAGS: EmojiItem[] = [
   { char: '📺', tags: ['television', 'tv', 'show', 'screen', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'hulu', 'disney', 'hbo', 'utilities', 'video'] },
   { char: '🎞️', tags: ['film', 'movie', 'cinema', 'entertainment', 'netflix', 'prime', 'ott', 'streaming', 'video'] },
   { char: '▶️', tags: ['play', 'video', 'netflix', 'prime', 'ott', 'streaming', 'media', 'start', 'show'] },
-  { char: 'netflix', tags: ['netflix', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand'] },
-  { char: 'prime', tags: ['prime', 'amazon', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand'] },
+  { char: 'netflix', tags: ['netflix', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand', 'subscription'] },
+  { char: 'prime', tags: ['prime', 'amazon', 'streaming', 'ott', 'movie', 'tv', 'show', 'video', 'entertainment', 'brand', 'subscription'] },
+  { char: 'hotstar', tags: ['hotstar', 'jiohotstar', 'disney', 'streaming', 'ott', 'cricket', 'sports', 'movie', 'tv', 'subscription'] },
+  { char: 'youtube', tags: ['youtube', 'yt', 'premium', 'streaming', 'ott', 'video', 'music', 'subscription'] },
+  { char: 'spotify', tags: ['spotify', 'music', 'audio', 'podcast', 'streaming', 'ott', 'subscription'] },
+  { char: 'disney', tags: ['disney', 'disney+', 'streaming', 'ott', 'movie', 'tv', 'subscription'] },
+  { char: 'sonyliv', tags: ['sonyliv', 'sony', 'liv', 'streaming', 'ott', 'sports', 'tv', 'subscription'] },
+  { char: 'zee5', tags: ['zee5', 'zee', 'streaming', 'ott', 'movie', 'tv', 'subscription'] },
+  { char: 'jiocinema', tags: ['jiocinema', 'jio', 'cinema', 'streaming', 'ott', 'sports', 'movie', 'subscription'] },
+  { char: 'appletv', tags: ['apple', 'appletv', 'tv+', 'streaming', 'ott', 'movie', 'subscription'] },
+  { char: 'applemusic', tags: ['apple', 'applemusic', 'music', 'audio', 'streaming', 'subscription'] },
+  { char: 'crunchyroll', tags: ['crunchyroll', 'anime', 'streaming', 'ott', 'video', 'subscription'] },
+  { char: 'hbo', tags: ['hbo', 'max', 'streaming', 'ott', 'movie', 'tv', 'subscription'] },
 
   // Nature & Weather
   { char: '🌱', tags: ['plant', 'sprout', 'nature', 'garden', 'grow'] },
@@ -362,7 +373,7 @@ export const EMOJI_CATEGORIES = {
     '⛹️', '🧗', '🏇', '🏌️', '🏄', '🏊', '🚴', '🏆', '🥇', '🥈', '🥉', '🏅', '🎟️', '🎬', 
     '🎨', '🎹', '🥁', '🎷', '🎺', '🎸', '🎻', '🎮', '🎰', '🧩', '🎤', '🎧', '🎼', '🎭',
     '🍿', '🎥', '📽️', '🕹️', '👾', '🎲', '🎯', '🎳', '🎵', '🎶', '🪗', '🥁', '🥳', '🎪', 
-    '🎡', '🎢', '🎫', '📺', '🎞️', '▶️', 'netflix', 'prime'
+    '🎡', '🎢', '🎫', '📺', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney', 'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
   ],
   objects: [
     '⌚', '📱', '💻', '🖥️', '🖨️', '💿', '📀', '🎥', '📞', '📺', '📻', '🎙️', '⏱️', '⏰', 
@@ -370,7 +381,7 @@ export const EMOJI_CATEGORIES = {
     '🛠️', '⚙️', '💈', '🔭', '📡', '💉', '💊', '🩹', '🩺', '🔑', '🗝️', '🚪', '🪞', '🛏️', 
     '🛋️', '🪑', '🚽', '🚿', '🛁', '🧹', '🧼', '🧯', '🛒', '💡', '🔦', '🕯️', '🧳', '☂️', 
     '🎈', '🎀', '🪄', '🔮', '🧸', '🪡', '🧵', '🪛', '🧲', '🪜', '🪣', '🧺', '🧻', '🛡️',
-    '🛜', '🌐', '🗑️', '🎞️', '▶️', 'netflix', 'prime'
+    '🛜', '🌐', '🗑️', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'appletv', 'applemusic'
   ],
   finance: [
     '💰', '💵', '💶', '💷', '💴', '🪙', '💳', '💸', '📈', '📉', '🏦', '🧾', '💎', '⚖️', 
@@ -384,7 +395,7 @@ export const EMOJI_CATEGORIES = {
     '💍', '👗', '👟', '🕶️', '💇', '💈', '🍼', '👶', '🛹', '🧴', '🪒', '🚪', '🪟', '🌻', 
     '🌹', '🌷', '💐', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '💄', '👜',
     '🧑‍🍳', '🧑‍💻', '🧑‍✈️', '🧑‍⚕️', '🎲', '🥳', '🛜', '🌐', '📡', '🏔️', '⛰️', '🌋', '🏕️', '🗺️', '🗑️',
-    '🎫', '🏩', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦', '📺', '🎞️', '▶️', 'netflix', 'prime'
+    '🎫', '🏩', '🧑', '👨', '👩', '👦', '👧', '👥', '👫', '💑', '👨‍👩‍👧‍👦', '📺', '🎞️', '▶️', 'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney', 'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
   ],
   nature: [
     '🌱', '🌲', '🌳', '🌴', '🌵', '🌿', '☘️', '🍀', '🍁', '🍂', '🍃', '🍄', '🐚', '🪨', 

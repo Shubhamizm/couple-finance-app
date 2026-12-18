@@ -131,7 +131,7 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
           </div>
         ) : (
           Object.keys(groups).map(dateHeader => (
-            <div key={dateHeader} className="fold-well" style={{ padding: '0.85rem' }}>
+            <div key={dateHeader}>
               {/* Date Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', padding: '0 0.2rem' }}>
                 <span style={{

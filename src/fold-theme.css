@@ -261,10 +261,45 @@ html.fold-theme .summary-capsule-totals {
   border-radius: 20px;
 }
 
+/* Fold Single-Card Widget (flush ice-slate top header bar + white body, zero nested outer boxes) */
+.fold-widget-frame {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+}
+
+.fold-widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.68rem 1rem;
+  background: var(--bg-well);
+  border-bottom: 1px solid var(--fold-divider);
+}
+
+.fold-widget-frame > .fold-inner-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .fold-hairline {
   height: 1px;
   width: 100%;
   background: var(--fold-divider);
+}
+
+.fold-form-row {
+  padding: 0.72rem 0.95rem;
+}
+
+.fold-inner-card > .fold-form-row + .fold-form-row {
+  border-top: 1px solid var(--fold-divider);
 }
 
 /* Fold Cashflow Tab-Ear Pill Tray */
@@ -518,18 +553,25 @@ html.fold-theme .glass-panel-hover:active {
   background: var(--bg-card-hover);
 }
 
-/* Fold Flat Bottom Tab Bar (matching mockup-ios-light.png) */
+/* Fold Floating Frosted Translucent Bottom Tab Bar */
 html.fold-theme .bottom-nav {
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  height: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
-  padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px)) 0.5rem !important;
-  border-radius: 0 !important;
-  border: none !important;
-  border-top: 1px solid var(--fold-divider) !important;
-  background: var(--bg-nav) !important;
-  box-shadow: 0 -2px 10px rgba(23, 34, 75, 0.04) !important;
+  left: 14px !important;
+  right: 14px !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  height: 60px !important;
+  padding: 5px 6px !important;
+  border-radius: 9999px !important;
+  border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+  box-shadow: 0 10px 28px rgba(32, 41, 76, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+html.fold-theme.dark-mode .bottom-nav {
+  background: rgba(14, 28, 43, 0.76) !important;
+  border: 1px solid rgba(46, 140, 255, 0.18) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 html.fold-theme .nav-item {
@@ -537,14 +579,21 @@ html.fold-theme .nav-item {
   font-size: 0.69rem;
   font-weight: 600;
   color: var(--text-muted);
-  border-radius: 12px;
+  border-radius: 9999px;
   height: 48px;
+  max-width: none;
+  gap: 0.12rem;
 }
 
 html.fold-theme .nav-item.active {
   color: var(--primary);
-  background: transparent;
+  background: rgba(10, 45, 103, 0.08);
   font-weight: 700;
+}
+
+html.fold-theme.dark-mode .nav-item.active {
+  color: var(--primary);
+  background: rgba(46, 140, 255, 0.16);
 }
 
 /* Buttons */
@@ -695,6 +744,145 @@ html.fold-theme .bottom-sheet-panel {
   border-top: 1px solid var(--border-color);
   border-radius: 26px 26px 0 0;
   box-shadow: var(--shadow-lg);
+}
+
+/* Sticky Thumb-Zone CTA Footer inside scrollable Bottom Sheets */
+.fold-sheet-sticky-footer {
+  position: sticky;
+  bottom: calc(-1 * (1.5rem + env(safe-area-inset-bottom, 0px)));
+  margin: 0.35rem -1.25rem calc(-1 * (1.5rem + env(safe-area-inset-bottom, 0px))) -1.25rem;
+  padding: 0.75rem 1.25rem calc(1.15rem + env(safe-area-inset-bottom, 0px)) 1.25rem;
+  background: color-mix(in srgb, var(--bg-sheet) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--fold-divider);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  z-index: 5;
+}
+
+/* Fold Signature Circular Sheet Header ([X] Title [Check]) */
+.fold-sheet-header {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  width: 100%;
+}
+
+.fold-sheet-title-wrap {
+  text-align: center;
+  min-width: 0;
+}
+
+.fold-sheet-title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fold-sheet-subtitle {
+  margin: 0.12rem 0 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fold-circle-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.fold-circle-close-btn:active {
+  transform: scale(0.94);
+}
+
+.fold-circle-confirm-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fold-navy-btn);
+  border: none;
+  color: var(--fold-navy-btn-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.fold-circle-confirm-btn:active {
+  transform: scale(0.94);
+}
+
+/* Fold 1-Tap Quick Filter Pills under Search */
+.fold-filter-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.15rem 0;
+}
+.fold-filter-pill-row::-webkit-scrollbar {
+  display: none;
+}
+
+.fold-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 9999px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.fold-filter-pill.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+html.fold-theme.dark-mode .fold-filter-pill.active {
+  background: var(--fold-navy-btn);
+  color: #ffffff;
+  border-color: transparent;
 }
 
 /* Progress Bars & Circular Gauge Track */

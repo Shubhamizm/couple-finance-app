@@ -229,6 +229,25 @@ textarea,
   pointer-events: none;
 }
 
+/* Hide floating '+' FAB & bottom navigation bar whenever any bottom-up sheet or date overlay is open */
+body:has(.bottom-sheet-panel.show) .fab-container,
+body:has(.date-picker-overlay.show) .fab-container,
+.mobile-shell:has(.bottom-sheet-panel.show) .fab-container,
+.mobile-shell:has(.date-picker-overlay.show) .fab-container {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: scale(0.85) translateY(10px) !important;
+}
+
+body:has(.bottom-sheet-panel.show) .bottom-nav,
+body:has(.date-picker-overlay.show) .bottom-nav,
+.mobile-shell:has(.bottom-sheet-panel.show) .bottom-nav,
+.mobile-shell:has(.date-picker-overlay.show) .bottom-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(18px) !important;
+}
+
 /* Floating header iOS frosted glass & spring animation */
 .floating-header {
   transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), 
@@ -392,6 +411,7 @@ button:active,
   bottom: calc(95px + env(safe-area-inset-bottom, 0px));
   right: 1.5rem;
   z-index: 80;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 /* Cashew Premium Bottom Sheet Styles */
@@ -468,6 +488,7 @@ button:active,
   padding: 0 0.4rem;
   z-index: 90;
   box-shadow: var(--shadow-lg);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .nav-item {

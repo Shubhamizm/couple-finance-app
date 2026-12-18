@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, CategoryIcon } from '../context/AppContext';
+import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
 import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift } from 'lucide-react';
@@ -972,62 +972,58 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
         
-        {/* ═══ HEADER — Back + Title + Delete ═══ */}
+        {/* ═══ HEADER — Circular Back + Title + Delete ═══ */}
         <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'space-between',
+          display: 'grid',
+          gridTemplateColumns: '36px 1fr 36px',
+          alignItems: 'center',
+          gap: '0.6rem',
           marginBottom: '0.85rem'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '50%'
-              }}
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <h2 style={{ 
-              fontSize: '1.15rem', 
-              fontFamily: 'var(--font-title)', 
-              fontWeight: 700, 
-              margin: 0,
-              letterSpacing: '-0.02em'
-            }}>
-              {isEditing ? 'Edit Transaction' : 'Add Transaction'}
-            </h2>
-          </div>
-
-          {isEditing && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Go back"
+            className="fold-circle-close-btn"
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <h2 style={{ 
+            fontSize: '1.1rem', 
+            fontFamily: 'var(--font-title)', 
+            fontWeight: 800, 
+            margin: 0,
+            textAlign: 'center',
+            letterSpacing: '-0.02em',
+            color: 'var(--text-primary)'
+          }}>
+            {isEditing ? 'Edit Transaction' : 'Add Transaction'}
+          </h2>
+          {isEditing ? (
             <button
               type="button"
               onClick={handleDelete}
               title="Delete transaction"
+              aria-label="Delete transaction"
               style={{
+                width: '36px',
+                height: '36px',
                 background: 'var(--semantic-negative-bg)',
-                border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
+                border: '1px solid var(--semantic-negative-border)',
                 color: 'var(--semantic-negative)',
                 cursor: 'pointer',
-                padding: '0.45rem',
+                padding: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                borderRadius: 'var(--radius-md)',
+                borderRadius: '50%',
                 transition: 'all 0.2s ease'
               }}
             >
-              <Trash2 size={16} />
+              <Trash2 size={15} />
             </button>
+          ) : (
+            <span style={{ width: '36px' }} />
           )}
         </div>
 
@@ -1061,7 +1057,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               padding: 0,
             }}
           >
-            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
+            <CategoryIcon icon={getBrandIconForTitle(title) || selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
             <span
               style={{
                 position: 'absolute',
@@ -1422,171 +1418,164 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           </div>
         </div>
 
-        {/* ═══ FORM BODY — Chip Rows + Inputs ═══ */}
+        {/* ═══ FORM BODY — Grouped Hairline-Divided Fold Cards ═══ */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
 
-          {/* ── Space (Bucket) Chip Row (Core) ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-              {UI_TERMINOLOGY.bucket}
-            </span>
-            <div style={chipRowStyle} className="no-scrollbar">
-              {(() => {
-                const filteredBuckets = buckets.filter(b => {
-                  if (b.status !== 'active' && b.id !== bucketId) return false;
-                  if (ownership === 'ours') {
-                    // Shared transaction -> show only shared spaces
-                    return b.type !== 'personal';
-                  } else {
-                    // Personal transaction -> both personal and shared spaces are valid
-                    return true;
+          {/* ── Core Details Card (Title, Space, Category, Type) ── */}
+          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+            {/* Title Input Row */}
+            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.35rem', paddingBottom: '0.35rem' }}>
+              <input 
+                type="text" 
+                value={title} 
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTitle(val);
+                  const valLower = val.toLowerCase().trim();
+                  if (!valLower) return;
+
+                  const shoppingCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('shopping') || c.id === 'cat-shopping'));
+                  const diningCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('dining') || c.name.toLowerCase().includes('food') || c.id === 'cat-dining'));
+                  const groceryCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('grocer') || c.id === 'cat-groceries'));
+                  const transportCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('transport') || c.id === 'cat-transport'));
+                  const utilCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('util') || c.name.toLowerCase().includes('bill') || c.id === 'cat-utilities'));
+                  const travelCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('travel') || c.id === 'cat-travel'));
+                  const entCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('ent') || c.id === 'cat-ent'));
+
+                  if (shoppingCat && (valLower.includes('amazon') || valLower.includes('flipkart') || valLower.includes('myntra') || valLower.includes('ajio') || valLower.includes('nykaa') || valLower.includes('croma'))) {
+                    if (!valLower.includes('fresh') && !valLower.includes('pantry')) {
+                      setCategory(shoppingCat.id);
+                    }
+                  } else if (diningCat && (valLower.includes('swiggy') || valLower.includes('zomato') || valLower.includes('starbucks') || valLower.includes('mcdonald') || valLower.includes('kfc') || valLower.includes('domino') || valLower.includes('pizza') || valLower.includes('cafe'))) {
+                    if (!valLower.includes('instamart')) {
+                      setCategory(diningCat.id);
+                    }
+                  } else if (groceryCat && (valLower.includes('blinkit') || valLower.includes('zepto') || valLower.includes('instamart') || valLower.includes('bigbasket') || valLower.includes('dmart') || valLower.includes('nature basket') || valLower.includes('fresh'))) {
+                    setCategory(groceryCat.id);
+                  } else if (transportCat && (valLower.includes('uber') || valLower.includes('ola') || valLower.includes('rapido') || valLower.includes('metro') || valLower.includes('petrol') || valLower.includes('fuel'))) {
+                    setCategory(transportCat.id);
+                  } else if (utilCat && (valLower.includes('electricity') || valLower.includes('water bill') || valLower.includes('gas bill') || valLower.includes('airtel') || valLower.includes('jio') || valLower.includes('broadband') || valLower.includes('dth') || valLower.includes('recharge'))) {
+                    setCategory(utilCat.id);
+                  } else if (travelCat && (valLower.includes('flight') || valLower.includes('indigo') || valLower.includes('air india') || valLower.includes('makemytrip') || valLower.includes('cleartrip') || valLower.includes('hotel') || valLower.includes('airbnb'))) {
+                    setCategory(travelCat.id);
+                  } else if (entCat && (valLower.includes('netflix') || valLower.includes('spotify') || valLower.includes('bookmyshow') || valLower.includes('pvr') || valLower.includes('inox') || valLower.includes('cinema'))) {
+                    setCategory(entCat.id);
                   }
-                });
-                if (filteredBuckets.length === 0) {
-                   return (
-                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.25rem 0' }}>
-                       No personal spaces found. Create one in Spaces!
-                     </span>
-                   );
-                }
-                const sortedBuckets = [...filteredBuckets].sort((x, y) => (x.id === bucketId ? -1 : y.id === bucketId ? 1 : 0));
-                return sortedBuckets.map(b => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => handleBucketChange(b.id)}
-                    style={chipStyle(bucketId === b.id)}
-                  >
-                    {bucketId === b.id && <Check size={12} />}
-                    <CategoryIcon icon={b.icon} size={14} />
-                    <span>{b.name}</span>
-                  </button>
-                ));
-              })()}
+                }} 
+                onFocus={() => setIsNumPadOpen(false)}
+                placeholder={`Title (defaults to "${selectedCategoryObj?.name || 'Expense'}")`} 
+                style={{
+                  flex: 1,
+                  background: 'none',
+                  border: 'none',
+                  outline: 'none',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                  padding: '0.55rem 0',
+                  fontFamily: 'var(--font-sans)'
+                }}
+              />
+              <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.6 }} />
             </div>
-          </div>
 
-          {/* ── Category Chip Row (Top Used + All Picker) ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-              Category
-            </span>
-            <div style={chipRowStyle} className="no-scrollbar">
-              {quickCategories.map(cat => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  style={chipStyle(category === cat.id)}
-                >
-                  {category === cat.id && <Check size={12} />}
-                  <CategoryIcon icon={cat.icon} size={14} />
-                  <span>{cat.name}</span>
-                </button>
-              ))}
-              {hasMoreCategories && (
-                <button
-                  type="button"
-                  data-fold-picker-trigger="true"
-                  onClick={() => setPickerMode('category')}
-                  style={allChipStyle}
-                >
-                  <span>All</span>
-                  <ChevronDown size={12} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* ── Type (Ownership) Chip Row (Core) ── */}
-          {!isSolo && showFormSplits && !isPersonalBucket && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                Type
+            {/* Space (Bucket) Chip Row */}
+            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                {UI_TERMINOLOGY.bucket}
               </span>
-              <div style={chipRowStyle}>
+              <div style={chipRowStyle} className="no-scrollbar">
                 {(() => {
-                  const ownerships = ['mine', 'ours', 'partner'] as const;
-                  const sortedOwnerships = [...ownerships].sort((x, y) => (x === ownership ? -1 : y === ownership ? 1 : 0));
-                  return sortedOwnerships.map(o => (
-                    <button 
-                      key={o}
-                      type="button" 
-                      onClick={() => handleOwnershipChange(o)}
-                      style={chipStyle(ownership === o)}
+                  const filteredBuckets = buckets.filter(b => {
+                    if (b.status !== 'active' && b.id !== bucketId) return false;
+                    if (ownership === 'ours') {
+                      return b.type !== 'personal';
+                    } else {
+                      return true;
+                    }
+                  });
+                  if (filteredBuckets.length === 0) {
+                    return (
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.25rem 0' }}>
+                        No personal spaces found. Create one in Spaces!
+                      </span>
+                    );
+                  }
+                  const sortedBuckets = [...filteredBuckets].sort((x, y) => (x.id === bucketId ? -1 : y.id === bucketId ? 1 : 0));
+                  return sortedBuckets.map(b => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => handleBucketChange(b.id)}
+                      style={chipStyle(bucketId === b.id)}
                     >
-                      {ownership === o && <Check size={12} />}
-                      {o === 'mine' ? <User size={13} /> : o === 'ours' ? <Users size={13} /> : <Gift size={13} />}
-                      <span>{o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}</span>
+                      {bucketId === b.id && <Check size={12} />}
+                      <CategoryIcon icon={b.icon} size={14} />
+                      <span>{b.name}</span>
                     </button>
                   ));
                 })()}
               </div>
             </div>
-          )}
 
-          {/* ── Title Input Card (Core) ── */}
-          <div style={{
-            background: 'var(--bg-card)',
-            border: 'var(--border-weight, 1px) solid var(--border-color)',
-            borderRadius: 'var(--radius-md)',
-            padding: '0.15rem 0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <input 
-              type="text" 
-              value={title} 
-              onChange={(e) => {
-                const val = e.target.value;
-                setTitle(val);
-                const valLower = val.toLowerCase().trim();
-                if (!valLower) return;
+            {/* Category Chip Row */}
+            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                Category
+              </span>
+              <div style={chipRowStyle} className="no-scrollbar">
+                {quickCategories.map(cat => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    style={chipStyle(category === cat.id)}
+                  >
+                    {category === cat.id && <Check size={12} />}
+                    <CategoryIcon icon={cat.icon} size={14} />
+                    <span>{cat.name}</span>
+                  </button>
+                ))}
+                {hasMoreCategories && (
+                  <button
+                    type="button"
+                    data-fold-picker-trigger="true"
+                    onClick={() => setPickerMode('category')}
+                    style={allChipStyle}
+                  >
+                    <span>All</span>
+                    <ChevronDown size={12} />
+                  </button>
+                )}
+              </div>
+            </div>
 
-                const shoppingCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('shopping') || c.id === 'cat-shopping'));
-                const diningCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('dining') || c.name.toLowerCase().includes('food') || c.id === 'cat-dining'));
-                const groceryCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('grocer') || c.id === 'cat-groceries'));
-                const transportCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('transport') || c.id === 'cat-transport'));
-                const utilCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('util') || c.name.toLowerCase().includes('bill') || c.id === 'cat-utilities'));
-                const travelCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('travel') || c.id === 'cat-travel'));
-                const entCat = categories.find(c => !c.isArchived && (c.name.toLowerCase().includes('ent') || c.id === 'cat-ent'));
-
-                if (shoppingCat && (valLower.includes('amazon') || valLower.includes('flipkart') || valLower.includes('myntra') || valLower.includes('ajio') || valLower.includes('nykaa') || valLower.includes('croma'))) {
-                  if (!valLower.includes('fresh') && !valLower.includes('pantry')) {
-                    setCategory(shoppingCat.id);
-                  }
-                } else if (diningCat && (valLower.includes('swiggy') || valLower.includes('zomato') || valLower.includes('starbucks') || valLower.includes('mcdonald') || valLower.includes('kfc') || valLower.includes('domino') || valLower.includes('pizza') || valLower.includes('cafe'))) {
-                  if (!valLower.includes('instamart')) {
-                    setCategory(diningCat.id);
-                  }
-                } else if (groceryCat && (valLower.includes('blinkit') || valLower.includes('zepto') || valLower.includes('instamart') || valLower.includes('bigbasket') || valLower.includes('dmart') || valLower.includes('nature basket') || valLower.includes('fresh'))) {
-                  setCategory(groceryCat.id);
-                } else if (transportCat && (valLower.includes('uber') || valLower.includes('ola') || valLower.includes('rapido') || valLower.includes('metro') || valLower.includes('petrol') || valLower.includes('fuel'))) {
-                  setCategory(transportCat.id);
-                } else if (utilCat && (valLower.includes('electricity') || valLower.includes('water bill') || valLower.includes('gas bill') || valLower.includes('airtel') || valLower.includes('jio') || valLower.includes('broadband') || valLower.includes('dth') || valLower.includes('recharge'))) {
-                  setCategory(utilCat.id);
-                } else if (travelCat && (valLower.includes('flight') || valLower.includes('indigo') || valLower.includes('air india') || valLower.includes('makemytrip') || valLower.includes('cleartrip') || valLower.includes('hotel') || valLower.includes('airbnb'))) {
-                  setCategory(travelCat.id);
-                } else if (entCat && (valLower.includes('netflix') || valLower.includes('spotify') || valLower.includes('bookmyshow') || valLower.includes('pvr') || valLower.includes('inox') || valLower.includes('cinema'))) {
-                  setCategory(entCat.id);
-                }
-              }} 
-              onFocus={() => setIsNumPadOpen(false)}
-              placeholder={`Title (defaults to "${selectedCategoryObj?.name || 'Expense'}")`} 
-              style={{
-                flex: 1,
-                background: 'none',
-                border: 'none',
-                outline: 'none',
-                color: 'var(--text-primary)',
-                fontSize: '0.88rem',
-                fontWeight: 500,
-                padding: '0.65rem 0',
-                fontFamily: 'var(--font-sans)'
-              }}
-            />
-            <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+            {/* Type (Ownership) Chip Row */}
+            {!isSolo && showFormSplits && !isPersonalBucket && (
+              <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                  Type
+                </span>
+                <div style={chipRowStyle}>
+                  {(() => {
+                    const ownerships = ['mine', 'ours', 'partner'] as const;
+                    const sortedOwnerships = [...ownerships].sort((x, y) => (x === ownership ? -1 : y === ownership ? 1 : 0));
+                    return sortedOwnerships.map(o => (
+                      <button 
+                        key={o}
+                        type="button" 
+                        onClick={() => handleOwnershipChange(o)}
+                        style={chipStyle(ownership === o)}
+                      >
+                        {ownership === o && <Check size={12} />}
+                        {o === 'mine' ? <User size={13} /> : o === 'ours' ? <Users size={13} /> : <Gift size={13} />}
+                        <span>{o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}</span>
+                      </button>
+                    ));
+                  })()}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Additional Details Toggle Header ── */}
@@ -1598,91 +1587,89 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0.65rem 0',
+                padding: '0.4rem 0.25rem',
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
                 color: 'var(--text-secondary)',
                 fontSize: '0.82rem',
-                fontWeight: 600,
+                fontWeight: 700,
                 width: '100%',
                 textAlign: 'left',
-                transition: 'all 0.2s ease',
-                marginTop: '0.25rem',
-                marginBottom: '0.25rem'
+                transition: 'all 0.2s ease'
               }}
             >
-              <span style={{ opacity: 0.85 }}>Additional Details</span>
+              <span>Additional Details</span>
               {isAdditionalDetailsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
           )}
 
-          {/* ── Collapsible Panel ── */}
+          {/* ── Collapsible Additional Details Card (Single Grouped White Card) ── */}
           {showDetailsSection && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {/* Date Row & Paid By Row */}
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              {/* Date Row */}
               {showFormDatePayer && (
-                <>
-                  <div 
-                    onClick={async () => {
-                      const selected = await showDatePicker(date);
-                      if (selected) setDate(selected);
-                    }}
-                    style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'space-between',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-card)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                      position: 'relative'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                      <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <div 
+                  className="fold-form-row"
+                  onClick={async () => {
+                    const selected = await showDatePicker(date);
+                    if (selected) setDate(selected);
+                  }}
+                  style={{ 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'space-between',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                      Date
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Calendar size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                         {formatDateLabel(date)}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </span>
                   </div>
+                  <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </span>
+                </div>
+              )}
 
-                  {!isSolo && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Paid by
-                      </span>
-                      <div style={chipRowStyle}>
-                        {(() => {
-                          const payers = [
-                            { key: 'A', name: household.nameA, color: 'var(--primary)' },
-                            { key: 'B', name: household.nameB, color: 'var(--accent)' }
-                          ];
-                          const sortedPayers = [...payers].sort((x, y) => (x.key === paidBy ? -1 : y.key === paidBy ? 1 : 0));
-                          return sortedPayers.map(p => (
-                            <button
-                              key={p.key}
-                              type="button"
-                              onClick={() => handlePayerChange(p.key as 'A' | 'B')}
-                              disabled={ownership !== 'ours'}
-                              style={{
-                                ...chipStyle(paidBy === p.key),
-                                opacity: ownership !== 'ours' ? 0.45 : 1
-                              }}
-                            >
-                              {paidBy === p.key && <Check size={12} />}
-                              <span>{p.name}</span>
-                            </button>
-                          ));
-                        })()}
-                      </div>
-                    </div>
-                  )}
-                </>
+              {/* Paid By Row */}
+              {showFormDatePayer && !isSolo && (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                    Paid by
+                  </span>
+                  <div style={chipRowStyle}>
+                    {(() => {
+                      const payers = [
+                        { key: 'A', name: household.nameA, color: 'var(--primary)' },
+                        { key: 'B', name: household.nameB, color: 'var(--accent)' }
+                      ];
+                      const sortedPayers = [...payers].sort((x, y) => (x.key === paidBy ? -1 : y.key === paidBy ? 1 : 0));
+                      return sortedPayers.map(p => (
+                        <button
+                          key={p.key}
+                          type="button"
+                          onClick={() => handlePayerChange(p.key as 'A' | 'B')}
+                          disabled={ownership !== 'ours'}
+                          style={{
+                            ...chipStyle(paidBy === p.key),
+                            opacity: ownership !== 'ours' ? 0.45 : 1
+                          }}
+                        >
+                          {paidBy === p.key && <Check size={12} />}
+                          <span>{p.name}</span>
+                        </button>
+                      ));
+                    })()}
+                  </div>
+                </div>
               )}
 
               {/* Account Selector (Opt-in) with Best Card Recommendation */}
@@ -1706,12 +1693,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   : null;
 
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                         Account
                       </span>
-                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
+                      <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.1rem', scrollbarWidth: 'none' }}>
                         {quickAccounts.map(acc => {
                           const isSelected = selectedAccountId === acc.id;
                           const limit = acc.limit || 0;
@@ -1770,15 +1757,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 );
               })()}
 
-              {/* Ownership Chip Row (Type) & Splits */}
-              {!isSolo && showFormSplits && (
-                <>
-
-                  {ownership === 'ours' && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Split
-                      </span>
+              {/* Split Row & Inline Partner Split Fields */}
+              {!isSolo && showFormSplits && ownership === 'ours' && (
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                      Split
+                    </span>
                       <div style={chipRowStyle}>
                         {(() => {
                           const methods = [
@@ -1807,17 +1792,14 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         })()}
                       </div>
                     </div>
-                  )}
 
-                  {ownership === 'ours' && (splitMethod === 'percentage' || splitMethod === 'exact') && (
+                  {(splitMethod === 'percentage' || splitMethod === 'exact') && (
                     <div style={{ 
                       display: 'flex',
-                      gap: '0.75rem', 
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-card)',
-                      borderRadius: 'var(--radius-md)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      marginLeft: '0'
+                      gap: '0.65rem', 
+                      padding: '0.6rem 0.75rem',
+                      background: 'var(--bg-well)',
+                      borderRadius: '12px'
                     }}>
                       <div style={{ flex: 1 }}>
                         <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
@@ -1877,20 +1859,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       </div>
                     </div>
                   )}
-                </>
+                </div>
               )}
 
-              {/* Notes Input Card */}
+              {/* Notes Row */}
               {showFormNotes && (
-                <div style={{
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '0.15rem 0.85rem',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '0.5rem'
-                }}>
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', paddingTop: '0.35rem', paddingBottom: '0.35rem' }}>
                   <textarea 
                     value={notes} 
                     onChange={(e) => setNotes(e.target.value)} 
@@ -1903,50 +1877,42 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                       border: 'none',
                       outline: 'none',
                       color: 'var(--text-primary)',
-                      fontSize: '0.85rem',
+                      fontSize: '0.86rem',
                       fontWeight: 500,
-                      padding: '0.65rem 0',
+                      padding: '0.5rem 0',
                       fontFamily: 'var(--font-sans)',
                       resize: 'none',
-                      lineHeight: 1.5
+                      lineHeight: 1.45
                     }}
                   />
-                  <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5, marginTop: '0.7rem' }} />
+                  <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.55, marginTop: '0.6rem' }} />
                 </div>
               )}
 
-              {/* Tags/Labels Input Card */}
+              {/* Labels / Tags Row */}
               {showFormTags && (
-                <div style={{
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '0.65rem 0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.45rem'
-                }}>
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <input 
-                      type="text"
-                      value={tagInput}
+                      type="text" 
+                      value={tagInput} 
                       onChange={(e) => setTagInput(e.target.value)}
                       onKeyDown={handleTagInputKeyDown}
                       onFocus={() => setIsNumPadOpen(false)}
-                      placeholder="Add labels (press Enter, Space or Comma)"
+                      placeholder="Add labels (press Enter, Space or Comma)" 
                       style={{
                         flex: 1,
                         background: 'none',
                         border: 'none',
                         outline: 'none',
                         color: 'var(--text-primary)',
-                        fontSize: '0.85rem',
+                        fontSize: '0.86rem',
                         fontWeight: 500,
-                        padding: '0.35rem 0',
+                        padding: '0.2rem 0',
                         fontFamily: 'var(--font-sans)'
                       }}
                     />
-                    <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
+                    <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.55 }} />
                   </div>
 
                   {tags.length > 0 && (
@@ -2002,10 +1968,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 </div>
               )}
 
-              {/* Optional: Link to Recurring Bill Dropdown */}
+              {/* Optional: Link to Recurring Bill Row */}
               {activeRecurring.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', userSelect: 'none', paddingLeft: '0.2rem' }}>
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', userSelect: 'none' }}>
                     <input
                       type="checkbox"
                       id="isRecurringBillCheckbox"
@@ -2031,13 +1997,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
                   {isRecurringBill && (
                     <div style={{
-                      background: 'var(--bg-card)',
-                      border: 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '0.65rem 0.85rem',
+                      background: 'var(--bg-well)',
+                      borderRadius: '12px',
+                      padding: '0.55rem 0.75rem',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.65rem'
+                      gap: '0.6rem'
                     }}>
                       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
                         Link Bill
@@ -2072,18 +2037,14 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
               {/* Receipt / Attachment Row */}
               {showFormReceipts && (
                 <div 
+                  className="fold-form-row"
                   onClick={() => { if (receipt) setShowPreview(true); }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '0.6rem 0.85rem',
-                    background: 'var(--bg-card)',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    borderRadius: 'var(--radius-md)',
                     cursor: receipt ? 'pointer' : 'default',
-                    position: 'relative',
-                    marginBottom: '0.5rem'
+                    position: 'relative'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -2147,13 +2108,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           {/* Spacer to push content above sticky keypad */}
           {isNumPadOpen && <div style={{ height: '300px', flexShrink: 0 }} />}
 
-          {/* ── Action Buttons ── */}
+          {/* ── Action Button ── */}
           {!isNumPadOpen && (
             <div style={{
               display: 'flex',
-              paddingTop: '0.85rem',
-              paddingBottom: '0.85rem',
-              borderTop: 'var(--border-weight, 1px) solid var(--border-color)'
+              paddingTop: '0.35rem',
+              paddingBottom: '0.85rem'
             }}>
               <button 
                 type="submit" 

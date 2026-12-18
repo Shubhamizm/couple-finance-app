@@ -119,7 +119,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
 
 
           {/* Goal creation Form */}
-          <form onSubmit={handleCreateGoal} className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <form onSubmit={handleCreateGoal} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {/* Scope (Shared vs Personal) selector */}
             {!isSolo && (
@@ -466,7 +466,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                   : 'Overall Progress';
 
               return (
-                <div className="fold-well animate-fade-in">
+                <div className="animate-fade-in">
                   <div
                     className="fold-inner-card"
                     style={{
@@ -545,8 +545,8 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
             </div>
           )}
 
-          {/* Goals Display (Fold Nested Well) */}
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          {/* Goals Display */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {filteredGoals.length === 0 ? (
               <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                 {savingsGoals.length === 0

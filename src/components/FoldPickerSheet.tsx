@@ -90,59 +90,23 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
       >
         <div className="bottom-sheet-grab" style={{ marginBottom: '0.75rem' }} />
 
-        {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '0.75rem',
-          }}
-        >
-          <div>
-            <h3
-              style={{
-                margin: 0,
-                fontSize: '1.05rem',
-                fontWeight: 800,
-                color: 'var(--text-primary)',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              {title}
-            </h3>
-            {subtitle && (
-              <div
-                style={{
-                  fontSize: '0.74rem',
-                  color: 'var(--text-muted)',
-                  marginTop: '0.1rem',
-                }}
-              >
-                {subtitle}
-              </div>
-            )}
-          </div>
+        {/* Signature Fold Circular [✕] Header */}
+        <div className="fold-sheet-header" style={{ marginBottom: '0.75rem' }}>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close picker"
-            style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              background: 'var(--bg-well)',
-              border: '1px solid var(--border-color)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            className="fold-circle-close-btn"
           >
             <X size={16} />
           </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">{title}</h3>
+            {subtitle && (
+              <div className="fold-sheet-subtitle">{subtitle}</div>
+            )}
+          </div>
+          <span style={{ width: '36px' }} />
         </div>
 
         {/* Search Input (Fold Figma #f0f1f5 8px + #788dba 2px focus ring) */}
@@ -225,7 +189,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
 
           {filtered.length === 0 ? (
             <div
-              className="fold-well"
+              className="fold-inner-card"
               style={{
                 padding: '1.75rem 1rem',
                 textAlign: 'center',
@@ -237,9 +201,8 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
             </div>
           ) : mode === 'grid' ? (
             <div
-              className="fold-well"
               style={{
-                padding: '0.6rem',
+                padding: '0.1rem 0',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '0.5rem',
@@ -319,7 +282,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
               })}
             </div>
           ) : (
-            <div className="fold-well" style={{ padding: '0.45rem' }}>
+            <div>
               <div className="fold-stack-list">
                 {filtered.map((item) => {
                   const isSelected = item.id === selectedId;

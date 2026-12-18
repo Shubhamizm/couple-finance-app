@@ -12,7 +12,8 @@ import {
   Clock,
   CheckCircle,
   MoreVertical,
-  ChevronRight
+  ChevronRight,
+  ChevronDown
 } from 'lucide-react';
 
 interface BucketsTabProps {
@@ -319,7 +320,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   })}
                 </select>
                 <div style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
-                  <span style={{ fontSize: '0.55rem' }}>▼</span>
+                  <ChevronDown size={13} strokeWidth={2.2} />
                 </div>
               </div>
             </div>
@@ -413,9 +414,9 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
             </div>
           )}
 
-          {/* Fold Spaces Summary Header Card (matching Fold spaces-light.png) */}
+          {/* Fold Spaces Summary Header Card */}
           {filteredBuckets.length > 0 && (
-            <div className="fold-well" style={{ marginBottom: '1rem' }}>
+            <div style={{ marginBottom: '1rem' }}>
               <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
                 <div style={{ padding: '0.95rem 1.05rem', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
@@ -488,8 +489,8 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
             </div>
           )}
 
-          {/* Buckets List (Fold Well) */}
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          {/* Buckets List */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {filteredBuckets.length === 0 ? (
               <div className="fold-inner-card" style={{ padding: '2.5rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                 No {typeFilter !== 'all' ? `${typeFilter} ` : ''}{statusSegment} {UI_TERMINOLOGY.bucketPluralLower} found. Create one above or modify filters.

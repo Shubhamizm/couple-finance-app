@@ -78,8 +78,8 @@ export const Fairness: React.FC = () => {
         </p>
       </div>
 
-      {/* Main Equity Analyzer Well */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      {/* Main Equity Analyzer */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
             <Scale size={13} style={{ color: 'var(--text-primary)' }} /> Equity Analyzer
@@ -223,7 +223,7 @@ export const Fairness: React.FC = () => {
       </div>
 
       {/* Equity Insight & Advice */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
         <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', gap: '0.65rem', alignItems: 'flex-start' }}>
           <div className="fold-icon-squircle" style={{ width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Info
@@ -263,7 +263,7 @@ export const Fairness: React.FC = () => {
       </div>
 
       {/* Household Incomes Summary */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
           <h4 style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
             Household Incomes

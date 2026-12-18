@@ -135,34 +135,25 @@ export const DatePickerSheet: React.FC = () => {
         {/* Grab Handle */}
         <div className="bottom-sheet-grab" style={{ marginBottom: '0.25rem' }} />
 
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.1rem' }}>
-          <div>
-            <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              {datePickerConfig.title || 'Select Date'}
-            </h3>
-            <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
-              {datePickerConfig.subtitle || 'Choose a specific date for transactions'}
-            </p>
-          </div>
+        {/* Signature Fold Circular [✕] Header */}
+        <div className="fold-sheet-header" style={{ marginBottom: '0.2rem' }}>
           <button
             type="button"
             onClick={() => closeDatePicker()}
-            style={{
-              background: 'var(--bg-opacity-05)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              color: 'var(--text-secondary)',
-              borderRadius: 'var(--radius-sm)',
-              width: '28px',
-              height: '28px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
+            aria-label="Close date picker"
+            className="fold-circle-close-btn"
           >
             <X size={16} />
           </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">
+              {datePickerConfig.title || 'Select Date'}
+            </h3>
+            <p className="fold-sheet-subtitle">
+              {datePickerConfig.subtitle || 'Choose a specific date for transactions'}
+            </p>
+          </div>
+          <span style={{ width: '36px' }} />
         </div>
 
         {/* Presets Row */}

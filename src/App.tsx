@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { useApp, CategoryIcon, getMappedLucideIconName } from './context/AppContext';
+import { useApp, CategoryIcon, getMappedLucideIconName, getBrandIconForTitle } from './context/AppContext';
 import { Dashboard } from './components/Dashboard';
 import { BucketsTab } from './components/BucketsTab';
 import { MoreTab } from './components/MoreTab';
@@ -2000,7 +2000,10 @@ const App: React.FC = () => {
                         justifyContent: 'center',
                         fontSize: '0.75rem'
                       }}>
-                        {getCategoryIcon(re.category)}
+                        {(() => {
+                          const brandIcon = getBrandIconForTitle(re.title);
+                          return brandIcon ? <CategoryIcon icon={brandIcon} size={16} /> : getCategoryIcon(re.category);
+                        })()}
                       </div>
                       <div>
                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</div>
@@ -2170,7 +2173,12 @@ const App: React.FC = () => {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
             <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
-              {getCategoryIcon(re.category, 18, isPaused ? 'var(--text-muted)' : 'var(--text-primary)')}
+              {(() => {
+                const brandIcon = getBrandIconForTitle(re.title);
+                return brandIcon
+                  ? <CategoryIcon icon={brandIcon} size={22} />
+                  : getCategoryIcon(re.category, 18, isPaused ? 'var(--text-muted)' : 'var(--text-primary)');
+              })()}
             </div>
 
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.26rem' }}>
@@ -2237,9 +2245,9 @@ const App: React.FC = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
 
-        {/* COMMITMENTS - Fold Nested Well */}
+        {/* COMMITMENTS */}
         {recurringExpenses.length > 0 && (
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
               <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {periodLabel}
@@ -2291,7 +2299,7 @@ const App: React.FC = () => {
 
         {/* NEXT DUE & OVERDUE OBLIGATIONS */}
         {pendingRecs.length > 0 && (
-          <div className="fold-well animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             <div
               style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '0.15rem 0.35rem 0 0.35rem' }}
               onClick={() => setUnpaidExpanded(!unpaidExpanded)}
@@ -2359,7 +2367,12 @@ const App: React.FC = () => {
 
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <p style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
-                              {getCategoryIcon(re.category, 14, 'var(--text-secondary)')}
+                              {(() => {
+                                const brandIcon = getBrandIconForTitle(re.title);
+                                return brandIcon
+                                  ? <CategoryIcon icon={brandIcon} size={16} />
+                                  : getCategoryIcon(re.category, 14, 'var(--text-secondary)');
+                              })()}
                               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</span>
                             </p>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.24rem', flexWrap: 'wrap' }}>
@@ -2393,7 +2406,7 @@ const App: React.FC = () => {
 
         {/* ACTIVE COMMITMENTS - Bills & Subscriptions */}
         {activeRecs.length === 0 ? (
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
               <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                 Active Commitments
@@ -2406,7 +2419,7 @@ const App: React.FC = () => {
         ) : (
           <>
             {activeBills.length > 0 && (
-              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Receipt size={13} style={{ color: 'var(--text-secondary)' }} />
@@ -2425,7 +2438,7 @@ const App: React.FC = () => {
             )}
 
             {activeSubs.length > 0 && (
-              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <CreditCard size={13} style={{ color: 'var(--text-secondary)' }} />
@@ -2447,7 +2460,7 @@ const App: React.FC = () => {
 
         {/* PAUSED ITEMS */}
         {pausedRecs.length > 0 && (
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
               <h4 style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                 Paused Items
@@ -3143,248 +3156,358 @@ const App: React.FC = () => {
 
     if (isSolo) {
       return (
-        <form onSubmit={handleSubmitIncomes} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', padding: '0.2rem' }}>
-          <div>
-            <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.4rem' }}>
-              Your Name
-            </label>
-            <input
-              type="text"
-              value={nameA}
-              onChange={(e) => setNameA(e.target.value)}
-              className="form-input"
-              placeholder="Your Name"
-              required
-            />
-          </div>
+        <form onSubmit={handleSubmitIncomes} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '50%',
+                  background: 'var(--fold-navy-btn)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 800,
+                  fontSize: '0.9rem',
+                  flexShrink: 0
+                }}>
+                  {(nameA || 'U').trim().charAt(0).toUpperCase()}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {nameA.trim() || 'Your Profile'}
+                  </span>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    Personal monthly income baseline
+                  </span>
+                </div>
+              </div>
 
-          <div>
-            <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.4rem' }}>
-              Monthly Income ({currency})
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={incomeA}
-              onChange={(e) => handleNumberInputChange(e, setIncomeA)}
-              className="form-input"
-              placeholder={`Income (${currency})`}
-              required
-            />
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.35rem' }}>
+                  Your Name
+                </label>
+                <input
+                  type="text"
+                  value={nameA}
+                  onChange={(e) => setNameA(e.target.value)}
+                  className="form-input"
+                  placeholder="Your Name"
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.35rem' }}>
+                  Monthly Income ({currency})
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span style={{ position: 'absolute', left: '0.9rem', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', pointerEvents: 'none' }}>{currency}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={incomeA}
+                    onChange={(e) => handleNumberInputChange(e, setIncomeA)}
+                    className="form-input"
+                    placeholder="0"
+                    style={{ paddingLeft: '2rem', fontWeight: 700 }}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <button
             type="submit"
-            className="btn btn-primary"
+            className="fold-pill-navy"
             style={{
               width: '100%',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-full)',
-              background: 'var(--accent)',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '0.8rem',
+              padding: '0.88rem',
+              fontSize: '0.9rem',
               fontWeight: 700,
-              fontFamily: 'var(--font-mono)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginTop: '0.5rem'
+              justifyContent: 'center',
+              gap: '0.45rem',
+              marginTop: '0.2rem'
             }}
           >
-            Save Profile & Income
+            <Check size={16} />
+            <span>Save Profile &amp; Income</span>
           </button>
         </form>
       );
     }
 
+    const totalCombinedIncome = parsedIncA + parsedIncB;
+    const sharePctA = totalCombinedIncome > 0 ? Math.round((parsedIncA / totalCombinedIncome) * 100) : 50;
+    const sharePctB = 100 - sharePctA;
+
     return (
-      <form onSubmit={handleSubmitIncomes} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', padding: '0.2rem' }}>
-        
-        {/* Partner A Profile */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--accent)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {nameA || 'Partner A'} {currentUser === 'A' ? '(You)' : ''}
-          </span>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1rem' }}>
-            <div>
-              <label style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>
-                Name
-              </label>
-              <input
-                type="text"
-                value={nameA}
-                onChange={(e) => setNameA(e.target.value)}
-                className="form-input"
-                placeholder="Name"
-                required
-              />
+      <form onSubmit={handleSubmitIncomes} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+        {/* Partner Profiles */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Partner Profiles
+            </span>
+          </div>
+
+          {/* Partner A */}
+          <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <div style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: 'var(--fold-navy-btn)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '0.74rem',
+                  fontWeight: 800
+                }}>
+                  {(nameA || 'A').trim().charAt(0).toUpperCase()}
+                </div>
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {nameA.trim() || 'Partner A'}
+                </span>
+              </div>
+              {currentUser === 'A' && (
+                <span className="fold-tag-pill" style={{ background: 'var(--fold-navy-btn)', borderColor: 'var(--fold-navy-btn)', color: '#ffffff' }}>
+                  You
+                </span>
+              )}
             </div>
-            <div>
-              <label style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>
-                Income ({currency})
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={incomeA}
-                onChange={(e) => handleNumberInputChange(e, setIncomeA)}
-                className="form-input"
-                placeholder="Income"
-                required
-              />
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: '0.75rem' }}>
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  Name
+                </label>
+                <input
+                  type="text"
+                  value={nameA}
+                  onChange={(e) => setNameA(e.target.value)}
+                  className="form-input"
+                  placeholder="Name"
+                  required
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  Income ({currency})
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span style={{ position: 'absolute', left: '0.75rem', fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-muted)', pointerEvents: 'none' }}>{currency}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={incomeA}
+                    onChange={(e) => handleNumberInputChange(e, setIncomeA)}
+                    className="form-input"
+                    placeholder="0"
+                    style={{ paddingLeft: '1.75rem', fontWeight: 700 }}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Partner B */}
+          <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                <div style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: '#6e7694',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '0.74rem',
+                  fontWeight: 800
+                }}>
+                  {(nameB || 'B').trim().charAt(0).toUpperCase()}
+                </div>
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {nameB.trim() || 'Partner B'}
+                </span>
+              </div>
+              {currentUser === 'B' && (
+                <span className="fold-tag-pill" style={{ background: 'var(--fold-navy-btn)', borderColor: 'var(--fold-navy-btn)', color: '#ffffff' }}>
+                  You
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: '0.75rem' }}>
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  Name
+                </label>
+                <input
+                  type="text"
+                  value={nameB}
+                  onChange={(e) => setNameB(e.target.value)}
+                  className="form-input"
+                  placeholder="Name"
+                  required
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                  Income ({currency})
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span style={{ position: 'absolute', left: '0.75rem', fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-muted)', pointerEvents: 'none' }}>{currency}</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={incomeB}
+                    onChange={(e) => handleNumberInputChange(e, setIncomeB)}
+                    className="form-input"
+                    placeholder="0"
+                    style={{ paddingLeft: '1.75rem', fontWeight: 700 }}
+                    required
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Partner B Profile */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            {nameB || 'Partner B'} {currentUser === 'B' ? '(You)' : ''}
-          </span>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1rem' }}>
-            <div>
-              <label style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>
-                Name
-              </label>
-              <input
-                type="text"
-                value={nameB}
-                onChange={(e) => setNameB(e.target.value)}
-                className="form-input"
-                placeholder="Name"
-                required
-              />
+        {/* Default Split Mode */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Default Split Mode
+            </span>
+          </div>
+
+          <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.48rem' }}>
+              {[
+                { id: 'fully-shared', label: '50/50 Shared', disabled: false },
+                { id: 'income-based', label: 'Income Proportional', disabled: parsedIncA === 0 || parsedIncB === 0 },
+                { id: 'shared-only', label: 'Shared Only', disabled: false },
+                { id: 'fixed-contribution', label: 'Fixed Ratio', disabled: false }
+              ].map((opt) => {
+                const isSelected = mode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={opt.disabled}
+                    onClick={() => setMode(opt.id as typeof mode)}
+                    style={{
+                      ...appChipStyle(isSelected),
+                      borderRadius: '12px',
+                      padding: '0.62rem 0.65rem',
+                      fontSize: '0.78rem',
+                      justifyContent: 'center',
+                      gap: '0.35rem',
+                      opacity: opt.disabled ? 0.42 : 1,
+                      cursor: opt.disabled ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    {isSelected && <Check size={13} />}
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <label style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>
-                Income ({currency})
-              </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={incomeB}
-                onChange={(e) => handleNumberInputChange(e, setIncomeB)}
-                className="form-input"
-                placeholder="Income"
-                required
-              />
+
+            {/* Live Proportional Split Bar */}
+            <div style={{
+              background: 'var(--bg-well)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '14px',
+              padding: '0.55rem 0.65rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.45rem'
+            }}>
+              <div style={{ display: 'flex', gap: '0.35rem', width: '100%' }}>
+                {[
+                  { key: 'a', name: nameA.trim() || 'Partner A', pct: mode === 'income-based' ? sharePctA : 50, dark: true },
+                  { key: 'b', name: nameB.trim() || 'Partner B', pct: mode === 'income-based' ? sharePctB : 50, dark: false }
+                ].map(seg => (
+                  <div
+                    key={seg.key}
+                    style={{
+                      flex: `${Math.max(seg.pct, 25)} 1 0%`,
+                      minWidth: 0,
+                      display: 'flex',
+                      flexDirection: 'column'
+                    }}
+                  >
+                    <span style={{
+                      alignSelf: 'flex-start',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      padding: '0.1rem 0.45rem',
+                      borderRadius: '6px 6px 0 0',
+                      background: seg.dark ? 'var(--fold-navy-btn)' : 'var(--border-color)',
+                      color: seg.dark ? '#ffffff' : 'var(--text-primary)',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      lineHeight: 1.2
+                    }}>
+                      {seg.name}
+                    </span>
+                    <div style={{
+                      width: '100%',
+                      borderRadius: '0 8px 8px 8px',
+                      padding: '0.28rem 0.25rem',
+                      background: seg.dark ? 'var(--fold-navy-btn)' : '#8b94b0',
+                      color: '#ffffff',
+                      textAlign: 'center',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      fontVariantNumeric: 'tabular-nums'
+                    }}>
+                      {seg.pct}%
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.35 }}>
+                {mode === 'income-based'
+                  ? 'Shared expenses split automatically in proportion to your monthly incomes.'
+                  : mode === 'shared-only'
+                    ? 'Only explicitly shared expenses are split equally between both partners.'
+                    : mode === 'fixed-contribution'
+                      ? 'Uses your configured fixed ratio on new shared expenses.'
+                      : 'All shared expenses split 50/50 by default.'}
+              </p>
             </div>
           </div>
-        </div>
-
-        {/* Global Split Mode Chip Row */}
-        <div>
-          <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, fontFamily: 'var(--font-mono)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '0.6rem' }}>
-            Default Split Mode
-          </label>
-          <div style={{
-            display: 'flex',
-            gap: '0.4rem',
-            overflowX: 'auto',
-            paddingBottom: '0.15rem',
-            scrollbarWidth: 'none',
-            WebkitOverflowScrolling: 'touch'
-          }}>
-            <button
-              type="button"
-              onClick={() => setMode('fully-shared')}
-              style={{
-                flexShrink: 0,
-                padding: '0.45rem 0.95rem',
-                borderRadius: '20px',
-                border: mode === 'fully-shared' ? 'var(--border-weight, 1.5px) solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                background: mode === 'fully-shared' ? 'var(--accent-light)' : 'transparent',
-                color: mode === 'fully-shared' ? 'var(--accent)' : 'var(--text-secondary)',
-                fontSize: '0.78rem',
-                fontWeight: mode === 'fully-shared' ? 600 : 500,
-                cursor: 'pointer'
-              }}
-            >
-              50/50 Shared
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('income-based')}
-              disabled={parsedIncA === 0 || parsedIncB === 0}
-              style={{
-                flexShrink: 0,
-                padding: '0.45rem 0.95rem',
-                borderRadius: '20px',
-                border: mode === 'income-based' ? 'var(--border-weight, 1.5px) solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                background: mode === 'income-based' ? 'var(--accent-light)' : 'transparent',
-                color: mode === 'income-based' ? 'var(--accent)' : 'var(--text-secondary)',
-                fontSize: '0.78rem',
-                fontWeight: mode === 'income-based' ? 600 : 500,
-                cursor: 'pointer',
-                opacity: (parsedIncA === 0 || parsedIncB === 0) ? 0.4 : 1
-              }}
-            >
-              Income Proportional
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('shared-only')}
-              style={{
-                flexShrink: 0,
-                padding: '0.45rem 0.95rem',
-                borderRadius: '20px',
-                border: mode === 'shared-only' ? 'var(--border-weight, 1.5px) solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                background: mode === 'shared-only' ? 'var(--accent-light)' : 'transparent',
-                color: mode === 'shared-only' ? 'var(--accent)' : 'var(--text-secondary)',
-                fontSize: '0.78rem',
-                fontWeight: mode === 'shared-only' ? 600 : 500,
-                cursor: 'pointer'
-              }}
-            >
-              Shared Only
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('fixed-contribution')}
-              style={{
-                flexShrink: 0,
-                padding: '0.45rem 0.95rem',
-                borderRadius: '20px',
-                border: mode === 'fixed-contribution' ? 'var(--border-weight, 1.5px) solid var(--accent)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                background: mode === 'fixed-contribution' ? 'var(--accent-light)' : 'transparent',
-                color: mode === 'fixed-contribution' ? 'var(--accent)' : 'var(--text-secondary)',
-                fontSize: '0.78rem',
-                fontWeight: mode === 'fixed-contribution' ? 600 : 500,
-                cursor: 'pointer'
-              }}
-            >
-              Fixed Ratio
-            </button>
-          </div>
-        </div>
-
-        <div style={{ padding: '0.75rem', background: 'var(--bg-opacity-02)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>Mode Guide</span>
-          <p style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: '1.4', margin: 0 }}>
-            <strong>Fully Shared:</strong> Splits all shared expenses 50/50.<br />
-            <strong>Income-Based:</strong> Splits shared expenses based on the income ratio (currently: {nameA || 'Partner A'} {Math.round(parsedIncA / (parsedIncA + parsedIncB || 1) * 100)}% vs {nameB || 'Partner B'} {Math.round(parsedIncB / (parsedIncA + parsedIncB || 1) * 100)}%).
-          </p>
         </div>
 
         <button
           type="submit"
-          className="btn btn-primary"
+          className="fold-pill-navy"
           style={{
             width: '100%',
-            padding: '0.75rem',
-            borderRadius: 'var(--radius-full)',
-            background: 'var(--accent)',
-            border: 'none',
-            color: '#ffffff',
-            fontSize: '0.8rem',
+            padding: '0.88rem',
+            fontSize: '0.9rem',
             fontWeight: 700,
-            fontFamily: 'var(--font-mono)',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            marginTop: '0.5rem'
+            justifyContent: 'center',
+            gap: '0.45rem',
+            marginTop: '0.2rem'
           }}
         >
-          Save Profiles & Incomes
+          <Check size={16} />
+          <span>Save Profiles &amp; Incomes</span>
         </button>
       </form>
     );
@@ -3957,7 +4080,7 @@ const App: React.FC = () => {
 
         {showAccountForm ? (
           <form onSubmit={handleSaveAccountForm} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
                 {/* Icon + Account Name */}
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -4429,7 +4552,7 @@ const App: React.FC = () => {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {accounts.filter(a => a.status !== 'archived').length === 0 ? (
-              <div className="fold-well" style={{ padding: '0.5rem' }}>
+              <div>
                 <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                   No payment accounts configured yet. Tap + to add one.
                 </div>
@@ -4468,7 +4591,7 @@ const App: React.FC = () => {
               return (
                 <>
                   {/* Top Fold Accounts Overview Card */}
-                  <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         Monthly Spend
@@ -4644,8 +4767,8 @@ const App: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Accounts List (Fold Well) */}
-                  <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {/* Accounts List */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                     {filteredAccounts.length === 0 ? (
                       <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                         No accounts match the selected filters.
@@ -5269,11 +5392,11 @@ const App: React.FC = () => {
                 <ArrowLeft size={20} />
               </button>
               <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <h2 style={{ fontSize: '1.2rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                <h2 style={{ fontSize: '1.5rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
                   {editingBucketId ? `Edit ${UI_TERMINOLOGY.bucket}` : `New ${UI_TERMINOLOGY.bucket}`}
                 </h2>
-                <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
-                  {editingBucketId ? `Modify ${UI_TERMINOLOGY.bucket.toLowerCase()} details and limits` : `Create a new finance ${UI_TERMINOLOGY.bucket.toLowerCase()}`}
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
+                  {editingBucketId ? `Modify ${UI_TERMINOLOGY.bucket.toLowerCase()} details and split defaults` : `Create a new shared or personal ${UI_TERMINOLOGY.bucket.toLowerCase()}`}
                 </p>
               </div>
             </div>
@@ -5647,30 +5770,20 @@ const App: React.FC = () => {
 
             return (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                {/* Back Arrow Header */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <button
-                      type="button"
-                      onClick={handleCancelEditRecurring}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer',
-                        padding: '0.25rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '50%'
-                      }}
-                    >
-                      <ArrowLeft size={20} />
-                    </button>
-                    <h2 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, letterSpacing: '-0.02em' }}>
-                      {editingRecId ? 'Configure Recurring' : 'New Recurring'}
-                    </h2>
-                  </div>
+                {/* Circular Back Header */}
+                <div style={{ display: 'grid', gridTemplateColumns: '36px 1fr 36px', alignItems: 'center', gap: '0.6rem' }}>
+                  <button
+                    type="button"
+                    onClick={handleCancelEditRecurring}
+                    aria-label="Go back"
+                    className="fold-circle-close-btn"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                  <h2 style={{ fontSize: '1.1rem', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0, textAlign: 'center', letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
+                    {editingRecId ? 'Configure Recurring' : 'New Recurring'}
+                  </h2>
+                  <span style={{ width: '36px' }} />
                 </div>
 
                 <form onSubmit={handleSaveRecurring} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -5703,7 +5816,7 @@ const App: React.FC = () => {
                       }}
                       title="Choose category"
                     >
-                      <CategoryIcon icon={selectedRecCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
+                      <CategoryIcon icon={getBrandIconForTitle(recTitle) || selectedRecCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
                       <span
                         style={{
                           position: 'absolute',
@@ -5822,254 +5935,64 @@ const App: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Title Input Card */}
-                  <div style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '0.15rem 0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}>
-                    <input
-                      type="text"
-                      placeholder="Title (e.g. Spotify, WiFi)"
-                      value={recTitle}
-                      onChange={(e) => setRecTitle(e.target.value)}
-                      style={{
-                        flex: 1,
-                        background: 'none',
-                        border: 'none',
-                        outline: 'none',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.88rem',
-                        fontWeight: 500,
-                        padding: '0.65rem 0',
-                        fontFamily: 'var(--font-sans)'
-                      }}
-                      required
-                    />
-                    <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
-                  </div>
-
-                  {/* Category Quick-Pick + All Picker */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                      Category
-                    </span>
-                    <div className="no-scrollbar" style={{
-                      display: 'flex',
-                      gap: '0.4rem',
-                      overflowX: 'auto',
-                      paddingBottom: '0.15rem',
-                      scrollbarWidth: 'none',
-                      WebkitOverflowScrolling: 'touch',
-                      flex: 1
-                    }}>
-                      {quickRecCategories.map(cat => {
-                        const isSelected = recCategory === cat.id;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            onClick={() => setRecCategory(cat.id)}
-                            style={appChipStyle(isSelected)}
-                          >
-                            {isSelected && <Check size={12} />}
-                            <CategoryIcon icon={cat.icon} size={14} />
-                            <span>{cat.name}</span>
-                          </button>
-                        );
-                      })}
-                      {hasMoreRecCategories && (
-                        <button
-                          type="button"
-                          onClick={() => setRecPickerMode('category')}
-                          style={{
-                            flexShrink: 0,
-                            padding: '0.38rem 0.7rem',
-                            borderRadius: '20px',
-                            border: '1px solid var(--border-color)',
-                            background: 'var(--bg-well)',
-                            color: 'var(--text-primary)',
-                            fontSize: '0.73rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.22rem',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          <span>All</span>
-                          <ChevronDown size={12} />
-                        </button>
-                      )}
+                  {/* Core Schedule Card (Title, Category, Frequency, Type) */}
+                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                    {/* Title Input Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.35rem', paddingBottom: '0.35rem' }}>
+                      <input
+                        type="text"
+                        placeholder="Title (e.g. Spotify, WiFi)"
+                        value={recTitle}
+                        onChange={(e) => setRecTitle(e.target.value)}
+                        style={{
+                          flex: 1,
+                          background: 'none',
+                          border: 'none',
+                          outline: 'none',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          padding: '0.55rem 0',
+                          fontFamily: 'var(--font-sans)'
+                        }}
+                        required
+                      />
+                      <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.6 }} />
                     </div>
-                  </div>
 
-                  {/* Frequency */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                      Freq
-                    </span>
-                    <div className="no-scrollbar" style={{
-                      display: 'flex',
-                      gap: '0.4rem',
-                      overflowX: 'auto',
-                      paddingBottom: '0.15rem',
-                      scrollbarWidth: 'none',
-                      WebkitOverflowScrolling: 'touch',
-                      flex: 1
-                    }}>
-                      {([
-                        { id: 'daily', label: 'Daily' },
-                        { id: 'weekly', label: 'Weekly' },
-                        { id: 'biweekly', label: 'Biweekly' },
-                        { id: 'monthly', label: 'Monthly' },
-                        { id: 'quarterly', label: 'Quarterly' },
-                        { id: 'yearly', label: 'Yearly' }
-                      ] as const).slice().sort((x, y) => (recFrequency === x.id ? -1 : recFrequency === y.id ? 1 : 0)).map(f => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setRecFrequency(f.id)}
-                          style={appChipStyle(recFrequency === f.id)}
-                        >
-                          {recFrequency === f.id && <Check size={12} />}
-                          <span>{f.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Type */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                      Type
-                    </span>
-                    <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
-                      {([
-                        { id: 'Subscription', label: 'Subscription' },
-                        { id: 'Recurring', label: 'Bill' }
-                      ] as const).slice().sort((x, y) => (recType === x.id ? -1 : recType === y.id ? 1 : 0)).map(t => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setRecType(t.id)}
-                          style={{ ...appChipStyle(recType === t.id), flex: 1 }}
-                        >
-                          {recType === t.id && <Check size={12} />}
-                          {t.id === 'Subscription' ? <RefreshCw size={12} /> : <Receipt size={12} />}
-                          <span>{t.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Due Date picker card (Fold DatePickerSheet) */}
-                  <div
-                    onClick={async () => {
-                      const selected = await showDatePicker(recDueDate, 'Due Date', 'Choose next billing date');
-                      if (selected) setRecDueDate(selected);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <Calendar size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                      <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {formatRecDateLabel(recDueDate)}
+                    {/* Category Quick-Pick + All Picker Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                        Category
                       </span>
-                    </div>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                      {recDueDate ? new Date(recDueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
-                    </span>
-                  </div>
-
-                  {/* Paid By Chip Row */}
-                  {!isSolo && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Paid by
-                      </span>
-                      <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
-                        {([
-                          { id: 'A', label: household.nameA },
-                          { id: 'B', label: household.nameB }
-                        ] as const).slice().sort((x, y) => (recPaidBy === x.id ? -1 : recPaidBy === y.id ? 1 : 0)).map(p => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => setRecPaidBy(p.id)}
-                            style={{ ...appChipStyle(recPaidBy === p.id), flex: 1 }}
-                          >
-                            {recPaidBy === p.id && <Check size={12} />}
-                            <span>{p.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Account Quick-Pick + All Picker */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                      Account
-                    </span>
-                    {accounts.length === 0 ? (
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <span>No accounts created yet.</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAddRecForm(false);
-                            setActiveSubScreen('accounts');
-                          }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--accent)',
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            textDecoration: 'underline',
-                            cursor: 'pointer',
-                            padding: 0
-                          }}
-                        >
-                          + Add Account
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="no-scrollbar" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
-                        {quickRecAccounts.map(acc => {
-                          const isSelected = recAccountId === acc.id;
+                      <div className="no-scrollbar" style={{
+                        display: 'flex',
+                        gap: '0.4rem',
+                        overflowX: 'auto',
+                        paddingBottom: '0.1rem',
+                        scrollbarWidth: 'none',
+                        WebkitOverflowScrolling: 'touch',
+                        flex: 1
+                      }}>
+                        {quickRecCategories.map(cat => {
+                          const isSelected = recCategory === cat.id;
                           return (
                             <button
-                              key={acc.id}
+                              key={cat.id}
                               type="button"
-                              onClick={() => setRecAccountId(isSelected ? '' : acc.id)}
+                              onClick={() => setRecCategory(cat.id)}
                               style={appChipStyle(isSelected)}
                             >
                               {isSelected && <Check size={12} />}
-                              <CategoryIcon icon={acc.icon} size={14} />
-                              <span>{acc.name}</span>
+                              <CategoryIcon icon={cat.icon} size={14} />
+                              <span>{cat.name}</span>
                             </button>
                           );
                         })}
-                        {hasMoreRecAccounts && (
+                        {hasMoreRecCategories && (
                           <button
                             type="button"
-                            onClick={() => setRecPickerMode('account')}
+                            onClick={() => setRecPickerMode('category')}
                             style={{
                               flexShrink: 0,
                               padding: '0.38rem 0.7rem',
@@ -6091,7 +6014,310 @@ const App: React.FC = () => {
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Frequency Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                        Freq
+                      </span>
+                      <div className="no-scrollbar" style={{
+                        display: 'flex',
+                        gap: '0.4rem',
+                        overflowX: 'auto',
+                        paddingBottom: '0.1rem',
+                        scrollbarWidth: 'none',
+                        WebkitOverflowScrolling: 'touch',
+                        flex: 1
+                      }}>
+                        {([
+                          { id: 'daily', label: 'Daily' },
+                          { id: 'weekly', label: 'Weekly' },
+                          { id: 'biweekly', label: 'Biweekly' },
+                          { id: 'monthly', label: 'Monthly' },
+                          { id: 'quarterly', label: 'Quarterly' },
+                          { id: 'yearly', label: 'Yearly' }
+                        ] as const).slice().sort((x, y) => (recFrequency === x.id ? -1 : recFrequency === y.id ? 1 : 0)).map(f => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setRecFrequency(f.id)}
+                            style={appChipStyle(recFrequency === f.id)}
+                          >
+                            {recFrequency === f.id && <Check size={12} />}
+                            <span>{f.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Type Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                        Type
+                      </span>
+                      <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
+                        {([
+                          { id: 'Subscription', label: 'Subscription' },
+                          { id: 'Recurring', label: 'Bill' }
+                        ] as const).slice().sort((x, y) => (recType === x.id ? -1 : recType === y.id ? 1 : 0)).map(t => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setRecType(t.id)}
+                            style={{ ...appChipStyle(recType === t.id), flex: 1 }}
+                          >
+                            {recType === t.id && <Check size={12} />}
+                            {t.id === 'Subscription' ? <RefreshCw size={12} /> : <Receipt size={12} />}
+                            <span>{t.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Billing, Payment & Labels Card */}
+                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                    {/* Due Date Row */}
+                    <div
+                      className="fold-form-row"
+                      onClick={async () => {
+                        const selected = await showDatePicker(recDueDate, 'Due Date', 'Choose next billing date');
+                        if (selected) setRecDueDate(selected);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                          Due Date
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <Calendar size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                          <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            {formatRecDateLabel(recDueDate)}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {recDueDate ? new Date(recDueDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
+                      </span>
+                    </div>
+
+                    {/* Paid By Row */}
+                    {!isSolo && (
+                      <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                          Paid by
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
+                          {([
+                            { id: 'A', label: household.nameA },
+                            { id: 'B', label: household.nameB }
+                          ] as const).slice().sort((x, y) => (recPaidBy === x.id ? -1 : recPaidBy === y.id ? 1 : 0)).map(p => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setRecPaidBy(p.id)}
+                              style={{ ...appChipStyle(recPaidBy === p.id), flex: 1 }}
+                            >
+                              {recPaidBy === p.id && <Check size={12} />}
+                              <span>{p.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
+
+                    {/* Account Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                        Account
+                      </span>
+                      {accounts.length === 0 ? (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <span>No accounts created yet.</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAddRecForm(false);
+                              setActiveSubScreen('accounts');
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--accent)',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              textDecoration: 'underline',
+                              cursor: 'pointer',
+                              padding: 0
+                            }}
+                          >
+                            + Add Account
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="no-scrollbar" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', flex: 1, paddingBottom: '0.1rem', scrollbarWidth: 'none' }}>
+                          {quickRecAccounts.map(acc => {
+                            const isSelected = recAccountId === acc.id;
+                            return (
+                              <button
+                                key={acc.id}
+                                type="button"
+                                onClick={() => setRecAccountId(isSelected ? '' : acc.id)}
+                                style={appChipStyle(isSelected)}
+                              >
+                                {isSelected && <Check size={12} />}
+                                <CategoryIcon icon={acc.icon} size={14} />
+                                <span>{acc.name}</span>
+                              </button>
+                            );
+                          })}
+                          {hasMoreRecAccounts && (
+                            <button
+                              type="button"
+                              onClick={() => setRecPickerMode('account')}
+                              style={{
+                                flexShrink: 0,
+                                padding: '0.38rem 0.7rem',
+                                borderRadius: '20px',
+                                border: '1px solid var(--border-color)',
+                                background: 'var(--bg-well)',
+                                color: 'var(--text-primary)',
+                                fontSize: '0.73rem',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.22rem',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <span>All</span>
+                              <ChevronDown size={12} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Split Method Row */}
+                    {!isSolo && (
+                      <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                          Split
+                        </span>
+                        <div className="no-scrollbar" style={{
+                          display: 'flex',
+                          gap: '0.4rem',
+                          overflowX: 'auto',
+                          paddingBottom: '0.1rem',
+                          scrollbarWidth: 'none',
+                          WebkitOverflowScrolling: 'touch',
+                          flex: 1
+                        }}>
+                          {([
+                            { id: 'equal', label: '50/50', disabled: false },
+                            { id: 'income', label: 'Income Share', disabled: household.incomeA === 0 || household.incomeB === 0 },
+                            { id: 'percentage', label: 'No Split (100% Payer)', disabled: false }
+                          ] as const).slice().sort((x, y) => (recSplitMethod === x.id ? -1 : recSplitMethod === y.id ? 1 : 0)).map(s => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setRecSplitMethod(s.id)}
+                              disabled={s.disabled}
+                              style={{
+                                ...appChipStyle(recSplitMethod === s.id),
+                                flexShrink: 0,
+                                opacity: s.disabled ? 0.4 : 1
+                              }}
+                            >
+                              {recSplitMethod === s.id && <Check size={12} />}
+                              {s.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Labels Input Row */}
+                    <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <input
+                          type="text"
+                          value={recTagInput}
+                          onChange={(e) => setRecTagInput(e.target.value)}
+                          onKeyDown={handleRecTagInputKeyDown}
+                          placeholder="Add labels (press Enter, Space or Comma)"
+                          style={{
+                            flex: 1,
+                            background: 'none',
+                            border: 'none',
+                            outline: 'none',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.86rem',
+                            fontWeight: 500,
+                            padding: '0.2rem 0',
+                            fontFamily: 'var(--font-sans)'
+                          }}
+                        />
+                        <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.55 }} />
+                      </div>
+
+                      {/* Selected Tags Pills */}
+                      {recTags.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                          {recTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="tag-pill"
+                              style={{
+                                background: 'var(--accent-light)',
+                                color: 'var(--accent)',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                padding: '4px 10px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.28rem',
+                                cursor: 'pointer',
+                                border: '1px solid var(--accent-border)'
+                              }}
+                              onClick={() => handleRemoveRecTag(tag)}
+                            >
+                              #{tag}
+                              <X size={11} style={{ color: 'var(--accent)' }} />
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Tag Suggestions */}
+                      {suggestedRecTags.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', paddingTop: '0.2rem' }}>
+                          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.15rem' }}>Recent:</span>
+                          {suggestedRecTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="fold-tag-pill"
+                              style={{
+                                fontSize: '0.68rem',
+                                padding: '3px 8px',
+                                cursor: 'pointer',
+                              }}
+                              onClick={() => handleAddRecTag(tag)}
+                            >
+                              +{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Full Searchable Category / Account FoldPickerSheet */}
@@ -6113,128 +6339,6 @@ const App: React.FC = () => {
                       }
                     }}
                   />
-
-                  {/* Split Method */}
-                  {!isSolo && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Split
-                      </span>
-                      <div style={{
-                        display: 'flex',
-                        gap: '0.4rem',
-                        overflowX: 'auto',
-                        paddingBottom: '0.15rem',
-                        scrollbarWidth: 'none',
-                        WebkitOverflowScrolling: 'touch',
-                        flex: 1
-                      }}>
-                        {([
-                          { id: 'equal', label: '50/50', disabled: false },
-                          { id: 'income', label: 'Income Share', disabled: household.incomeA === 0 || household.incomeB === 0 },
-                          { id: 'percentage', label: 'No Split (100% Payer)', disabled: false }
-                        ] as const).slice().sort((x, y) => (recSplitMethod === x.id ? -1 : recSplitMethod === y.id ? 1 : 0)).map(s => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => setRecSplitMethod(s.id)}
-                            disabled={s.disabled}
-                            style={{
-                              ...appChipStyle(recSplitMethod === s.id),
-                              flexShrink: 0,
-                              opacity: s.disabled ? 0.4 : 1
-                            }}
-                          >
-                            {recSplitMethod === s.id && <Check size={12} />}
-                            {s.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Tags/Labels Input Card */}
-                  <div style={{
-                    background: 'var(--bg-card)',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '0.65rem 0.85rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.45rem',
-                    marginTop: '0.2rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <input
-                        type="text"
-                        value={recTagInput}
-                        onChange={(e) => setRecTagInput(e.target.value)}
-                        onKeyDown={handleRecTagInputKeyDown}
-                        placeholder="Add labels (press Enter, Space or Comma)"
-                        style={{
-                          flex: 1,
-                          background: 'none',
-                          border: 'none',
-                          outline: 'none',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.85rem',
-                          fontWeight: 500,
-                          padding: '0.35rem 0',
-                          fontFamily: 'var(--font-sans)'
-                        }}
-                      />
-                      <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
-                    </div>
-
-                    {/* Selected Tags Pills */}
-                    {recTags.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.15rem' }}>
-                        {recTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="tag-pill"
-                            style={{
-                              background: 'var(--accent-light)',
-                              color: 'var(--accent)',
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              padding: '4px 10px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.28rem',
-                              cursor: 'pointer',
-                              border: '1px solid var(--accent-border)'
-                            }}
-                            onClick={() => handleRemoveRecTag(tag)}
-                          >
-                            #{tag}
-                            <X size={11} style={{ color: 'var(--accent)' }} />
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Tag Suggestions */}
-                    {suggestedRecTags.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.4rem' }}>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>Recent:</span>
-                        {suggestedRecTags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="fold-tag-pill"
-                            style={{
-                              fontSize: '0.62rem',
-                              padding: '2px 7px',
-                              cursor: 'pointer',
-                            }}
-                            onClick={() => handleAddRecTag(tag)}
-                          >
-                            +{tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '0.75rem' }}>
                     <button
@@ -7782,7 +7886,7 @@ const App: React.FC = () => {
       </div>
 
       {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
+      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && !showNotificationsDrawer && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
         <div
           className="fab-container"
           style={{
@@ -7790,7 +7894,7 @@ const App: React.FC = () => {
             flexDirection: 'column',
             alignItems: 'flex-end',
             gap: '0.65rem',
-            zIndex: 999
+            zIndex: 85
           }}
         >
           <button
@@ -7852,30 +7956,30 @@ const App: React.FC = () => {
         {showAccountsSettingsSheet && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
-                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Accounts Settings
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
-                  Configure warning limits and card preferences
-                </span>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.35rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowAccountsSettingsSheet(false)}
+                aria-label="Close accounts settings"
+                className="fold-circle-close-btn"
+              >
+                <X size={16} />
+              </button>
+              <div className="fold-sheet-title-wrap">
+                <h3 className="fold-sheet-title">Accounts Settings</h3>
+                <p className="fold-sheet-subtitle">Configure warning limits and card preferences</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAccountsSettingsSheet(false)}
-                className="fold-pill-slate"
-                style={{
-                  padding: '0.38rem 0.9rem',
-                  fontSize: '0.74rem',
-                  cursor: 'pointer'
-                }}
+                aria-label="Done accounts settings"
+                className="fold-circle-confirm-btn"
               >
-                Done
+                <Check size={16} />
               </button>
             </div>
 
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
@@ -7979,22 +8083,26 @@ const App: React.FC = () => {
         <div className="bottom-sheet-grab" />
         {showSpacesSettingsSheet && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
-                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Spaces Settings
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
-                  Configure auto-archive rules for spaces
-                </span>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.35rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowSpacesSettingsSheet(false)}
+                aria-label="Close spaces settings"
+                className="fold-circle-close-btn"
+              >
+                <X size={16} />
+              </button>
+              <div className="fold-sheet-title-wrap">
+                <h3 className="fold-sheet-title">Spaces Settings</h3>
+                <p className="fold-sheet-subtitle">Configure auto-archive rules for spaces</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSpacesSettingsSheet(false)}
-                className="fold-pill-slate"
-                style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem', cursor: 'pointer' }}
+                aria-label="Done spaces settings"
+                className="fold-circle-confirm-btn"
               >
-                Done
+                <Check size={16} />
               </button>
             </div>
 
@@ -8002,7 +8110,7 @@ const App: React.FC = () => {
               Auto-Archive Inactive Spaces
             </label>
 
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               {(() => {
                 const configurableSpaces = buckets.filter(b => b.id !== 'b-1' && !b.name.toLowerCase().includes('general'));
                 if (configurableSpaces.length === 0) {
@@ -8059,27 +8167,31 @@ const App: React.FC = () => {
         <div className="bottom-sheet-grab" />
         {showSavingsSettingsSheet && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
-                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Savings Settings
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
-                  Configure goals preferences
-                </span>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.35rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowSavingsSettingsSheet(false)}
+                aria-label="Close savings settings"
+                className="fold-circle-close-btn"
+              >
+                <X size={16} />
+              </button>
+              <div className="fold-sheet-title-wrap">
+                <h3 className="fold-sheet-title">Savings Settings</h3>
+                <p className="fold-sheet-subtitle">Configure goals preferences</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSavingsSettingsSheet(false)}
-                className="fold-pill-slate"
-                style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem', cursor: 'pointer' }}
+                aria-label="Done savings settings"
+                className="fold-circle-confirm-btn"
               >
-                Done
+                <Check size={16} />
               </button>
             </div>
 
             {!isSolo && (
-              <div className="fold-well">
+              <div>
                 <div className="fold-inner-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '78%' }}>
                     <h4 style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
@@ -8116,7 +8228,7 @@ const App: React.FC = () => {
               Pin Focus Goal (Show on Home & Dashboard)
             </label>
 
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {savingsGoals.length === 0 ? (
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic', margin: 0, padding: '0.5rem' }}>No savings goals created yet.</p>
               ) : (
@@ -8167,26 +8279,30 @@ const App: React.FC = () => {
         <div className="bottom-sheet-grab" />
         {showBudgetsSettingsSheet && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%', marginBottom: '0.35rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', maxWidth: '75%' }}>
-                <h3 style={{ fontSize: '1.35rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  Budgets Settings
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.3 }}>
-                  Configure budget rollover & warning limits
-                </span>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.35rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowBudgetsSettingsSheet(false)}
+                aria-label="Close budgets settings"
+                className="fold-circle-close-btn"
+              >
+                <X size={16} />
+              </button>
+              <div className="fold-sheet-title-wrap">
+                <h3 className="fold-sheet-title">Budgets Settings</h3>
+                <p className="fold-sheet-subtitle">Configure budget rollover &amp; warning limits</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBudgetsSettingsSheet(false)}
-                className="fold-pill-slate"
-                style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem', cursor: 'pointer' }}
+                aria-label="Done budgets settings"
+                className="fold-circle-confirm-btn"
               >
-                Done
+                <Check size={16} />
               </button>
             </div>
 
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '78%' }}>
@@ -8318,28 +8434,29 @@ const App: React.FC = () => {
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
               {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                <div>
-                  <h3 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{selectedGoal.name}</h3>
-                  {selectedGoal.description && (
-                    <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem', marginBottom: 0 }}>{selectedGoal.description}</p>
-                  )}
-                </div>
+              <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedSavingsGoalId(null);
                     setIsGoalDetailContributing(false);
                   }}
-                  className="fold-pill-slate"
-                  style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem', cursor: 'pointer', flexShrink: 0 }}
+                  aria-label="Close goal detail"
+                  className="fold-circle-close-btn"
                 >
-                  Close
+                  <X size={16} />
                 </button>
+                <div className="fold-sheet-title-wrap">
+                  <h3 className="fold-sheet-title">{selectedGoal.name}</h3>
+                  {selectedGoal.description && (
+                    <p className="fold-sheet-subtitle">{selectedGoal.description}</p>
+                  )}
+                </div>
+                <span style={{ width: '36px' }} />
               </div>
 
-              {/* Target and Saved Amounts (Fold Well) */}
-              <div className="fold-well" style={{ padding: '0.35rem' }}>
+              {/* Target and Saved Amounts */}
+              <div>
                 <div className="fold-inner-card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 0, overflow: 'hidden' }}>
                   <div style={{ padding: '0.85rem 1rem' }}>
                     <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', display: 'block', marginBottom: '0.15rem' }}>Saved So Far</span>
@@ -8372,7 +8489,7 @@ const App: React.FC = () => {
               {/* Visual Trajectory Timeline */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Savings Timeline Projection</span>
-                <div className="fold-well" style={{ padding: '0.35rem' }}>
+                <div>
                   <div className="fold-inner-card" style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -8494,7 +8611,7 @@ const App: React.FC = () => {
 
               {/* Monthly Savings Velocity Simulator Slider */}
               {selectedGoalRemaining > 0 ? (
-                <div className="fold-well" style={{ padding: '0.35rem' }}>
+                <div>
                   <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', padding: '0.9rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Savings Velocity Simulator</span>
@@ -8538,7 +8655,7 @@ const App: React.FC = () => {
               {!isSolo && selectedGoal.type !== 'personal' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Contributions Split</span>
-                  <div className="fold-well" style={{ padding: '0.35rem' }}>
+                  <div>
                     <div className="fold-inner-card" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 0, overflow: 'hidden' }}>
                       <div style={{ padding: '0.75rem 0.95rem' }}>
                         <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>{household.nameA}</span>
@@ -8553,21 +8670,9 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Action panel (Add contribution) */}
-              <div style={{ borderTop: '1px solid var(--fold-divider)', paddingTop: '1rem', marginTop: '0.15rem' }}>
-                {!isGoalDetailContributing ? (
-                  <button
-                    className="fold-pill-navy"
-                    onClick={() => {
-                      setIsGoalDetailContributing(true);
-                      setGoalDetailContributor(currentUser);
-                    }}
-                    style={{ padding: '0.72rem 1rem', fontSize: '0.84rem', width: '100%', justifyContent: 'center', gap: '0.35rem' }}
-                  >
-                    <Plus size={15} />
-                    <span>Add Contribution</span>
-                  </button>
-                ) : (
+              {/* Inline Contribution Form when active */}
+              {isGoalDetailContributing && (
+                <div style={{ borderTop: '1px solid var(--fold-divider)', paddingTop: '1rem', marginTop: '0.15rem' }}>
                   <form onSubmit={(e) => handleGoalDetailAddContribution(e, selectedGoal.id)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>New Contribution</span>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -8636,8 +8741,8 @@ const App: React.FC = () => {
                       </button>
                     </div>
                   </form>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Contribution History list */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
@@ -8645,7 +8750,7 @@ const App: React.FC = () => {
                 {selectedGoal.contributions.length === 0 ? (
                   <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic', margin: 0 }}>No contributions recorded yet.</p>
                 ) : (
-                  <div className="fold-well" style={{ padding: '0.35rem' }}>
+                  <div>
                     <div className="fold-inner-card" style={{ padding: '0 0.85rem', maxHeight: '140px', overflowY: 'auto' }}>
                       {selectedGoal.contributions.map((c, idx) => (
                         <div
@@ -8669,44 +8774,57 @@ const App: React.FC = () => {
                 )}
               </div>
 
-              {/* Delete Savings Goal button */}
-              <div style={{ borderTop: '1px solid var(--fold-divider)', paddingTop: '0.9rem', marginTop: '0.2rem' }}>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const confirm = await showConfirm(
-                      'Delete Savings Goal',
-                      `Are you sure you want to delete the savings goal "${selectedGoal.name}"? This action is permanent and will delete all associated contribution history.`,
-                      'Delete',
-                      'Cancel',
-                      true
-                    );
-                    if (confirm) {
-                      deleteSavingsGoal(selectedGoal.id);
-                      setSelectedSavingsGoalId(null);
-                      setIsGoalDetailContributing(false);
-                    }
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '0.68rem',
-                    borderRadius: 'var(--radius-full)',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    color: 'var(--semantic-negative)',
-                    border: '1px solid var(--semantic-negative-border)',
-                    background: 'var(--semantic-negative-bg)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.35rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Trash2 size={14} />
-                  <span>Delete Goal</span>
-                </button>
-              </div>
+              {/* Sticky Thumb-Zone Actions (Add Contribution + Delete Goal) */}
+              {!isGoalDetailContributing && (
+                <div className="fold-sheet-sticky-footer">
+                  <button
+                    type="button"
+                    className="fold-pill-navy"
+                    onClick={() => {
+                      setIsGoalDetailContributing(true);
+                      setGoalDetailContributor(currentUser);
+                    }}
+                    style={{ flex: 1, padding: '0.74rem 1rem', fontSize: '0.84rem', justifyContent: 'center', gap: '0.35rem' }}
+                  >
+                    <Plus size={15} />
+                    <span>Add Contribution</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const confirm = await showConfirm(
+                        'Delete Savings Goal',
+                        `Are you sure you want to delete the savings goal "${selectedGoal.name}"? This action is permanent and will delete all associated contribution history.`,
+                        'Delete',
+                        'Cancel',
+                        true
+                      );
+                      if (confirm) {
+                        deleteSavingsGoal(selectedGoal.id);
+                        setSelectedSavingsGoalId(null);
+                        setIsGoalDetailContributing(false);
+                      }
+                    }}
+                    style={{
+                      width: '42px',
+                      height: '42px',
+                      padding: 0,
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '50%',
+                      color: 'var(--semantic-negative)',
+                      border: '1px solid var(--semantic-negative-border)',
+                      background: 'var(--semantic-negative-bg)',
+                      cursor: 'pointer'
+                    }}
+                    aria-label="Delete Goal"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              )}
             </div>
           );
         })()}
@@ -8728,15 +8846,21 @@ const App: React.FC = () => {
           const targetDetailMonth = isDetailRecPaid ? getNextMonthStr(currentCalendarMonth) : currentCalendarMonth;
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem', padding: '0.35rem 0.15rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-              <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: '0 0 0.3rem 0' }}>
-                  {selectedDetailRec.title}
-                </h3>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
+              <button
+                type="button"
+                onClick={() => setSelectedDetailRec(null)}
+                aria-label="Close recurring detail"
+                className="fold-circle-close-btn"
+              >
+                <X size={16} />
+              </button>
+              <div className="fold-sheet-title-wrap" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
+                <h3 className="fold-sheet-title">{selectedDetailRec.title}</h3>
                 <span className="fold-tag-pill" style={{
                   fontSize: '0.68rem',
                   fontWeight: 700,
-                  padding: '0.18rem 0.55rem',
+                  padding: '0.14rem 0.52rem',
                   background: selectedDetailRec.isActive ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
                   borderColor: selectedDetailRec.isActive ? 'var(--semantic-positive-border)' : 'var(--semantic-negative-border)',
                   color: selectedDetailRec.isActive ? 'var(--semantic-positive)' : 'var(--semantic-negative)'
@@ -8744,18 +8868,11 @@ const App: React.FC = () => {
                   {selectedDetailRec.isActive ? 'Active' : 'Paused'}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetailRec(null)}
-                className="fold-pill-slate"
-                style={{ padding: '0.35rem 0.85rem', fontSize: '0.72rem', cursor: 'pointer', flexShrink: 0 }}
-              >
-                Close
-              </button>
+              <span style={{ width: '36px' }} />
             </div>
 
-            {/* Details Grid (Fold Well + Inner Hairline Card) */}
-            <div className="fold-well" style={{ padding: '0.35rem' }}>
+            {/* Details Grid */}
+            <div>
               <div className="fold-inner-card" style={{ padding: '0 0.95rem', display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Type</span>
@@ -8815,8 +8932,8 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            {/* Actions list */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.25rem' }}>
+            {/* Sticky Thumb-Zone Actions Row */}
+            <div className="fold-sheet-sticky-footer">
               {/* Edit button */}
               <button
                 type="button"
@@ -8825,7 +8942,7 @@ const App: React.FC = () => {
                   handleStartEditRecurring(selectedDetailRec);
                   setSelectedDetailRec(null);
                 }}
-                style={{ width: '100%', padding: '0.76rem', fontSize: '0.84rem', justifyContent: 'center', gap: '0.45rem' }}
+                style={{ flex: 1, padding: '0.74rem 1rem', fontSize: '0.82rem', justifyContent: 'center', gap: '0.4rem' }}
               >
                 <Edit2 size={14} />
                 <span>Edit Item</span>
@@ -8842,10 +8959,10 @@ const App: React.FC = () => {
                     editRecurringExpense(selectedDetailRec.id, { isActive: isNewActive, pausedAt });
                     setSelectedDetailRec(prev => prev ? { ...prev, isActive: isNewActive, pausedAt } : null);
                   }}
-                  style={{ width: '100%', padding: '0.74rem', fontSize: '0.84rem', justifyContent: 'center', gap: '0.45rem' }}
+                  style={{ padding: '0.74rem 0.9rem', fontSize: '0.8rem', justifyContent: 'center', gap: '0.35rem' }}
                 >
                   <RefreshCw size={14} />
-                  <span>{selectedDetailRec.isActive ? 'Pause Item' : 'Resume Item'}</span>
+                  <span>{selectedDetailRec.isActive ? 'Pause' : 'Resume'}</span>
                 </button>
               )}
 
@@ -8865,23 +8982,22 @@ const App: React.FC = () => {
                   }
                 }}
                 style={{
-                  width: '100%',
+                  width: '42px',
+                  height: '42px',
+                  padding: 0,
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.45rem',
-                  padding: '0.74rem',
-                  borderRadius: 'var(--radius-full)',
+                  borderRadius: '50%',
                   background: 'var(--semantic-negative-bg)',
                   border: '1px solid var(--semantic-negative-border)',
                   color: 'var(--semantic-negative)',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
                   cursor: 'pointer'
                 }}
+                aria-label={selectedDetailRec.type === 'Subscription' ? 'Delete Subscription' : 'Delete Item'}
               >
-                <Trash2 size={14} />
-                <span>{selectedDetailRec.type === 'Subscription' ? 'Delete Subscription' : 'Delete Item'}</span>
+                <Trash2 size={15} />
               </button>
             </div>
           </div>
@@ -8925,18 +9041,26 @@ const App: React.FC = () => {
       <div className={`bottom-sheet-panel ${showDashboardCustomizer ? 'show' : ''}`} style={{ maxHeight: '90%' }}>
         <div className="bottom-sheet-grab" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, fontFamily: 'var(--font-title)', margin: 0 }}>Customize Home</h3>
-              <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>Toggle and reorder widgets on your home screen</p>
+          <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
+            <button
+              type="button"
+              onClick={() => setShowDashboardCustomizer(false)}
+              aria-label="Close customize home"
+              className="fold-circle-close-btn"
+            >
+              <X size={16} />
+            </button>
+            <div className="fold-sheet-title-wrap">
+              <h3 className="fold-sheet-title">Customize Home</h3>
+              <p className="fold-sheet-subtitle">Toggle and reorder widgets on your home screen</p>
             </div>
             <button
               type="button"
-              className="fold-pill-slate"
               onClick={() => setShowDashboardCustomizer(false)}
-              style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem' }}
+              aria-label="Done customizing home"
+              className="fold-circle-confirm-btn"
             >
-              Done
+              <Check size={16} />
             </button>
           </div>
 
@@ -8955,7 +9079,7 @@ const App: React.FC = () => {
                     <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.45rem' }}>
                       Active Widgets ({filteredActiveWidgets.length})
                     </span>
-                    <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       {filteredActiveWidgets.length === 0 ? (
                         <div style={{ padding: '1rem', fontSize: '0.76rem', color: 'var(--text-muted)', textAlign: 'center' }}>
                           No active widgets
@@ -9081,7 +9205,7 @@ const App: React.FC = () => {
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.45rem' }}>
                         Hidden Widgets (Tap to Enable)
                       </span>
-                      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         {filteredHiddenWidgets.map(widget => {
                           const isLocked = isSolo && isCoupleWidget(widget.id);
                           return (
@@ -9548,15 +9672,32 @@ const App: React.FC = () => {
       >
         <div className="bottom-sheet-grab" />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, fontFamily: 'var(--font-title)' }}>Configure Bottom Bar</h3>
+        <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
           <button
             type="button"
-            className="info-banner-close"
             onClick={() => setShowSettingsCustomizer(false)}
-            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+            aria-label="Close configure bottom bar"
+            className="fold-circle-close-btn"
           >
-            <X size={18} />
+            <X size={16} />
+          </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">Configure Bottom Bar</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (tempPinnedTabs.length >= 1 && tempPinnedTabs.length <= 4) {
+                setPinnedTabs(tempPinnedTabs);
+                setShowSettingsCustomizer(false);
+              }
+            }}
+            disabled={tempPinnedTabs.length < 1 || tempPinnedTabs.length > 4}
+            aria-label="Apply pinned tabs"
+            className="fold-circle-confirm-btn"
+            style={{ opacity: tempPinnedTabs.length < 1 || tempPinnedTabs.length > 4 ? 0.45 : 1 }}
+          >
+            <Check size={16} />
           </button>
         </div>
 
@@ -9660,19 +9801,29 @@ const App: React.FC = () => {
       >
         <div className="bottom-sheet-grab" />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Recurring Settings</h3>
+        <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
           <button
             type="button"
             onClick={() => setShowRecConfigSheet(false)}
-            className="fold-pill-slate"
-            style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem', cursor: 'pointer' }}
+            aria-label="Close recurring settings"
+            className="fold-circle-close-btn"
           >
-            Done
+            <X size={16} />
+          </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">Recurring Settings</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRecConfigSheet(false)}
+            aria-label="Done recurring settings"
+            className="fold-circle-confirm-btn"
+          >
+            <Check size={16} />
           </button>
         </div>
 
-        <div className="fold-well" style={{ padding: '0.35rem' }}>
+        <div>
           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
             {/* Toggle: Automatically Pay */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', padding: '0.9rem 1rem' }}>
@@ -9779,24 +9930,23 @@ const App: React.FC = () => {
       >
         <div className="bottom-sheet-grab" />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, fontFamily: 'var(--font-title)', color: 'var(--text-primary)' }}>Quick Actions</h3>
-            <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>
-              Log transactions, savings, budgets, and more
-            </p>
-          </div>
+        <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
           <button
             type="button"
             onClick={() => setShowFabActionsSheet(false)}
-            className="fold-pill-slate"
-            style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem', cursor: 'pointer' }}
+            aria-label="Close quick actions"
+            className="fold-circle-close-btn"
           >
-            Close
+            <X size={16} />
           </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">Quick Actions</h3>
+            <p className="fold-sheet-subtitle">Log transactions, savings, budgets, and more</p>
+          </div>
+          <span style={{ width: '36px' }} />
         </div>
 
-        <div className="fold-well" style={{ padding: '0.35rem', maxHeight: '62vh', overflowY: 'auto' }}>
+        <div style={{ maxHeight: '62vh', overflowY: 'auto' }}>
           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
             {[
               {
@@ -9935,18 +10085,26 @@ const App: React.FC = () => {
         <div className="bottom-sheet-grab" />
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '0.5rem 0.25rem', overflow: 'hidden' }}>
           {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexShrink: 0 }}>
-            <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, fontFamily: 'var(--font-title)', margin: 0 }}>Activity Notifications</h3>
-              <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.15rem 0 0 0' }}>Real-time updates from your partner</p>
+          <div className="fold-sheet-header" style={{ marginBottom: '1rem', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setShowNotificationsDrawer(false)}
+              aria-label="Close notifications"
+              className="fold-circle-close-btn"
+            >
+              <X size={16} />
+            </button>
+            <div className="fold-sheet-title-wrap">
+              <h3 className="fold-sheet-title">Activity Notifications</h3>
+              <p className="fold-sheet-subtitle">Real-time updates from your partner</p>
             </div>
             <button
               type="button"
-              className="fold-pill-slate"
               onClick={() => setShowNotificationsDrawer(false)}
-              style={{ padding: '0.38rem 0.9rem', fontSize: '0.74rem' }}
+              aria-label="Done notifications"
+              className="fold-circle-confirm-btn"
             >
-              Done
+              <Check size={16} />
             </button>
           </div>
 
@@ -9990,7 +10148,7 @@ const App: React.FC = () => {
           {/* Notifications List */}
           <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingBottom: '2.5rem' }}>
             {userNotifications.length === 0 ? (
-              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 1.5rem', gap: '0.55rem', marginTop: '0.5rem' }}>
+              <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 1.5rem', gap: '0.55rem', marginTop: '0.5rem' }}>
                 <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
                   <Bell size={20} style={{ color: 'var(--text-secondary)' }} />
                 </div>
@@ -9998,7 +10156,7 @@ const App: React.FC = () => {
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center' }}>No new activity notifications from your partner.</span>
               </div>
             ) : (
-              <div className="fold-well" style={{ padding: '0.35rem' }}>
+              <div>
                 <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
                   {userNotifications.map((n, idx) => (
                     <SwipeableNotificationCard

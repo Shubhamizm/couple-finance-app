@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
-import { ArrowLeft, Info, X, Calendar, Users, User, MoreVertical } from 'lucide-react';
+import { ArrowLeft, Info, X, Calendar, Users, User, MoreVertical, ChevronDown } from 'lucide-react';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
@@ -357,7 +357,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                 })}
               </select>
               <div style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
-                <span style={{ fontSize: '0.55rem' }}>▼</span>
+                <ChevronDown size={13} strokeWidth={2.2} />
               </div>
             </div>
           </div>
@@ -387,9 +387,9 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
           </div>
         )}
 
-        {/* Budgets List (Fold Nested Well) */}
+        {/* Budgets List */}
         {budgetedCategories.length === 0 ? (
-          <div className="fold-well">
+          <div>
             <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
               {budgets.length === 0
                 ? 'No category budgets set yet. Tap + to set your first monthly limit.'
@@ -397,7 +397,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
             </div>
           </div>
         ) : (
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {budgetedCategories.map((b) => {
               const isWarning = b.percent >= budgetWarningThreshold && b.percent < 100;
               const isOver = b.percent >= 100;
@@ -428,10 +428,17 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                         <CategoryIcon icon={b.categoryIcon} size={18} color="var(--text-primary)" />
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                           <span>{b.categoryName}</span>
                           {!isSolo && (
-                            <span className={`badge badge-${b.type === 'shared' ? 'ours' : 'mine'}`} style={{ fontSize: '0.58rem', padding: '0.1rem 0.42rem' }}>
+                            <span
+                              className="fold-tag-pill"
+                              style={{
+                                color: b.type === 'shared' ? 'var(--primary)' : 'var(--text-secondary)',
+                                background: b.type === 'shared' ? 'var(--accent-light)' : 'var(--bg-well)',
+                                borderColor: b.type === 'shared' ? 'var(--accent-border)' : 'var(--border-color)',
+                              }}
+                            >
                               {b.type === 'shared' ? 'Shared' : 'Personal'}
                             </span>
                           )}
@@ -439,13 +446,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <span className="tabular" style={{ fontSize: '0.98rem', fontWeight: 800, color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
+                      <span className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
                         {cSign}{Math.round(b.actualSpent).toLocaleString()}
                       </span>
-                      <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>
+                      <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>
                         of {cSign}{Math.round(b.limit).toLocaleString()}
                         {b.rollover !== 0 && (
-                          <span style={{ fontSize: '0.6rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
+                          <span style={{ fontSize: '0.71rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
                             {b.rollover > 0 ? '▲' : '▼'} {cSign}{Math.round(Math.abs(b.rollover)).toLocaleString()} rollover
                           </span>
                         )}

@@ -1,23 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { useApp, CategoryIcon } from '../context/AppContext';
+import { useApp, CategoryIcon, getBrandIconForTitle } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { 
   PieChart,
   ChevronDown,
   ChevronUp,
-  ChevronLeft,
-  ChevronRight,
-  ArrowLeft,
-  Edit2,
-  Trash2,
   Plus,
-  CheckCircle2,
-  Paperclip
+  CheckCircle2
 } from 'lucide-react';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
+import { TransactionDetailSheet } from './TransactionDetailSheet';
 
 interface BucketDetailSheetProps {
   bucketId: string | null;
@@ -37,10 +31,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     household, 
     expenses, 
     buckets, 
-    accounts,
     toggleBucketStatus,
-    deleteExpense,
-    showConfirm,
     categories,
     formatMoney,
     formatDate,
@@ -274,7 +265,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           
           {/* Header Card */}
-          <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             <div className="fold-inner-card" style={{
               display: 'flex',
               flexDirection: 'column',
@@ -404,8 +395,8 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
               </button>
             )}
 
-            {/* Total Spent & Contributions Card (Fold Nested Well) */}
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {/* Total Spent & Contributions Card */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.35rem 0 0.35rem' }}>
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Total Spent ({formatMonth(selectedMonth)})
@@ -615,7 +606,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
             {/* Category Breakdown */}
             {totalDetailSpent > 0 && (
-              <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                 <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
                   <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                     <PieChart size={14} style={{ color: 'var(--text-primary)' }} />
@@ -632,8 +623,8 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
               </div>
             )}
 
-            {/* Scoped Transaction List (Fold Nested Well + Hairline Rows) */}
-            <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {/* Scoped Transaction List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
                 <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                   Transactions ({formatMonth(selectedMonth)})
@@ -654,7 +645,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       const payer = exp.paidBy === currentUser ? 'You' : partnerName;
                       const isOurs = exp.ownership === 'ours';
                       const catIcon = getCategoryIcon(exp.category);
-                      const acc = exp.accountId ? accounts.find(a => a.id === exp.accountId) : null;
+                      const catName = getCategoryName(exp.category);
                       const splitBadge = exp.splitMethod === 'income'
                         ? 'Income'
                         : exp.splitMethod === 'percentage' && exp.splitDetails
@@ -662,10 +653,12 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                           : exp.splitMethod === 'exact'
                             ? 'Exact'
                             : exp.ownership === 'mine'
-                              ? 'Private'
+                              ? 'Personal'
                               : isOurs
                                 ? '50/50'
-                                : exp.ownership;
+                                : exp.ownership === 'partner'
+                                  ? 'Gift'
+                                  : exp.ownership;
                       const isLast = idx === arr.length - 1;
 
                       return (
@@ -684,7 +677,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                             <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
-                              <CategoryIcon icon={catIcon} size={18} color="var(--text-primary)" />
+                              {(() => {
+                                const brandIcon = !exp.isSettlement ? getBrandIconForTitle(exp.title) : null;
+                                return <CategoryIcon icon={brandIcon || catIcon} size={brandIcon ? 22 : 18} color="var(--text-primary)" />;
+                              })()}
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -694,15 +690,12 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                                 <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
                                   {isSolo ? formatDate(exp.date) : `${payer} · ${formatDate(exp.date)}`}
                                 </span>
+                                <span className="fold-tag-pill" style={{ color: 'var(--text-primary)' }}>
+                                  {catName}
+                                </span>
                                 {!isSolo && (
                                   <span className="fold-tag-pill">
                                     {splitBadge}
-                                  </span>
-                                )}
-                                {acc && (
-                                  <span className="fold-tag-pill">
-                                    <CategoryIcon icon={acc.icon || '💳'} size={11} color="var(--text-secondary)" />
-                                    <span>{acc.name}</span>
                                   </span>
                                 )}
                               </div>
@@ -765,140 +758,24 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
             {shellElement && detailExpenseId && (() => {
               const idx = detailExpenses.findIndex(e => e.id === detailExpenseId);
               const exp = idx >= 0 ? detailExpenses[idx] : null;
-              if (!exp) return null;
-              const payer = exp.paidBy === currentUser ? 'You' : partnerName;
               const hasPrev = idx > 0;
-              const hasNext = idx < detailExpenses.length - 1;
+              const hasNext = idx >= 0 && idx < detailExpenses.length - 1;
 
-              return createPortal(
-                <>
-                  <div className="bottom-sheet-backdrop show" onClick={() => setDetailExpenseId(null)} style={{ zIndex: 120 }} />
-                  <div className="bottom-sheet-panel show" style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 121 }} onClick={(e) => e.stopPropagation()}>
-                    <div className="bottom-sheet-grab" />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => setDetailExpenseId(null)}
-                        style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.82rem', padding: '0.2rem' }}
-                      >
-                        <ArrowLeft size={18} />
-                        <span>Close</span>
-                      </button>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <button
-                          type="button"
-                          disabled={!hasPrev}
-                          onClick={() => hasPrev && setDetailExpenseId(detailExpenses[idx - 1].id)}
-                          style={{ background: 'var(--bg-well)', border: '1px solid var(--border-color)', borderRadius: '10px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)', opacity: hasPrev ? 1 : 0.35, cursor: hasPrev ? 'pointer' : 'default' }}
-                          aria-label="Previous transaction"
-                        >
-                          <ChevronLeft size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!hasNext}
-                          onClick={() => hasNext && setDetailExpenseId(detailExpenses[idx + 1].id)}
-                          style={{ background: 'var(--bg-well)', border: '1px solid var(--border-color)', borderRadius: '10px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)', opacity: hasNext ? 1 : 0.35, cursor: hasNext ? 'pointer' : 'default' }}
-                          aria-label="Next transaction"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="fold-well" style={{ marginBottom: '0.9rem' }}>
-                      <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                        <div style={{ padding: '1.25rem 1rem 1.05rem 1rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-                          <FoldAmount
-                            value={exp.amount}
-                            sign="-"
-                            fontSize="2.05rem"
-                            color="var(--text-primary)"
-                          />
-                          <div className="fold-tag-pill" style={{ padding: '0.28rem 0.72rem', fontSize: '0.72rem' }}>
-                            <CategoryIcon icon={getCategoryIcon(exp.category)} size={13} color="var(--text-secondary)" />
-                            <span>{getCategoryName(exp.category)}</span>
-                          </div>
-                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>{exp.title}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                            <span>{formatDate(exp.date)}</span>
-                            <span>·</span>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
-                              <CategoryIcon icon={detailBucket.icon || '📂'} size={11} color="var(--text-muted)" />
-                              <span>{detailBucket.name}</span>
-                            </span>
-                          </div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)' }}>
-                          <div style={{ padding: '0.7rem 0.95rem', borderRight: '1px solid var(--fold-divider)' }}>
-                            <div style={{ fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>Paid By</div>
-                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem' }}>{payer}</div>
-                          </div>
-                          <div style={{ padding: '0.7rem 0.95rem' }}>
-                            <div style={{ fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>Split</div>
-                            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.1rem', textTransform: 'capitalize' }}>
-                              {exp.splitMethod === 'percentage' && exp.splitDetails ? `${exp.splitDetails.A}/${exp.splitDetails.B}` : exp.splitMethod}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {exp.notes && (
-                      <div style={{ padding: '0.65rem 0.85rem', borderRadius: '14px', background: 'var(--bg-well)', border: '1px solid var(--border-color)', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.85rem' }}>
-                        {exp.notes}
-                      </div>
-                    )}
-
-                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-                      {onEditExpense && (
-                        <button
-                          type="button"
-                          className="fold-pill-navy"
-                          style={{ flex: 1, justifyContent: 'center', padding: '0.7rem 1rem', fontSize: '0.8rem' }}
-                          onClick={() => {
-                            const id = exp.id;
-                            setDetailExpenseId(null);
-                            onEditExpense(id);
-                          }}
-                        >
-                          <Edit2 size={14} />
-                          <span>Edit Expense</span>
-                        </button>
-                      )}
-                      {exp.receipt && (
-                        <button
-                          type="button"
-                          className="fold-pill-slate"
-                          style={{ padding: '0.7rem 0.9rem', fontSize: '0.8rem' }}
-                          onClick={() => {
-                            setPreviewReceiptUrl(exp.receipt || null);
-                            setPreviewReceiptTitle(exp.title);
-                          }}
-                        >
-                          <Paperclip size={14} />
-                          <span>Receipt</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="fold-pill-slate"
-                        style={{ padding: '0.7rem 0.9rem', color: 'var(--semantic-negative)', border: '1px solid var(--semantic-negative-border)', background: 'var(--semantic-negative-bg)' }}
-                        onClick={async () => {
-                          const ok = await showConfirm('Delete Transaction?', `Remove "${exp.title}" (${formatMoney(exp.amount)})?`, 'Delete', 'Cancel', true);
-                          if (ok) {
-                            deleteExpense(exp.id);
-                            setDetailExpenseId(null);
-                          }
-                        }}
-                        aria-label="Delete transaction"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </>,
-                shellElement
+              return (
+                <TransactionDetailSheet
+                  expense={exp}
+                  onClose={() => setDetailExpenseId(null)}
+                  hasPrev={hasPrev}
+                  hasNext={hasNext}
+                  onPrev={() => hasPrev && setDetailExpenseId(detailExpenses[idx - 1].id)}
+                  onNext={() => hasNext && setDetailExpenseId(detailExpenses[idx + 1].id)}
+                  onEditExpense={onEditExpense}
+                  onPreviewReceipt={(url, title) => {
+                    setPreviewReceiptUrl(url);
+                    setPreviewReceiptTitle(title);
+                  }}
+                  portalTarget={shellElement}
+                />
               );
             })()}
           </div>

@@ -7,16 +7,23 @@ import {
   AlertTriangle,
   Calendar,
   ArrowRightLeft,
+  ArrowUpDown,
   ArrowLeft,
   MoreVertical,
   ChevronUp,
   ChevronDown,
   Tag,
   Bell,
-  Wallet,
   MoreHorizontal,
   PlusCircle,
-  MinusCircle
+  MinusCircle,
+  Sparkles,
+  Gauge,
+  Scale,
+  FolderHeart,
+  Receipt,
+  PieChart,
+  PiggyBank
 } from 'lucide-react';
 import { CashewDonutChart } from './CashewDonutChart';
 import { FoldAmount } from './FoldAmount';
@@ -499,6 +506,53 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {(() => {
+        const renderWidgetHeader = (
+          icon: React.ReactNode,
+          title: string,
+          rightAction?: React.ReactNode
+        ) => (
+          <div className="fold-widget-header">
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              fontSize: '0.92rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              letterSpacing: '-0.01em',
+              fontFamily: 'var(--font-sans)'
+            }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-secondary)', flexShrink: 0 }}>
+                {icon}
+              </span>
+              <span>{title}</span>
+            </span>
+            {rightAction}
+          </div>
+        );
+
+        const renderWidgetMoreBtn = (onClick: () => void, ariaLabel: string) => (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick();
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--primary)',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '0.15rem 0.2rem'
+            }}
+            aria-label={ariaLabel}
+          >
+            <MoreHorizontal size={18} />
+          </button>
+        );
+
         const activeWidgets = isSolo
           ? visibleWidgets.filter(w => w !== 'netBalances' && w !== 'spendingSplit' && w !== 'monthlyHighlights')
           : visibleWidgets;
@@ -538,13 +592,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const totalHighlights = dinnerDates + trips + coffeeRuns + moviesFun;
 
             return (
-              <div key="monthlyHighlights" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.74rem' }}>
-                    💖 This Month&apos;s Highlights
-                  </span>
-                  <span className="badge badge-ours" style={{ fontSize: '0.62rem' }}>Memories</span>
-                </div>
+              <div key="monthlyHighlights" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Sparkles size={15} />,
+                  "This Month's Highlights",
+                  <span className="fold-tag-pill">Memories</span>
+                )}
 
                 {totalHighlights === 0 ? (
                   <div className="fold-inner-card" style={{
@@ -565,7 +618,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <div style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(2, 1fr)',
-                    gap: '0.5rem'
+                    gap: '0.55rem',
+                    padding: '0.85rem'
                   }}>
                     {[
                       { emoji: '🍔', count: dinnerDates, label: `Dinner Date${dinnerDates !== 1 ? 's' : ''}`, bg: 'rgba(245, 158, 11, 0.12)' },
@@ -573,8 +627,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       { emoji: '✈️', count: trips, label: `Getaway${trips !== 1 ? 's' : ''}`, bg: 'rgba(16, 185, 129, 0.12)' },
                       { emoji: '🍿', count: moviesFun, label: `Movie Night${moviesFun !== 1 ? 's' : ''}`, bg: 'rgba(244, 63, 94, 0.12)' }
                     ].map((h) => (
-                      <div key={h.label} className="fold-inner-card" style={{
-                        padding: '0.7rem 0.85rem',
+                      <div key={h.label} style={{
+                        background: 'var(--bg-well)',
+                        borderRadius: '14px',
+                        padding: '0.7rem 0.8rem',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.65rem'
@@ -650,20 +706,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const monthNet = (monthPaidUser - monthShareUser) + monthSettlementsNetUser;
 
             return (
-              <div key="netBalances" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.74rem' }}>
-                    <ArrowRightLeft size={14} style={{ color: 'var(--accent)' }} /> Couple Pulse
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('ledger')}
-                    className="fold-tag-pill"
-                    style={{ cursor: 'pointer', background: 'var(--bg-card)' }}
-                  >
-                    {monthNameStr}
-                  </button>
-                </div>
+              <div key="netBalances" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <ArrowRightLeft size={15} />,
+                  'Couple Pulse',
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('ledger')}
+                      className="fold-tag-pill"
+                      style={{ cursor: 'pointer', background: 'var(--bg-card)' }}
+                    >
+                      {monthNameStr}
+                    </button>
+                    {renderWidgetMoreBtn(() => onNavigate('ledger'), 'Open Couple Pulse details')}
+                  </div>
+                )}
 
                 <div className="fold-inner-card" style={{ padding: '1rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
                   {/* Hero Balance + Partner Avatars */}
@@ -746,11 +804,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                 {/* Focused Action Footer */}
                 {!isSolo && (
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', padding: '0 1.05rem 1rem 1.05rem' }}>
                     <button
                       type="button"
                       className="fold-pill-navy"
-                      style={{ flex: 1, justifyContent: 'center', borderRadius: '12px', padding: '0.58rem 0.9rem' }}
+                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.62rem 0.9rem' }}
                       onClick={() => onNavigate('settle_ledger')}
                     >
                       Settle Ledger
@@ -758,7 +816,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       className="fold-pill-tertiary"
-                      style={{ flex: 1, justifyContent: 'center', padding: '0.58rem 0.9rem' }}
+                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.62rem 0.9rem' }}
                       onClick={() => onNavigate('ledger')}
                     >
                       View Activity
@@ -785,28 +843,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const maxCatAmt = Math.max(1, ...topCashflowCategories.map(c => c.amount));
 
             return (
-              <div key="monthlyCashflow" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.74rem' }}>
-                    <Wallet size={14} style={{ color: 'var(--accent)' }} /> Cash Flow
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('ledger')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      padding: '0.15rem 0.25rem'
-                    }}
-                    aria-label="Open Cash Flow details"
-                  >
-                    <MoreHorizontal size={17} />
-                  </button>
-                </div>
+              <div key="monthlyCashflow" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <ArrowUpDown size={15} />,
+                  'Cash Flow',
+                  renderWidgetMoreBtn(() => onNavigate('ledger'), 'Open Cash Flow details')
+                )}
 
                 <div className="fold-inner-card" style={{ padding: '1rem 1rem 0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {/* Period Title + Share Pill */}
@@ -1042,26 +1084,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 : '1.5rem';
 
             return (
-              <div key="circularRingBudget" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-                    Spent &amp; Budget Pulse
-                  </span>
-                  {hasBudget ? (
-                    <span className="tabular" style={{ fontSize: '0.72rem', fontWeight: 800, color: gaugeColor }}>
-                      {Math.round(budgetPercentage)}% used
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('budgets')}
-                      className="fold-tag-pill"
-                      style={{ cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--accent)' }}
-                    >
-                      Set Budget
-                    </button>
-                  )}
-                </div>
+              <div key="circularRingBudget" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Gauge size={15} />,
+                  'Spent & Budget Pulse',
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    {hasBudget ? (
+                      <span className="tabular" style={{ fontSize: '0.74rem', fontWeight: 700, color: gaugeColor }}>
+                        {Math.round(budgetPercentage)}% used
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('budgets')}
+                        className="fold-tag-pill"
+                        style={{ cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--accent)' }}
+                      >
+                        Set Budget
+                      </button>
+                    )}
+                    {renderWidgetMoreBtn(() => onNavigate('budgets'), 'Open Budgets')}
+                  </div>
+                )}
 
                 {/* Fold Spent (tdy / wk / mth) Bento Strip */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
@@ -1199,13 +1243,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'spendingSplit':
             return (
-              <div key="spendingSplit" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Shared Spending Split
-                  </span>
-                  <span className="badge badge-shared" style={{ fontSize: '0.6rem' }}>Contributions</span>
-                </div>
+              <div key="spendingSplit" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Scale size={15} />,
+                  'Shared Spending Split',
+                  renderWidgetMoreBtn(() => setSplitExpanded(prev => !prev), 'Toggle exact amounts')
+                )}
 
                 <div
                   className="fold-inner-card"
@@ -1274,17 +1317,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             );
           case 'topBuckets':
             return (
-              <div key="topBuckets" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>Top {UI_TERMINOLOGY.bucketPlural}</h4>
-                  <button
-                    className="btn btn-secondary"
-                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
-                    onClick={() => onNavigate('buckets')}
-                  >
-                    View All
-                  </button>
-                </div>
+              <div key="topBuckets" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <FolderHeart size={15} />,
+                  `Top ${UI_TERMINOLOGY.bucketPlural}`,
+                  renderWidgetMoreBtn(() => onNavigate('buckets'), `Open ${UI_TERMINOLOGY.bucketPlural}`)
+                )}
 
                 <div className="fold-inner-card" style={{ padding: '0.2rem 0.95rem', display: 'flex', flexDirection: 'column' }}>
                   {topBucketsList.length === 0 ? (
@@ -1330,19 +1368,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'recentSharedExpenses':
             return (
-              <div key="recentSharedExpenses" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
-                    {isSolo ? 'Recent Expenses' : 'Recent Shared'}
-                  </h4>
-                  <button
-                    className="btn btn-secondary"
-                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
-                    onClick={() => onNavigate('ledger')}
-                  >
-                    View All
-                  </button>
-                </div>
+              <div key="recentSharedExpenses" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Receipt size={15} />,
+                  isSolo ? 'Recent Expenses' : 'Recent Shared',
+                  renderWidgetMoreBtn(() => onNavigate('ledger'), 'Open all transactions')
+                )}
 
                 <div className="fold-inner-card" style={{ padding: '0.2rem 0.95rem', display: 'flex', flexDirection: 'column' }}>
                   {recentSharedExpenses.length === 0 ? (
@@ -1417,12 +1448,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'donutBreakdown':
             return (
-              <div key="donutBreakdown" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
-                    Spending Breakdown
-                  </h4>
-                </div>
+              <div key="donutBreakdown" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <PieChart size={15} />,
+                  'Spending Breakdown',
+                  renderWidgetMoreBtn(() => onNavigate('reports'), 'Open Analytics')
+                )}
                 <div className="fold-inner-card" style={{ padding: '1rem 0.9rem' }}>
                   {totalOutgoing === 0 ? (
                     <div style={{ padding: '2rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -1456,19 +1487,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const hasMoreLabels = tagData.length > limitLabels;
 
             return (
-              <div key="labelsBreakdown" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
-                    <Tag size={14} style={{ color: 'var(--accent)' }} /> Spending by Labels
-                  </h4>
-                  <button
-                    className="btn btn-secondary"
-                    style={{ padding: '0.25rem 0.65rem', fontSize: '0.68rem', borderRadius: 'var(--radius-full)', background: 'var(--bg-card)' }}
-                    onClick={() => onNavigate('ledger')}
-                  >
-                    Filter List
-                  </button>
-                </div>
+              <div key="labelsBreakdown" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Tag size={15} />,
+                  'Spending by Labels',
+                  renderWidgetMoreBtn(() => onNavigate('ledger'), 'Open label transactions')
+                )}
 
                 <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {tagData.length === 0 ? (
@@ -1595,13 +1619,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           case 'savingsGoals':
             return (
-              <div key="savingsGoals" className="fold-well" onClick={() => onNavigate('savings')} style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, fontWeight: 700 }}>
-                    {isSolo ? 'Goals progress' : 'Shared Goals progress'}
-                  </h4>
-                  <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
-                </div>
+              <div key="savingsGoals" onClick={() => onNavigate('savings')} className="fold-widget-frame" style={{ cursor: 'pointer' }}>
+                {renderWidgetHeader(
+                  <PiggyBank size={15} />,
+                  isSolo ? 'Goals Progress' : 'Shared Goals',
+                  renderWidgetMoreBtn(() => onNavigate('savings'), 'Open Savings')
+                )}
                 <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
                   {(() => {
                     const focusGoal = savingsGoals.find(g => g.id === focusGoalId);
@@ -1654,15 +1677,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
               ? upcomingBills.slice(0, 2) 
               : upcomingBills;
             return (
-              <div key="upcomingRecurringBills" className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.4rem', margin: 0, padding: 0, fontWeight: 700 }}>
-                    <Calendar size={14} style={{ color: 'var(--accent)' }} /> Upcoming Bills ({selectedMonthName})
-                  </h4>
-                  <span className="tabular" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    {upcomingBills.length} due
-                  </span>
-                </div>
+              <div key="upcomingRecurringBills" className="fold-widget-frame">
+                {renderWidgetHeader(
+                  <Calendar size={15} />,
+                  `Upcoming Bills (${selectedMonthName})`,
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                      {upcomingBills.length} due
+                    </span>
+                    {renderWidgetMoreBtn(() => onNavigate('subscriptions'), 'Open Recurring')}
+                  </div>
+                )}
                 <div className="fold-inner-card" style={{ padding: '0.25rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
                   {displayedBills.map((re, idx) => {
                     const isLast = idx === displayedBills.length - 1;
@@ -1726,36 +1751,38 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   })}
                 </div>
                 {showMoreBtn && (
-                  <button
-                    type="button"
-                    onClick={() => setExpandedUpcoming(!expandedUpcoming)}
-                    className="btn btn-secondary"
-                    style={{
-                      width: '100%',
-                      padding: '0.45rem',
-                      fontSize: '0.72rem',
-                      borderRadius: 'var(--radius-full)',
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-color)',
-                      color: 'var(--text-secondary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.25rem'
-                    }}
-                  >
-                    {expandedUpcoming ? (
-                      <>
-                        <ChevronUp size={12} />
-                        <span>Show Less</span>
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown size={12} />
-                        <span>Show More ({upcomingBills.length - 2} more)</span>
-                      </>
-                    )}
-                  </button>
+                  <div style={{ padding: '0.15rem 0.9rem 0.85rem 0.9rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedUpcoming(!expandedUpcoming)}
+                      className="btn btn-secondary"
+                      style={{
+                        width: '100%',
+                        padding: '0.45rem',
+                        fontSize: '0.72rem',
+                        borderRadius: '12px',
+                        background: 'var(--bg-well)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-secondary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.25rem'
+                      }}
+                    >
+                      {expandedUpcoming ? (
+                        <>
+                          <ChevronUp size={12} />
+                          <span>Show Less</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown size={12} />
+                          <span>Show More ({upcomingBills.length - 2} more)</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )}
               </div>
             );

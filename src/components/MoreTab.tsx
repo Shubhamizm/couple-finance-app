@@ -364,9 +364,9 @@ export const MoreTab: React.FC<MoreTabProps> = ({
         </div>
       )}
 
-      {/* Profile Info & Log Out Card (Fold Well) */}
+      {/* Profile Info & Log Out Card */}
       {!isRearranging && (
-        <div className="fold-well" style={{ marginBottom: '0.5rem' }}>
+        <div style={{ marginBottom: '0.5rem' }}>
         <div
           className="fold-inner-card animate-fade-in"
           style={{

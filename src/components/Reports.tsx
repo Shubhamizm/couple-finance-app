@@ -139,8 +139,8 @@ export const Reports: React.FC = () => {
         <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Monthly spending reports</p>
       </div>
 
-      {/* Financial Health Summary Cards (Fold Well) */}
-      <div className="fold-well" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+      {/* Financial Health Summary Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
         <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
           <span className="stat-label">Total Outflow</span>
           <FoldAmount value={totalJuneSharedSpent} sign="" overridePrecision={0} fontSize="1.35rem" color="var(--text-primary)" />
@@ -161,7 +161,7 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Category Breakdown */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
           <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
             <PieChart size={14} style={{ color: 'var(--accent)' }} />
@@ -185,7 +185,7 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Spending by Labels */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
           <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
             <Tag size={14} style={{ color: 'var(--accent)' }} />
@@ -210,7 +210,7 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Fold Grouped Capsule Bar Chart (Trends) */}
-      <div className="fold-well" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.35rem 0 0.35rem' }}>
           <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
             <BarChart size={14} style={{ color: 'var(--accent)' }} />
@@ -322,7 +322,7 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Monthly Household Summary Box */}
-      <div className="fold-well">
+      <div>
         <div className="fold-inner-card" style={{ padding: '1rem' }}>
           <h3 style={{ fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
             <TrendingUp size={15} style={{ color: 'var(--accent)' }} /> {currentMonthFullName} Summary
