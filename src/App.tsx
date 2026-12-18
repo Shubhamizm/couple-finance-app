@@ -677,8 +677,39 @@ const App: React.FC = () => {
   };
 
   const [scrollTop, setScrollTop] = useState(0);
+  const [isFabScrollHidden, setIsFabScrollHidden] = useState(false);
+  const lastScrollTopRef = useRef(0);
+  const scrollIdleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    setScrollTop(e.currentTarget.scrollTop);
+    const currentTop = e.currentTarget.scrollTop;
+    setScrollTop(currentTop);
+
+    if (currentTop <= 16) {
+      setIsFabScrollHidden(false);
+      lastScrollTopRef.current = currentTop;
+      if (scrollIdleTimeoutRef.current) {
+        clearTimeout(scrollIdleTimeoutRef.current);
+        scrollIdleTimeoutRef.current = null;
+      }
+      return;
+    }
+
+    const delta = currentTop - lastScrollTopRef.current;
+    lastScrollTopRef.current = currentTop;
+
+    if (delta > 4 && currentTop > 24) {
+      setIsFabScrollHidden(true);
+    } else if (delta < -4) {
+      setIsFabScrollHidden(false);
+    }
+
+    if (scrollIdleTimeoutRef.current) {
+      clearTimeout(scrollIdleTimeoutRef.current);
+    }
+    scrollIdleTimeoutRef.current = setTimeout(() => {
+      setIsFabScrollHidden(false);
+    }, 650);
   };
 
   const getActiveTitle = (): string => {
@@ -862,6 +893,7 @@ const App: React.FC = () => {
   const [depositDate, setDepositDate] = useState(() => new Date().toISOString().split('T')[0]);
 
   // Long press gesture tracking refs for FAB
+  const [isFabPressed, setIsFabPressed] = useState(false);
   const longPressTimeoutRef = useRef<any>(null);
   const isLongPressRef = useRef<boolean>(false);
   const touchStartPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -1418,6 +1450,8 @@ const App: React.FC = () => {
       if (container) {
         container.scrollTop = 0;
       }
+      lastScrollTopRef.current = 0;
+      setIsFabScrollHidden(false);
     };
     scrollToTop();
     // Use a small timeout to ensure DOM layout calculation has finished
@@ -5027,17 +5061,20 @@ const App: React.FC = () => {
   const startPress = (isTouch: boolean, clientX?: number, clientY?: number) => {
     if (longPressTimeoutRef.current) clearTimeout(longPressTimeoutRef.current);
     isLongPressRef.current = false;
+    setIsFabPressed(true);
     if (isTouch && clientX !== undefined && clientY !== undefined) {
       touchStartPosRef.current = { x: clientX, y: clientY };
     }
     longPressTimeoutRef.current = setTimeout(() => {
       isLongPressRef.current = true;
+      setIsFabPressed(false);
       setShowFabActionsSheet(true);
       triggerHaptic('medium');
     }, 500);
   };
 
   const endPress = () => {
+    setIsFabPressed(false);
     if (longPressTimeoutRef.current) {
       clearTimeout(longPressTimeoutRef.current);
       longPressTimeoutRef.current = null;
@@ -5060,6 +5097,7 @@ const App: React.FC = () => {
     const dx = touch.clientX - touchStartPosRef.current.x;
     const dy = touch.clientY - touchStartPosRef.current.y;
     if (Math.sqrt(dx * dx + dy * dy) > 10) {
+      setIsFabPressed(false);
       if (longPressTimeoutRef.current) {
         clearTimeout(longPressTimeoutRef.current);
         longPressTimeoutRef.current = null;
@@ -5070,6 +5108,15 @@ const App: React.FC = () => {
   const handleTouchEnd = (e: React.TouchEvent) => {
     e.preventDefault();
     endPress();
+  };
+
+  const handleTouchCancel = () => {
+    setIsFabPressed(false);
+    if (longPressTimeoutRef.current) {
+      clearTimeout(longPressTimeoutRef.current);
+      longPressTimeoutRef.current = null;
+    }
+    isLongPressRef.current = false;
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -5083,6 +5130,7 @@ const App: React.FC = () => {
   };
 
   const handleMouseLeave = () => {
+    setIsFabPressed(false);
     if (longPressTimeoutRef.current) {
       clearTimeout(longPressTimeoutRef.current);
       longPressTimeoutRef.current = null;
@@ -7888,7 +7936,7 @@ const App: React.FC = () => {
       {/* FLOATING ACTION BUTTON */}
       {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && !showNotificationsDrawer && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
         <div
-          className="fab-container"
+          className={`fab-container ${isFabScrollHidden ? 'is-scroll-hidden' : ''}`}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -7901,19 +7949,18 @@ const App: React.FC = () => {
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchCancel}
             onMouseDown={handleMouseDown}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseLeave}
             title="Quick Actions (Hold for Options)"
-            className="btn btn-primary btn-icon animate-fade-in"
-            style={{
-              width: '2.9rem',
-              height: '2.9rem',
-              border: 'none',
-              transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}
+            aria-label="Quick Actions"
+            className={`btn btn-primary btn-icon fold-fab-btn animate-fade-in ${isFabPressed ? 'is-pressed' : ''}`}
           >
-            <Plus size={22} style={{ color: '#ffffff' }} />
+            <svg className="fold-fab-hold-ring" viewBox="0 0 56 56" aria-hidden="true">
+              <circle cx="28" cy="28" r="26" />
+            </svg>
+            <Plus size={22} strokeWidth={2.4} style={{ color: '#ffffff' }} />
           </button>
         </div>
       )}

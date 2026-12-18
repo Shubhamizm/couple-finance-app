@@ -721,10 +721,6 @@ export const Ledger: React.FC<LedgerProps> = ({
 
   const dateKeys = Object.keys(groupedExpenses);
 
-  const totalCashFlow = filteredExpenses
-    .filter(e => !e.isSettlement)
-    .reduce((sum, e) => sum + e.amount, 0);
-
   // Timezone-safe date formatting helpers
   const formatDateGroupHeader = (dateStr: string) => {
     const [year, month, day] = dateStr.split('-').map(Number);
@@ -735,6 +731,10 @@ export const Ledger: React.FC<LedgerProps> = ({
   const formatDateCapsule = (dateStr: string) => {
     return formatDate(dateStr);
   };
+
+  const defaultMonthRange = getMonthRange(selectedMonth);
+  const isCustomDateRange = !isAllTime && (startDate !== defaultMonthRange.start || endDate !== defaultMonthRange.end);
+  const isNonMonthRange = isAllTime || isCustomDateRange;
 
   // --- RENDER METHODS ---
 
@@ -2237,129 +2237,6 @@ export const Ledger: React.FC<LedgerProps> = ({
                 </button>
               </div>
             </div>
-
-            {/* Fold Inline Search & Filter Pill */}
-            <div
-              className="fold-search-box"
-              style={{
-                borderRadius: '9999px',
-                height: '44px',
-                padding: '0 0.4rem 0 0.95rem',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                gap: '0.55rem',
-                width: '100%'
-              }}
-            >
-              <Search size={17} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-              <input
-                type="text"
-                placeholder="Search transactions"
-                value={search}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSearch(val);
-                  if (val && activeMode !== 'current') {
-                    setActiveMode('current');
-                  }
-                }}
-                style={{
-                  flex: 1,
-                  border: 'none',
-                  background: 'transparent',
-                  fontSize: '0.92rem',
-                  fontWeight: 500,
-                  width: '100%',
-                  outline: 'none',
-                  color: 'var(--text-primary)',
-                  minWidth: 0
-                }}
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  aria-label="Clear search"
-                  style={{
-                    background: 'var(--bg-well)',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '24px',
-                    height: '24px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    flexShrink: 0
-                  }}
-                >
-                  <X size={13} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowFilterSheet(true)}
-                aria-label="Filter transactions"
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  background: hasAdvancedFilters ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                  border: '1px solid var(--border-color)',
-                  color: hasAdvancedFilters ? '#ffffff' : 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  outline: 'none',
-                  padding: 0,
-                  flexShrink: 0,
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <Filter size={15} />
-              </button>
-            </div>
-
-            {/* 1-Tap Quick Ownership Filter Pills under Search */}
-            {!isSolo && (
-              <div className="fold-filter-pill-row" role="tablist" aria-label="Quick transaction filters">
-                {([
-                  { id: 'all', label: 'All' },
-                  { id: 'ours', label: 'Ours' },
-                  { id: 'mine', label: 'Mine' },
-                  { id: 'partner', label: 'Gift' }
-                ] as const).map((pill) => {
-                  const isActive =
-                    pill.id === 'all'
-                      ? selectedOwnerships.includes('all')
-                      : selectedOwnerships.length === 1 && selectedOwnerships[0] === pill.id;
-                  return (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => {
-                        triggerNativeHaptic('light');
-                        if (pill.id === 'all' || isActive) {
-                          setSelectedOwnerships(['all']);
-                        } else {
-                          setSelectedOwnerships([pill.id]);
-                        }
-                        if (activeMode === 'yearly') {
-                          setActiveMode('current');
-                        }
-                      }}
-                      className={`fold-filter-pill ${isActive ? 'active' : ''}`}
-                    >
-                      {pill.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {showInfo && (
@@ -2387,7 +2264,7 @@ export const Ledger: React.FC<LedgerProps> = ({
           )}
 
           {/* Switcher Tabs & Date Capsule Container */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem', width: '100%', flexWrap: 'nowrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
             <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
               <button
                 type="button"
@@ -2412,36 +2289,109 @@ export const Ledger: React.FC<LedgerProps> = ({
               </button>
             </div>
 
-            {/* Date Selector Capsule next to tabs */}
+            {/* Date Selector Capsule next to tabs (tap center label to pick custom/yearly/all-time range) */}
             {activeMode === 'current' && (
               <div
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.25rem',
-                  background: 'var(--bg-well)',
-                  padding: '0.32rem 0.55rem',
+                  gap: '0.15rem',
+                  background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-well)',
+                  padding: '0.26rem 0.45rem',
                   borderRadius: '9999px',
-                  border: '1px solid var(--border-color)'
+                  border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                  minWidth: 0,
                 }}
               >
                 <button
                   type="button"
-                  onClick={handlePrevMonth}
-                  disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1 }}
+                  onClick={() => {
+                    if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) {
+                      const range = getMonthRange(selectedMonth);
+                      setStartDate(range.start);
+                      setEndDate(range.end);
+                      setTempStartDate(range.start);
+                      setTempEndDate(range.end);
+                      setIsAllTime(false);
+                    } else {
+                      handlePrevMonth();
+                    }
+                  }}
+                  disabled={!isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    padding: '0.15rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    opacity: !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1
+                  }}
                   aria-label="Previous month"
                 >
                   <ChevronLeft size={14} />
                 </button>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '62px', textAlign: 'center' }}>
-                  {formatMonth(selectedMonth).split(' ')[0]} &apos;{formatMonth(selectedMonth).split(' ')[1].substring(2)}
-                </span>
                 <button
                   type="button"
-                  onClick={handleNextMonth}
-                  disabled={uniqueMonths.indexOf(selectedMonth) === 0}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1 }}
+                  onClick={() => {
+                    triggerNativeHaptic('light');
+                    setTempStartDate(startDate);
+                    setTempEndDate(endDate);
+                    setShowDatePicker(true);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '0.1rem 0.2rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.22rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 700,
+                    color: isNonMonthRange ? 'var(--accent)' : 'var(--text-primary)',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    maxWidth: '142px',
+                    overflow: 'hidden',
+                  }}
+                  title="Tap to pick date range, year, or all time"
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {isAllTime
+                      ? 'All Time'
+                      : isCustomDateRange
+                        ? `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`
+                        : `${formatMonth(selectedMonth).split(' ')[0]} '${formatMonth(selectedMonth).split(' ')[1].substring(2)}`}
+                  </span>
+                  <ChevronDown size={12} style={{ opacity: 0.7, flexShrink: 0 }} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0) {
+                      const range = getMonthRange(selectedMonth);
+                      setStartDate(range.start);
+                      setEndDate(range.end);
+                      setTempStartDate(range.start);
+                      setTempEndDate(range.end);
+                      setIsAllTime(false);
+                    } else {
+                      handleNextMonth();
+                    }
+                  }}
+                  disabled={!isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    padding: '0.15rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    opacity: !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1
+                  }}
                   aria-label="Next month"
                 >
                   <ChevronRight size={14} />
@@ -2500,198 +2450,147 @@ export const Ledger: React.FC<LedgerProps> = ({
 
           {/* Render Current View */}
           {activeMode === 'current' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-
-
-
-              {/* Cards (Hides during searching/filtering to show clean search result rows) */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {/* Option A: Compact Unified Summary Card (Hides while searching to spotlight results) */}
               {search === '' && (
                 <>
-                  {/* Card 1: Spending Summary */}
-                  <div
-                    onClick={() => {
-                      setShowSpendingDetail(true);
-                      setSpendingDetailType('monthly');
-                    }}
-                    style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                        {hasActiveFilters ? 'Spent (Filtered)' : 'Spent This Month'}
-                      </span>
-                      <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
-                        <span>Details</span>
-                        <ChevronRight size={11} />
-                      </span>
-                    </div>
+                  {(() => {
+                    const filteredMonthlyShared = filteredExpenses
+                      .filter(e => !e.isSettlement && e.visibility === 'shared')
+                      .reduce((sum, e) => sum + e.amount, 0);
 
-                    {(() => {
-                      const filteredMonthlyShared = filteredExpenses
-                        .filter(e => !e.isSettlement && e.visibility === 'shared')
-                        .reduce((sum, e) => sum + e.amount, 0);
+                    const filteredMonthlyPersonal = filteredExpenses
+                      .filter(e => !e.isSettlement && (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser)
+                      .reduce((sum, e) => sum + e.amount, 0);
 
-                      const filteredMonthlyPersonal = filteredExpenses
-                        .filter(e => !e.isSettlement && (e.visibility === 'private' || e.visibility === 'gift') && e.paidBy === currentUser)
-                        .reduce((sum, e) => sum + e.amount, 0);
+                    const totalMonthSpend = Math.round(filteredMonthlyShared + filteredMonthlyPersonal);
+                    const showBalanceRow = !isSolo && !(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine');
 
-                      return (
-                        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
-                          {isSolo ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
-                              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Spent</span>
-                              <FoldAmount value={Math.round(filteredMonthlyShared + filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.65rem" />
-                            </div>
-                          ) : (
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingRight: '0.75rem' }}>
-                                <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Shared</span>
-                                <FoldAmount value={Math.round(filteredMonthlyShared)} sign="" overridePrecision={0} fontSize="1.4rem" />
-                              </div>
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                                <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Your Personal</span>
-                                <FoldAmount value={Math.round(filteredMonthlyPersonal)} sign="" overridePrecision={0} fontSize="1.4rem" />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Card 2: Settlement Card (hidden when filtering personal only) */}
-                  {!isSolo && !(selectedOwnerships.length === 1 && selectedOwnerships[0] === 'mine') && (() => {
                     const totalOwed = allTimeBalances.totalOwed;
                     const isSettled = Math.abs(totalOwed) < 1;
                     const youAreOwed = totalOwed > 0;
-                    const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
-
+                    const monthShort = selectedMonth === 'all' ? 'All Time' : formatMonthLabel(selectedMonth);
                     const monthShiftMeta = selectedMonth !== 'all' ? (() => {
                       const monthBal = getActiveBalances(selectedMonth, false);
                       const monthNetA = (monthBal.paid.A - monthBal.shares.A) + (monthBal.settlements.A - monthBal.settlements.B);
                       const monthNet = currentUser === 'A' ? monthNetA : -monthNetA;
-                      const monthNameStr = new Date(selectedMonth + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
-                      return { monthNet, monthNameStr };
+                      return { monthNet, monthNameStr: monthShort };
                     })() : null;
 
                     return (
-                      <div
-                        className="clickable"
-                        onClick={() => setShowSettlementLedger(true)}
-                        style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                          <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
-                            Outstanding Balance
-                          </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem', fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            History <ChevronRight size={13} />
-                          </span>
+                      <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                        {/* Row 1: Compact Spent Summary -> Details */}
+                        <div
+                          onClick={() => {
+                            triggerNativeHaptic('light');
+                            setShowSpendingDetail(true);
+                            setSpendingDetailType('monthly');
+                          }}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.75rem',
+                            padding: '0.75rem 0.95rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              {hasActiveFilters
+                                ? 'Spent (Filtered)'
+                                : isAllTime
+                                  ? 'Spent (All Time)'
+                                  : isCustomDateRange
+                                    ? `Spent (${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)})`
+                                    : `Spent in ${monthShort}`}
+                            </div>
+                            {!isSolo && (
+                              <div className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.12rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                Shared {cSign}{Math.round(filteredMonthlyShared).toLocaleString()}
+                                {filteredMonthlyPersonal > 0 ? ` · Personal ${cSign}${Math.round(filteredMonthlyPersonal).toLocaleString()}` : ''}
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                            <FoldAmount value={totalMonthSpend} sign="" overridePrecision={0} fontSize="1.22rem" color="var(--text-primary)" />
+                            <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                          </div>
                         </div>
 
-                        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', flex: 1, minWidth: 0 }}>
-                              <span style={{ fontSize: '0.84rem', color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)', fontWeight: 600 }}>
-                                {isSettled
-                                  ? 'All settled between you'
-                                  : youAreOwed
-                                    ? `${partnerName} owes ${currentUserName}`
-                                    : `${currentUserName} owes ${partnerName}`}
-                              </span>
-                              {isSettled ? (
-                                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--semantic-positive)', fontFamily: 'var(--font-title)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.1rem' }}>
-                                  <CheckCircle2 size={18} /> Balanced
+                        {/* Row 2: Compact Balance & Inline Settle Pill -> Settlement History */}
+                        {showBalanceRow && (
+                          <div
+                            onClick={() => {
+                              triggerNativeHaptic('light');
+                              setShowSettlementLedger(true);
+                            }}
+                            style={{
+                              borderTop: '1px solid var(--fold-divider)',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '0.65rem',
+                              padding: '0.72rem 0.95rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)' }}>
+                                  {isSettled
+                                    ? 'All settled between you'
+                                    : youAreOwed
+                                      ? `${partnerName} owes you`
+                                      : `You owe ${partnerName}`}
                                 </span>
-                              ) : (
-                                <div style={{ marginTop: '0.1rem' }}>
+                                {!isSettled && (
                                   <FoldAmount
                                     value={Math.round(Math.abs(totalOwed))}
                                     sign=""
                                     overridePrecision={0}
-                                    fontSize="1.75rem"
+                                    fontSize="1.05rem"
                                     color="var(--text-primary)"
                                   />
+                                )}
+                              </div>
+
+                              {monthShiftMeta && (
+                                <div className="tabular" style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  color: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)',
+                                  marginTop: '0.12rem',
+                                }}>
+                                  {monthShiftMeta.monthNet > 0
+                                    ? `+${cSign}${Math.round(monthShiftMeta.monthNet).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
+                                    : monthShiftMeta.monthNet < 0
+                                      ? `-${cSign}${Math.round(Math.abs(monthShiftMeta.monthNet)).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
+                                      : `${cSign}0 net shift in ${monthShiftMeta.monthNameStr}`}
                                 </div>
                               )}
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                              <div style={{
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '50%',
-                                background: 'var(--fold-navy-btn)',
-                                color: '#ffffff',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 700,
-                                fontSize: '0.76rem',
-                                border: '2px solid var(--bg-card)'
-                              }}>
-                                {household.nameA ? household.nameA[0] : 'A'}
-                              </div>
-                              <div style={{
-                                width: '32px',
-                                height: '32px',
-                                borderRadius: '50%',
-                                background: 'var(--bg-well)',
-                                color: 'var(--text-primary)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 700,
-                                fontSize: '0.76rem',
-                                border: '2px solid var(--bg-card)',
-                                marginLeft: '-9px',
-                                position: 'relative',
-                                zIndex: 1
-                              }}>
-                                {household.nameB ? household.nameB[0] : 'B'}
-                              </div>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                              {!isSettled && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSettleUp();
+                                  }}
+                                  className="fold-pill-navy"
+                                  style={{ padding: '0.32rem 0.72rem', fontSize: '0.72rem', gap: '0.28rem' }}
+                                >
+                                  <ArrowRightLeft size={12} />
+                                  <span>Settle</span>
+                                </button>
+                              )}
+                              <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
                             </div>
                           </div>
-
-                          {monthShiftMeta && (
-                            <div>
-                              <span
-                                className="fold-tag-pill"
-                                style={{
-                                  color: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
-                                  background: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-bg)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
-                                  borderColor: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive-border)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)',
-                                }}
-                              >
-                                {monthShiftMeta.monthNet > 0
-                                  ? `+${cSign}${Math.round(monthShiftMeta.monthNet).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
-                                  : monthShiftMeta.monthNet < 0
-                                    ? `-${cSign}${Math.round(Math.abs(monthShiftMeta.monthNet)).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
-                                    : `${cSign}0 net shift in ${monthShiftMeta.monthNameStr}`}
-                              </span>
-                            </div>
-                          )}
-
-                          {!isSettled && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSettleUp();
-                              }}
-                              className="fold-pill-navy"
-                              style={{
-                                width: '100%',
-                                padding: '0.62rem 0.9rem',
-                                fontSize: '0.78rem',
-                                justifyContent: 'center',
-                                gap: '0.4rem',
-                              }}
-                            >
-                              <ArrowRightLeft size={14} />
-                              Settle Up
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -2904,6 +2803,131 @@ export const Ledger: React.FC<LedgerProps> = ({
                   )}
                 </>
               )}
+              {/* Inline Search + 1-Tap Quick Ownership Filter Pills Directly Above Rows */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div
+                  className="fold-search-box"
+                  style={{
+                    borderRadius: '9999px',
+                    height: '42px',
+                    padding: '0 0.35rem 0 0.95rem',
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
+                    gap: '0.5rem',
+                    width: '100%'
+                  }}
+                >
+                  <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                  <input
+                    type="text"
+                    placeholder="Search transactions"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      background: 'transparent',
+                      fontSize: '0.9rem',
+                      fontWeight: 500,
+                      width: '100%',
+                      outline: 'none',
+                      color: 'var(--text-primary)',
+                      minWidth: 0
+                    }}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label="Clear search"
+                      style={{
+                        background: 'var(--bg-well)',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '24px',
+                        height: '24px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowFilterSheet(true)}
+                    aria-label="Filter transactions"
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      background: hasAdvancedFilters ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
+                      border: '1px solid var(--border-color)',
+                      color: hasAdvancedFilters ? '#ffffff' : 'var(--text-secondary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      outline: 'none',
+                      padding: 0,
+                      flexShrink: 0,
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <Filter size={14} />
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {!isSolo ? (
+                    <div className="fold-filter-pill-row" role="tablist" aria-label="Quick transaction filters">
+                      {([
+                        { id: 'all', label: 'All' },
+                        { id: 'ours', label: 'Ours' },
+                        { id: 'mine', label: 'Mine' },
+                        { id: 'partner', label: 'Gift' }
+                      ] as const).map((pill) => {
+                        const isActive =
+                          pill.id === 'all'
+                            ? selectedOwnerships.includes('all')
+                            : selectedOwnerships.length === 1 && selectedOwnerships[0] === pill.id;
+                        return (
+                          <button
+                            key={pill.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            onClick={() => {
+                              triggerNativeHaptic('light');
+                              if (pill.id === 'all' || isActive) {
+                                setSelectedOwnerships(['all']);
+                              } else {
+                                setSelectedOwnerships([pill.id]);
+                              }
+                            }}
+                            className={`fold-filter-pill ${isActive ? 'active' : ''}`}
+                          >
+                            {pill.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      {selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)}
+                    </span>
+                  )}
+
+                  <span className="tabular" style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)', marginLeft: 'auto' }}>
+                    {filteredExpenses.length} {filteredExpenses.length === 1 ? 'transaction' : 'transactions'}
+                  </span>
+                </div>
+              </div>
+
               {/* Grouped Transaction List */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 {dateKeys.length === 0 ? (
@@ -3091,27 +3115,6 @@ export const Ledger: React.FC<LedgerProps> = ({
                     );
                   })
                 )}
-              </div>
-
-              {/* Bottom Summary & Date Range Capsule */}
-              <div className="summary-capsule-row">
-                <p className="summary-capsule-totals">
-                  Total spending: <span style={{ color: totalCashFlow > 0 ? 'var(--coral)' : 'var(--text-primary)' }}>
-                    {formatMoney(totalCashFlow)}
-                  </span>
-                  {' • '}
-                  <span>{filteredExpenses.length} transactions</span>
-                </p>
-
-                <div
-                  className="date-range-capsule"
-                  onClick={() => setShowDatePicker(true)}
-                >
-                  <Calendar size={13} />
-                  <span>
-                    {isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} - ${formatDateCapsule(endDate)}`}
-                  </span>
-                </div>
               </div>
             </div>
           )}
