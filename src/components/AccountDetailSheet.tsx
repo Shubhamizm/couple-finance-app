@@ -11,7 +11,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { CategoryIcon, resolveItemIcon, isBrandIconKey, useApp } from '../context/AppContext';
+import { CategoryIcon, resolveItemIcon, isBrandIconKey, resolveAccountIcon, useApp } from '../context/AppContext';
 import { calculateMonthlyAccountRewards } from '../utils/cardRewardEngine';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
@@ -243,7 +243,10 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
                 <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
-                  <CategoryIcon icon={account.icon || '🏦'} size={19} color="var(--text-primary)" />
+                  {(() => {
+                    const resolvedAccIcon = resolveAccountIcon(account, '🏦');
+                    return <CategoryIcon icon={resolvedAccIcon} size={isBrandIconKey(resolvedAccIcon) ? 24 : 19} color="var(--text-primary)" />;
+                  })()}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                   <span className="fold-tag-pill">{typeLabel}</span>

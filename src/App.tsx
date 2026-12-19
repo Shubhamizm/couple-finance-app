@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { useApp, CategoryIcon, getMappedLucideIconName, resolveItemIcon, isBrandIconKey } from './context/AppContext';
+import { useApp, CategoryIcon, getMappedLucideIconName, resolveItemIcon, isBrandIconKey, BANK_ICON_OPTIONS, getBankIconForName, resolveAccountIcon } from './context/AppContext';
 import { Dashboard } from './components/Dashboard';
 import { BucketsTab } from './components/BucketsTab';
 import { MoreTab } from './components/MoreTab';
@@ -91,7 +91,9 @@ import {
   Star,
   Heart,
   Clock,
-  Flag
+  Flag,
+  Gauge,
+  Layers
 } from 'lucide-react';
 
 
@@ -4065,7 +4067,7 @@ const App: React.FC = () => {
       setAccOwner(acc.owner);
       setAccLimit(acc.limit ? acc.limit.toLocaleString() : '');
       setAccColor(acc.color);
-      setAccIcon(acc.icon || '🏦');
+      setAccIcon(resolveAccountIcon(acc, '🏦'));
       setAccDefaultForPayer(acc.defaultForPayer || null);
       if (acc.rewardConfig) {
         setAccEnableRewards(true);
@@ -4094,13 +4096,31 @@ const App: React.FC = () => {
       }
     };
 
+    const renderAccRowLabel = (icon: React.ReactNode, label: string) => (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.58rem',
+          fontSize: '0.84rem',
+          fontWeight: 600,
+          color: 'var(--text-primary)',
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ display: 'inline-flex', color: 'var(--text-primary)', flexShrink: 0 }}>{icon}</span>
+        <span>{label}</span>
+      </span>
+    );
+
     return (
-      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: showAccountForm ? '0.9rem' : '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: showAccountForm ? 'center' : 'flex-start', gap: '0.75rem', minWidth: 0 }}>
             <button
               type="button"
               onClick={() => {
+                triggerHaptic('light');
                 if (showAccountForm) {
                   setShowAccountForm(false);
                   setEditingAccountId(null);
@@ -4108,16 +4128,29 @@ const App: React.FC = () => {
                   setActiveSubScreen(null);
                 }
               }}
-              style={{
-                background: 'none', border: 'none', color: 'var(--text-primary)',
-                cursor: 'pointer', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%',
-                marginTop: '0.15rem'
-              }}
+              aria-label="Go back"
+              className={showAccountForm ? 'fold-circle-close-btn' : undefined}
+              style={
+                showAccountForm
+                  ? undefined
+                  : {
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer',
+                      padding: '0.25rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '50%',
+                      marginTop: '0.15rem',
+                    }
+              }
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={showAccountForm ? 17 : 20} />
             </button>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
+              <h2 style={{ fontSize: showAccountForm ? '1.2rem' : '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
                 {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
               </h2>
               {!showAccountForm && (
@@ -4148,7 +4181,37 @@ const App: React.FC = () => {
               )}
             </div>
           </div>
-          {!showAccountForm && (
+          {showAccountForm ? (
+            isEditMode && editingAccountId ? (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('warning');
+                  triggerArchiveAccount(editingAccountId, accName);
+                }}
+                aria-label="Archive account"
+                title="Archive account"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  background: 'var(--semantic-negative-bg)',
+                  border: '1px solid var(--semantic-negative-border)',
+                  color: 'var(--semantic-negative)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  padding: 0,
+                }}
+              >
+                <Archive size={16} />
+              </button>
+            ) : (
+              <span style={{ width: '36px', flexShrink: 0 }} />
+            )
+          ) : (
             <button
               type="button"
               onClick={() => {
@@ -4193,307 +4256,293 @@ const App: React.FC = () => {
 
         {showAccountForm ? (
           <form onSubmit={handleSaveAccountForm} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-                {/* Icon + Account Name */}
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                  <div className="fold-icon-squircle" style={{ width: '50px', height: '50px' }}>
-                    <CategoryIcon icon={accIcon || '🏦'} size={22} color="var(--text-primary)" />
-                  </div>
+            {/* ── Card 1: Account Name & Bank / Card Icon ── */}
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              <div className="fold-form-row" style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', paddingTop: '0.85rem', paddingBottom: '0.85rem' }}>
+                <div className="fold-icon-squircle" style={{ width: '48px', height: '48px', flexShrink: 0 }}>
+                  <CategoryIcon icon={accIcon || '🏦'} size={isBrandIconKey(accIcon) ? 28 : 22} color="var(--text-primary)" />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, gap: '0.15rem' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                    Account Name
+                  </span>
                   <input
                     type="text"
-                    className="form-input"
-                    placeholder="Account Name (e.g. Amex Gold, Checking)"
+                    placeholder="e.g. HDFC Regalia, OneCard"
                     value={accName}
-                    onChange={(e) => setAccName(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAccName(val);
+                      if (!editingAccountId && ['🏦', '💳', '💵', '📱', '🪙'].includes(accIcon)) {
+                        const detected = getBankIconForName(val);
+                        if (detected) setAccIcon(detected);
+                      }
+                    }}
                     style={{
-                      flex: 1,
-                      fontSize: '0.92rem',
-                      fontWeight: 600,
+                      width: '100%',
+                      background: 'none',
+                      border: 'none',
+                      outline: 'none',
+                      padding: 0,
+                      fontSize: '0.96rem',
+                      fontWeight: 700,
+                      fontFamily: 'var(--font-title)',
                       color: 'var(--text-primary)',
                     }}
                     required
                   />
                 </div>
+              </div>
 
-                {/* Account Type */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    Account Type
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.4rem' }}>
-                    {(['credit', 'debit', 'cash', 'upi', 'other'] as const).map((t) => {
-                      const isSelected = accType === t;
-                      const icon = t === 'credit' ? '💳' : t === 'debit' ? '🏦' : t === 'cash' ? '💵' : t === 'upi' ? '📱' : '🪙';
-                      const label = t === 'upi' ? 'UPI' : t === 'debit' ? 'Bank' : t.charAt(0).toUpperCase() + t.slice(1);
-                      return (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => {
-                            setAccType(t);
-                            if (t === 'credit' && accIcon === '🏦') setAccIcon('💳');
-                            else if (t === 'cash' && accIcon === '🏦') setAccIcon('💵');
-                            else if (t === 'upi' && accIcon === '🏦') setAccIcon('📱');
-                            else if (t === 'other' && accIcon === '🏦') setAccIcon('🪙');
-                            else if (t === 'debit' && (accIcon === '💳' || accIcon === '💵' || accIcon === '📱' || accIcon === '🪙')) setAccIcon('🏦');
-                          }}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '0.32rem',
-                            padding: '0.6rem 0.25rem',
-                            fontSize: '0.7rem',
-                            borderRadius: '14px',
-                            border: isSelected ? '1.5px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
-                            background: isSelected ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                            color: isSelected ? '#ffffff' : 'var(--text-secondary)',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                            outline: 'none'
-                          }}
-                        >
-                          <CategoryIcon icon={icon} size={17} color={isSelected ? '#ffffff' : 'var(--text-primary)'} />
-                          <span>{label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Account Owner */}
-                {!isSolo && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                    <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                      Account Owner
-                    </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem' }}>
-                      {(['joint', 'A', 'B'] as const).map((owner) => {
-                        const isSelected = accOwner === owner;
-                        const label = owner === 'joint' ? 'Joint' : owner === 'A' ? household.nameA : household.nameB;
-                        return (
-                          <button
-                            key={owner}
-                            type="button"
-                            onClick={() => setAccOwner(owner)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.4rem',
-                              padding: '0.58rem 0.45rem',
-                              fontSize: '0.76rem',
-                              borderRadius: '12px',
-                              border: isSelected ? '1.5px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
-                              background: isSelected ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                              color: isSelected ? '#ffffff' : 'var(--text-secondary)',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              transition: 'all 0.15s ease',
-                              outline: 'none'
-                            }}
-                          >
-                            {owner === 'joint' ? <Users size={13} /> : <User size={13} />}
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Monthly Spending Limit */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    Monthly Spending Limit (Optional)
-                  </label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <span style={{ position: 'absolute', left: '0.9rem', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', pointerEvents: 'none' }}>{currency}</span>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="No limit"
-                      value={accLimit}
-                      onChange={(e) => setAccLimit(formatNumberString(e.target.value))}
-                      style={{
-                        paddingLeft: '2rem',
-                        fontSize: '0.92rem',
-                        fontWeight: 600,
-                        width: '100%',
-                        color: 'var(--text-primary)',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* Card Icon Picker */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    Card Icon
-                  </label>
-                  <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', padding: '0.1rem 0', scrollbarWidth: 'none' }}>
-                    {['💳', '🏦', '💵', '👛', '🪙', '🛍️', '🐷', '💼'].map((emo) => {
-                      const isSelected = accIcon === emo;
-                      return (
-                        <button
-                          key={emo}
-                          type="button"
-                          onClick={() => setAccIcon(emo)}
-                          className="fold-icon-squircle"
-                          style={{
-                            width: '40px',
-                            height: '40px',
-                            cursor: 'pointer',
-                            padding: 0,
-                            border: isSelected ? '2px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
-                            background: isSelected ? 'var(--fold-navy-btn)' : undefined,
-                            transition: 'all 0.15s ease',
-                            outline: 'none'
-                          }}
-                        >
-                          <CategoryIcon icon={emo} size={18} color={isSelected ? '#ffffff' : 'var(--text-primary)'} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Calm Accent Shade Picker */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                    Card Shade
-                  </label>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {['#0a2d67', '#2e8cff', '#545875', '#16a34a', '#0ea5e9', '#64748b', '#788dba', '#979db5'].map((c) => {
-                      const isSelected = accColor === c;
-                      return (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => setAccColor(c)}
-                          style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '50%',
-                            background: c,
-                            border: isSelected ? '2px solid var(--bg-card)' : 'none',
-                            outline: isSelected ? '2px solid var(--fold-navy-btn)' : 'none',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: 0,
-                          }}
-                        >
-                          {isSelected && <Check size={13} style={{ color: '#ffffff', strokeWidth: 3 }} />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Payer Default Selection */}
-                <div style={{ borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {isSolo ? (
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-primary)' }}>
-                      <div
-                        onClick={() => setAccDefaultForPayer(accDefaultForPayer === 'A' ? null : 'A')}
+              <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {renderAccRowLabel(<Landmark size={16} />, 'Bank / Icon')}
+                <div className="no-scrollbar" style={{ display: 'flex', gap: '0.45rem', overflowX: 'auto', padding: '0.1rem 0', scrollbarWidth: 'none' }}>
+                  {[
+                    ...BANK_ICON_OPTIONS.map((b) => ({ key: b.key, label: b.label, isBank: true })),
+                    ...['💳', '🏦', '💵', '👛', '🪙', '🛍️', '🐷', '💼'].map((emo) => ({ key: emo, label: emo, isBank: false })),
+                  ].map((opt) => {
+                    const isSelected = accIcon === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        title={opt.label}
+                        aria-label={opt.label}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setAccIcon(opt.key);
+                        }}
+                        className="fold-icon-squircle"
                         style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '6px',
-                          border: accDefaultForPayer === 'A' ? '1.5px solid var(--fold-navy-btn)' : '1.5px solid var(--border-color)',
-                          background: accDefaultForPayer === 'A' ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          width: '38px',
+                          height: '38px',
+                          flexShrink: 0,
+                          cursor: 'pointer',
+                          padding: 0,
+                          border: isSelected ? '2px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
+                          background: isSelected && !opt.isBank ? 'var(--fold-navy-btn)' : opt.isBank ? 'var(--bg-card)' : undefined,
+                          boxShadow: isSelected && opt.isBank ? '0 0 0 2px rgba(10, 38, 91, 0.14)' : 'none',
                           transition: 'all 0.15s ease',
-                          flexShrink: 0
+                          outline: 'none',
                         }}
                       >
-                        {accDefaultForPayer === 'A' && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
-                      </div>
-                      <span>Set as default payment account</span>
-                    </label>
-                  ) : (
-                    <>
-                      <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                        Payer Auto-Select Defaults
-                      </label>
-                      {(['A', 'B'] as const).map((payerKey) => {
-                        const checked = accDefaultForPayer === payerKey;
-                        const pName = payerKey === 'A' ? household.nameA : household.nameB;
-                        return (
-                          <label key={payerKey} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer', color: 'var(--text-primary)' }}>
-                            <div
-                              onClick={() => setAccDefaultForPayer(checked ? null : payerKey)}
-                              style={{
-                                width: '18px',
-                                height: '18px',
-                                borderRadius: '6px',
-                                border: checked ? '1.5px solid var(--fold-navy-btn)' : '1.5px solid var(--border-color)',
-                                background: checked ? 'var(--fold-navy-btn)' : 'var(--bg-well)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                transition: 'all 0.15s ease',
-                                flexShrink: 0
-                              }}
-                            >
-                              {checked && <Check size={12} style={{ color: '#fff', strokeWidth: 3 }} />}
-                            </div>
-                            <span>Set as default card for {pName}</span>
-                          </label>
-                        );
-                      })}
-                    </>
-                  )}
+                        <CategoryIcon
+                          icon={opt.key}
+                          size={opt.isBank ? 22 : 17}
+                          color={isSelected && !opt.isBank ? '#ffffff' : 'var(--text-primary)'}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* ── Card 2: Type, Owner & Monthly Limit ── */}
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              {/* Type Row */}
+              <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                {renderAccRowLabel(<Layers size={16} />, 'Type')}
+                <div
+                  className="no-scrollbar"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    gap: '0.38rem',
+                    overflowX: 'auto',
+                    justifyContent: 'flex-start',
+                    scrollbarWidth: 'none',
+                  }}
+                >
+                  {(['credit', 'debit', 'cash', 'upi', 'other'] as const).map((t) => {
+                    const isSelected = accType === t;
+                    const label = t === 'upi' ? 'UPI' : t === 'debit' ? 'Bank' : t.charAt(0).toUpperCase() + t.slice(1);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setAccType(t);
+                          if (t === 'credit' && accIcon === '🏦') setAccIcon('💳');
+                          else if (t === 'cash' && accIcon === '🏦') setAccIcon('💵');
+                          else if (t === 'upi' && accIcon === '🏦') setAccIcon('📱');
+                          else if (t === 'other' && accIcon === '🏦') setAccIcon('🪙');
+                          else if (t === 'debit' && (accIcon === '💳' || accIcon === '💵' || accIcon === '📱' || accIcon === '🪙')) setAccIcon('🏦');
+                        }}
+                        style={{
+                          flexShrink: 0,
+                          padding: '0.34rem 0.72rem',
+                          borderRadius: '9999px',
+                          border: 'none',
+                          background: isSelected ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                          color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                          fontSize: '0.75rem',
+                          fontWeight: isSelected ? 700 : 600,
+                          fontFamily: 'var(--font-sans)',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                          transition: 'background 0.16s ease, color 0.16s ease',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* Owner Row */}
+              {!isSolo && (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<Users size={16} />, 'Owner')}
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      padding: '3px',
+                      borderRadius: '11px',
+                      background: 'var(--bg-well)',
+                      minWidth: 0,
+                    }}
+                  >
+                    {(['joint', 'A', 'B'] as const).map((owner) => {
+                      const isSelected = accOwner === owner;
+                      const label = owner === 'joint' ? 'Joint' : owner === 'A' ? household.nameA : household.nameB;
+                      return (
+                        <button
+                          key={owner}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setAccOwner(owner);
+                          }}
+                          style={{
+                            padding: '0.32rem 0.64rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: isSelected ? 'var(--fold-navy-btn)' : 'transparent',
+                            color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-secondary)',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            fontFamily: 'var(--font-sans)',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            transition: 'background 0.16s ease, color 0.16s ease',
+                            boxShadow: isSelected ? '0 1px 2px rgba(10, 38, 91, 0.12)' : 'none',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Monthly Spending Limit Row */}
+              <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                {renderAccRowLabel(<Gauge size={16} />, 'Monthly limit')}
+                <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', flex: 1, minWidth: 0 }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: accLimit ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                    {currency}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="tabular"
+                    placeholder="No limit"
+                    value={accLimit}
+                    onChange={(e) => setAccLimit(formatNumberString(e.target.value))}
+                    style={{
+                      width: '100%',
+                      maxWidth: '130px',
+                      background: 'none',
+                      border: 'none',
+                      outline: 'none',
+                      padding: 0,
+                      textAlign: 'right',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      fontFamily: 'var(--font-sans)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ── Card 3: Defaults & Rewards ── */}
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              {isSolo ? (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<Star size={16} />, 'Default account')}
+                  <FoldSwitch
+                    compact
+                    checked={accDefaultForPayer === 'A'}
+                    onChange={(checked) => setAccDefaultForPayer(checked ? 'A' : null)}
+                    ariaLabel="Set as default payment account"
+                    hapticEnabled={hapticFeedback}
+                  />
+                </div>
+              ) : (
+                (['A', 'B'] as const).map((payerKey) => {
+                  const checked = accDefaultForPayer === payerKey;
+                  const pName = payerKey === 'A' ? household.nameA : household.nameB;
+                  return (
+                    <div
+                      key={payerKey}
+                      className="fold-form-row"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}
+                    >
+                      {renderAccRowLabel(<Star size={16} />, `Default for ${pName}`)}
+                      <FoldSwitch
+                        compact
+                        checked={checked}
+                        onChange={(nextChecked) => setAccDefaultForPayer(nextChecked ? payerKey : null)}
+                        ariaLabel={`Set as default card for ${pName}`}
+                        hapticEnabled={hapticFeedback}
+                      />
+                    </div>
+                  );
+                })
+              )}
+
               {/* Card Reward Points & Cashback Settings (Credit Cards Only) */}
               {accType === 'credit' && (
-                <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <Sparkles size={15} style={{ color: 'var(--text-primary)' }} />
-                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        Track Rewards &amp; Cashback
-                      </span>
-                    </div>
-                    <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={accEnableRewards}
-                        onChange={(e) => {
-                          const enabled = e.target.checked;
-                          setAccEnableRewards(enabled);
-                          if (enabled && !accRewardConfig) {
-                            const preset = getCardRewardPreset(accRewardPreset);
-                            if (preset) {
-                              setAccRewardConfig(preset.config);
-                            } else {
-                              const swiggy = getCardRewardPreset('swiggy_hdfc');
-                              setAccRewardPreset('swiggy_hdfc');
-                              setAccRewardConfig(swiggy?.config);
-                            }
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                    {renderAccRowLabel(<Sparkles size={16} />, 'Track rewards')}
+                    <FoldSwitch
+                      compact
+                      checked={accEnableRewards}
+                      onChange={(enabled) => {
+                        setAccEnableRewards(enabled);
+                        if (enabled && !accRewardConfig) {
+                          const preset = getCardRewardPreset(accRewardPreset);
+                          if (preset) {
+                            setAccRewardConfig(preset.config);
+                          } else {
+                            const swiggy = getCardRewardPreset('swiggy_hdfc');
+                            setAccRewardPreset('swiggy_hdfc');
+                            setAccRewardConfig(swiggy?.config);
                           }
-                        }}
-                        style={{ width: '16px', height: '16px', accentColor: 'var(--fold-navy-btn)', cursor: 'pointer' }}
-                      />
-                    </label>
+                        }
+                      }}
+                      ariaLabel="Track rewards & cashback"
+                      hapticEnabled={hapticFeedback}
+                    />
                   </div>
 
                   {accEnableRewards && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                           Card Template
                         </span>
-                        <div style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.25rem', scrollbarWidth: 'none' }}>
+                        <div className="no-scrollbar" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
                           {CARD_REWARD_PRESETS_LIST.map((preset) => {
                             const isSelected = accRewardPreset === preset.id;
                             return (
@@ -4501,22 +4550,25 @@ const App: React.FC = () => {
                                 key={preset.id}
                                 type="button"
                                 onClick={() => {
+                                  triggerHaptic('light');
                                   setAccRewardPreset(preset.id);
                                   setAccRewardConfig(preset.config);
                                   if (!accName.trim() || CARD_REWARD_PRESETS_LIST.some(p => p.name === accName.trim())) {
                                     setAccName(preset.name);
                                   }
-                                  if (preset.icon) setAccIcon(preset.icon);
+                                  const detectedBank = getBankIconForName(preset.name);
+                                  if (detectedBank) setAccIcon(detectedBank);
+                                  else if (preset.icon) setAccIcon(preset.icon);
                                   if (preset.color) setAccColor(preset.color);
                                 }}
                                 className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
                                 style={{
                                   flexShrink: 0,
                                   padding: '0.35rem 0.72rem',
-                                  fontSize: '0.72rem',
+                                  fontSize: '0.74rem',
                                 }}
                               >
-                                <CategoryIcon icon={preset.icon} size={13} color="currentColor" />
+                                <CategoryIcon icon={getBankIconForName(preset.name) || preset.icon} size={getBankIconForName(preset.name) ? 14 : 13} color="currentColor" />
                                 <span>{preset.name}</span>
                               </button>
                             );
@@ -4533,11 +4585,11 @@ const App: React.FC = () => {
                             borderRadius: '12px',
                             background: 'var(--bg-well)',
                             border: '1px solid var(--border-color)',
-                            fontSize: '0.72rem',
+                            fontSize: '0.74rem',
                             color: 'var(--text-secondary)'
                           }}>
                             <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
-                              {activePreset.name} Perks:
+                              {activePreset.name} Perks
                             </div>
                             <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
                               {activePreset.highlights.map((h, i) => (
@@ -4550,13 +4602,13 @@ const App: React.FC = () => {
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                            Reward Unit Name
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            Reward Unit
                           </span>
                           <input
                             type="text"
                             className="form-input"
-                            placeholder="e.g. Cashback, NeuCoins"
+                            placeholder="e.g. Cashback"
                             value={accRewardConfig?.unitName || ''}
                             onChange={(e) => {
                               const unitName = e.target.value;
@@ -4568,18 +4620,18 @@ const App: React.FC = () => {
                                 rules: []
                               });
                             }}
-                            style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                            style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', borderRadius: '10px', padding: '0.45rem 0.65rem' }}
                           />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                             Base Rate (%)
                           </span>
                           <input
                             type="number"
                             step="0.1"
-                            className="form-input"
-                            placeholder="e.g. 1.0"
+                            className="form-input tabular"
+                            placeholder="1.0"
                             value={accRewardConfig?.baseRatePercent ?? 1.0}
                             onChange={(e) => {
                               const baseRatePercent = parseFloat(e.target.value) || 0;
@@ -4591,7 +4643,7 @@ const App: React.FC = () => {
                                 rules: []
                               });
                             }}
-                            style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}
+                            style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', borderRadius: '10px', padding: '0.45rem 0.65rem' }}
                           />
                         </div>
                       </div>
@@ -4601,61 +4653,21 @@ const App: React.FC = () => {
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <button
-                type="submit"
-                className="fold-pill-navy"
-                style={{
-                  width: '100%',
-                  padding: '0.75rem 1rem',
-                  fontSize: '0.82rem',
-                  justifyContent: 'center',
-                }}
-              >
-                {isEditMode ? 'Save Changes' : 'Create Account'}
-              </button>
-
-              <div style={{ display: 'grid', gridTemplateColumns: isEditMode ? '1fr 1fr' : '1fr', gap: '0.55rem' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAccountForm(false);
-                    setEditingAccountId(null);
-                  }}
-                  className="fold-pill-slate"
-                  style={{
-                    width: '100%',
-                    padding: '0.68rem 1rem',
-                    fontSize: '0.78rem',
-                    justifyContent: 'center',
-                  }}
-                >
-                  Cancel
-                </button>
-                {isEditMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (editingAccountId) {
-                        triggerArchiveAccount(editingAccountId, accName);
-                      }
-                    }}
-                    className="fold-pill-slate"
-                    style={{
-                      width: '100%',
-                      padding: '0.68rem 1rem',
-                      fontSize: '0.78rem',
-                      justifyContent: 'center',
-                      color: 'var(--semantic-negative)',
-                      border: '1px solid var(--semantic-negative-border)',
-                      background: 'var(--semantic-negative-bg)'
-                    }}
-                  >
-                    Archive
-                  </button>
-                )}
-              </div>
-            </div>
+            <button
+              type="submit"
+              className="fold-pill-navy"
+              style={{
+                width: '100%',
+                padding: '0.82rem 1rem',
+                fontSize: '0.88rem',
+                fontWeight: 700,
+                justifyContent: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <Check size={15} />
+              <span>{isEditMode ? 'Save Changes' : 'Create Account'}</span>
+            </button>
           </form>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -4740,7 +4752,10 @@ const App: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
                         <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
-                          <CategoryIcon icon={acc.icon || '🏦'} size={19} color="var(--text-primary)" />
+                          {(() => {
+                            const accDisplayIcon = resolveAccountIcon(acc, '🏦');
+                            return <CategoryIcon icon={accDisplayIcon} size={isBrandIconKey(accDisplayIcon) ? 24 : 19} color="var(--text-primary)" />;
+                          })()}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
                           <h4 style={{
@@ -5945,7 +5960,7 @@ const App: React.FC = () => {
               return {
                 id: acc.id,
                 label: acc.name,
-                icon: acc.icon,
+                icon: resolveAccountIcon(acc),
                 subtitle: `${ownerLabel} · ${acc.type.toUpperCase()}`,
                 keywords: `${acc.name} ${ownerLabel} ${acc.type}`,
               };
@@ -6378,7 +6393,7 @@ const App: React.FC = () => {
                                 style={appChipStyle(isSelected)}
                               >
                                 {isSelected && <Check size={12} />}
-                                <CategoryIcon icon={acc.icon} size={14} />
+                                <CategoryIcon icon={resolveAccountIcon(acc)} size={14} />
                                 <span>{acc.name}</span>
                               </button>
                             );

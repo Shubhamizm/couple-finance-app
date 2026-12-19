@@ -1,16 +1,106 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
+import { useApp, CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
-import { Camera, Save, X, Calendar, Paperclip, Type, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, Sparkles, CreditCard, User, Users, Gift, Smile } from 'lucide-react';
+import { Camera, Save, X, Calendar, Folder, LayoutGrid, Pencil, Repeat, Scale, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw, CreditCard, User, Users, Smile } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
-import { calculateExpenseReward } from '../utils/cardRewardEngine';
+import { FoldSwitch } from './FoldSwitch';
+import { FoldReceiptIcon } from './TransactionDetailSheet';
+import { isPdfReceipt, readReceiptFileAsDataUrl, RECEIPT_ACCEPT } from '../utils/receiptHelpers';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
 import { IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from '../utils/nativeHaptics';
+
+/** Leading icon + label cell matching Fold's TransactionDetailSheet rows (0.84rem, 600). */
+const FormRowLabel: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
+  <span
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '0.58rem',
+      fontSize: '0.84rem',
+      color: 'var(--text-primary)',
+      fontWeight: 600,
+      flexShrink: 0,
+    }}
+  >
+    <span style={{ display: 'inline-flex', color: 'var(--text-primary)', flexShrink: 0 }}>{icon}</span>
+    <span>{label}</span>
+  </span>
+);
+
+interface FoldSegmentOption<T extends string> {
+  key: T;
+  label: string;
+  disabled?: boolean;
+}
+
+/** Crisp Fold segmented pill tray matching cash flow & filter sheets. */
+function FoldSegmentControl<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled = false,
+  onHaptic,
+}: {
+  options: FoldSegmentOption<T>[];
+  value: T;
+  onChange: (key: T) => void;
+  disabled?: boolean;
+  onHaptic?: () => void;
+}) {
+  return (
+    <div
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '3px',
+        padding: '3px',
+        borderRadius: '11px',
+        background: 'var(--bg-well)',
+        opacity: disabled ? 0.55 : 1,
+      }}
+    >
+      {options.map((opt) => {
+        const isSelected = value === opt.key;
+        const isDisabled = disabled || opt.disabled;
+        return (
+          <button
+            key={opt.key}
+            type="button"
+            disabled={isDisabled}
+            onClick={() => {
+              if (isDisabled) return;
+              onHaptic?.();
+              onChange(opt.key);
+            }}
+            style={{
+              padding: '0.32rem 0.68rem',
+              borderRadius: '8px',
+              border: 'none',
+              background: isSelected ? 'var(--fold-navy-btn)' : 'transparent',
+              color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-secondary)',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              fontFamily: 'var(--font-sans)',
+              cursor: isDisabled ? 'not-allowed' : 'pointer',
+              opacity: opt.disabled && !disabled ? 0.4 : 1,
+              whiteSpace: 'nowrap',
+              transition: 'background 0.16s ease, color 0.16s ease',
+              boxShadow: isSelected ? '0 1px 2px rgba(10, 38, 91, 0.12)' : 'none',
+              touchAction: 'manipulation',
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const NUMPAD_KEYS: Array<{ key: string; isOperator?: boolean; isBackspace?: boolean }> = [
   { key: '7' },
@@ -50,6 +140,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     addExpense, 
     editExpense,
     deleteExpense,
+    showAlert,
     showConfirm,
     showDatePicker,
     useCollapsibleLayout,
@@ -669,16 +760,22 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const ratioA = totalIncome > 0 ? (household.incomeA / totalIncome) * 100 : 50;
   const ratioB = totalIncome > 0 ? (household.incomeB / totalIncome) * 100 : 50;
 
-  // Handle Receipt Upload
+  // Handle Receipt Upload (images & PDFs)
+  const handleReceiptSelection = async (file: File) => {
+    try {
+      const dataUrl = await readReceiptFileAsDataUrl(file);
+      setReceiptFile(file);
+      setReceipt(dataUrl);
+    } catch (err: any) {
+      await showAlert('Invalid Receipt', err?.message || 'Could not attach receipt file.');
+    }
+  };
+
   const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (file) {
-      setReceiptFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setReceipt(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      void handleReceiptSelection(file);
     }
   };
 
@@ -828,31 +925,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  // Unified Fold selector chip style (ice-slate inactive, crisp Fold navy active)
-  const chipStyle = (isSelected: boolean) => ({
-    flexShrink: 0 as const,
-    padding: '0.38rem 0.82rem',
-    borderRadius: '9999px',
-    border: 'none',
-    background: isSelected
-      ? 'var(--fold-navy-btn)'
-      : 'var(--fold-slate-btn)',
-    color: isSelected
-      ? 'var(--fold-navy-btn-text)'
-      : 'var(--text-primary)',
-    fontSize: '0.75rem',
-    fontWeight: isSelected ? 700 : 600,
-    fontFamily: 'var(--font-sans)',
-    cursor: 'pointer',
-    display: 'flex' as const,
-    alignItems: 'center' as const,
-    gap: '0.32rem',
-    transition: 'background 0.16s ease, color 0.16s ease',
-    whiteSpace: 'nowrap' as const,
-    boxShadow: 'none',
-    touchAction: 'manipulation' as const,
-  });
-
   // Tag handling functions
   const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
@@ -886,19 +958,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   );
   const suggestedTags = allUniqueTags.filter(t => !tags.includes(t)).slice(0, 5);
 
-  // Scrollable chip row container style
-  const chipRowStyle: React.CSSProperties = {
-    display: 'flex',
-    gap: '0.4rem',
-    overflowX: 'auto',
-    paddingBottom: '0.15rem',
-    WebkitOverflowScrolling: 'touch',
-    scrollbarWidth: 'none',
-    msOverflowStyle: 'none'
-  };
-
   const hasActiveAccounts = accounts.filter(a => a.status === 'active').length > 0;
-  const hasAdditionalDetails = showFormDatePayer || showFormSplits || showFormNotes || showFormTags || showFormReceipts || hasActiveAccounts;
+  const hasPaymentCard = showFormDatePayer || hasActiveAccounts || (!isSolo && showFormSplits && ownership === 'ours');
+  const hasMetaCard = showFormNotes || showFormTags || activeRecurring.length > 0 || showFormReceipts;
+  const hasAdditionalDetails = hasPaymentCard || hasMetaCard;
   const showDetailsSection = hasAdditionalDetails && (!useCollapsibleLayout || isAdditionalDetailsOpen);
 
   const allChipStyle: React.CSSProperties = {
@@ -978,7 +1041,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   const allActiveAccounts = accounts.filter(a => a.status === 'active');
   const eligibleAccounts = allActiveAccounts.filter(a => a.owner === 'joint' || a.owner === paidBy);
-  const numAmountForRec = isMultiCurrency ? effectiveInrAmount : (parseFloat(amount.replace(/,/g, '')) || 0);
 
   const accFreq = buildFrequencyMap(expenses, e => e.accountId);
   const { quickItems: quickAccounts, hasMore: hasMoreAccounts } = getQuickPickSlice(
@@ -1000,7 +1062,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     return {
       id: acc.id,
       label: acc.name,
-      icon: acc.icon,
+      icon: resolveAccountIcon(acc),
       subtitle: `${ownerLabel} · ${typeLabel}`,
       rightTop: spent > 0 || limit > 0 ? `${cSign}${Math.round(spent).toLocaleString()}` : undefined,
       rightBottom: limit > 0 ? `of ${cSign}${Math.round(limit).toLocaleString()}` : undefined,
@@ -1479,12 +1541,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         </div>
 
         {/* ═══ FORM BODY — Grouped Hairline-Divided Fold Cards ═══ */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
 
-          {/* ── Core Details Card (Title, Space, Category, Type) ── */}
+          {/* ── Card 1: Core Details (Title, Space, Category, Type) ── */}
           <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
             {/* Title Input Row */}
-            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.35rem', paddingBottom: '0.35rem' }}>
+            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.58rem' }}>
+              <Pencil size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
               <input 
                 type="text" 
                 value={title} 
@@ -1523,20 +1586,20 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   }
                 }} 
                 onFocus={() => setIsNumPadOpen(false)}
-                placeholder={`Title (defaults to "${selectedCategoryObj?.name || 'Expense'}")`} 
+                placeholder={`Merchant or title (${selectedCategoryObj?.name || 'Expense'})`} 
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   background: 'none',
                   border: 'none',
                   outline: 'none',
                   color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
+                  fontSize: '0.84rem',
                   fontWeight: 600,
-                  padding: '0.55rem 0',
+                  padding: 0,
                   fontFamily: 'var(--font-sans)'
                 }}
               />
-              <Type size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.6 }} />
             </div>
 
             {/* Space (Bucket) Selector Row */}
@@ -1561,23 +1624,21 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 textAlign: 'left',
               }}
             >
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                {UI_TERMINOLOGY.bucket}
-              </span>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+              <FormRowLabel icon={<Folder size={16} />} label={UI_TERMINOLOGY.bucket} />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
                 {selectedBucketObj ? (
                   <>
-                    <CategoryIcon icon={selectedBucketObj.icon || '📂'} size={15} color="var(--text-secondary)" />
-                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <CategoryIcon icon={selectedBucketObj.icon || '📂'} size={14} color="var(--text-secondary)" />
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {selectedBucketObj.name}
                     </span>
                   </>
                 ) : (
-                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                     Select {UI_TERMINOLOGY.bucketLower}
                   </span>
                 )}
-                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               </div>
             </button>
 
@@ -1603,50 +1664,38 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                 textAlign: 'left',
               }}
             >
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                Category
-              </span>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+              <FormRowLabel icon={<LayoutGrid size={16} />} label="Category" />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
                 {selectedCategoryObj ? (
                   <>
-                    <CategoryIcon icon={selectedCategoryObj.icon} size={15} color="var(--text-secondary)" />
-                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <CategoryIcon icon={selectedCategoryObj.icon} size={14} color="var(--text-secondary)" />
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {selectedCategoryObj.name}
                     </span>
                   </>
                 ) : (
-                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                     Select category
                   </span>
                 )}
-                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               </div>
             </button>
 
-            {/* Type (Ownership) Chip Row */}
+            {/* Type (Ownership) Segmented Control Row */}
             {!isSolo && showFormSplits && !isPersonalBucket && (
-              <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                  Type
-                </span>
-                <div style={chipRowStyle}>
-                  {(() => {
-                    const ownerships = ['mine', 'ours', 'partner'] as const;
-                    const sortedOwnerships = [...ownerships].sort((x, y) => (x === ownership ? -1 : y === ownership ? 1 : 0));
-                    return sortedOwnerships.map(o => (
-                      <button 
-                        key={o}
-                        type="button" 
-                        onClick={() => handleOwnershipChange(o)}
-                        style={chipStyle(ownership === o)}
-                      >
-                        {ownership === o && <Check size={12} />}
-                        {o === 'mine' ? <User size={13} /> : o === 'ours' ? <Users size={13} /> : <Gift size={13} />}
-                        <span>{o === 'mine' ? 'Mine' : o === 'ours' ? 'Ours' : 'Gift'}</span>
-                      </button>
-                    ));
-                  })()}
-                </div>
+              <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                <FormRowLabel icon={<Users size={16} />} label="Type" />
+                <FoldSegmentControl
+                  options={[
+                    { key: 'ours', label: 'Ours' },
+                    { key: 'mine', label: 'Mine' },
+                    { key: 'partner', label: 'Gift' },
+                  ]}
+                  value={ownership}
+                  onChange={handleOwnershipChange}
+                  onHaptic={() => triggerHaptic?.('light')}
+                />
               </div>
             )}
           </div>
@@ -1655,36 +1704,41 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           {useCollapsibleLayout && hasAdditionalDetails && (
             <button
               type="button"
-              onClick={() => setIsAdditionalDetailsOpen(!isAdditionalDetailsOpen)}
+              onClick={() => {
+                triggerHaptic?.('light');
+                setIsAdditionalDetailsOpen(!isAdditionalDetailsOpen);
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0.4rem 0.25rem',
+                padding: '0.2rem 0.25rem',
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
-                color: 'var(--text-secondary)',
-                fontSize: '0.82rem',
+                color: 'var(--text-muted)',
+                fontSize: '0.76rem',
                 fontWeight: 700,
+                letterSpacing: '0.02em',
                 width: '100%',
                 textAlign: 'left',
                 transition: 'all 0.2s ease'
               }}
             >
               <span>Additional Details</span>
-              {isAdditionalDetailsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              {isAdditionalDetailsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
           )}
 
-          {/* ── Collapsible Additional Details Card (Single Grouped White Card) ── */}
-          {showDetailsSection && (
+          {/* ── Card 2: Date, Paid by, Account & Split ── */}
+          {showDetailsSection && hasPaymentCard && (
             <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
               {/* Date Row */}
               {showFormDatePayer && (
                 <div 
                   className="fold-form-row"
                   onClick={async () => {
+                    triggerHaptic?.('light');
                     const selected = await showDatePicker(date);
                     if (selected) setDate(selected);
                   }}
@@ -1692,85 +1746,51 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     display: 'flex', 
                     alignItems: 'center', 
                     justifyContent: 'space-between',
+                    gap: '0.65rem',
                     cursor: 'pointer'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                      Date
+                  <FormRowLabel icon={<Calendar size={16} />} label="Date" />
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                    <span className="tabular" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                      {(() => {
+                        const rel = formatDateLabel(date);
+                        const shortDate = new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                        return rel === 'Today' || rel === 'Yesterday' ? `${rel} · ${shortDate}` : shortDate;
+                      })()}
                     </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <Calendar size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {formatDateLabel(date)}
-                      </span>
-                    </div>
+                    <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                   </div>
-                  <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    {new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                  </span>
                 </div>
               )}
 
               {/* Paid By Row */}
               {showFormDatePayer && !isSolo && (
-                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                    Paid by
-                  </span>
-                  <div style={chipRowStyle}>
-                    {(() => {
-                      const payers = [
-                        { key: 'A', name: household.nameA, color: 'var(--primary)' },
-                        { key: 'B', name: household.nameB, color: 'var(--accent)' }
-                      ];
-                      const sortedPayers = [...payers].sort((x, y) => (x.key === paidBy ? -1 : y.key === paidBy ? 1 : 0));
-                      return sortedPayers.map(p => (
-                        <button
-                          key={p.key}
-                          type="button"
-                          onClick={() => handlePayerChange(p.key as 'A' | 'B')}
-                          disabled={ownership !== 'ours'}
-                          style={{
-                            ...chipStyle(paidBy === p.key),
-                            opacity: ownership !== 'ours' ? 0.45 : 1
-                          }}
-                        >
-                          {paidBy === p.key && <Check size={12} />}
-                          <span>{p.name}</span>
-                        </button>
-                      ));
-                    })()}
-                  </div>
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  <FormRowLabel icon={<User size={16} />} label="Paid by" />
+                  <FoldSegmentControl
+                    options={[
+                      { key: 'A', label: household.nameA },
+                      { key: 'B', label: household.nameB },
+                    ]}
+                    value={paidBy}
+                    onChange={handlePayerChange}
+                    disabled={ownership !== 'ours'}
+                    onHaptic={() => triggerHaptic?.('light')}
+                  />
                 </div>
               )}
 
-              {/* Account Selector (Opt-in) with Best Card Recommendation */}
+              {/* Account Selector (Opt-in) */}
               {allActiveAccounts.length > 0 && (() => {
-                const numAmount = numAmountForRec;
-                const selectedCatObj = selectedCategoryObj;
-
                 const selectedAcc = accounts.find(a => a.id === selectedAccountId);
-                const selectedReward = selectedAcc
-                  ? calculateExpenseReward(
-                      {
-                        amount: numAmount,
-                        categoryId: category,
-                        categoryName: selectedCatObj?.name,
-                        title,
-                        notes
-                      },
-                      selectedAcc,
-                      expenses
-                    )
-                  : null;
 
                 const selectedAccHighUtil = selectedAcc && (selectedAcc.limit || 0) > 0
                   ? (getMonthlyAccountSpend(selectedAcc.id) / (selectedAcc.limit || 1)) >= (accountsWarningThreshold / 100)
                   : false;
 
                 return (
-                  <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  <div className="fold-form-row">
                     <button
                       type="button"
                       data-fold-picker-trigger="true"
@@ -1792,14 +1812,15 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                         textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                        Account
-                      </span>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                      <FormRowLabel icon={<CreditCard size={16} />} label="Account" />
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
                         {selectedAcc ? (
                           <>
-                            <CategoryIcon icon={selectedAcc.icon || '💳'} size={15} color="var(--text-secondary)" />
-                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {(() => {
+                              const resolvedAccIcon = resolveAccountIcon(selectedAcc, '💳');
+                              return <CategoryIcon icon={resolvedAccIcon} size={isBrandIconKey(resolvedAccIcon) ? 16 : 14} color="var(--text-secondary)" />;
+                            })()}
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {selectedAcc.name}
                             </span>
                             {selectedAccHighUtil && (
@@ -1807,198 +1828,218 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                             )}
                           </>
                         ) : (
-                          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                            Select card / account
+                          <span style={{ fontSize: '0.84rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                            Select account
                           </span>
                         )}
-                        <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                        <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                       </div>
                     </button>
-
-                    {/* Selected Card Reward Preview */}
-                    {selectedReward && selectedReward.ratePercent > 0 && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        fontSize: '0.68rem',
-                        color: 'var(--accent)',
-                        justifyContent: 'flex-end'
-                      }}>
-                        <Sparkles size={11} />
-                        <span>
-                          {numAmount > 0 
-                            ? `Earns ~${selectedReward.points} ${selectedReward.unitName} (${selectedReward.ruleDescription})`
-                            : selectedReward.ruleDescription.includes('%')
-                              ? `Earns ${selectedReward.ruleDescription}`
-                              : `Earns ${selectedReward.ratePercent}% (${selectedReward.ruleDescription})`}
-                        </span>
-                      </div>
-                    )}
                   </div>
                 );
               })()}
 
               {/* Split Row & Inline Partner Split Fields */}
-              {!isSolo && showFormSplits && ownership === 'ours' && (
-                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
-                      Split
-                    </span>
-                      <div style={chipRowStyle}>
-                        {(() => {
-                          const methods = [
-                            { key: 'equal', label: '50/50', disabled: false },
-                            { key: 'income', label: 'Income', disabled: household.incomeA === 0 || household.incomeB === 0 },
-                            { key: 'percentage', label: '% Custom', disabled: false },
-                            { key: 'exact', label: 'Exact', disabled: false },
-                            { key: 'none', label: 'No Split', disabled: false }
-                          ];
-                          const sortedMethods = [...methods].sort((x, y) => (x.key === splitMethod ? -1 : y.key === splitMethod ? 1 : 0));
-                          return sortedMethods.map(m => (
-                            <button 
+              {!isSolo && showFormSplits && ownership === 'ours' && (() => {
+                const splitOptions: FoldSegmentOption<SplitMethod>[] = [
+                  { key: 'equal', label: '50/50' },
+                  { key: 'income', label: 'Income', disabled: household.incomeA === 0 || household.incomeB === 0 },
+                  { key: 'percentage', label: '% Custom' },
+                  { key: 'exact', label: 'Exact' },
+                  { key: 'none', label: 'No Split' },
+                ];
+                const sortedMethods = [...splitOptions].sort((x, y) =>
+                  x.key === splitMethod ? -1 : y.key === splitMethod ? 1 : 0
+                );
+                return (
+                  <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <FormRowLabel icon={<Scale size={16} />} label="Split" />
+                      <div
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          display: 'flex',
+                          gap: '0.4rem',
+                          overflowX: 'auto',
+                          paddingBottom: '0.1rem',
+                          WebkitOverflowScrolling: 'touch',
+                          scrollbarWidth: 'none',
+                          msOverflowStyle: 'none',
+                        }}
+                      >
+                        {sortedMethods.map((m) => {
+                          const isSelected = splitMethod === m.key;
+                          return (
+                            <button
                               key={m.key}
-                              type="button" 
-                              onClick={() => setSplitMethod(m.key as any)}
+                              type="button"
+                              onClick={() => {
+                                if (m.disabled) return;
+                                triggerHaptic?.('light');
+                                setSplitMethod(m.key);
+                              }}
                               disabled={m.disabled}
                               style={{
-                                ...chipStyle(splitMethod === m.key),
-                                opacity: m.disabled ? 0.4 : 1
+                                flexShrink: 0,
+                                padding: '0.36rem 0.78rem',
+                                borderRadius: '9999px',
+                                border: 'none',
+                                background: isSelected ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                fontSize: '0.76rem',
+                                fontWeight: isSelected ? 700 : 600,
+                                fontFamily: 'var(--font-sans)',
+                                cursor: m.disabled ? 'not-allowed' : 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                                whiteSpace: 'nowrap',
+                                opacity: m.disabled ? 0.4 : 1,
+                                transition: 'background 0.16s ease, color 0.16s ease',
+                                touchAction: 'manipulation',
                               }}
                             >
-                              {splitMethod === m.key && <Check size={12} />}
+                              {isSelected && <Check size={12} />}
                               <span>{m.label}</span>
                             </button>
-                          ));
-                        })()}
+                          );
+                        })}
                       </div>
                     </div>
 
-                  {(splitMethod === 'percentage' || splitMethod === 'exact') && (
-                    <div style={{ 
-                      display: 'flex',
-                      gap: '0.65rem', 
-                      padding: '0.6rem 0.75rem',
-                      background: 'var(--bg-well)',
-                      borderRadius: '12px'
-                    }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                          {household.nameA} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
-                        </label>
-                        <input 
-                          type="text" 
-                          inputMode="decimal"
-                          value={splitA} 
-                          onChange={(e) => {
-                            if (splitMethod === 'percentage') {
-                              setSplitA(e.target.value);
-                              const val = 100 - parseFloat(e.target.value);
-                              setSplitB(isNaN(val) ? '' : val.toString());
-                            } else {
-                              const cleanAmt = getEvaluatedAmount(amount) || 0;
-                              const cleanA = parseFloat(e.target.value.replace(/,/g, '')) || 0;
-                              const cleanB = cleanAmt - cleanA;
-                              
-                              const formattedA = formatNumberString(e.target.value);
-                              setSplitA(formattedA);
-                              setSplitB(formatNumberString(cleanB.toFixed(2)));
-                            }
-                          }} 
-                          onFocus={() => setIsNumPadOpen(false)}
-                          className="form-input" 
-                          style={{ padding: '0.4rem 0.5rem', fontSize: '0.85rem', borderRadius: '10px' }}
-                        />
+                    {(splitMethod === 'percentage' || splitMethod === 'exact') && (
+                      <div style={{ 
+                        display: 'flex',
+                        gap: '0.65rem', 
+                        padding: '0.6rem 0.75rem',
+                        background: 'var(--bg-well)',
+                        borderRadius: '12px'
+                      }}>
+                        <div style={{ flex: 1 }}>
+                          <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                            {household.nameA} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
+                          </label>
+                          <input 
+                            type="text" 
+                            inputMode="decimal"
+                            value={splitA} 
+                            onChange={(e) => {
+                              if (splitMethod === 'percentage') {
+                                setSplitA(e.target.value);
+                                const val = 100 - parseFloat(e.target.value);
+                                setSplitB(isNaN(val) ? '' : val.toString());
+                              } else {
+                                const cleanAmt = getEvaluatedAmount(amount) || 0;
+                                const cleanA = parseFloat(e.target.value.replace(/,/g, '')) || 0;
+                                const cleanB = cleanAmt - cleanA;
+                                
+                                const formattedA = formatNumberString(e.target.value);
+                                setSplitA(formattedA);
+                                setSplitB(formatNumberString(cleanB.toFixed(2)));
+                              }
+                            }} 
+                            onFocus={() => setIsNumPadOpen(false)}
+                            className="form-input tabular" 
+                            style={{ padding: '0.4rem 0.55rem', fontSize: '0.84rem', fontWeight: 600, borderRadius: '10px' }}
+                          />
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
+                            {household.nameB} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
+                          </label>
+                          <input 
+                            type="text" 
+                            inputMode="decimal"
+                            value={splitB} 
+                            onChange={(e) => {
+                              if (splitMethod === 'percentage') {
+                                setSplitB(e.target.value);
+                                const val = 100 - parseFloat(e.target.value);
+                                setSplitA(isNaN(val) ? '' : val.toString());
+                              } else {
+                                const cleanAmt = getEvaluatedAmount(amount) || 0;
+                                const cleanB = parseFloat(e.target.value.replace(/,/g, '')) || 0;
+                                const cleanA = cleanAmt - cleanB;
+                                
+                                const formattedB = formatNumberString(e.target.value);
+                                setSplitB(formattedB);
+                                setSplitA(formatNumberString(cleanA.toFixed(2)));
+                              }
+                            }} 
+                            onFocus={() => setIsNumPadOpen(false)}
+                            className="form-input tabular" 
+                            style={{ padding: '0.4rem 0.55rem', fontSize: '0.84rem', fontWeight: 600, borderRadius: '10px' }}
+                          />
+                        </div>
                       </div>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 600, display: 'block', marginBottom: '0.3rem' }}>
-                          {household.nameB} ({splitMethod === 'percentage' ? '%' : expenseCurrencySymbol})
-                        </label>
-                        <input 
-                          type="text" 
-                          inputMode="decimal"
-                          value={splitB} 
-                          onChange={(e) => {
-                            if (splitMethod === 'percentage') {
-                              setSplitB(e.target.value);
-                              const val = 100 - parseFloat(e.target.value);
-                              setSplitA(isNaN(val) ? '' : val.toString());
-                            } else {
-                              const cleanAmt = getEvaluatedAmount(amount) || 0;
-                              const cleanB = parseFloat(e.target.value.replace(/,/g, '')) || 0;
-                              const cleanA = cleanAmt - cleanB;
-                              
-                              const formattedB = formatNumberString(e.target.value);
-                              setSplitB(formattedB);
-                              setSplitA(formatNumberString(cleanA.toFixed(2)));
-                            }
-                          }} 
-                          onFocus={() => setIsNumPadOpen(false)}
-                          className="form-input" 
-                          style={{ padding: '0.4rem 0.5rem', fontSize: '0.85rem', borderRadius: '10px' }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
+          {/* ── Card 3: Notes, Labels, Recurring & Receipt ── */}
+          {showDetailsSection && hasMetaCard && (
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
               {/* Notes Row */}
               {showFormNotes && (
-                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', paddingTop: '0.35rem', paddingBottom: '0.35rem' }}>
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.58rem' }}>
+                  <MessageSquare size={16} style={{ color: 'var(--text-primary)', flexShrink: 0, marginTop: '0.16rem' }} />
                   <textarea 
                     value={notes} 
                     onChange={(e) => setNotes(e.target.value)} 
                     onFocus={() => setIsNumPadOpen(false)}
-                    placeholder="Notes"
-                    rows={2}
+                    placeholder="Add a note"
+                    rows={notes.includes('\n') || notes.length > 42 ? 2 : 1}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       background: 'none',
                       border: 'none',
                       outline: 'none',
                       color: 'var(--text-primary)',
-                      fontSize: '0.86rem',
+                      fontSize: '0.84rem',
                       fontWeight: 500,
-                      padding: '0.5rem 0',
+                      padding: 0,
                       fontFamily: 'var(--font-sans)',
                       resize: 'none',
                       lineHeight: 1.45
                     }}
                   />
-                  <MessageSquare size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.55, marginTop: '0.6rem' }} />
                 </div>
               )}
 
               {/* Labels / Tags Row */}
               {showFormTags && (
                 <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.58rem' }}>
+                    <Tag size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
                     <input 
                       type="text" 
                       value={tagInput} 
                       onChange={(e) => setTagInput(e.target.value)}
                       onKeyDown={handleTagInputKeyDown}
                       onFocus={() => setIsNumPadOpen(false)}
-                      placeholder="Add labels (press Enter, Space or Comma)" 
+                      placeholder="Add labels" 
                       style={{
                         flex: 1,
+                        minWidth: 0,
                         background: 'none',
                         border: 'none',
                         outline: 'none',
                         color: 'var(--text-primary)',
-                        fontSize: '0.86rem',
+                        fontSize: '0.84rem',
                         fontWeight: 500,
-                        padding: '0.2rem 0',
+                        padding: 0,
                         fontFamily: 'var(--font-sans)'
                       }}
                     />
-                    <Tag size={16} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.55 }} />
                   </div>
 
                   {tags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.15rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', paddingLeft: '1.58rem' }}>
                       {tags.map((tag) => (
                         <span
                           key={tag}
@@ -2007,9 +2048,9 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                             background: 'var(--fold-navy-btn)',
                             color: 'var(--fold-navy-btn-text)',
                             borderColor: 'var(--fold-navy-btn)',
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            padding: '4px 10px',
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '3px 9px',
                             cursor: 'pointer',
                           }}
                           onClick={() => handleRemoveTag(tag)}
@@ -2022,18 +2063,22 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   )}
 
                   {suggestedTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.45rem' }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>Recent:</span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem', paddingLeft: '1.58rem', paddingTop: '0.15rem' }}>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.1rem' }}>Recent</span>
                       {suggestedTags.map((tag) => (
                         <span
                           key={tag}
                           className="fold-tag-pill"
                           style={{
-                            fontSize: '0.68rem',
-                            padding: '3px 8px',
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            padding: '2px 8px',
                             cursor: 'pointer',
                           }}
-                          onClick={() => handleAddTag(tag)}
+                          onClick={() => {
+                            triggerHaptic?.('light');
+                            handleAddTag(tag);
+                          }}
                         >
                           +{tag}
                         </span>
@@ -2045,43 +2090,30 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
               {/* Optional: Link to Recurring Bill Row */}
               {activeRecurring.length > 0 && (
-                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', userSelect: 'none' }}>
-                    <input
-                      type="checkbox"
-                      id="isRecurringBillCheckbox"
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                    <FormRowLabel icon={<Repeat size={16} />} label="Recurring bill" />
+                    <FoldSwitch
+                      compact
                       checked={isRecurringBill}
-                      onChange={(e) => {
-                        setIsRecurringBill(e.target.checked);
-                        if (!e.target.checked) setSelectedRecurringId('');
+                      onChange={(checked) => {
+                        setIsRecurringBill(checked);
+                        if (!checked) setSelectedRecurringId('');
                       }}
-                      style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: 'var(--fold-navy-btn)' }}
+                      ariaLabel="Paid a recurring bill?"
+                      hapticEnabled={hapticEnabled}
                     />
-                    <label 
-                      htmlFor="isRecurringBillCheckbox" 
-                      style={{ 
-                        fontSize: '0.8rem', 
-                        fontWeight: 600, 
-                        color: 'var(--text-secondary)', 
-                        cursor: 'pointer' 
-                      }}
-                    >
-                      Paid a recurring bill?
-                    </label>
                   </div>
 
                   {isRecurringBill && (
                     <div style={{
                       background: 'var(--bg-well)',
-                      borderRadius: '12px',
-                      padding: '0.55rem 0.75rem',
+                      borderRadius: '11px',
+                      padding: '0.5rem 0.75rem',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '0.6rem'
                     }}>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-                        Link Bill
-                      </span>
                       <select
                         value={selectedRecurringId}
                         onChange={(e) => setSelectedRecurringId(e.target.value)}
@@ -2091,16 +2123,16 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                           border: 'none',
                           outline: 'none',
                           color: 'var(--text-primary)',
-                          fontSize: '0.82rem',
+                          fontSize: '0.84rem',
                           fontWeight: 500,
                           fontFamily: 'var(--font-sans)',
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="">-- Select Recurring Bill to Link --</option>
+                        <option value="">Select recurring bill to link</option>
                         {activeRecurring.map(re => (
                           <option key={re.id} value={re.id}>
-                            {re.title} ({re.type || 'Bill'} - {cSign}{re.amount.toLocaleString()})
+                            {re.title} ({re.type || 'Bill'} · {cSign}{re.amount.toLocaleString()})
                           </option>
                         ))}
                       </select>
@@ -2118,62 +2150,84 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '0.65rem',
                     cursor: receipt ? 'pointer' : 'default',
-                    position: 'relative'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <Paperclip size={16} style={{ color: receipt ? 'var(--primary)' : 'var(--text-muted)' }} />
-                    <span style={{ 
-                      fontSize: '0.85rem', 
-                      color: receipt ? 'var(--primary)' : 'var(--text-secondary)',
-                      fontWeight: receipt ? 600 : 500
-                    }}>
-                      {receipt ? (receipt.startsWith('data:') ? 'Receipt attached (Local)' : 'Receipt attached (Cloud)') : 'Add attachment'}
-                    </span>
-                  </div>
+                  <FormRowLabel
+                    icon={<FoldReceiptIcon size={16} style={{ color: receipt ? 'var(--primary)' : 'var(--text-primary)' }} />}
+                    label="Receipt"
+                  />
                   {receipt ? (
-                    <button 
-                      type="button" 
-                      onClick={(e) => { e.stopPropagation(); setReceipt(''); setReceiptFile(null); }} 
-                      style={{
-                        background: 'var(--semantic-negative-bg)',
-                        border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
-                        borderRadius: '50%',
-                        width: '24px',
-                        height: '24px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        color: 'var(--semantic-negative)'
-                      }}
-                    >
-                      <X size={12} />
-                    </button>
-                  ) : (
-                    <>
-                      <label style={{
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
-                        background: 'var(--bg-opacity-04)',
-                        border: 'var(--border-weight, 1px) solid var(--border-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        color: 'var(--text-muted)'
-                      }}>
-                        <Camera size={13} />
-                        <input 
-                          type="file" 
-                          accept="image/*" 
-                          onChange={handleReceiptChange} 
-                          style={{ display: 'none' }} 
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--primary)' }}>
+                        {isPdfReceipt(receipt) ? 'PDF Attached' : 'Attached'} · {receipt.startsWith('data:') ? 'Local' : 'Cloud'}
+                      </span>
+                      <label
+                        onClick={(e) => e.stopPropagation()}
+                        title="Replace receipt"
+                        aria-label="Replace receipt"
+                        style={{
+                          background: 'var(--bg-well)',
+                          border: 'var(--border-weight, 1px) solid var(--border-color)',
+                          borderRadius: '50%',
+                          width: '24px',
+                          height: '24px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          color: 'var(--text-secondary)'
+                        }}
+                      >
+                        <RefreshCw size={11} />
+                        <input
+                          type="file"
+                          accept={RECEIPT_ACCEPT}
+                          onChange={handleReceiptChange}
+                          style={{ display: 'none' }}
                         />
                       </label>
-                    </>
+                      <button 
+                        type="button" 
+                        title="Remove receipt"
+                        aria-label="Remove receipt"
+                        onClick={(e) => { e.stopPropagation(); setReceipt(''); setReceiptFile(null); }} 
+                        style={{
+                          background: 'var(--semantic-negative-bg)',
+                          border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
+                          borderRadius: '50%',
+                          width: '24px',
+                          height: '24px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          color: 'var(--semantic-negative)'
+                        }}
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ) : (
+                    <label style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
+                      cursor: 'pointer',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: 'var(--text-secondary)',
+                    }}>
+                      <span>Add receipt</span>
+                      <Camera size={14} style={{ color: 'var(--text-muted)' }} />
+                      <input 
+                        type="file" 
+                        accept={RECEIPT_ACCEPT} 
+                        onChange={handleReceiptChange} 
+                        style={{ display: 'none' }} 
+                      />
+                    </label>
                   )}
                 </div>
               )}
@@ -2281,7 +2335,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     }}
                   >
                     {isSelected && <Check size={12} />}
-                    <CategoryIcon icon={acc.icon} size={14} />
+                    {(() => {
+                      const resolvedAccIcon = resolveAccountIcon(acc);
+                      return <CategoryIcon icon={resolvedAccIcon} size={isBrandIconKey(resolvedAccIcon) ? 15 : 14} />;
+                    })()}
                     <span>{acc.name}</span>
                     {isHighUtil && <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--coral)' }} title="High utilization warning" />}
                   </button>
@@ -2389,6 +2446,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
           imageUrl={receipt}
           onClose={() => setShowPreview(false)}
           title={title || 'Receipt Preview'}
+          onReplace={handleReceiptSelection}
+          onRemove={() => {
+            setReceipt('');
+            setReceiptFile(null);
+            setShowPreview(false);
+          }}
         />
       )}
 

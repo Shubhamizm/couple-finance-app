@@ -349,9 +349,9 @@ html.fold-theme .summary-capsule-totals {
 .fold-tray.fold-tray-centered {
   position: relative;
   background: transparent;
-  border-radius: 18px;
-  padding: 0 7px 7px 7px;
-  gap: 6px;
+  border-radius: 16px;
+  padding: 0 5px 5px 5px;
+  gap: 5px;
 }
 
 .fold-tray.fold-tray-centered::before {
@@ -360,9 +360,9 @@ html.fold-theme .summary-capsule-totals {
   left: 0;
   right: 0;
   bottom: 0;
-  top: 22px;
+  top: 20px;
   background: var(--fold-tray-bg);
-  border-radius: 18px;
+  border-radius: 16px;
   z-index: 0;
 }
 
@@ -373,9 +373,9 @@ html.fold-theme .summary-capsule-totals {
 
 .fold-tray.fold-tray-centered .fold-ear-tab {
   align-self: center;
-  padding: 0.2rem 0.68rem 0.16rem 0.68rem;
-  border-radius: 10px 10px 0 0;
-  font-size: 0.69rem;
+  padding: 0.17rem 0.56rem 0.14rem 0.56rem;
+  border-radius: 9px 9px 0 0;
+  font-size: 0.65rem;
   font-weight: 600;
   line-height: 1.15;
   position: relative;
@@ -383,9 +383,9 @@ html.fold-theme .summary-capsule-totals {
 }
 
 .fold-tray.fold-tray-centered .fold-ear-body {
-  border-radius: 13px;
-  padding: 0.36rem 0.3rem;
-  font-size: 0.84rem;
+  border-radius: 11px;
+  padding: 0.3rem 0.24rem;
+  font-size: 0.78rem;
   font-weight: 700;
   margin-top: -1px;
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.06);

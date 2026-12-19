@@ -5,20 +5,49 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit2,
-  Paperclip,
+  Folder,
+  Loader2,
+  Pencil,
   Plus,
+  Repeat,
+  Scale,
+  StickyNote,
+  Tag,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
-import { CategoryIcon, resolveItemIcon, useApp } from '../context/AppContext';
+import { CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey, useApp } from '../context/AppContext';
 import { getCurrencySymbol } from '../constants/appConfig';
-import { triggerNativeHaptic } from '../utils/nativeHaptics';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
 import { getExpenseSplitLabel, getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
+import { readReceiptFileAsDataUrl, RECEIPT_ACCEPT } from '../utils/receiptHelpers';
 import type { Expense } from '../types';
 import { FoldAmount } from './FoldAmount';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
+import { ReceiptPreviewModal } from './ReceiptPreviewModal';
+
+export const FoldReceiptIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 14, style }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={style}
+    aria-hidden="true"
+  >
+    <path d="M5 3.5h14A1.5 1.5 0 0 1 20.5 5v15.5l-2.8-1.9-2.8 1.9-2.9-1.9-2.9 1.9-2.8-1.9-2.8 1.9V5A1.5 1.5 0 0 1 5 3.5z" />
+    <rect x="8.2" y="7" width="7.6" height="3" rx="0.8" />
+    <line x1="8.2" y1="13" x2="15.8" y2="13" />
+    <line x1="8.2" y1="16" x2="13" y2="16" />
+  </svg>
+);
 
 export interface TransactionDetailSheetProps {
   expense: Expense | null;
@@ -44,7 +73,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   onPrev,
   onNext,
   onEditExpense,
-  onPreviewReceipt,
+  onPreviewReceipt: _onPreviewReceipt,
   portalTarget,
 }) => {
   const {
@@ -59,7 +88,10 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     deleteExpense,
     formatMoney,
     formatDate,
+    showAlert,
     showConfirm,
+    isLocalMode,
+    uploadReceipt,
   } = useApp();
 
   const [pickerMode, setPickerMode] = useState<'category' | 'space' | null>(null);
@@ -68,6 +100,10 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   const [tagInput, setTagInput] = useState('');
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [previewReceiptOpen, setPreviewReceiptOpen] = useState(false);
+  const [isUpdatingReceipt, setIsUpdatingReceipt] = useState(false);
 
   // Reset inline editors cleanly when switching transactions with [< >] or closing
   useEffect(() => {
@@ -76,11 +112,16 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     setTagInput('');
     setIsEditingNotes(false);
     setNoteDraft('');
+    setIsEditingTitle(false);
+    setTitleDraft('');
+    setPreviewReceiptOpen(false);
+    setIsUpdatingReceipt(false);
   }, [expense?.id]);
 
   if (!expense) return null;
 
   const isSolo = profile?.status === 'solo';
+  const hapticsEnabled = isHapticEnabled();
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
   const cSign = household.currency || '₹';
 
@@ -150,6 +191,15 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     .sort((a, b) => (tagCounts[b] || 0) - (tagCounts[a] || 0))
     .slice(0, 6);
 
+  // Title save helper
+  const saveTitleInline = () => {
+    const nextTitle = titleDraft.trim();
+    if (nextTitle && nextTitle !== expense.title.trim()) {
+      saveExpensePatch({ title: nextTitle });
+    }
+    setIsEditingTitle(false);
+  };
+
   // Notes save/cancel helpers
   const saveNotesInline = () => {
     const nextNotes = noteDraft.trim();
@@ -157,6 +207,33 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
       saveExpensePatch({ notes: nextNotes || undefined });
     }
     setIsEditingNotes(false);
+  };
+
+  // Inline receipt attach / replace / remove handlers
+  const handleDetailReceiptFile = async (file: File) => {
+    try {
+      setIsUpdatingReceipt(true);
+      const dataUrl = await readReceiptFileAsDataUrl(file);
+      const finalReceipt = isLocalMode ? dataUrl : await uploadReceipt(file);
+      saveExpensePatch({ receipt: finalReceipt });
+    } catch (err: any) {
+      await showAlert('Receipt Upload Failed', err?.message || 'Could not update receipt.');
+    } finally {
+      setIsUpdatingReceipt(false);
+    }
+  };
+
+  const handleDetailReceiptRemove = async () => {
+    const confirmed = await showConfirm(
+      'Remove Receipt?',
+      'Remove this receipt attachment from the transaction?',
+      'Remove',
+      'Cancel',
+      true,
+    );
+    if (!confirmed) return;
+    saveExpensePatch({ receipt: undefined });
+    setPreviewReceiptOpen(false);
   };
 
   // Inline picker options for Category & Space
@@ -219,14 +296,27 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-            <button
-              type="button"
-              onClick={onClose}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                onClose();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  onClose();
+                }
+              }}
               className="fold-circle-close-btn"
               aria-label="Close transaction detail"
+              style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
             >
               <X size={16} />
-            </button>
+            </label>
           </div>
 
           <div className="fold-sheet-title-wrap">
@@ -234,56 +324,91 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.3rem' }}>
-            <button
-              type="button"
-              disabled={!hasPrev}
+            <label
+              htmlFor={hasPrev && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={hasPrev ? 0 : -1}
+              aria-disabled={!hasPrev}
               onClick={() => {
                 if (hasPrev && onPrev) {
-                  triggerNativeHaptic('light');
+                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                  onPrev();
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && hasPrev && onPrev) {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
                   onPrev();
                 }
               }}
               className="fold-circle-close-btn"
-              style={{ width: '32px', height: '32px', opacity: hasPrev ? 1 : 0.35, cursor: hasPrev ? 'pointer' : 'default' }}
+              style={{
+                width: '32px',
+                height: '32px',
+                opacity: hasPrev ? 1 : 0.35,
+                cursor: hasPrev ? 'pointer' : 'default',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              }}
               aria-label="Previous transaction"
             >
               <ChevronLeft size={15} />
-            </button>
-            <button
-              type="button"
-              disabled={!hasNext}
+            </label>
+            <label
+              htmlFor={hasNext && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={hasNext ? 0 : -1}
+              aria-disabled={!hasNext}
               onClick={() => {
                 if (hasNext && onNext) {
-                  triggerNativeHaptic('light');
+                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                  onNext();
+                }
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && hasNext && onNext) {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
                   onNext();
                 }
               }}
               className="fold-circle-close-btn"
-              style={{ width: '32px', height: '32px', opacity: hasNext ? 1 : 0.35, cursor: hasNext ? 'pointer' : 'default' }}
+              style={{
+                width: '32px',
+                height: '32px',
+                opacity: hasNext ? 1 : 0.35,
+                cursor: hasNext ? 'pointer' : 'default',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              }}
               aria-label="Next transaction"
             >
               <ChevronRight size={15} />
-            </button>
+            </label>
           </div>
         </div>
 
-        {/* Fold Read-First Hero Card (Amount + Inline Category Picker + From / On Footer) */}
-        <div style={{ marginBottom: '0.75rem' }}>
-          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+        {/* Fold Read-First Hero Card (Amount + Category -> FROM | ON -> PAID TO) */}
+        <div style={{ marginBottom: '0.8rem' }}>
+          <div className="fold-inner-card" style={{ overflow: 'hidden', fontFamily: 'var(--font-sans)' }}>
+            {/* Top Centered Amount & Category Pill */}
             <div
               style={{
-                padding: '1.35rem 1rem 1.15rem 1rem',
+                padding: '1.6rem 1rem 1.35rem 1rem',
                 textAlign: 'center',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '0.55rem',
+                gap: '0.7rem',
               }}
             >
               <FoldAmount
                 value={expense.amount}
                 sign={expense.isSettlement ? (expense.paidBy === currentUser ? '-' : '+') : '-'}
-                fontSize="2.2rem"
+                fontSize="2.35rem"
                 color="var(--text-primary)"
               />
               {expense.originalCurrency &&
@@ -291,47 +416,73 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 expense.originalAmount !== undefined && (
                   <div
                     className="tabular"
-                    style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '-0.2rem' }}
+                    style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '-0.35rem' }}
                   >
                     Original: {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
                   </div>
                 )}
 
               {expense.isSettlement ? (
-                <div className="fold-tag-pill" style={{ padding: '0.32rem 0.8rem', fontSize: '0.74rem' }}>
-                  <CategoryIcon icon={catIcon} size={14} color="var(--text-secondary)" />
+                <div
+                  className="fold-tag-pill"
+                  style={{
+                    padding: '0.34rem 0.85rem',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <CategoryIcon icon={catIcon} size={14} color="var(--text-primary)" />
                   <span>Settlement</span>
                 </div>
               ) : (
-                <button
-                  type="button"
+                <label
+                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                  role="button"
+                  tabIndex={0}
                   data-fold-picker-trigger="true"
                   onClick={() => {
-                    triggerNativeHaptic('light');
+                    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
                     setPickerMode('category');
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerNativeHaptic('light', hapticsEnabled);
+                      setPickerMode('category');
+                    }
+                  }}
                   className="fold-tag-pill"
-                  style={{ padding: '0.32rem 0.72rem 0.32rem 0.8rem', fontSize: '0.74rem', cursor: 'pointer' }}
+                  style={{
+                    padding: '0.34rem 0.78rem 0.34rem 0.82rem',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer',
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                  }}
                   title="Tap to change category"
                 >
                   <CategoryIcon
                     icon={resolveItemIcon(expense, catIcon)}
                     size={14}
-                    color="var(--text-secondary)"
+                    color="var(--text-primary)"
                   />
                   <span>{catName}</span>
                   <ChevronDown size={12} style={{ color: 'var(--text-muted)', marginLeft: '0.05rem' }} />
-                </button>
+                </label>
               )}
-
-              <div style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.05rem', lineHeight: 1.3 }}>
-                {expense.title}
-              </div>
             </div>
 
-            {/* 2-Column Hairline-Divided From / On Footer */}
+            {/* 2-Column Hairline-Divided From / On Strip */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)' }}>
-              <div style={{ padding: '0.75rem 0.95rem', borderRight: '1px solid var(--fold-divider)' }}>
+              <div style={{ padding: '0.78rem 0.95rem', borderRight: '1px solid var(--fold-divider)' }}>
                 <div
                   style={{
                     fontSize: '0.68rem',
@@ -345,19 +496,22 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 </div>
                 <div
                   style={{
-                    fontSize: '0.84rem',
+                    fontSize: '0.86rem',
                     fontWeight: 700,
                     color: 'var(--text-primary)',
-                    marginTop: '0.15rem',
+                    marginTop: '0.2rem',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.3rem',
+                    gap: '0.35rem',
                     minWidth: 0,
                   }}
                 >
                   {accountObj ? (
                     <>
-                      <CategoryIcon icon={accountObj.icon || '💳'} size={13} color="var(--text-secondary)" />
+                      {(() => {
+                        const resolvedAccIcon = resolveAccountIcon(accountObj, '💳');
+                        return <CategoryIcon icon={resolvedAccIcon} size={isBrandIconKey(resolvedAccIcon) ? 16 : 14} color="var(--text-primary)" />;
+                      })()}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {accountObj.name}
                       </span>
@@ -367,7 +521,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   )}
                 </div>
               </div>
-              <div style={{ padding: '0.75rem 0.95rem' }}>
+              <div style={{ padding: '0.78rem 0.95rem' }}>
                 <div
                   style={{
                     fontSize: '0.68rem',
@@ -379,26 +533,129 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 >
                   On
                 </div>
-                <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                <div className="tabular" style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
                   {formatDate(expense.date)}
                 </div>
               </div>
             </div>
+
+            {/* Full-Width Paid To / Title Row (Tap to edit inline) */}
+            <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.78rem 0.95rem' }}>
+              <div
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-muted)',
+                  marginBottom: '0.2rem',
+                }}
+              >
+                {expense.isSettlement ? 'Settlement' : 'Paid To'}
+              </div>
+
+              {!isEditingTitle ? (
+                <div
+                  onClick={() => {
+                    if (expense.isSettlement) return;
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    setTitleDraft(expense.title);
+                    setIsEditingTitle(true);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.55rem',
+                    cursor: expense.isSettlement ? 'default' : 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, flex: 1 }}>
+                    {!expense.isSettlement && (
+                      <Pencil size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                    )}
+                    <span
+                      style={{
+                        fontSize: '0.9rem',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {expense.title}
+                    </span>
+                  </div>
+                  {!expense.isSettlement && (
+                    <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                  )}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        saveTitleInline();
+                      } else if (e.key === 'Escape') {
+                        setIsEditingTitle(false);
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      background: 'var(--bg-well)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: '8px',
+                      padding: '0.35rem 0.6rem',
+                      fontSize: '0.86rem',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      outline: 'none',
+                      fontFamily: 'var(--font-sans)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={saveTitleInline}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: '0.2rem 0.25rem',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      color: 'var(--accent)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Grouped Details Card (Inline Space, Schedule, Split Breakdown, Type, Inline Labels, Receipt) */}
-        <div style={{ marginBottom: '0.75rem' }}>
-          <div className="fold-inner-card" style={{ padding: '0 0.95rem', overflow: 'hidden' }}>
-            {/* Inline Space Row */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.72rem 0' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Space</span>
+        {/* Icon-Led Action Rows Card (Space, Schedule, Split, Type, Labels) */}
+        <div style={{ marginBottom: '0.8rem' }}>
+          <div className="fold-inner-card" style={{ padding: '0 0.95rem', overflow: 'hidden', fontFamily: 'var(--font-sans)' }}>
+            {/* Space Row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.78rem 0', gap: '0.6rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <Folder size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                <span>Space</span>
+              </span>
               {expense.isSettlement ? (
                 <span
                   style={{
                     fontSize: '0.84rem',
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.32rem',
@@ -414,24 +671,33 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   )}
                 </span>
               ) : (
-                <button
-                  type="button"
+                <label
+                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                  role="button"
+                  tabIndex={0}
                   data-fold-picker-trigger="true"
                   onClick={() => {
-                    triggerNativeHaptic('light');
+                    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
                     setPickerMode('space');
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerNativeHaptic('light', hapticsEnabled);
+                      setPickerMode('space');
+                    }
+                  }}
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
                     fontSize: '0.84rem',
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    color: 'var(--text-secondary)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.32rem',
                     cursor: 'pointer',
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
                   }}
                   title="Tap to move to another space"
                 >
@@ -443,8 +709,8 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   ) : (
                     <span>General</span>
                   )}
-                  <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
-                </button>
+                  <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                </label>
               )}
             </div>
 
@@ -455,11 +721,14 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: '0.72rem 0',
+                  padding: '0.78rem 0',
                 }}
               >
-                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Schedule</span>
-                <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <Repeat size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                  <span>Schedule</span>
+                </span>
+                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                   {expense.recurringType === 'Subscription' ? 'Subscription' : 'Recurring Bill'}
                 </span>
               </div>
@@ -474,20 +743,21 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
                     gap: '0.75rem',
-                    padding: '0.72rem 0',
+                    padding: '0.78rem 0',
                   }}
                 >
-                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
-                    Split
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                    <Scale size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                    <span>Split</span>
                   </span>
                   <div style={{ textAlign: 'right' }}>
-                    <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                       {expense.isSettlement
                         ? `${payerName} · Direct Settlement`
                         : `${payerName} paid · ${splitLabel}`}
                     </div>
                     {!expense.isSettlement && hasSplit && (
-                      <div className="tabular" style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                      <div className="tabular" style={{ fontSize: '0.71rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                         You: {formatMoney(userShare)} · {partnerName}: {formatMoney(Math.max(0, expense.amount - userShare))}
                       </div>
                     )}
@@ -502,13 +772,14 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       gap: '0.75rem',
-                      padding: '0.72rem 0',
+                      padding: '0.78rem 0',
                     }}
                   >
-                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
-                      Type
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                      <Users size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                      <span>Type</span>
                     </span>
-                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                       {expense.ownership === 'ours'
                         ? 'Ours (Shared)'
                         : expense.ownership === 'mine'
@@ -521,10 +792,11 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
             )}
 
             {/* Inline Labels Row */}
-            <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.72rem 0' }}>
+            <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.78rem 0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
-                  Labels
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                  <Tag size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                  <span>Labels</span>
                 </span>
 
                 {!isEditingTags ? (
@@ -709,103 +981,131 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Receipt Row */}
-            <div
-              style={{
-                borderTop: '1px solid var(--fold-divider)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.6rem',
-                padding: '0.72rem 0',
-              }}
-            >
-              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)', flexShrink: 0 }}>
-                Receipt
-              </span>
-              {expense.receipt ? (
-                <button
-                  type="button"
-                  className="fold-pill-slate"
-                  style={{ padding: '0.28rem 0.72rem', fontSize: '0.73rem' }}
-                  onClick={() => onPreviewReceipt?.(expense.receipt || '', expense.title)}
-                >
-                  <Paperclip size={12} />
-                  <span>View Receipt</span>
-                </button>
-              ) : onEditExpense ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = expense.id;
-                    onClose();
-                    onEditExpense(id);
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  + Attach receipt
-                </button>
-              ) : (
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>None</span>
-              )}
-            </div>
           </div>
         </div>
 
-        {/* Inline Editable Notes Card */}
+        {/* Combined Fold Notes + Add/View Receipt Card */}
         <div
           className="fold-inner-card"
           onClick={() => {
             if (!isEditingNotes) {
+              triggerNativeHaptic('light', hapticsEnabled);
               setNoteDraft(expense.notes || '');
               setIsEditingNotes(true);
             }
           }}
           style={{
-            padding: '0.75rem 0.95rem',
+            padding: '0.9rem 1rem',
             marginBottom: '0.85rem',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.35rem',
+            gap: '0.55rem',
             cursor: isEditingNotes ? 'default' : 'pointer',
+            fontFamily: 'var(--font-sans)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
             <span
               style={{
-                fontSize: '0.72rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.38rem',
+                fontSize: '0.7rem',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
-                color: 'var(--text-muted)',
+                color: 'var(--text-secondary)',
               }}
             >
-              Notes
+              <StickyNote size={13} style={{ opacity: 0.78 }} />
+              <span>Notes</span>
             </span>
-            {!isEditingNotes && (
-              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                {expense.notes ? 'Edit' : '+ Add'}
-              </span>
-            )}
+
+            {expense.receipt ? (
+              <label
+                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                  setPreviewReceiptOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    setPreviewReceiptOpen(true);
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--accent)',
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                }}
+              >
+                <FoldReceiptIcon size={14} />
+                <span>View Receipt</span>
+              </label>
+            ) : !expense.isSettlement ? (
+              <label
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--text-primary)',
+                  cursor: isUpdatingReceipt ? 'not-allowed' : 'pointer',
+                  opacity: isUpdatingReceipt ? 0.6 : 1,
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                }}
+              >
+                {isUpdatingReceipt ? <Loader2 size={13} className="animate-spin" /> : <FoldReceiptIcon size={14} />}
+                <span>{isUpdatingReceipt ? 'Uploading...' : 'Add Receipt'}</span>
+                <input
+                  type="file"
+                  accept={RECEIPT_ACCEPT}
+                  disabled={isUpdatingReceipt}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) {
+                      void handleDetailReceiptFile(file);
+                    }
+                  }}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            ) : null}
           </div>
 
           {!isEditingNotes ? (
             expense.notes ? (
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-primary)', lineHeight: 1.48, whiteSpace: 'pre-wrap' }}>
                 {expense.notes}
               </div>
             ) : (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                No notes added · Tap to add
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 500, lineHeight: 1.45 }}>
+                Something about this transaction you would like to recall later?
               </div>
             )
           ) : (
@@ -878,23 +1178,46 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
         {/* Sticky Thumb-Zone Actions */}
         <div className="fold-sheet-sticky-footer">
           {onEditExpense && (
-            <button
-              type="button"
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
               className="fold-pill-navy"
-              style={{ flex: 1, justifyContent: 'center', padding: '0.72rem 1rem', fontSize: '0.82rem' }}
+              style={{
+                flex: 1,
+                justifyContent: 'center',
+                padding: '0.72rem 1rem',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              }}
               onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
                 const id = expense.id;
                 onClose();
                 onEditExpense(id);
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  const id = expense.id;
+                  onClose();
+                  onEditExpense(id);
+                }
+              }}
             >
               <Edit2 size={14} />
               <span>Edit Expense</span>
-            </button>
+            </label>
           )}
 
-          <button
-            type="button"
+          <label
+            htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={0}
             className="btn btn-secondary"
             style={{
               width: '42px',
@@ -907,8 +1230,13 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
               color: 'var(--semantic-negative)',
               borderColor: 'var(--semantic-negative-border)',
               background: 'var(--semantic-negative-bg)',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
             onClick={async () => {
+              triggerNativeHaptic('warning', hapticsEnabled, { skipIosSwitch: true });
               const ok = await showConfirm(
                 'Delete Transaction?',
                 `Remove "${expense.title}" (${formatMoney(expense.amount)})?`,
@@ -921,10 +1249,27 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 onClose();
               }
             }}
+            onKeyDown={async (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerNativeHaptic('warning', hapticsEnabled);
+                const ok = await showConfirm(
+                  'Delete Transaction?',
+                  `Remove "${expense.title}" (${formatMoney(expense.amount)})?`,
+                  'Delete',
+                  'Cancel',
+                  true,
+                );
+                if (ok) {
+                  deleteExpense(expense.id);
+                  onClose();
+                }
+              }
+            }}
             aria-label="Delete transaction"
           >
             <Trash2 size={15} />
-          </button>
+          </label>
         </div>
       </div>
 
@@ -953,6 +1298,18 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
         onSelect={(id) => saveExpensePatch({ bucketId: id })}
         searchPlaceholder="Search spaces..."
       />
+
+      {/* Receipt Preview Modal with PDF support + Replace/Remove */}
+      {previewReceiptOpen && expense.receipt && (
+        <ReceiptPreviewModal
+          imageUrl={expense.receipt}
+          onClose={() => setPreviewReceiptOpen(false)}
+          title={expense.title || 'Receipt Preview'}
+          onReplace={expense.isSettlement ? undefined : handleDetailReceiptFile}
+          onRemove={expense.isSettlement ? undefined : handleDetailReceiptRemove}
+          isUpdating={isUpdatingReceipt}
+        />
+      )}
     </>
   );
 

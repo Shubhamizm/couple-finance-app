@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp, CategoryIcon, getTagColor } from '../context/AppContext';
+import { useApp, CategoryIcon, getTagColor, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
 import { 
   ChevronLeft,
@@ -178,7 +178,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Total cashflow this month overall (from current user perspective)
   const mySharedShare = monthlyBalances.shares[currentUser];
-  const myTotalSpending = mySharedShare + myPersonalSpentThisMonth;
 
   // Monthly savings contributions (total from A and B this month)
   const totalSavingsThisMonth = savingsGoals.reduce((sum, goal) => {
@@ -892,15 +891,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
             });
             const activeAccs = accounts.filter(a => a.status !== 'archived');
             const accountTxCounts: Record<string, number> = {};
+            const accountSpendMap: Record<string, number> = {};
             monthExpenses.forEach(e => {
               if (!e.isSettlement && e.accountId) {
                 accountTxCounts[e.accountId] = (accountTxCounts[e.accountId] || 0) + 1;
+                accountSpendMap[e.accountId] = (accountSpendMap[e.accountId] || 0) + e.amount;
               }
             });
-            const topCashflowCategories = categoryData.slice(0, 6);
+            const sortedAccs = [...activeAccs].sort((a, b) => {
+              const countDiff = (accountTxCounts[b.id] || 0) - (accountTxCounts[a.id] || 0);
+              if (countDiff !== 0) return countDiff;
+              return (accountSpendMap[b.id] || 0) - (accountSpendMap[a.id] || 0);
+            });
+            const nonSettlementCount = monthExpenses.filter(e => !e.isSettlement).length;
+            const topCashflowCategories = categoryData.slice(0, 5);
             const maxCatAmt = Math.max(1, ...topCashflowCategories.map(c => c.amount));
-            const topCatPct = topCashflowCategories[0]?.percentage || 0;
-            const maxCashflowFillPct = Math.max(58, Math.min(72, topCatPct || 62));
 
             return (
               <div key="monthlyCashflow" className="fold-widget-frame">
@@ -910,29 +915,38 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   renderWidgetMoreBtn(() => onNavigate('ledger_trends'), 'Open Cash Flow Graph')
                 )}
 
-                <div className="fold-inner-card" style={{ padding: '1rem 1rem 0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="fold-inner-card" style={{ padding: '1rem 1rem 0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {/* Period Title + Share Pill */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {monthYearLabel}
                     </span>
-                    {!isSolo && (
-                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.68rem', padding: '0.2rem 0.55rem' }}>
+                    {!isSolo ? (
+                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.68rem', padding: '0.2rem 0.58rem' }}>
                         Your share: {formatMoney(Math.round(mySharedShare), 0)}
+                      </span>
+                    ) : (
+                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.68rem', padding: '0.2rem 0.58rem' }}>
+                        {nonSettlementCount} {nonSettlementCount === 1 ? 'tx' : 'txs'}
                       </span>
                     )}
                   </div>
 
-                  {/* Active Payment Accounts Icon Strip (Fold style) */}
-                  {activeAccs.length > 0 && (
+                  {/* Usage-Sorted Payment Accounts Strip */}
+                  {sortedAccs.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
-                      {activeAccs.slice(0, 7).map(acc => {
+                      {sortedAccs.slice(0, 7).map(acc => {
                         const txCount = accountTxCounts[acc.id] || 0;
+                        const accDisplayIcon = resolveAccountIcon(acc, '💳');
+                        const isBankBadge = isBrandIconKey(accDisplayIcon);
                         return (
                           <div
                             key={acc.id}
-                            title={acc.name}
-                            onClick={() => onNavigate('accounts')}
+                            title={`${acc.name}${txCount > 0 ? ` (${txCount})` : ''}`}
+                            onClick={() => {
+                              triggerNativeHaptic('light', hapticsEnabled);
+                              onNavigate('accounts');
+                            }}
                             style={{
                               position: 'relative',
                               width: '34px',
@@ -943,11 +957,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              cursor: 'pointer'
+                              cursor: 'pointer',
+                              opacity: txCount > 0 ? 1 : 0.45,
+                              transition: 'opacity 0.16s ease'
                             }}
                           >
-                            <CategoryIcon icon={acc.icon || '💳'} size={15} color="var(--text-primary)" />
-                            {txCount > 1 && (
+                            <CategoryIcon icon={accDisplayIcon} size={isBankBadge ? 21 : 15} color="var(--text-primary)" />
+                            {txCount > 0 && (
                               <span
                                 className="tabular"
                                 style={{
@@ -957,10 +973,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   minWidth: '15px',
                                   height: '15px',
                                   borderRadius: '9999px',
-                                  background: 'var(--fold-slate-btn)',
-                                  border: '1px solid var(--bg-card)',
-                                  color: 'var(--text-primary)',
-                                  fontSize: '0.56rem',
+                                  background: 'var(--fold-navy-btn)',
+                                  border: '1.5px solid var(--bg-card)',
+                                  color: 'var(--fold-navy-btn-text)',
+                                  fontSize: '0.55rem',
                                   fontWeight: 800,
                                   display: 'flex',
                                   alignItems: 'center',
@@ -974,9 +990,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           </div>
                         );
                       })}
-                      {activeAccs.length > 7 && (
+                      {sortedAccs.length > 7 && (
                         <div
-                          onClick={() => onNavigate('accounts')}
+                          onClick={() => {
+                            triggerNativeHaptic('light', hapticsEnabled);
+                            onNavigate('accounts');
+                          }}
                           style={{
                             height: '34px',
                             padding: '0 0.55rem',
@@ -992,16 +1011,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             cursor: 'pointer'
                           }}
                         >
-                          +{activeAccs.length - 7}
+                          +{sortedAccs.length - 7}
                         </div>
                       )}
                     </div>
                   )}
 
-                  {/* 2 Side-by-Side Metric Cards (Fold Incoming / Outgoing layout) */}
+                  {/* 2 Side-by-Side Metric Cards (Matched to Trends Saved / Outgoing Palette) */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                     <div
-                      onClick={() => onNavigate('savings')}
+                      onClick={() => {
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        onNavigate('savings');
+                      }}
                       style={{
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
@@ -1009,31 +1031,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         padding: '0.8rem 0.9rem',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '0.25rem',
+                        gap: '0.22rem',
                         cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        <PlusCircle size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                        <PlusCircle size={13} style={{ color: '#13b145', flexShrink: 0 }} />
                         <span>Saved</span>
                       </span>
                       <FoldAmount
                         value={Math.round(totalSavingsThisMonth)}
-                        sign=""
+                        sign={totalSavingsThisMonth > 0 ? '+' : ''}
                         overridePrecision={0}
-                        fontSize="1.36rem"
+                        fontSize="1.34rem"
                         color="var(--text-primary)"
                       />
-                      {!isSolo && (
-                        <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                          You: {formatMoney(Math.round(mySavingsThisMonth), 0)}
-                        </span>
-                      )}
+                      <span className="tabular" style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {!isSolo ? `You: ${formatMoney(Math.round(mySavingsThisMonth), 0)}` : 'Goal contributions'}
+                      </span>
                     </div>
 
                     <div
-                      onClick={() => onNavigate('ledger')}
+                      onClick={() => {
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        onNavigate('ledger');
+                      }}
                       style={{
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
@@ -1041,46 +1064,50 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         padding: '0.8rem 0.9rem',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '0.25rem',
+                        gap: '0.22rem',
                         cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        <MinusCircle size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                        <MinusCircle size={13} style={{ color: '#f05243', flexShrink: 0 }} />
                         <span>Outgoing</span>
                       </span>
                       <FoldAmount
                         value={Math.round(totalOutgoing)}
                         sign=""
                         overridePrecision={0}
-                        fontSize="1.36rem"
+                        fontSize="1.34rem"
                         color="var(--text-primary)"
                       />
-                      {!isSolo && (
-                        <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          You: {formatMoney(Math.round(myTotalSpending), 0)} ({formatMoney(Math.round(myPersonalSpentThisMonth), 0)} pers.)
-                        </span>
-                      )}
+                      <span className="tabular" style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {!isSolo
+                          ? `Pers: ${formatMoney(Math.round(myPersonalSpentThisMonth), 0)}`
+                          : `${nonSettlementCount} ${nonSettlementCount === 1 ? 'expense' : 'expenses'}`}
+                      </span>
                     </div>
                   </div>
 
                   {/* Fold Horizontal Pill-Bar Category List */}
                   {topCashflowCategories.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.15rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginTop: '0.1rem' }}>
                       {topCashflowCategories.map((c) => {
-                        const barWidthPct = c.amount > 0 ? Math.max(2, (c.amount / maxCatAmt) * maxCashflowFillPct) : 0;
+                        const barWidthPct = c.amount > 0 ? Math.max(8, (c.amount / maxCatAmt) * 76) : 0;
                         return (
                           <div
                             key={c.category}
-                            onClick={() => onNavigate('ledger')}
+                            onClick={() => {
+                              triggerNativeHaptic('light', hapticsEnabled);
+                              onNavigate('ledger');
+                            }}
                             style={{
                               position: 'relative',
                               height: '38px',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '0 0.25rem 0 0.75rem',
+                              padding: '0 0.25rem 0 0.65rem',
+                              gap: '0.5rem',
                               cursor: 'pointer'
                             }}
                           >
@@ -1098,20 +1125,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 transition: 'width 0.3s ease'
                               }}
                             />
-                            <span style={{
+                            <div style={{
                               position: 'relative',
                               zIndex: 1,
-                              fontSize: '0.84rem',
-                              fontWeight: 700,
-                              color: 'var(--text-primary)',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              maxWidth: '64%'
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.45rem',
+                              minWidth: 0,
+                              maxWidth: '62%'
                             }}>
-                              {getCategoryName(c.category)}
-                            </span>
-                            <div style={{ position: 'relative', zIndex: 1, flexShrink: 0 }}>
+                              <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+                                {getCategoryIcon(c.category, 14)}
+                              </span>
+                              <span style={{
+                                fontSize: '0.84rem',
+                                fontWeight: 700,
+                                color: 'var(--text-primary)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}>
+                                {getCategoryName(c.category)}
+                              </span>
+                            </div>
+                            <div style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'baseline', gap: '0.35rem', flexShrink: 0 }}>
+                              <span className="tabular" style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                {Math.round(c.percentage)}%
+                              </span>
                               <FoldAmount
                                 value={Math.round(c.amount)}
                                 sign="-"

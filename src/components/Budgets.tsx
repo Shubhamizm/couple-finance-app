@@ -1,9 +1,10 @@
-
-
 import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
-import { ArrowLeft, Info, X, Calendar, Users, User, MoreVertical, ChevronDown } from 'lucide-react';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
+import { ArrowLeft, Info, X, Calendar, MoreVertical, ChevronDown, PieChart } from 'lucide-react';
+import { FoldAmount } from './FoldAmount';
+import { FoldWidget } from './FoldWidget';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
@@ -25,6 +26,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
+  const hapticsEnabled = isHapticEnabled();
 
   const [selectedMonth, setSelectedMonth] = useState(() => getLocalDateString().substring(0, 7));
   const [typeFilter, setTypeFilter] = useState<'all' | 'shared' | 'personal'>('all');
@@ -39,7 +41,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
         .filter(e => e.date && e.visibility === 'shared')
         .map(e => e.date.substring(0, 7))
     ])
-  ).sort((a, b) => b.localeCompare(a)); // Sort descending (most recent first)
+  ).sort((a, b) => b.localeCompare(a));
 
   // Filter budgets to only those active in the selected month
   const activeBudgets = budgets.filter(
@@ -57,7 +59,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
     if (!dateStr) return false;
     const [yearStr, monthStr] = budgetMonth.split('-');
     const year = parseInt(yearStr, 10);
-    const month = parseInt(monthStr, 10); // 1-12
+    const month = parseInt(monthStr, 10);
 
     const startDate = new Date(year, month - 1, startDay, 0, 0, 0, 0);
     const endDate = new Date(year, month, startDay - 1, 23, 59, 59, 999);
@@ -73,8 +75,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
 
   const getRolloverForCategory = (catId: string, type: 'shared' | 'personal', targetMonth: string): number => {
     if (!budgetRolloverEnabled) return 0;
-    
-    // Get all months in ascending order
+
     const monthsAsc = Array.from(
       new Set([
         '2026-06',
@@ -82,13 +83,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
           .filter(e => e.date)
           .map(e => e.date.substring(0, 7))
       ])
-    ).sort((a, b) => a.localeCompare(b)); // Ascending (earliest first)
+    ).sort((a, b) => a.localeCompare(b));
 
     let accumulatedRollover = 0;
 
     for (const m of monthsAsc) {
       if (m >= targetMonth) {
-        break; // We only calculate rollover from months strictly before targetMonth
+        break;
       }
 
       const budget = budgets.find(b => b.category === catId && b.type === type && (!b.endMonth || m <= b.endMonth));
@@ -118,11 +119,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
     return nameX.localeCompare(nameY);
   }).map((b) => {
     const catObj = categories.find(c => c.id === b.category);
-    
+
     const rollover = getRolloverForCategory(b.category, b.type, selectedMonth);
     const effectiveLimit = b.limit + rollover;
 
-    // Expenses in this category for the selected month
     const actualSpent = b.type === 'shared'
       ? expenses
           .filter((e) => e.category === b.category && isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) && e.visibility === 'shared')
@@ -141,72 +141,87 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
       rollover,
       categoryName: catObj ? catObj.name : 'Unknown Category',
       categoryIcon: catObj ? catObj.icon : '🏷️',
-      categoryColor: catObj ? catObj.color : '#6b7280',
       actualSpent,
       remaining,
       percent
     };
   });
 
+  const totalBudgetLimit = budgetedCategories.reduce((sum, b) => sum + b.limit, 0);
+  const totalBudgetSpent = budgetedCategories.reduce((sum, b) => sum + b.actualSpent, 0);
+  const totalBudgetRemaining = totalBudgetLimit - totalBudgetSpent;
+  const totalBudgetPct = totalBudgetLimit > 0 ? (totalBudgetSpent / totalBudgetLimit) * 100 : 0;
+  const summaryStatusColor = totalBudgetPct >= 100
+    ? 'var(--semantic-negative)'
+    : totalBudgetPct >= budgetWarningThreshold
+      ? 'var(--amber)'
+      : 'var(--fold-blue)';
+
+  const selectedMonthLabel = (() => {
+    const [year, month] = selectedMonth.split('-');
+    return new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1).toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+    });
+  })();
+
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Main Budgets List View */}
-      <>
-        {/* Consolidated Header (Redesigned Layout) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '0.5rem' }}>
-          {/* Row 1: Title and Add Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              {onBack && (
-                <button 
-                  type="button"
-                  onClick={onBack}
-                  style={{ 
-                    background: 'none', 
-                    border: 'none', 
-                    color: 'var(--text-primary)', 
-                    cursor: 'pointer', 
-                    padding: '0.25rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                    transition: 'background-color 0.2s',
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <ArrowLeft size={20} />
-                </button>
-              )}
-              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>Budgets</h2>
-              <button
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            {onBack && (
+              <button 
                 type="button"
                 onClick={() => {
-                  const nextVal = !showInfo;
-                  setShowInfo(nextVal);
-                  localStorage.setItem('hide_budget_info_toggle', nextVal ? 'false' : 'true');
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  onBack();
                 }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: '4px',
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  color: 'var(--text-primary)', 
+                  cursor: 'pointer', 
+                  padding: '0.25rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: '50%',
-                  transition: 'all 0.2s',
                 }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                title="Toggle help information"
+                aria-label="Go back"
               >
-                <Info size={14} />
+                <ArrowLeft size={20} />
               </button>
-            </div>
+            )}
+            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
+              Budgets
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                const nextVal = !showInfo;
+                setShowInfo(nextVal);
+                localStorage.setItem('hide_budget_info_toggle', nextVal ? 'false' : 'true');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
+                cursor: 'pointer',
+                padding: '4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '50%',
+              }}
+              title="Toggle help information"
+            >
+              <Info size={14} />
+            </button>
+          </div>
 
+          {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
@@ -220,277 +235,302 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: '50%',
-                transition: 'all 0.2s',
               }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
               title="Page settings"
             >
               <MoreVertical size={20} />
             </button>
-          </div>
-
-          {/* Row 2: Filters */}
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'space-between', 
-            alignItems: 'center', 
-            flexWrap: 'wrap', 
-            gap: '0.5rem',
-            width: '100%',
-            marginBottom: '0.25rem'
-          }}>
-            {/* Filter Chips for Personal & Shared */}
-            {!isSolo && (
-              <div style={{ 
-                display: 'flex', 
-                gap: '0.45rem', 
-                alignItems: 'center'
-              }}>
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter('all')}
-                  style={{
-                    padding: '0 0.75rem',
-                    fontSize: '0.7rem',
-                    borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'all' ? 'var(--fold-pill-bg)' : 'var(--bg-card)',
-                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'all' ? 'var(--text-secondary)' : 'var(--border-color)'),
-                    color: typeFilter === 'all' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    height: '26px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter('shared')}
-                  style={{
-                    padding: '0 0.75rem',
-                    fontSize: '0.7rem',
-                    borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'shared' ? 'var(--primary-light)' : 'var(--bg-card)',
-                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'shared' ? 'var(--primary)' : 'var(--border-color)'),
-                    color: typeFilter === 'shared' ? 'var(--primary-hover)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    height: '26px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <Users size={11} />
-                  <span>Shared</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter('personal')}
-                  style={{
-                    padding: '0 0.75rem',
-                    fontSize: '0.7rem',
-                    borderRadius: 'var(--radius-full)',
-                    background: typeFilter === 'personal' ? 'var(--accent-light)' : 'var(--bg-card)',
-                    border: 'var(--border-weight, 1px) solid ' + (typeFilter === 'personal' ? 'var(--accent)' : 'var(--border-color)'),
-                    color: typeFilter === 'personal' ? 'var(--badge-accent-text-color, #a78bfa)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    height: '26px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.3rem',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <User size={11} />
-                  <span>Personal</span>
-                </button>
-              </div>
-            )}
-
-            {/* Month Select Dropdown on the right */}
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Calendar 
-                size={12} 
-                style={{ 
-                  position: 'absolute', 
-                  left: '0.75rem', 
-                  color: 'var(--accent)', 
-                  pointerEvents: 'none' 
-                }} 
-              />
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                style={{
-                  appearance: 'none',
-                  WebkitAppearance: 'none',
-                  padding: '0 1.75rem 0 1.85rem',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--bg-well)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  height: '32px',
-                  margin: 0,
-                  lineHeight: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                {uniqueMonths.map(m => {
-                  const [year, month] = m.split('-');
-                  const date = new Date(parseInt(year), parseInt(month) - 1, 1);
-                  const shortLabel = date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-                  return (
-                    <option key={m} value={m}>{shortLabel}</option>
-                  );
-                })}
-              </select>
-              <div style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
-                <ChevronDown size={13} strokeWidth={2.2} />
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
-        {showInfo && (
-          <div className="info-banner-card animate-fade-in" style={{ marginBottom: '1.25rem' }}>
-            <div className="info-banner-header">
-              <div className="info-banner-title">
-                <Info size={16} style={{ color: 'var(--accent)' }} />
-                <span>Budgets</span>
-              </div>
-              <button 
-                type="button" 
-                className="info-banner-close"
-                onClick={() => {
-                  localStorage.setItem('hide_budget_info_toggle', 'true');
-                  setShowInfo(false);
+        {/* Fold Filter Pills & Month Dropdown */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {!isSolo ? (
+            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+              {(['all', 'shared', 'personal'] as const).map((filterKey) => {
+                const active = typeFilter === filterKey;
+                return (
+                  <label
+                    key={filterKey}
+                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                      setTypeFilter(filterKey);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setTypeFilter(filterKey);
+                      }
+                    }}
+                    style={{
+                      padding: '0.34rem 0.78rem',
+                      fontSize: '0.75rem',
+                      fontWeight: active ? 700 : 600,
+                      borderRadius: '9999px',
+                      background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                      color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      touchAction: 'manipulation',
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
+                      transition: 'background 0.16s ease, color 0.16s ease',
+                    }}
+                  >
+                    {filterKey === 'all' ? 'All' : filterKey === 'shared' ? 'Shared' : 'Personal'}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <span />
+          )}
+
+          {/* Month Selector Pill */}
+          <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+            <div
+              className="fold-tag-pill"
+              style={{
+                background: 'var(--bg-card)',
+                borderColor: 'var(--border-color)',
+                color: 'var(--text-primary)',
+                padding: '0.32rem 0.72rem',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                gap: '0.35rem',
+                pointerEvents: 'none',
+              }}
+            >
+              <Calendar size={12} style={{ color: 'var(--text-secondary)' }} />
+              <span className="tabular">{selectedMonthLabel}</span>
+              <ChevronDown size={13} style={{ color: 'var(--text-muted)' }} />
+            </div>
+            <select
+              value={selectedMonth}
+              onChange={(e) => {
+                triggerNativeHaptic('light', hapticsEnabled);
+                setSelectedMonth(e.target.value);
+              }}
+              aria-label="Select budget month"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0,
+                cursor: 'pointer',
+              }}
+            >
+              {uniqueMonths.map(m => {
+                const [year, month] = m.split('-');
+                const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+                const shortLabel = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+                return (
+                  <option key={m} value={m}>{shortLabel}</option>
+                );
+              })}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {showInfo && (
+        <div className="info-banner-card animate-fade-in">
+          <div className="info-banner-header">
+            <div className="info-banner-title">
+              <Info size={16} style={{ color: 'var(--accent)' }} />
+              <span>Budgets</span>
+            </div>
+            <button 
+              type="button" 
+              className="info-banner-close"
+              onClick={() => {
+                localStorage.setItem('hide_budget_info_toggle', 'true');
+                setShowInfo(false);
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <p className="info-banner-body">
+            Set monthly spending caps for individual expense categories to control your shared outgoing cashflow. Honeyly tracks live usage rates, remaining limits, and flags categories nearing or exceeding their targets.
+          </p>
+        </div>
+      )}
+
+      {/* Fold Summary Card */}
+      {budgetedCategories.length > 0 && (
+        <FoldWidget
+          icon={<PieChart size={15} />}
+          title={`Monthly Budget (${selectedMonthLabel})`}
+          rightAction={
+            <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+              {budgetedCategories.length} {budgetedCategories.length === 1 ? 'category' : 'categories'}
+            </span>
+          }
+          bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Spent so far</span>
+              <FoldAmount
+                value={Math.round(totalBudgetSpent)}
+                sign=""
+                overridePrecision={0}
+                fontSize="1.28rem"
+                color={totalBudgetPct >= 100 ? 'var(--semantic-negative)' : 'var(--text-primary)'}
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem', paddingLeft: '0.85rem', borderLeft: '1px solid var(--fold-divider)' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total limit</span>
+              <FoldAmount value={Math.round(totalBudgetLimit)} sign="" overridePrecision={0} fontSize="1.28rem" />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.7rem' }}>
+            <div className="progress-container" style={{ height: '7px' }}>
+              <div
+                className="progress-bar"
+                style={{
+                  width: `${Math.min(totalBudgetPct, 100)}%`,
+                  backgroundColor: summaryStatusColor
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="tabular" style={{ color: summaryStatusColor, fontWeight: 700, fontSize: '0.74rem' }}>
+                {Math.round(totalBudgetPct)}% used
+              </span>
+              <span
+                className="tabular"
+                style={{
+                  color: totalBudgetRemaining >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
+                  fontWeight: 700,
+                  fontSize: '0.74rem',
                 }}
               >
-                <X size={14} />
-              </button>
-            </div>
-            <p className="info-banner-body">
-              Set monthly spending caps for individual expense categories to control your shared outgoing cashflow. Honeyly visualizes your real-time usage rates with interactive ring indicators, tracks remaining limits, and flags categories that are nearing or exceeding their budgeted targets. Switch months in the calendar to view past performance and plan future budgets.
-            </p>
-          </div>
-        )}
-
-        {/* Budgets List */}
-        {budgetedCategories.length === 0 ? (
-          <div>
-            <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-              {budgets.length === 0
-                ? 'No category budgets set yet. Tap + to set your first monthly limit.'
-                : 'No matching budgets found for this filter.'}
+                {totalBudgetRemaining >= 0
+                  ? `${cSign}${Math.round(totalBudgetRemaining).toLocaleString()} left`
+                  : `${cSign}${Math.round(Math.abs(totalBudgetRemaining)).toLocaleString()} over limit`}
+              </span>
             </div>
           </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            {budgetedCategories.map((b) => {
-              const isWarning = b.percent >= budgetWarningThreshold && b.percent < 100;
-              const isOver = b.percent >= 100;
-              const statusColor = isOver
-                ? 'var(--semantic-negative)'
-                : isWarning
-                  ? 'var(--amber)'
-                  : 'var(--fold-blue)';
+        </FoldWidget>
+      )}
 
-              return (
-                <div
-                  key={b.category}
-                  className="fold-inner-card"
-                  onClick={() => {
-                    onOpenBudgetForm(b.category, b.type || 'shared', b.limit.toString(), selectedMonth);
-                  }}
-                  style={{
-                    padding: '1rem 1.05rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.75rem',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-                      <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
-                        <CategoryIcon icon={b.categoryIcon} size={18} color="var(--text-primary)" />
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <span>{b.categoryName}</span>
-                          {!isSolo && (
-                            <span
-                              className="fold-tag-pill"
-                              style={{
-                                color: b.type === 'shared' ? 'var(--primary)' : 'var(--text-secondary)',
-                                background: b.type === 'shared' ? 'var(--accent-light)' : 'var(--bg-well)',
-                                borderColor: b.type === 'shared' ? 'var(--accent-border)' : 'var(--border-color)',
-                              }}
-                            >
-                              {b.type === 'shared' ? 'Shared' : 'Personal'}
-                            </span>
-                          )}
-                        </h3>
-                      </div>
+      {/* Budgets List */}
+      {budgetedCategories.length === 0 ? (
+        <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+          {budgets.length === 0
+            ? 'No category budgets set yet. Tap + to set your first monthly limit.'
+            : 'No matching budgets found for this filter.'}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          {budgetedCategories.map((b) => {
+            const isWarning = b.percent >= budgetWarningThreshold && b.percent < 100;
+            const isOver = b.percent >= 100;
+            const statusColor = isOver
+              ? 'var(--semantic-negative)'
+              : isWarning
+                ? 'var(--amber)'
+                : 'var(--fold-blue)';
+
+            return (
+              <div
+                key={`${b.category}-${b.type || 'shared'}`}
+                className="fold-inner-card clickable"
+                onClick={() => {
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  onOpenBudgetForm(b.category, b.type || 'shared', b.baseLimit.toString(), selectedMonth);
+                }}
+                style={{
+                  padding: '0.95rem 1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.72rem',
+                  cursor: 'pointer'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.72rem', minWidth: 0 }}>
+                    <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
+                      <CategoryIcon icon={b.categoryIcon} size={18} color="var(--text-primary)" />
                     </div>
-                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <span className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: isOver ? 'var(--semantic-negative)' : 'var(--text-primary)' }}>
-                        {cSign}{Math.round(b.actualSpent).toLocaleString()}
-                      </span>
-                      <span className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>
-                        of {cSign}{Math.round(b.limit).toLocaleString()}
-                        {b.rollover !== 0 && (
-                          <span style={{ fontSize: '0.71rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
-                            {b.rollover > 0 ? '▲' : '▼'} {cSign}{Math.round(Math.abs(b.rollover)).toLocaleString()} rollover
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                      <h3 style={{
+                        fontSize: '0.95rem',
+                        fontWeight: 700,
+                        fontFamily: 'var(--font-title)',
+                        color: 'var(--text-primary)',
+                        margin: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}>
+                        {b.categoryName}
+                      </h3>
+                      {!isSolo && (
+                        <div>
+                          <span className="fold-tag-pill">
+                            {b.type === 'shared' ? 'Shared' : 'Personal'}
                           </span>
-                        )}
-                      </span>
+                        </div>
+                      )}
                     </div>
                   </div>
-
-                  <div className="progress-container" style={{ height: '6px' }}>
-                    <div
-                      className="progress-bar"
-                      style={{
-                        width: `${Math.min(b.percent, 100)}%`,
-                        backgroundColor: statusColor
-                      }}
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <FoldAmount
+                      value={Math.round(b.actualSpent)}
+                      sign=""
+                      overridePrecision={0}
+                      fontSize="1.04rem"
+                      color={isOver ? 'var(--semantic-negative)' : 'var(--text-primary)'}
                     />
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.55rem' }}>
-                    <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.72rem' }}>
-                      {Math.round(b.percent)}% used
+                    <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.06rem' }}>
+                      of {cSign}{Math.round(b.limit).toLocaleString()}
+                      {b.rollover !== 0 && (
+                        <span style={{ fontSize: '0.68rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
+                          {b.rollover > 0 ? '+' : '-'}{cSign}{Math.round(Math.abs(b.rollover)).toLocaleString()} rollover
+                        </span>
+                      )}
                     </span>
-                    {b.remaining >= 0 ? (
-                      <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.72rem' }}>
-                        {cSign}{Math.round(b.remaining).toLocaleString()} left
-                      </span>
-                    ) : (
-                      <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.72rem' }}>
-                        {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
-                      </span>
-                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </>
 
+                <div className="progress-container" style={{ height: '6px' }}>
+                  <div
+                    className="progress-bar"
+                    style={{
+                      width: `${Math.min(b.percent, 100)}%`,
+                      backgroundColor: statusColor
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.52rem' }}>
+                  <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.72rem' }}>
+                    {Math.round(b.percent)}% used
+                  </span>
+                  {b.remaining >= 0 ? (
+                    <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.72rem' }}>
+                      {cSign}{Math.round(b.remaining).toLocaleString()} left
+                    </span>
+                  ) : (
+                    <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.72rem' }}>
+                      {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

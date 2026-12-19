@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
-import { Check, ChevronDown, X, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, LayoutGrid, Trash2, Users, X } from 'lucide-react';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
+import { isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 interface BudgetFormProps {
   onClose: () => void;
@@ -19,7 +20,7 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
   const { budgets, updateBudget, deleteBudget, categories, expenses, household, showAlert, showConfirm, profile } = useApp();
 
   const isSolo = profile?.status === 'solo';
-
+  const hapticsEnabled = isHapticEnabled();
   const cSign = household.currency || '₹';
   const activeCategories = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
 
@@ -63,7 +64,6 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
     }
   }, [config]);
 
-  // Filter budgets to only those active in the selected month
   const activeBudgets = budgets.filter(
     (b) => !b.endMonth || selectedMonth <= b.endMonth
   );
@@ -74,15 +74,17 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
     e.preventDefault();
     const lim = parseFloat(limit.replace(/,/g, ''));
     if (isNaN(lim) || lim <= 0) {
-      await showAlert('Invalid Limit', 'Please enter a valid budget limit');
+      await showAlert('Invalid Limit', 'Please enter a valid budget limit.');
       return;
     }
+    triggerNativeHaptic('medium', hapticsEnabled);
     updateBudget(selectedCategory, lim, budgetType);
     setLimit('');
     onClose();
   };
 
   const handleDeleteBudget = async () => {
+    triggerNativeHaptic('warning', hapticsEnabled);
     const confirm = await showConfirm(
       'Delete Budget',
       'Are you sure you want to delete this budget? It will still be retained in history for past months.',
@@ -99,280 +101,284 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
 
   const selectedCategoryObj = activeCategories.find(c => c.id === selectedCategory);
 
-  // Chip row style helper
-  const chipStyle = (isSelected: boolean, accentColor?: string) => {
-    let displayColor = accentColor || 'var(--accent)';
-    
-    if (isSelected && displayColor && displayColor.startsWith('#')) {
-      const color = displayColor.slice(1);
-      if (color.length === 6 || color.length === 3) {
-        const r = parseInt(color.length === 3 ? color[0]+color[0] : color.slice(0, 2), 16);
-        const g = parseInt(color.length === 3 ? color[1]+color[1] : color.slice(2, 4), 16);
-        const b = parseInt(color.length === 3 ? color[2]+color[2] : color.slice(4, 6), 16);
-        
-        const yiq = (r * 299 + g * 587 + b * 114) / 1000;
-        
-        const isDarkMode = document.documentElement.classList.contains('dark-mode') || 
-                           !document.documentElement.classList.contains('light-mode');
-                           
-        if (isDarkMode && yiq < 60) {
-          displayColor = 'var(--text-primary)';
-        } else if (!isDarkMode && yiq > 200) {
-          displayColor = 'var(--text-primary)';
-        }
-      }
-    }
-
-    return {
-      flexShrink: 0 as const,
-      padding: '0.4rem 0.75rem',
-      borderRadius: '20px',
-      border: isSelected 
-        ? `2px solid ${displayColor}` 
-        : 'var(--border-weight, 1px) solid var(--border-color)',
-      background: isSelected 
-        ? (displayColor.startsWith('var(') ? `${displayColor.replace(')', '-light)')}` : `${displayColor}18`)
-        : 'var(--bg-card)',
-      color: isSelected 
-        ? displayColor 
-        : 'var(--text-secondary)',
-      fontSize: '0.75rem',
-      fontWeight: isSelected ? 700 : 500,
-      cursor: 'pointer',
-      display: 'flex' as const,
-      alignItems: 'center' as const,
-      gap: '0.35rem',
-      transition: 'all 0.2s ease',
-      whiteSpace: 'nowrap' as const,
-      opacity: isSelected ? 1 : 0.6,
-      boxShadow: isSelected 
-        ? `0 2px 8px ${displayColor.startsWith('var(') ? 'rgba(139, 92, 246, 0.15)' : `${displayColor}20`}`
-        : 'none'
-    };
-  };
-
-  const chipRowStyle: React.CSSProperties = {
-    display: 'flex',
-    gap: '0.4rem',
-    overflowX: 'auto',
-    paddingBottom: '0.15rem',
-    WebkitOverflowScrolling: 'touch',
-    scrollbarWidth: 'none',
-    msOverflowStyle: 'none'
-  };
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, fontFamily: 'var(--font-title)' }}>
-          Configure Budget
-        </h3>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }}>
+      {/* Fold Sheet Header */}
+      <div className="fold-sheet-header">
         <button
           type="button"
-          className="info-banner-close"
-          onClick={onClose}
-          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+          onClick={() => {
+            triggerNativeHaptic('light', hapticsEnabled);
+            onClose();
+          }}
+          aria-label="Close"
+          className="fold-circle-close-btn"
         >
-          <X size={18} />
+          <X size={16} />
         </button>
-      </div>
-      
-      <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.35 }}>
-        Set or modify category spending limits
-      </p>
-
-      {/* Budget Limit Setup Form */}
-      <form onSubmit={handleSaveBudget} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-        {/* Type Switcher */}
-        {!isSolo && (
-          <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
-            <button
-              type="button"
-              className={`segment-tab ${budgetType === 'shared' ? 'active' : ''}`}
-              onClick={() => setBudgetType('shared')}
-            >
-              Shared Budget
-            </button>
-            <button
-              type="button"
-              className={`segment-tab ${budgetType === 'personal' ? 'active' : ''}`}
-              onClick={() => setBudgetType('personal')}
-            >
-              Personal Budget
-            </button>
-          </div>
-        )}
-        
-        {/* Hero Area: Category Icon & Limit Amount */}
-        <div style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '1rem', 
-          padding: '0.75rem 1rem', 
-          background: 'var(--bg-opacity-02)', 
-          border: 'var(--border-weight, 1px) solid var(--border-color)', 
-          borderRadius: 'var(--radius-lg)' 
-        }}>
+        <div className="fold-sheet-title-wrap">
+          <h3 className="fold-sheet-title">{isEditing ? 'Edit Budget' : 'New Budget'}</h3>
+          <p className="fold-sheet-subtitle">Monthly spending cap</p>
+        </div>
+        {isEditing ? (
           <button
             type="button"
-            onClick={() => setShowCategoryPicker(true)}
-            title="Choose category"
-            className="fold-icon-squircle"
+            onClick={handleDeleteBudget}
+            aria-label="Delete budget"
+            title="Delete budget"
             style={{
-              flexDirection: 'column',
-              width: '56px',
-              height: '56px',
-              position: 'relative',
+              width: '36px',
+              height: '36px',
+              borderRadius: '50%',
+              background: 'var(--semantic-negative-bg)',
+              border: '1px solid var(--semantic-negative-border)',
+              color: 'var(--semantic-negative)',
               cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               padding: 0,
+              flexShrink: 0,
             }}
           >
-            <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={24} color="var(--text-primary)" />
-            <span
-              style={{
-                position: 'absolute',
-                bottom: '-4px',
-                right: '-4px',
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <ChevronDown size={11} />
-            </span>
+            <Trash2 size={15} />
           </button>
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Budget Limit ({cSign})</span>
-            <input 
-              type="text" 
-              inputMode="decimal"
-              placeholder="0.00" 
-              value={limit}
-              onChange={(e) => handleNumberInputChange(e, setLimit)}
-              className="form-input"
-              style={{ 
-                fontSize: '1.75rem', 
-                fontWeight: '800', 
-                padding: '0.15rem 0', 
-                color: 'var(--primary)',
-                borderBottom: '2px solid var(--border-color)',
-                borderRadius: 0,
-                background: 'none',
-                width: '100%',
-                margin: 0
-              }}
-              required
-              autoFocus
-            />
+        ) : (
+          <span style={{ width: '36px', flexShrink: 0 }} />
+        )}
+      </div>
+
+      {/* Budget Setup Form */}
+      <form onSubmit={handleSaveBudget} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+          {/* Hero Row: Category Squircle + Right-Aligned Limit Input */}
+          <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem', paddingTop: '0.95rem', paddingBottom: '0.95rem' }}>
             <button
               type="button"
-              onClick={() => setShowCategoryPicker(true)}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled);
+                setShowCategoryPicker(true);
+              }}
+              title="Choose category"
+              className="fold-icon-squircle"
               style={{
-                fontSize: '0.72rem',
-                color: 'var(--text-secondary)',
-                marginTop: '0.15rem',
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
+                width: '50px',
+                height: '50px',
+                position: 'relative',
                 cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.2rem',
-                alignSelf: 'flex-start',
+                padding: 0,
+                flexShrink: 0,
               }}
             >
-              <span>Category: <strong style={{ color: 'var(--text-primary)' }}>{selectedCategoryObj?.name || 'Unassigned'}</strong></span>
-              <ChevronDown size={12} />
-            </button>
-          </div>
-        </div>
-
-        {/* Category Chip Slider (Top Used + All Picker) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '52px', flexShrink: 0 }}>
-            Category
-          </span>
-          <div style={chipRowStyle} className="no-scrollbar">
-            {quickCategories.map(cat => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                style={chipStyle(selectedCategory === cat.id, cat.color)}
-              >
-                {selectedCategory === cat.id && <Check size={12} />}
-                <CategoryIcon icon={cat.icon} size={14} />
-                <span>{cat.name}</span>
-              </button>
-            ))}
-            {hasMoreCategories && (
-              <button
-                type="button"
-                onClick={() => setShowCategoryPicker(true)}
+              <CategoryIcon icon={selectedCategoryObj?.icon || '❓'} size={22} color="var(--text-primary)" />
+              <span
                 style={{
-                  flexShrink: 0,
-                  padding: '0.38rem 0.7rem',
-                  borderRadius: '20px',
+                  position: 'absolute',
+                  bottom: '-4px',
+                  right: '-4px',
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  background: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
-                  background: 'var(--bg-well)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.73rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.22rem',
-                  whiteSpace: 'nowrap',
+                  justifyContent: 'center',
+                  color: 'var(--text-secondary)',
                 }}
               >
-                <span>All</span>
-                <ChevronDown size={12} />
-              </button>
-            )}
+                <ChevronDown size={11} />
+              </span>
+            </button>
+
+            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Monthly Limit
+              </span>
+              <div style={{ display: 'inline-flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '0.2rem', width: '100%' }}>
+                <span style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  {cSign}
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="tabular"
+                  placeholder="0"
+                  value={limit}
+                  onChange={(e) => handleNumberInputChange(e, setLimit)}
+                  style={{
+                    width: '100%',
+                    maxWidth: '170px',
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    padding: 0,
+                    textAlign: 'right',
+                    fontSize: '1.85rem',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-sans)',
+                    letterSpacing: '-0.03em',
+                    color: 'var(--text-primary)',
+                  }}
+                  required
+                  autoFocus
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Scope Row (Shared vs Personal) */}
+          {!isSolo && (
+            <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <Users size={16} />
+                <span>Scope</span>
+              </span>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '3px',
+                  borderRadius: '11px',
+                  background: 'var(--bg-well)',
+                }}
+              >
+                {(['shared', 'personal'] as const).map((mode) => {
+                  const isSelected = budgetType === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setBudgetType(mode);
+                      }}
+                      style={{
+                        padding: '0.32rem 0.72rem',
+                        borderRadius: '8px',
+                        border: 'none',
+                        background: isSelected ? 'var(--fold-navy-btn)' : 'transparent',
+                        color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-secondary)',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        fontFamily: 'var(--font-sans)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        transition: 'background 0.16s ease, color 0.16s ease',
+                        boxShadow: isSelected ? '0 1px 2px rgba(10, 38, 91, 0.12)' : 'none',
+                      }}
+                    >
+                      {mode === 'shared' ? 'Shared' : 'Personal'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Category Row */}
+          <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <LayoutGrid size={16} />
+                <span>Category</span>
+              </span>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {selectedCategoryObj?.name || 'Select'}
+              </span>
+            </div>
+            <div
+              className="no-scrollbar"
+              style={{
+                display: 'flex',
+                gap: '0.4rem',
+                overflowX: 'auto',
+                paddingBottom: '0.1rem',
+                WebkitOverflowScrolling: 'touch',
+                scrollbarWidth: 'none',
+              }}
+            >
+              {quickCategories.map(cat => {
+                const isSelected = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      triggerNativeHaptic('light', hapticsEnabled);
+                      setSelectedCategory(cat.id);
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      padding: '0.36rem 0.78rem',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      background: isSelected ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                      color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                      fontSize: '0.75rem',
+                      fontWeight: isSelected ? 700 : 600,
+                      fontFamily: 'var(--font-sans)',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      whiteSpace: 'nowrap',
+                      transition: 'background 0.16s ease, color 0.16s ease',
+                    }}
+                  >
+                    <CategoryIcon icon={cat.icon} size={14} color={isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)'} />
+                    <span>{cat.name}</span>
+                  </button>
+                );
+              })}
+              {hasMoreCategories && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    setShowCategoryPicker(true);
+                  }}
+                  style={{
+                    flexShrink: 0,
+                    padding: '0.36rem 0.72rem',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-well)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    fontFamily: 'var(--font-sans)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span>All</span>
+                  <ChevronDown size={12} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem' }}>
-          <button 
-            type="submit" 
-            className="btn btn-primary" 
-            style={{ flex: isEditing ? 2 : 1, padding: '0.5rem', fontSize: '0.8rem', borderRadius: 'var(--radius-full)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}
-          >
-            <Check size={14} />
-            <span>Apply Budget</span>
-          </button>
-          {isEditing && (
-            <button 
-              type="button" 
-              onClick={handleDeleteBudget}
-              className="btn btn-secondary" 
-              style={{ 
-                flex: 1, 
-                padding: '0.5rem', 
-                fontSize: '0.8rem', 
-                borderRadius: 'var(--radius-full)', 
-                fontWeight: 700, 
-                color: 'var(--semantic-negative)',
-                border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
-                background: 'var(--semantic-negative-bg)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.35rem'
-              }}
-            >
-              <Trash2 size={14} />
-              <span>Delete</span>
-            </button>
-          )}
-        </div>
+        <button
+          type="submit"
+          className="fold-pill-navy"
+          style={{
+            width: '100%',
+            padding: '0.82rem 1rem',
+            fontSize: '0.88rem',
+            fontWeight: 700,
+            justifyContent: 'center',
+            gap: '0.4rem',
+          }}
+        >
+          <Check size={15} />
+          <span>{isEditing ? 'Save Budget' : 'Apply Budget'}</span>
+        </button>
       </form>
 
       <FoldPickerSheet
@@ -383,7 +389,10 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
         mode="grid"
         items={categoryPickerItems}
         selectedId={selectedCategory}
-        onSelect={(id) => setSelectedCategory(id)}
+        onSelect={(id) => {
+          triggerNativeHaptic('light', hapticsEnabled);
+          setSelectedCategory(id);
+        }}
         searchPlaceholder="Search categories..."
       />
     </div>

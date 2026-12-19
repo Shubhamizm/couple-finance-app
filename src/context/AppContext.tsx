@@ -11,6 +11,13 @@ import {
   unsubscribeFromPush, 
   updatePushPreferences 
 } from '../utils/pushNotifications';
+import {
+  BANK_ICON_KEYS,
+  BANK_ICON_OPTIONS,
+  BankLogoSvg,
+  getBankIconForName,
+  resolveAccountIcon,
+} from '../components/BankLogos';
 import type { 
   Expense, 
   Budget, 
@@ -2371,27 +2378,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logActivity('create', 'expense', newId, `Logged expense: ${expense.title}`, expense.amount);
 
         const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
-        const isRecurring = expense.isRecurring || !!expense.recurringExpenseId;
-        const catNameLower = catName.toLowerCase();
-        const isExcludedCategory = 
-          catNameLower.includes('rent') ||
-          catNameLower.includes('utility') ||
-          catNameLower.includes('bill') ||
-          catNameLower.includes('loan') ||
-          catNameLower.includes('emi') ||
-          catNameLower.includes('insurance') ||
-          catNameLower.includes('tax') ||
-          catNameLower.includes('investment');
-
-        if (expense.amount >= 15000 && expense.visibility === 'shared' && !isRecurring && !isExcludedCategory) {
-          addMilestone({
-            title: `Large Purchase: ${expense.title}`,
-            date: expense.date,
-            type: 'financial',
-            description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for "${catName}".`,
-            icon: 'TrendingUp'
-          });
-        }
 
         if (expense.visibility === 'shared') {
           const senderName = currentUser === 'A' ? household.nameA : household.nameB;
@@ -2410,27 +2396,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       logActivity('create', 'expense', newId, `Logged expense: ${expense.title}`, expense.amount);
 
       const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
-      const isRecurring = expense.isRecurring || !!expense.recurringExpenseId;
-      const catNameLower = catName.toLowerCase();
-      const isExcludedCategory = 
-        catNameLower.includes('rent') ||
-        catNameLower.includes('utility') ||
-        catNameLower.includes('bill') ||
-        catNameLower.includes('loan') ||
-        catNameLower.includes('emi') ||
-        catNameLower.includes('insurance') ||
-        catNameLower.includes('tax') ||
-        catNameLower.includes('investment');
-
-      if (expense.amount >= 15000 && expense.visibility === 'shared' && !isRecurring && !isExcludedCategory) {
-        addMilestone({
-          title: `Large Purchase: ${expense.title}`,
-          date: expense.date,
-          type: 'financial',
-          description: `Logged a shared expense of ₹${expense.amount.toLocaleString()} for "${catName}".`,
-          icon: 'TrendingUp'
-        });
-      }
 
       if (expense.visibility === 'shared') {
         const senderName = currentUser === 'A' ? household.nameA : household.nameB;
@@ -2470,8 +2435,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             category: updated.category,
             bucket_id: updated.bucketId === 'b-1' ? profile.household_id : updated.bucketId,
             date: updated.date,
-            notes: updated.notes,
-            receipt: updated.receipt,
+            notes: updated.notes || null,
+            receipt: updated.receipt || null,
             paid_by: updated.paidBy,
             ownership: updated.ownership,
             visibility: updated.visibility,
@@ -4238,8 +4203,11 @@ export function getMappedLucideIconName(icon: string): string {
 
 export const BRAND_ICON_KEYS = new Set([
   'netflix', 'prime', 'hotstar', 'youtube', 'spotify', 'disney',
-  'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo'
+  'sonyliv', 'zee5', 'jiocinema', 'appletv', 'applemusic', 'crunchyroll', 'hbo',
+  ...BANK_ICON_KEYS,
 ]);
+
+export { BANK_ICON_OPTIONS, BANK_ICON_KEYS, getBankIconForName, resolveAccountIcon };
 
 /** True when icon key renders a custom full-bleed brand SVG badge. */
 export function isBrandIconKey(icon?: string): boolean {
@@ -4280,6 +4248,9 @@ export function resolveItemIcon(item?: { icon?: string; title?: string } | null,
 export const CategoryIcon: React.FC<{ icon: string; size?: number; color?: string; className?: string; style?: React.CSSProperties; strokeWidth?: number }> = ({
   icon, size = 16, color, className, style, strokeWidth = 1.7
 }) => {
+  if (BANK_ICON_KEYS.has(icon)) {
+    return <BankLogoSvg icon={icon} size={size} className={className} style={style} />;
+  }
   if (icon === 'netflix') {
     return (
       <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={{ display: 'inline-block', verticalAlign: 'middle', borderRadius: '4px', ...style }}>
