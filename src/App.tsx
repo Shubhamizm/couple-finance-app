@@ -1422,6 +1422,7 @@ const App: React.FC = () => {
   const [editingBucketId, setEditingBucketId] = useState<string | null>(null);
   const [isAddingMilestone, setIsAddingMilestone] = useState(false);
   const [openSettlementLedgerDirectly, setOpenSettlementLedgerDirectly] = useState<boolean>(false);
+  const [openLedgerTrendsDirectly, setOpenLedgerTrendsDirectly] = useState<boolean>(false);
   const [budgetFormConfig, setBudgetFormConfig] = useState<{ category?: string; type?: 'shared' | 'personal'; limit?: string } | null>(null);
   const [budgetFormMonth, setBudgetFormMonth] = useState(() => getLocalDateString().substring(0, 7));
 
@@ -1845,11 +1846,21 @@ const App: React.FC = () => {
     if (screenName === 'settle_ledger' || screenName === 'settlement_ledger') {
       setActiveTab('ledger');
       setActiveSubScreen(null);
+      setOpenLedgerTrendsDirectly(false);
       setOpenSettlementLedgerDirectly(true);
       return;
     }
 
+    if (screenName === 'ledger_trends' || screenName === 'trends') {
+      setActiveTab('ledger');
+      setActiveSubScreen(null);
+      setOpenSettlementLedgerDirectly(false);
+      setOpenLedgerTrendsDirectly(true);
+      return;
+    }
+
     setOpenSettlementLedgerDirectly(false);
+    setOpenLedgerTrendsDirectly(false);
 
     if (pinnedTabs.includes(screenName)) {
       setActiveTab(screenName);
@@ -2202,6 +2213,36 @@ const App: React.FC = () => {
     const filteredSubs = activeSubs.filter(matchesTypeFilter);
     const filteredPaused = pausedRecs.filter(matchesTypeFilter);
 
+    const renderRecWidgetHeader = (
+      icon: React.ReactNode,
+      title: string,
+      rightAction?: React.ReactNode,
+      onClickHeader?: () => void
+    ) => (
+      <div
+        className="fold-widget-header"
+        onClick={onClickHeader}
+        style={onClickHeader ? { cursor: 'pointer' } : undefined}
+      >
+        <span style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.45rem',
+          fontSize: '0.92rem',
+          fontWeight: 600,
+          color: 'var(--text-secondary)',
+          letterSpacing: '-0.01em',
+          fontFamily: 'var(--font-sans)',
+        }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-secondary)', flexShrink: 0 }}>
+            {icon}
+          </span>
+          <span>{title}</span>
+        </span>
+        {rightAction}
+      </div>
+    );
+
     const renderCommitmentRow = (re: RecurringExpense, isLast: boolean, isPaused = false) => {
       const isSplit =
         re.splitMethod === 'equal' ||
@@ -2218,16 +2259,20 @@ const App: React.FC = () => {
       return (
         <div
           key={re.id}
-          onClick={() => setSelectedDetailRec(re)}
+          onClick={() => {
+            triggerHaptic('light');
+            setSelectedDetailRec(re);
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0.8rem 0',
+            padding: '0.82rem 0',
             borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
             gap: '0.75rem',
             cursor: 'pointer',
             opacity: isPaused ? 0.68 : 1,
+            fontFamily: 'var(--font-sans)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
@@ -2244,7 +2289,7 @@ const App: React.FC = () => {
             <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
               <p
                 style={{
-                  fontSize: '0.9rem',
+                  fontSize: '0.92rem',
                   fontWeight: 600,
                   color: isPaused ? 'var(--text-muted)' : 'var(--text-primary)',
                   margin: 0,
@@ -2253,7 +2298,8 @@ const App: React.FC = () => {
                   textOverflow: 'ellipsis',
                   lineHeight: 1.25,
                   textDecoration: isPaused ? 'line-through' : 'none',
-                  letterSpacing: '-0.01em'
+                  letterSpacing: '-0.01em',
+                  fontFamily: 'var(--font-sans)',
                 }}
                 title={re.title}
               >
@@ -2261,7 +2307,7 @@ const App: React.FC = () => {
               </p>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ fontSize: '0.73rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {dueLabel} · {freqLabel}
                 </span>
                 {isPaused && (
@@ -2287,11 +2333,11 @@ const App: React.FC = () => {
               value={re.amount}
               sign=""
               overridePrecision={0}
-              fontSize="0.98rem"
+              fontSize="1rem"
               color={isPaused ? 'var(--text-muted)' : 'var(--text-primary)'}
             />
             {!isSolo && (
-              <span style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '0.69rem', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                 {payerName}{isSplit ? ` · ${splitLabel}` : ''}
               </span>
             )}
@@ -2301,39 +2347,75 @@ const App: React.FC = () => {
     };
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }}>
         {/* Top Period Switcher + Calendar Button + Filter Pills */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
             <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
               {(['monthly', 'yearly'] as const).map(p => (
-                <button
+                <label
                   key={p}
-                  type="button"
+                  htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                  role="button"
+                  tabIndex={0}
                   className={`segment-tab ${recPeriod === p ? 'active' : ''}`}
-                  onClick={() => setRecPeriod(p)}
-                  style={{ textTransform: 'capitalize' }}
+                  onClick={() => {
+                    triggerHaptic('light', { skipIosSwitch: true });
+                    setRecPeriod(p);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerHaptic('light');
+                      setRecPeriod(p);
+                    }
+                  }}
+                  style={{
+                    textTransform: 'capitalize',
+                    cursor: 'pointer',
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    WebkitTouchCallout: 'none',
+                  }}
                 >
                   {p}
-                </button>
+                </label>
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowCalendarModal(true)}
+            <label
+              htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerHaptic('light', { skipIosSwitch: true });
+                setShowCalendarModal(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerHaptic('light');
+                  setShowCalendarModal(true);
+                }
+              }}
               className="fold-tag-pill"
               style={{
                 cursor: 'pointer',
-                background: 'var(--bg-well)',
+                background: 'var(--bg-card)',
                 color: 'var(--text-primary)',
-                padding: '0.32rem 0.72rem',
-                fontSize: '0.73rem'
+                padding: '0.34rem 0.78rem',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
               }}
             >
               <Calendar size={13} />
               <span>Calendar</span>
-            </button>
+            </label>
           </div>
 
           {recurringExpenses.length > 0 && (
@@ -2343,96 +2425,132 @@ const App: React.FC = () => {
                 { id: 'bills', label: `Bills (${activeBills.length})` },
                 { id: 'subs', label: `Subscriptions (${activeSubs.length})` },
               ] as const).map((pill) => (
-                <button
+                <label
                   key={pill.id}
-                  type="button"
+                  htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
                   role="tab"
+                  tabIndex={0}
                   aria-selected={recTypeFilter === pill.id}
-                  onClick={() => setRecTypeFilter(pill.id)}
+                  onClick={() => {
+                    triggerHaptic('light', { skipIosSwitch: true });
+                    setRecTypeFilter(pill.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerHaptic('light');
+                      setRecTypeFilter(pill.id);
+                    }
+                  }}
                   className={`fold-filter-pill ${recTypeFilter === pill.id ? 'active' : ''}`}
+                  style={{
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    WebkitTouchCallout: 'none',
+                  }}
                 >
                   {pill.label}
-                </button>
+                </label>
               ))}
             </div>
           )}
         </div>
 
-        {/* Compact Commitments Summary Card (no truncation on partner shares) */}
+        {/* Fold Commitments Summary Widget Frame */}
         {recurringExpenses.length > 0 && (
-          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '0.82rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  {periodLabel}
-                </div>
-                <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.12rem' }}>
-                  {activeRecs.length} active · {activeBills.length} bills · {activeSubs.length} subs
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.18rem', flexShrink: 0 }}>
-                <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.38rem" color="var(--text-primary)" />
-                <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
-              </div>
-            </div>
-
-            {!isSolo && (
-              <div
-                className="tabular"
-                style={{
-                  borderTop: '1px solid var(--fold-divider)',
-                  padding: '0.62rem 1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                  fontSize: '0.72rem',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
-                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)', flexShrink: 0 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {household.nameA} <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareA).toLocaleString()}</strong> ({recSharePctA}%)
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
-                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {household.nameB} <strong style={{ color: 'var(--text-primary)' }}>{currency}{Math.round(recShareB).toLocaleString()}</strong> ({recSharePctB}%)
-                  </span>
-                </div>
-              </div>
+          <div className="fold-widget-frame">
+            {renderRecWidgetHeader(
+              <RefreshCw size={15} />,
+              periodLabel,
+              <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
+                {activeRecs.length} active
+              </span>
             )}
+            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              <div style={{ padding: '0.95rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.18rem', minWidth: 0 }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Total Scheduled
+                  </span>
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {activeBills.length} {activeBills.length === 1 ? 'bill' : 'bills'} · {activeSubs.length} {activeSubs.length === 1 ? 'subscription' : 'subscriptions'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.2rem', flexShrink: 0 }}>
+                  <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.65rem" color="var(--text-primary)" />
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
+                </div>
+              </div>
+
+              {!isSolo && (
+                <div
+                  className="tabular"
+                  style={{
+                    borderTop: '1px solid var(--fold-divider)',
+                    padding: '0.68rem 1rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    fontSize: '0.74rem',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)', flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
+                      {household.nameA} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(recShareA).toLocaleString()}</strong> ({recSharePctA}%)
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
+                      {household.nameB} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(recShareB).toLocaleString()}</strong> ({recSharePctB}%)
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         {/* NEXT DUE & OVERDUE OBLIGATIONS */}
         {pendingRecs.length > 0 && (
-          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <div
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '0.1rem 0.25rem 0 0.25rem' }}
-              onClick={() => setUnpaidExpanded(!unpaidExpanded)}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <CircleAlert size={14} style={{ color: 'var(--coral)', flexShrink: 0 }} />
-                <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                  Unpaid Due ({pendingRecs.length})
-                </h4>
-              </div>
-              <ChevronDown
-                size={15}
-                style={{
-                  color: 'var(--text-muted)',
-                  transform: unpaidExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.2s ease',
-                }}
-              />
-            </div>
+          <div className="fold-widget-frame animate-fade-in">
+            {renderRecWidgetHeader(
+              <CircleAlert size={15} style={{ color: 'var(--semantic-negative)' }} />,
+              'Unpaid Due',
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <span
+                  className="fold-tag-pill tabular"
+                  style={{
+                    color: 'var(--semantic-negative)',
+                    background: 'var(--semantic-negative-bg)',
+                    borderColor: 'var(--semantic-negative-border)',
+                    fontSize: '0.68rem',
+                  }}
+                >
+                  {pendingRecs.length}
+                </span>
+                <ChevronDown
+                  size={15}
+                  style={{
+                    color: 'var(--text-muted)',
+                    transform: unpaidExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: 'transform 0.2s ease',
+                  }}
+                />
+              </div>,
+              () => {
+                triggerHaptic('light');
+                setUnpaidExpanded(!unpaidExpanded);
+              }
+            )}
 
             {unpaidExpanded && (
-              <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
+              <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
                 {[...pendingRecs]
                   .sort((a, b) => a.dueDateDay - b.dueDateDay)
                   .map((re, index, arr) => {
@@ -2443,12 +2561,15 @@ const App: React.FC = () => {
                     return (
                       <div
                         key={re.id}
-                        onClick={() => setSelectedDetailRec(re)}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setSelectedDetailRec(re);
+                        }}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          padding: '0.78rem 0',
+                          padding: '0.8rem 0',
                           borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
                           cursor: 'pointer',
                           gap: '0.75rem'
@@ -2459,13 +2580,13 @@ const App: React.FC = () => {
                             <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                               {String(re.dueDateDay).padStart(2, '0')}
                             </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            <span style={{ fontSize: '0.56rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                               {monthShort}
                             </span>
                           </div>
 
                           <div style={{ minWidth: 0, flex: 1 }}>
-                            <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
+                            <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem', fontFamily: 'var(--font-sans)' }}>
                               {(() => {
                                 const catIcon = categories.find(c => c.id === re.category)?.icon;
                                 const resolved = resolveItemIcon(re, catIcon);
@@ -2486,7 +2607,7 @@ const App: React.FC = () => {
                               >
                                 {formatDaysUntil(itemDaysUntil)}
                               </span>
-                              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
                                 {getNextRecurringDueInfo(re, expenses, now).formattedDueDate}
                               </span>
                             </div>
@@ -2494,7 +2615,7 @@ const App: React.FC = () => {
                         </div>
 
                         <div style={{ flexShrink: 0 }}>
-                          <FoldAmount value={re.amount} sign="" overridePrecision={0} fontSize="0.98rem" />
+                          <FoldAmount value={re.amount} sign="" overridePrecision={0} fontSize="1rem" />
                         </div>
                       </div>
                     );
@@ -2506,73 +2627,70 @@ const App: React.FC = () => {
 
         {/* ACTIVE COMMITMENTS - Bills & Subscriptions */}
         {activeRecs.length === 0 ? (
-          <div className="fold-inner-card" style={{ padding: '2rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              No active commitments yet. Tap + below to track bills or subscriptions.
+          <div className="fold-widget-frame">
+            {renderRecWidgetHeader(<CalendarDays size={15} />, 'Commitments')}
+            <div className="fold-inner-card" style={{ padding: '1.85rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                No active commitments yet. Tap + below to track bills or subscriptions.
+              </div>
+              <button
+                type="button"
+                className="fold-pill-navy"
+                onClick={() => {
+                  setEditingRecId(null);
+                  setRecTitle('');
+                  setRecAmount('');
+                  setRecDueDate(new Date().toISOString().split('T')[0]);
+                  setRecPaidBy(currentUser);
+                  setRecSplitMethod('equal');
+                  setRecFrequency('monthly');
+                  setRecIcon(undefined);
+                  setShowAddRecForm(true);
+                }}
+                style={{ padding: '0.58rem 1.15rem', fontSize: '0.78rem' }}
+              >
+                <Plus size={14} />
+                <span>Add Recurring Commitment</span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="fold-pill-navy"
-              onClick={() => {
-                setEditingRecId(null);
-                setRecTitle('');
-                setRecAmount('');
-                setRecDueDate(new Date().toISOString().split('T')[0]);
-                setRecPaidBy(currentUser);
-                setRecSplitMethod('equal');
-                setRecFrequency('monthly');
-                setRecIcon(undefined);
-                setShowAddRecForm(true);
-              }}
-              style={{ padding: '0.58rem 1.15rem', fontSize: '0.78rem' }}
-            >
-              <Plus size={14} />
-              <span>Add Recurring Commitment</span>
-            </button>
           </div>
         ) : (
           <>
             {filteredBills.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <Receipt size={13} style={{ color: 'var(--text-secondary)' }} />
-                    <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                      Recurring Bills
-                    </h4>
-                  </div>
-                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+              <div className="fold-widget-frame">
+                {renderRecWidgetHeader(
+                  <Receipt size={15} />,
+                  'Recurring Bills',
+                  <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
                     {filteredBills.length}
                   </span>
-                </div>
-                <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
+                )}
+                <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
                   {filteredBills.map((re, idx) => renderCommitmentRow(re, idx === filteredBills.length - 1))}
                 </div>
               </div>
             )}
 
             {filteredSubs.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <CreditCard size={13} style={{ color: 'var(--text-secondary)' }} />
-                    <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                      Subscriptions
-                    </h4>
-                  </div>
-                  <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+              <div className="fold-widget-frame">
+                {renderRecWidgetHeader(
+                  <CreditCard size={15} />,
+                  'Subscriptions',
+                  <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
                     {filteredSubs.length}
                   </span>
-                </div>
-                <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
+                )}
+                <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
                   {filteredSubs.map((re, idx) => renderCommitmentRow(re, idx === filteredSubs.length - 1))}
                 </div>
               </div>
             )}
 
             {filteredBills.length === 0 && filteredSubs.length === 0 && (
-              <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                No {recTypeFilter === 'bills' ? 'recurring bills' : 'subscriptions'} found.
+              <div className="fold-widget-frame">
+                <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  No {recTypeFilter === 'bills' ? 'recurring bills' : 'subscriptions'} found.
+                </div>
               </div>
             )}
           </>
@@ -2580,16 +2698,15 @@ const App: React.FC = () => {
 
         {/* PAUSED ITEMS */}
         {filteredPaused.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.25rem 0 0.25rem' }}>
-              <h4 style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                Paused Items
-              </h4>
-              <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+          <div className="fold-widget-frame">
+            {renderRecWidgetHeader(
+              <Clock size={15} />,
+              'Paused Items',
+              <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
                 {filteredPaused.length}
               </span>
-            </div>
-            <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
+            )}
+            <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
               {filteredPaused.map((re, idx) => renderCommitmentRow(re, idx === filteredPaused.length - 1, true))}
             </div>
           </div>
@@ -7470,6 +7587,7 @@ const App: React.FC = () => {
                 selectedMonth={selectedMonth}
                 onSelectMonth={setSelectedMonth}
                 initialShowSettlementLedger={openSettlementLedgerDirectly}
+                initialMode={openLedgerTrendsDirectly ? 'trends' : undefined}
               />
             )}
 

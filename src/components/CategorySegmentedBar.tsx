@@ -1,8 +1,25 @@
 import React, { useState } from 'react';
 import { CategoryIcon } from '../context/AppContext';
 import { FoldAmount } from './FoldAmount';
+import { IOS_HAPTIC_SWITCH_ID, triggerNativeHaptic } from '../utils/nativeHaptics';
 
-const ALLOCATION_SLATE_SHADES = ['#8b94b0', '#99a2bc', '#a8b0c7', '#b6bdd1'];
+interface SegmentSwatch {
+  body: string;
+  tabBg: string;
+  tabText: string;
+}
+
+const CASHFLOW_SEGMENT_SWATCHES: SegmentSwatch[] = [
+  { body: '#2c8aff', tabBg: '#7bb9ff', tabText: '#0b3366' },
+  { body: '#f05243', tabBg: '#f7bbb5', tabText: '#5c1a14' },
+  { body: '#13b145', tabBg: '#7ae597', tabText: '#0b4a1e' },
+];
+
+const OTHERS_SEGMENT_SWATCH: SegmentSwatch = {
+  body: '#94a3b8',
+  tabBg: '#dbe2ec',
+  tabText: '#2b3648',
+};
 
 export interface CategorySegmentItem {
   category: string;
@@ -37,32 +54,36 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
   const othersAmount = otherCategories.reduce((sum, item) => sum + item.amount, 0);
   const othersPercentage = otherCategories.reduce((sum, item) => sum + item.percentage, 0);
 
-  const segments: CategorySegmentItem[] = [...topCategories];
+  const segments: Array<CategorySegmentItem & { swatch: SegmentSwatch }> = topCategories.map((item, idx) => ({
+    ...item,
+    swatch: CASHFLOW_SEGMENT_SWATCHES[idx % CASHFLOW_SEGMENT_SWATCHES.length],
+  }));
   if (othersAmount > 0) {
     segments.push({
       category: 'Others',
       amount: othersAmount,
       percentage: othersPercentage,
-      color: '#979db5',
+      color: OTHERS_SEGMENT_SWATCH.body,
       emoji: '🏷️',
+      swatch: OTHERS_SEGMENT_SWATCH,
     });
   }
 
   const safeSelectedIdx = Math.min(selectedIdx, segments.length - 1);
   const activeSegment = segments[safeSelectedIdx];
   const activePct = totalAmount > 0 ? Math.round((activeSegment.amount / totalAmount) * 100) : 0;
+  const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', width: '100%', marginTop: '0.35rem' }}>
-      {/* Fold Allocation Folder-Tab Tray (matching Fold Screenshot 2) */}
+      {/* Fold Cash-Flow-Harmonized Allocation Folder-Tab Tray */}
       <div
+        className="fold-tray"
         style={{
-          background: 'var(--bg-well)',
-          border: '1px solid var(--border-color)',
           borderRadius: '16px',
-          padding: '0.42rem',
+          padding: '0.36rem',
           display: 'flex',
-          gap: '0.35rem',
+          gap: '0.32rem',
           width: '100%',
         }}
       >
@@ -71,28 +92,40 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
           const pctRounded = Math.round(widthPct);
           if (widthPct <= 0) return null;
           const isSelected = idx === safeSelectedIdx;
-          const barBg = isSelected
-            ? 'var(--fold-navy-btn)'
-            : ALLOCATION_SLATE_SHADES[idx % ALLOCATION_SLATE_SHADES.length];
+          const swatch = segment.swatch;
 
           return (
-            <button
+            <label
               key={segment.category}
-              type="button"
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
               onClick={(e) => {
                 e.stopPropagation();
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
                 setSelectedIdx(idx);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  setSelectedIdx(idx);
+                }
               }}
               style={{
                 flex: `${Math.max(widthPct, 16)} 1 0%`,
                 minWidth: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                background: 'none',
-                border: 'none',
                 padding: 0,
                 cursor: 'pointer',
                 textAlign: 'left',
+                opacity: isSelected ? 1 : 0.72,
+                transition: 'opacity 0.2s ease',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
               }}
               title={`${segment.category}: ${pctRounded}%`}
             >
@@ -103,11 +136,11 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
-                  padding: '0.12rem 0.45rem',
+                  padding: '0.14rem 0.45rem',
                   borderRadius: '7px 7px 0 0',
-                  background: isSelected ? 'var(--fold-navy-btn)' : 'var(--border-color)',
-                  color: isSelected ? '#ffffff' : 'var(--text-primary)',
-                  fontSize: '0.6rem',
+                  background: swatch.tabBg,
+                  color: swatch.tabText,
+                  fontSize: '0.62rem',
                   fontWeight: 700,
                   lineHeight: 1.2,
                   transition: 'background 0.2s ease, color 0.2s ease',
@@ -120,19 +153,20 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
                   width: '100%',
                   borderRadius: '0 9px 9px 9px',
                   padding: '0.38rem 0.25rem',
-                  background: barBg,
-                  color: '#ffffff',
+                  background: isSelected ? swatch.body : swatch.tabBg,
+                  color: isSelected ? '#ffffff' : swatch.tabText,
                   textAlign: 'center',
                   fontSize: '0.74rem',
                   fontWeight: 800,
                   fontVariantNumeric: 'tabular-nums',
                   lineHeight: 1.15,
-                  transition: 'background 0.2s ease',
+                  boxShadow: isSelected ? 'inset 0 -2px 0 rgba(0, 0, 0, 0.1)' : 'none',
+                  transition: 'background 0.2s ease, color 0.2s ease',
                 }}
               >
                 {pctRounded}%
               </div>
-            </button>
+            </label>
           );
         })}
       </div>
@@ -144,17 +178,26 @@ export const CategorySegmentedBar: React.FC<CategorySegmentedBarProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0.2rem 0.35rem 0 0.35rem',
-          fontSize: '0.72rem',
+          fontSize: '0.74rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', minWidth: 0 }}>
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: activeSegment.swatch.body,
+              flexShrink: 0,
+            }}
+          />
           <CategoryIcon icon={activeSegment.emoji} size={13} color="var(--text-primary)" />
           <span style={{ fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {activeSegment.category}
           </span>
           <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>({activePct}%)</span>
         </div>
-        <FoldAmount value={activeSegment.amount} sign="" overridePrecision={0} fontSize="0.82rem" />
+        <FoldAmount value={activeSegment.amount} sign="" overridePrecision={0} fontSize="0.84rem" />
       </div>
     </div>
   );

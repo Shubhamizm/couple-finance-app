@@ -1,17 +1,27 @@
 import React, { useState, useRef } from 'react';
-import { PieChart, TrendingUp } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 
-const FOLD_CHART_PALETTE = [
-  '#0a2d67',
-  '#2e8cff',
-  '#5c9eff',
-  '#8cb9ff',
-  '#b5d2ff',
-  '#545875',
-  '#8890ab',
-  '#c7cbdb',
+interface FoldChartSwatch {
+  body: string;
+  tabBg: string;
+  tabText: string;
+}
+
+// Anchored by the Cash Flow Graph semantic colors (#2c8aff, #f05243, #13b145)
+const FOLD_CHART_SWATCHES: FoldChartSwatch[] = [
+  { body: '#2c8aff', tabBg: '#7bb9ff', tabText: '#0b3366' },
+  { body: '#f05243', tabBg: '#f7bbb5', tabText: '#5c1a14' },
+  { body: '#13b145', tabBg: '#7ae597', tabText: '#0b4a1e' },
+  { body: '#f59e0b', tabBg: '#fde08d', tabText: '#5c3b00' },
+  { body: '#6366f1', tabBg: '#c4c6fc', tabText: '#23256b' },
 ];
+
+const OTHERS_SWATCH: FoldChartSwatch = {
+  body: '#94a3b8',
+  tabBg: '#dbe2ec',
+  tabText: '#2b3648',
+};
 
 export interface ChartDataPoint {
   category: string;
@@ -20,6 +30,11 @@ export interface ChartDataPoint {
   count?: number;
   color: string;
   emoji: React.ReactNode;
+}
+
+interface DisplayChartItem extends ChartDataPoint {
+  swatch: FoldChartSwatch;
+  isOthers?: boolean;
 }
 
 interface CashewDonutChartProps {
@@ -45,31 +60,61 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
   const isDragging = useRef(false);
 
   const isOutgoing = type === 'outgoing';
-  const totalEntries = sortedData.length + 1;
 
-  const selectedCategoryName = activeIndex === 0 ? null : sortedData[activeIndex - 1]?.category ?? null;
-  const selectedDetails = activeIndex > 0 ? sortedData[activeIndex - 1] : null;
-  const selectedTone =
-    activeIndex > 0
-      ? FOLD_CHART_PALETTE[(activeIndex - 1) % FOLD_CHART_PALETTE.length]
-      : '#0a2d67';
+  // Keep Top 5 individual categories + roll remaining into "Others" beyond 6 items
+  const displayData: DisplayChartItem[] = (() => {
+    if (sortedData.length <= 6) {
+      return sortedData.map((item, idx) => ({
+        ...item,
+        swatch: idx < 5 ? FOLD_CHART_SWATCHES[idx] : OTHERS_SWATCH,
+      }));
+    }
+    const topFive = sortedData.slice(0, 5).map((item, idx) => ({
+      ...item,
+      swatch: FOLD_CHART_SWATCHES[idx],
+    }));
+    const rest = sortedData.slice(5);
+    const othersAmount = rest.reduce((sum, item) => sum + item.amount, 0);
+    const othersPct = rest.reduce((sum, item) => sum + item.percentage, 0);
+    const hasCounts = rest.some((item) => item.count !== undefined);
+    const othersCount = hasCounts ? rest.reduce((sum, item) => sum + (item.count ?? 0), 0) : undefined;
+
+    return [
+      ...topFive,
+      {
+        category: `Others (${rest.length})`,
+        amount: othersAmount,
+        percentage: othersPct,
+        count: othersCount,
+        color: OTHERS_SWATCH.body,
+        emoji: <Package size={13} strokeWidth={1.9} />,
+        swatch: OTHERS_SWATCH,
+        isOthers: true,
+      },
+    ];
+  })();
+
+  const totalEntries = displayData.length + 1;
+  const clampedActiveIndex = activeIndex < totalEntries ? activeIndex : 0;
+
+  const selectedDetails = clampedActiveIndex > 0 ? displayData[clampedActiveIndex - 1] : null;
+  const selectedCategoryName = selectedDetails?.category ?? null;
 
   const goTo = (idx: number) => {
     setActiveIndex(Math.max(0, Math.min(totalEntries - 1, idx)));
   };
 
-  const numSegments = sortedData.length;
-  const gapPercent = numSegments > 1 ? 1.8 : 0;
+  const numSegments = displayData.length;
+  const gapPercent = numSegments > 1 ? 1.9 : 0;
   const totalAvailablePercent = 100 - (numSegments * gapPercent);
 
   let accumulatedPercent = 0;
-  const chartSegments = sortedData.map((item, idx) => {
+  const chartSegments = displayData.map((item) => {
     const adjustedPercentage = (item.percentage / 100) * totalAvailablePercent;
     const offsetPercent = 100 - accumulatedPercent;
     accumulatedPercent += adjustedPercentage + gapPercent;
-    const foldColor = FOLD_CHART_PALETTE[idx % FOLD_CHART_PALETTE.length];
 
-    return { ...item, adjustedPercentage, offsetPercent, foldColor };
+    return { ...item, adjustedPercentage, offsetPercent };
   });
 
   const R = 36;
@@ -83,8 +128,8 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
     if (Math.abs(dx) < 30) return;
-    if (dx < 0) goTo(activeIndex + 1);
-    else goTo(activeIndex - 1);
+    if (dx < 0) goTo(clampedActiveIndex + 1);
+    else goTo(clampedActiveIndex - 1);
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -102,15 +147,17 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
     mouseStartX.current = null;
     if (!isDragging.current || Math.abs(dx) < 30) { isDragging.current = false; return; }
     isDragging.current = false;
-    if (dx < 0) goTo(activeIndex + 1);
-    else goTo(activeIndex - 1);
+    if (dx < 0) goTo(clampedActiveIndex + 1);
+    else goTo(clampedActiveIndex - 1);
   };
+
+  const topItem = displayData[0] ?? null;
 
   return (
     <div
       className="cashew-chart-panel"
       onClick={() => {/* no-op outer click */}}
-      style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
     >
       {/* Clean Fold Donut with Centered Numeric Callout */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
@@ -120,7 +167,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
             width: '176px',
             height: '176px',
             flexShrink: 0,
-            margin: '0.45rem auto 0.2rem auto'
+            margin: '0.35rem auto 0.1rem auto'
           }}
         >
           <svg
@@ -135,11 +182,11 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
           >
             <circle cx="50" cy="50" r={R} fill="transparent" stroke="var(--bg-well)" strokeWidth="11" />
 
-            {chartSegments.map((segment) => {
+            {chartSegments.map((segment, idx) => {
               const isSelected = selectedCategoryName === segment.category;
               const isAnySelected = selectedCategoryName !== null;
-              const strokeWidth = isSelected ? 14 : 11;
-              const opacity = isAnySelected ? (isSelected ? 1 : 0.24) : 1;
+              const strokeWidth = isSelected ? 14.5 : 11;
+              const opacity = isAnySelected ? (isSelected ? 1 : 0.25) : 1;
               const length = Math.max(0, (segment.adjustedPercentage / 100) * C);
               const offset = (segment.offsetPercent / 100) * C;
 
@@ -150,15 +197,14 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                   cy="50"
                   r={R}
                   fill="transparent"
-                  stroke={segment.foldColor}
+                  stroke={segment.swatch.body}
                   strokeWidth={strokeWidth}
                   strokeDasharray={`${length} ${Math.max(0, C - length)}`}
                   strokeDashoffset={offset}
                   strokeLinecap="round"
                   onClick={(e) => {
                     e.stopPropagation();
-                    const idx = sortedData.findIndex(d => d.category === segment.category);
-                    goTo(activeIndex === idx + 1 ? 0 : idx + 1);
+                    goTo(clampedActiveIndex === idx + 1 ? 0 : idx + 1);
                   }}
                   style={{
                     cursor: 'pointer',
@@ -211,14 +257,19 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              {selectedDetails ? selectedDetails.category : `${totalCount} txs`}
+              {selectedDetails
+                ? selectedDetails.category
+                : sortedData.length > 1
+                  ? `${totalCount} txs · ${sortedData.length} cats`
+                  : `${totalCount} txs`}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Swipeable Detail Card */}
+      {/* Swipeable Fold Tab-Ear Callout Tray (mirrors Cash Flow Graph) */}
       <div
+        className="fold-tray"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onMouseDown={handleMouseDown}
@@ -226,14 +277,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
         onMouseUp={handleMouseUp}
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: 'var(--bg-well)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '16px',
-          padding: '0.7rem 0.9rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-          minHeight: '58px',
+          gridTemplateColumns: topItem || selectedDetails ? '1.35fr 1fr' : '1fr',
           cursor: 'grab',
           userSelect: 'none',
           WebkitUserSelect: 'none',
@@ -241,116 +285,203 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
       >
         {selectedDetails ? (
           <>
-            <div
-              className="fold-icon-squircle"
-              style={{
-                width: '38px',
-                height: '38px',
-                background: 'var(--bg-card)',
-                position: 'relative',
-              }}
-            >
-              {selectedDetails.emoji}
+            <div className="fold-ear-col">
               <span
+                className="fold-ear-tab"
                 style={{
-                  position: 'absolute',
-                  top: '-2px',
-                  right: '-2px',
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  background: selectedTone,
-                  border: '1.5px solid var(--bg-card)',
+                  background: selectedDetails.swatch.tabBg,
+                  color: selectedDetails.swatch.tabText,
+                  maxWidth: '100%',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.28rem',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
-              />
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, fontSize: '0.72rem' }}>
+                  {selectedDetails.emoji}
+                </span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {selectedDetails.category}
+                </span>
+              </span>
+              <div
+                className="fold-ear-body"
+                style={{
+                  background: selectedDetails.swatch.body,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <FoldAmount
+                  value={selectedDetails.amount}
+                  sign=""
+                  overridePrecision={0}
+                  fontSize="0.86rem"
+                  color="#ffffff"
+                />
+              </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', flex: 1, minWidth: 0 }}>
-              <h4 style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {selectedDetails.category}
-              </h4>
-              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                {Math.round(selectedDetails.percentage)}% of total
+            <div className="fold-ear-col">
+              <span
+                className="fold-ear-tab"
+                style={{
+                  background: '#d5dded',
+                  color: '#1e293b',
+                  maxWidth: '100%',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                Share
               </span>
-            </div>
-
-            <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-              <FoldAmount value={selectedDetails.amount} sign="" overridePrecision={0} fontSize="0.9rem" />
-              <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.08rem' }}>
-                {selectedDetails.count !== undefined ? `${selectedDetails.count} txs` : 'Details'}
-              </span>
+              <div
+                className="fold-ear-body"
+                style={{
+                  background: '#545875',
+                  fontSize: '0.8rem',
+                }}
+              >
+                {Math.round(selectedDetails.percentage)}%
+                {selectedDetails.count !== undefined ? ` · ${selectedDetails.count} txs` : ''}
+              </div>
             </div>
           </>
         ) : (
           <>
-            <div
-              className="fold-icon-squircle"
-              style={{
-                width: '38px',
-                height: '38px',
-                background: 'var(--bg-card)',
-              }}
-            >
-              {isOutgoing ? <PieChart size={17} strokeWidth={1.7} /> : <TrendingUp size={17} strokeWidth={1.7} />}
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', flex: 1, minWidth: 0 }}>
-              <h4 style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>All Categories</h4>
-              <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>Tap slice or swipe to inspect</span>
-            </div>
-
-            <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-              <FoldAmount value={totalAmount} sign="" overridePrecision={0} fontSize="0.9rem" />
-              <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.08rem' }}>
-                {totalCount} transactions
+            <div className="fold-ear-col">
+              <span
+                className="fold-ear-tab"
+                style={{
+                  background: isOutgoing ? '#7bb9ff' : '#7ae597',
+                  color: isOutgoing ? '#0b3366' : '#0b4a1e',
+                  maxWidth: '100%',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {isOutgoing ? 'All Outgoing' : 'All Inflow'}
               </span>
+              <div
+                className="fold-ear-body"
+                style={{
+                  background: isOutgoing ? '#2c8aff' : '#13b145',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <FoldAmount
+                  value={totalAmount}
+                  sign=""
+                  overridePrecision={0}
+                  fontSize="0.86rem"
+                  color="#ffffff"
+                />
+              </div>
             </div>
+
+            {topItem && (
+              <div
+                className="fold-ear-col"
+                onClick={() => goTo(1)}
+                style={{ cursor: 'pointer' }}
+                title={`Inspect ${topItem.category}`}
+              >
+                <span
+                  className="fold-ear-tab"
+                  style={{
+                    background: topItem.swatch.tabBg,
+                    color: topItem.swatch.tabText,
+                    maxWidth: '100%',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  Top Category
+                </span>
+                <div
+                  className="fold-ear-body"
+                  style={{
+                    background: '#143f87',
+                    fontSize: '0.78rem',
+                    paddingInline: '0.45rem',
+                  }}
+                >
+                  {topItem.category} · {Math.round(topItem.percentage)}%
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
 
-      {/* Pagination Dots */}
-      {sortedData.length > 0 && (
+      {/* Tappable Category Chips (replaces tiny pagination dots) */}
+      {displayData.length > 0 && (
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'center',
             gap: '0.35rem',
-            paddingBottom: '0.1rem'
+            paddingTop: '0.05rem',
           }}
         >
-          <div
-            onClick={() => goTo(0)}
-            style={{
-              width: activeIndex === 0 ? '14px' : '5px',
-              height: '5px',
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: activeIndex === 0 ? 'var(--fold-navy-btn)' : 'var(--bg-opacity-15)',
-              cursor: 'pointer',
-              transition: 'width 0.2s, background-color 0.2s',
-              flexShrink: 0
-            }}
-            title="All Categories"
-          />
-          {sortedData.map((item, idx) => {
-            const isActive = activeIndex === idx + 1;
-            const dotTone = FOLD_CHART_PALETTE[idx % FOLD_CHART_PALETTE.length];
+          {displayData.map((item, idx) => {
+            const isActive = clampedActiveIndex === idx + 1;
+            const shortName = item.isOthers ? 'Others' : item.category;
             return (
-              <div
-                key={`dot-${item.category}`}
-                onClick={() => goTo(idx + 1)}
+              <button
+                key={`chip-${item.category}`}
+                type="button"
+                onClick={() => goTo(isActive ? 0 : idx + 1)}
                 style={{
-                  width: isActive ? '14px' : '5px',
-                  height: '5px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  padding: '0.26rem 0.6rem',
                   borderRadius: 'var(--radius-full)',
-                  backgroundColor: isActive ? dotTone : 'var(--bg-opacity-15)',
+                  background: isActive ? item.swatch.tabBg : 'var(--fold-pill-bg)',
+                  color: isActive ? item.swatch.tabText : 'var(--text-secondary)',
+                  border: `1px solid ${isActive ? item.swatch.body : 'var(--border-color)'}`,
+                  fontSize: '0.7rem',
+                  fontWeight: isActive ? 700 : 600,
                   cursor: 'pointer',
-                  transition: 'width 0.2s, background-color 0.2s',
-                  flexShrink: 0
+                  transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
+                  maxWidth: '100%',
                 }}
-                title={item.category}
-              />
+              >
+                <span
+                  style={{
+                    width: '7px',
+                    height: '7px',
+                    borderRadius: '50%',
+                    background: item.swatch.body,
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    maxWidth: '96px',
+                  }}
+                >
+                  {shortName}
+                </span>
+                <span style={{ fontVariantNumeric: 'tabular-nums', opacity: isActive ? 0.9 : 0.72 }}>
+                  {Math.round(item.percentage)}%
+                </span>
+              </button>
             );
           })}
         </div>

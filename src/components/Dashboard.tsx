@@ -831,13 +831,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
             });
             const topCashflowCategories = categoryData.slice(0, 6);
             const maxCatAmt = Math.max(1, ...topCashflowCategories.map(c => c.amount));
+            const topCatPct = topCashflowCategories[0]?.percentage || 0;
+            const maxCashflowFillPct = Math.max(58, Math.min(72, topCatPct || 62));
 
             return (
               <div key="monthlyCashflow" className="fold-widget-frame">
                 {renderWidgetHeader(
                   <ArrowUpDown size={15} />,
                   'Cash Flow',
-                  renderWidgetMoreBtn(() => onNavigate('ledger'), 'Open Cash Flow details')
+                  renderWidgetMoreBtn(() => onNavigate('ledger_trends'), 'Open Cash Flow Graph')
                 )}
 
                 <div className="fold-inner-card" style={{ padding: '1rem 1rem 0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -999,7 +1001,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   {topCashflowCategories.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.15rem' }}>
                       {topCashflowCategories.map((c) => {
-                        const barWidthPct = Math.max(18, Math.min(62, Math.round((c.amount / maxCatAmt) * 62)));
+                        const barWidthPct = c.amount > 0 ? Math.max(2, (c.amount / maxCatAmt) * maxCashflowFillPct) : 0;
                         return (
                           <div
                             key={c.category}

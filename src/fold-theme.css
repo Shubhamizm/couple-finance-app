@@ -344,6 +344,27 @@ html.fold-theme .summary-capsule-totals {
   text-overflow: ellipsis;
 }
 
+/* Centered Tab-Ear Pill Variant (matches Fold Cash Flow Graph hero tray) */
+.fold-tray.fold-tray-centered {
+  border-radius: 16px;
+  padding: 5px;
+  gap: 5px;
+}
+
+.fold-tray.fold-tray-centered .fold-ear-tab {
+  align-self: center;
+  padding: 0.16rem 0.62rem;
+  border-radius: 8px 8px 0 0;
+  font-size: 0.67rem;
+}
+
+.fold-tray.fold-tray-centered .fold-ear-body {
+  border-radius: 11px;
+  padding: 0.44rem 0.35rem;
+  font-size: 0.84rem;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+}
+
 /* Fold Stacked Review Deck */
 .fold-stack-layer-2 {
   margin: 0 1.15rem;

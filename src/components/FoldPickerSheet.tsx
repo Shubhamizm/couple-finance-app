@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Search, X } from 'lucide-react';
 import { CategoryIcon } from '../context/AppContext';
+import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 
 export interface FoldPickerItem {
   id: string;
@@ -46,6 +47,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
   onClear,
 }) => {
   const [query, setQuery] = useState('');
+  const { dragHandlers, dragStyle } = useSwipeToDismiss({ onClose });
   const normalized = query.trim().toLowerCase();
 
   const filtered = normalized
@@ -80,12 +82,14 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
       <div
         data-fold-picker="true"
         className="bottom-sheet-panel show"
+        {...dragHandlers}
         style={{
           zIndex: 1201,
           maxHeight: '82vh',
           display: 'flex',
           flexDirection: 'column',
           padding: '0.6rem 1.1rem 1.25rem 1.1rem',
+          ...dragStyle,
         }}
       >
         <div className="bottom-sheet-grab" style={{ marginBottom: '0.75rem' }} />

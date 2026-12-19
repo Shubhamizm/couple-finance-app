@@ -13,6 +13,7 @@ import {
 import { CategoryIcon, resolveItemIcon, useApp } from '../context/AppContext';
 import { getCurrencySymbol } from '../constants/appConfig';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
+import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
 import { getExpenseSplitLabel, getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
 import type { Expense } from '../types';
@@ -63,6 +64,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
 
   const [pickerMode, setPickerMode] = useState<'category' | 'space' | null>(null);
   const [isEditingTags, setIsEditingTags] = useState(false);
+  const { dragHandlers, dragStyle } = useSwipeToDismiss({ isOpen: !!expense, onClose });
   const [tagInput, setTagInput] = useState('');
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
@@ -200,7 +202,8 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
       />
       <div
         className="bottom-sheet-panel show"
-        style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 121 }}
+        {...dragHandlers}
+        style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 121, ...dragStyle }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bottom-sheet-grab" />

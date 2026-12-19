@@ -15,6 +15,15 @@ const IOS_HAPTIC_LABEL_ID = 'ios-haptic-label';
 
 let sharedAudioCtx: AudioContext | null = null;
 let unlockListenersAttached = false;
+let selectionGeneratorPrepared = false;
+
+export const prepareHapticSelection = async (enabled: boolean = true) => {
+  if (!enabled || !Capacitor.isNativePlatform()) return;
+  try {
+    await Haptics.selectionStart();
+    selectionGeneratorPrepared = true;
+  } catch { }
+};
 
 const getAudioContextConstructor = (): typeof AudioContext | undefined => {
   if (typeof window === 'undefined') return undefined;
@@ -134,6 +143,10 @@ export const triggerNativeHaptic = async (
         return;
       }
       if (type === 'selection') {
+        if (!selectionGeneratorPrepared) {
+          await Haptics.selectionStart();
+          selectionGeneratorPrepared = true;
+        }
         await Haptics.selectionChanged();
         return;
       }

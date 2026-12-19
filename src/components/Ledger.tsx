@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, Settings, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -11,7 +11,8 @@ import { FoldSwitch } from './FoldSwitch';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
-import { triggerNativeHaptic } from '../utils/nativeHaptics';
+import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, prepareHapticSelection } from '../utils/nativeHaptics';
+import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
 
 
@@ -23,6 +24,7 @@ interface LedgerProps {
   selectedMonth?: string;
   onSelectMonth?: (month: string) => void;
   initialShowSettlementLedger?: boolean;
+  initialMode?: 'current' | 'trends';
 }
 
 export const Ledger: React.FC<LedgerProps> = ({
@@ -32,7 +34,8 @@ export const Ledger: React.FC<LedgerProps> = ({
   onOpenSettings: _onOpenSettings,
   selectedMonth: propSelectedMonth,
   onSelectMonth: propOnSelectMonth,
-  initialShowSettlementLedger
+  initialShowSettlementLedger,
+  initialMode
 }) => {
   const {
     currentUser,
@@ -464,15 +467,25 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [selectedLedgerYear, setSelectedLedgerYear] = useState<string>('');
 
   // Redesigned Switcher and Trends states (Transactions | Trends -> Monthly / Yearly)
-  const [activeMode, setActiveMode] = useState<'current' | 'trends'>('current');
+  const [activeMode, setActiveMode] = useState<'current' | 'trends'>(initialMode || 'current');
+
+  useEffect(() => {
+    if (initialMode) {
+      setActiveMode(initialMode);
+    }
+  }, [initialMode]);
   const [trendRangeMode, setTrendRangeMode] = useState<'monthly' | 'yearly'>('monthly');
   const [showGraphConfigSheet, setShowGraphConfigSheet] = useState<boolean>(false);
+  const graphConfigSwipe = useSwipeToDismiss({
+    isOpen: showGraphConfigSheet,
+    onClose: () => setShowGraphConfigSheet(false),
+  });
   const [showSavedSeries, setShowSavedSeries] = useState<boolean>(true);
   const [showShareSeries, setShowShareSeries] = useState<boolean>(true);
   const [showOutgoingSeries, setShowOutgoingSeries] = useState<boolean>(true);
   const [mergeOutgoingAndSaved, setMergeOutgoingAndSaved] = useState<boolean>(false);
   const [selectedTrendIndex, setSelectedTrendIndex] = useState<number | null>(null);
-  const TREND_COL_WIDTH = 56;
+  const TREND_COL_WIDTH = 62;
   const trendScrollRef = useRef<HTMLDivElement>(null);
   const [trendViewportWidth, setTrendViewportWidth] = useState<number>(320);
   const activeTrendIdxRef = useRef<number>(0);
@@ -862,7 +875,7 @@ export const Ledger: React.FC<LedgerProps> = ({
     return vals;
   });
   const maxSeriesVal = Math.max(1000, ...allSeriesValues) * 1.12;
-  const toY = (val: number) => 18 + 86 * (1 - Math.max(0, val) / maxSeriesVal);
+  const toY = (val: number) => 22 + 146 * (1 - Math.max(0, val) / maxSeriesVal);
 
   const points = chartData.map((d, i) => {
     const x = halfTrendViewport + i * TREND_COL_WIDTH;
@@ -932,7 +945,7 @@ export const Ledger: React.FC<LedgerProps> = ({
       setSelectedTrendIndex(clampedIdx);
       if (!suppressTrendHapticRef.current) {
         const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
-        triggerNativeHaptic('selection', hapticsEnabled);
+        triggerNativeHaptic('selection', hapticsEnabled, { fromScroll: true });
       }
     }
   };
@@ -3123,60 +3136,10 @@ export const Ledger: React.FC<LedgerProps> = ({
             </div>
           )}
 
-          {/* Render Unified Trends View (Monthly Scroll Chart + Yearly Breakdown) */}
+          {/* Render Unified Trends View (Full-Bleed Fold Cash Flow Graph + Inline Controls) */}
           {activeMode === 'trends' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-              {/* Monthly / Yearly Toggle + Chart Settings */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '0.5rem' }}>
-                <div className="segment-tabs" style={{ width: 'auto', padding: '0.16rem' }}>
-                  <button
-                    type="button"
-                    className={`segment-tab ${trendRangeMode === 'monthly' ? 'active' : ''}`}
-                    onClick={() => {
-                      triggerNativeHaptic('light');
-                      setTrendRangeMode('monthly');
-                      setSelectedTrendIndex(null);
-                    }}
-                    style={{ padding: '0.28rem 0.78rem', fontSize: '0.73rem' }}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    className={`segment-tab ${trendRangeMode === 'yearly' ? 'active' : ''}`}
-                    onClick={() => {
-                      triggerNativeHaptic('light');
-                      setTrendRangeMode('yearly');
-                      setSelectedTrendIndex(null);
-                    }}
-                    style={{ padding: '0.28rem 0.78rem', fontSize: '0.73rem' }}
-                  >
-                    Yearly
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowGraphConfigSheet(true)}
-                  style={{
-                    background: 'var(--bg-well)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '10px',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0.35rem 0.45rem'
-                  }}
-                  title="Graph Options"
-                  aria-label="Graph Options"
-                >
-                  <Settings size={15} />
-                </button>
-              </div>
-
-              {/* Fold Horizontally Scrollable Cash Flow Graph Card */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {/* Fold Edge-to-Edge Horizontally Scrollable Cash Flow Graph */}
               {(() => {
                 const activeIdx =
                   selectedTrendIndex !== null && selectedTrendIndex >= 0 && selectedTrendIndex < points.length
@@ -3194,35 +3157,133 @@ export const Ledger: React.FC<LedgerProps> = ({
                     })()
                     : `Year ${activePoint.month}`
                   : '';
-                const hGridYs = [18, 40, 62, 84, 104];
+                const hGridYs = [22, 60, 98, 136, 174];
+                const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
 
                 const activeSeries = [
-                  ...(showSavedPlot ? [{ key: 'saved', pts: savedLinePts, getY: (p: typeof points[number]) => p.ySaved, color: '#16a34a' }] : []),
-                  ...(showSharePlot ? [{ key: 'share', pts: shareLinePts, getY: (p: typeof points[number]) => p.yShare, color: '#2e8cff' }] : []),
-                  ...(showOutgoingPlot ? [{ key: 'outflow', pts: outflowLinePts, getY: (p: typeof points[number]) => p.yOutflow, color: '#ef5350' }] : []),
+                  ...(showSavedPlot ? [{ key: 'saved', pts: savedLinePts, getY: (p: typeof points[number]) => p.ySaved, color: '#13b145' }] : []),
+                  ...(showSharePlot ? [{ key: 'share', pts: shareLinePts, getY: (p: typeof points[number]) => p.yShare, color: '#2c8aff' }] : []),
+                  ...(showOutgoingPlot ? [{ key: 'outflow', pts: outflowLinePts, getY: (p: typeof points[number]) => p.yOutflow, color: '#f05243' }] : []),
                 ];
                 const trayColCount = (showSavedPlot ? 1 : 0) + (showSharePlot ? 1 : 0) + (showOutgoingPlot ? 1 : 0);
 
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                    {/* Minimal Header + Taptic Date Stepper Pill */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.15rem 0 0.15rem', gap: '0.5rem' }}>
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                         Cash Flow Graph
                       </span>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 700 }}>
-                        {activeTitle}
-                      </span>
+                      {points.length > 0 && (() => {
+                        const canPrev = activeIdx > 0;
+                        const canNext = activeIdx < points.length - 1;
+                        return (
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.15rem',
+                              background: 'var(--bg-card)',
+                              border: '1px solid var(--border-color)',
+                              borderRadius: 'var(--radius-full)',
+                              padding: '0.16rem 0.32rem',
+                            }}
+                          >
+                            <label
+                              htmlFor={canPrev && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                              role="button"
+                              tabIndex={canPrev ? 0 : -1}
+                              aria-disabled={!canPrev}
+                              aria-label={trendRangeMode === 'monthly' ? 'Previous month' : 'Previous year'}
+                              onClick={() => {
+                                if (!canPrev) return;
+                                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                                scrollToTrendIndex(activeIdx - 1);
+                              }}
+                              onKeyDown={(e) => {
+                                if ((e.key === 'Enter' || e.key === ' ') && canPrev) {
+                                  e.preventDefault();
+                                  triggerNativeHaptic('light', hapticsEnabled);
+                                  scrollToTrendIndex(activeIdx - 1);
+                                }
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: '22px',
+                                height: '22px',
+                                borderRadius: 'var(--radius-full)',
+                                color: 'var(--text-primary)',
+                                opacity: canPrev ? 0.85 : 0.28,
+                                pointerEvents: canPrev ? 'auto' : 'none',
+                                cursor: canPrev ? 'pointer' : 'default',
+                                touchAction: 'manipulation',
+                                userSelect: 'none',
+                                WebkitUserSelect: 'none',
+                                WebkitTouchCallout: 'none',
+                              }}
+                            >
+                              <ChevronLeft size={14} strokeWidth={2.2} />
+                            </label>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-primary)', fontWeight: 700, padding: '0 0.2rem', whiteSpace: 'nowrap' }}>
+                              {activeTitle}
+                            </span>
+                            <label
+                              htmlFor={canNext && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                              role="button"
+                              tabIndex={canNext ? 0 : -1}
+                              aria-disabled={!canNext}
+                              aria-label={trendRangeMode === 'monthly' ? 'Next month' : 'Next year'}
+                              onClick={() => {
+                                if (!canNext) return;
+                                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                                scrollToTrendIndex(activeIdx + 1);
+                              }}
+                              onKeyDown={(e) => {
+                                if ((e.key === 'Enter' || e.key === ' ') && canNext) {
+                                  e.preventDefault();
+                                  triggerNativeHaptic('light', hapticsEnabled);
+                                  scrollToTrendIndex(activeIdx + 1);
+                                }
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: '22px',
+                                height: '22px',
+                                borderRadius: 'var(--radius-full)',
+                                color: 'var(--text-primary)',
+                                opacity: canNext ? 0.85 : 0.28,
+                                pointerEvents: canNext ? 'auto' : 'none',
+                                cursor: canNext ? 'pointer' : 'default',
+                                touchAction: 'manipulation',
+                                userSelect: 'none',
+                                WebkitUserSelect: 'none',
+                                WebkitTouchCallout: 'none',
+                              }}
+                            >
+                              <ChevronRight size={14} strokeWidth={2.2} />
+                            </label>
+                          </div>
+                        );
+                      })()}
                     </div>
 
-                    <div className="fold-inner-card" style={{ padding: '0.9rem 0.65rem 0.65rem 0.65rem', display: 'flex', flexDirection: 'column', gap: '0' }}>
-                      {/* Stationary Fold Tab-Ear Tray above the fixed center crosshair */}
+                    {/* Full-Bleed Edge-to-Edge Plot Section */}
+                    <div style={{ marginInline: '-1.25rem', display: 'flex', flexDirection: 'column' }}>
+                      {/* Centered Floating Fold Tab-Ear Tray */}
                       {activePoint && (
                         <div
-                          className="fold-tray"
+                          className="fold-tray fold-tray-centered"
                           style={{
                             gridTemplateColumns: `repeat(${Math.max(1, trayColCount)}, 1fr)`,
-                            marginBottom: '0.15rem',
-                            marginInline: '0.2rem'
+                            width: 'calc(100% - 2.5rem)',
+                            maxWidth: '348px',
+                            margin: '0 auto',
+                            position: 'relative',
+                            zIndex: 4,
                           }}
                         >
                           {showSavedPlot && (
@@ -3254,13 +3315,13 @@ export const Ledger: React.FC<LedgerProps> = ({
                         </div>
                       )}
 
-                      {/* Interactive Horizontally Scrollable Chart Viewport with Fixed Center Crosshair */}
-                      <div style={{ position: 'relative', width: '100%', height: '134px', overflow: 'hidden' }}>
-                        {/* Fixed Full-Width Horizontal Gridlines */}
+                      {/* Interactive Full-Bleed Scrollable Chart Viewport with Fixed Center Crosshair */}
+                      <div style={{ position: 'relative', width: '100%', height: '208px', overflow: 'visible' }}>
+                        {/* Fixed Edge-to-Edge Horizontal Gridlines */}
                         <svg
                           width="100%"
-                          height="134"
-                          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}
+                          height="176"
+                          style={{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none', zIndex: 0 }}
                         >
                           {hGridYs.map((gy) => (
                             <line
@@ -3270,6 +3331,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                               x2="100%"
                               y2={gy}
                               stroke="var(--fold-divider)"
+                              strokeOpacity="0.72"
                               strokeWidth="1"
                             />
                           ))}
@@ -3279,6 +3341,9 @@ export const Ledger: React.FC<LedgerProps> = ({
                         <div
                           ref={trendScrollRef}
                           onScroll={handleTrendScroll}
+                          onTouchStart={() => {
+                            prepareHapticSelection(hapticsEnabled);
+                          }}
                           onPointerDown={(e) => {
                             if (e.pointerType !== 'mouse') return;
                             const el = trendScrollRef.current;
@@ -3308,7 +3373,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                           style={{
                             position: 'relative',
                             width: '100%',
-                            height: '134px',
+                            height: '208px',
                             overflowX: 'auto',
                             overflowY: 'hidden',
                             scrollSnapType: 'x mandatory',
@@ -3323,7 +3388,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                             style={{
                               position: 'relative',
                               width: `${totalTrendTrackWidth}px`,
-                              height: '134px',
+                              height: '208px',
                               display: 'flex',
                               alignItems: 'stretch',
                               paddingLeft: `${Math.max(0, halfTrendViewport - TREND_COL_WIDTH / 2)}px`,
@@ -3333,18 +3398,34 @@ export const Ledger: React.FC<LedgerProps> = ({
                           >
                             {/* Snap columns + tap-to-center hit areas */}
                             {points.map((p, idx) => (
-                              <div
+                              <label
                                 key={`snap-${p.month}`}
+                                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Inspect ${formatMonthLabel(p.month)}`}
                                 onClick={() => {
                                   if (dragScrollRef.current.moved) return;
+                                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
                                   scrollToTrendIndex(idx);
                                 }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    triggerNativeHaptic('light', hapticsEnabled);
+                                    scrollToTrendIndex(idx);
+                                  }
+                                }}
                                 style={{
+                                  display: 'block',
                                   width: `${TREND_COL_WIDTH}px`,
-                                  height: '134px',
+                                  height: '208px',
                                   flexShrink: 0,
                                   scrollSnapAlign: 'center',
-                                  cursor: 'pointer'
+                                  cursor: 'pointer',
+                                  userSelect: 'none',
+                                  WebkitUserSelect: 'none',
+                                  WebkitTouchCallout: 'none',
                                 }}
                               />
                             ))}
@@ -3352,7 +3433,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                             {/* Foreground SVG: Vertical Gridlines, Polylines, Hollow/Filled Dots, Month Labels */}
                             <svg
                               width={totalTrendTrackWidth}
-                              height={134}
+                              height={208}
                               style={{
                                 position: 'absolute',
                                 top: 0,
@@ -3366,21 +3447,22 @@ export const Ledger: React.FC<LedgerProps> = ({
                                 <line
                                   key={`vg-${p.month}`}
                                   x1={p.x}
-                                  y1="8"
+                                  y1="0"
                                   x2={p.x}
-                                  y2="108"
+                                  y2="174"
                                   stroke="var(--fold-divider)"
+                                  strokeOpacity="0.72"
                                   strokeWidth="1"
                                 />
                               ))}
 
-                              {/* Multi-series 3px polylines & nodes */}
+                              {/* Multi-series 3px polylines & hollow/active nodes */}
                               {activeSeries.map((series) => (
                                 <g key={series.key}>
                                   <polyline
                                     fill="none"
                                     stroke={series.color}
-                                    strokeWidth="2.8"
+                                    strokeWidth="3"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
                                     points={series.pts}
@@ -3393,26 +3475,26 @@ export const Ledger: React.FC<LedgerProps> = ({
                                         key={`${series.key}-${p.month}`}
                                         cx={p.x}
                                         cy={cy}
-                                        r={isActive ? 4.6 : 3.8}
-                                        fill={isActive ? series.color : 'var(--bg-card)'}
+                                        r={isActive ? 5.2 : 4.6}
+                                        fill={isActive ? series.color : 'var(--bg-app)'}
                                         stroke={series.color}
-                                        strokeWidth="2.6"
+                                        strokeWidth="3"
                                       />
                                     );
                                   })}
                                 </g>
                               ))}
 
-                              {/* Month / Year Labels */}
+                              {/* Month / Year Labels cleanly below bottom gridline */}
                               {points.map((p, idx) => {
                                 const isActive = idx === activeIdx;
                                 return (
                                   <text
                                     key={`lbl-${p.month}`}
                                     x={p.x}
-                                    y="124"
+                                    y="196"
                                     textAnchor="middle"
-                                    fontSize="11"
+                                    fontSize="12"
                                     fill={isActive ? 'var(--text-primary)' : 'var(--text-muted)'}
                                     fontWeight={isActive ? '800' : '500'}
                                   >
@@ -3424,51 +3506,210 @@ export const Ledger: React.FC<LedgerProps> = ({
                           </div>
                         </div>
 
-                        {/* Stationary Center Vertical Crosshair Line + Knob */}
+                        {/* Stationary Center Vertical Crosshair Line + Tray-Anchored Knob */}
                         <svg
-                          width="14"
-                          height="112"
-                          viewBox="0 0 14 112"
+                          width="16"
+                          height="179"
+                          viewBox="0 0 16 179"
                           style={{
                             position: 'absolute',
                             left: '50%',
-                            top: 0,
+                            top: '-5px',
                             transform: 'translateX(-50%)',
                             pointerEvents: 'none',
-                            zIndex: 3,
+                            zIndex: 5,
                             overflow: 'visible'
                           }}
                         >
                           <line
-                            x1="7"
+                            x1="8"
                             y1="6"
-                            x2="7"
-                            y2="108"
+                            x2="8"
+                            y2="179"
                             stroke="var(--text-muted)"
-                            strokeWidth="1.6"
+                            strokeOpacity="0.65"
+                            strokeWidth="1.4"
                           />
                           <circle
-                            cx="7"
-                            cy="6"
-                            r="4.2"
+                            cx="8"
+                            cy="5"
+                            r="4.5"
                             fill="var(--text-muted)"
-                            stroke="var(--bg-card)"
-                            strokeWidth="1.8"
+                            stroke="var(--bg-app)"
+                            strokeWidth="2.2"
                           />
                         </svg>
                       </div>
+                    </div>
 
-                      <span style={{
-                        fontSize: '0.64rem',
-                        color: 'var(--text-muted)',
-                        textAlign: 'center',
-                        marginTop: '0.2rem',
-                        fontWeight: 500
-                      }}>
-                        {trendRangeMode === 'monthly'
-                          ? 'Swipe left or right to scrub through months'
-                          : 'Swipe left or right to scrub through years'}
-                      </span>
+                    {/* Fold Inline Controls Sheet (mirrors Fold bottom sheet directly below chart) */}
+                    <div
+                      className="fold-inner-card"
+                      style={{
+                        padding: '0.8rem',
+                        borderRadius: '22px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.6rem',
+                      }}
+                    >
+                      <div
+                        style={{
+                          background: 'var(--bg-well)',
+                          borderRadius: '14px',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {/* Range Row */}
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '0.62rem 0.8rem',
+                          }}
+                        >
+                          <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            Range
+                          </span>
+                          <div style={{ display: 'flex', gap: '0.38rem' }}>
+                            {(['monthly', 'yearly'] as const).map((mode) => {
+                              const active = trendRangeMode === mode;
+                              return (
+                                <label
+                                  key={mode}
+                                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => {
+                                    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                                    setTrendRangeMode(mode);
+                                    setSelectedTrendIndex(null);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      triggerNativeHaptic('light', hapticsEnabled);
+                                      setTrendRangeMode(mode);
+                                      setSelectedTrendIndex(null);
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '0.38rem 0.82rem',
+                                    borderRadius: '10px',
+                                    background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                    color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.16s ease',
+                                    touchAction: 'manipulation',
+                                    userSelect: 'none',
+                                    WebkitUserSelect: 'none',
+                                    WebkitTouchCallout: 'none',
+                                  }}
+                                >
+                                  {mode === 'monthly' ? 'Monthly' : 'Yearly'}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* For year Row (when Monthly) */}
+                        {trendRangeMode === 'monthly' && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.62rem 0.8rem',
+                              borderTop: '1px solid var(--fold-divider)',
+                            }}
+                          >
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                              For year
+                            </span>
+                            <div
+                              style={{
+                                position: 'relative',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                                background: 'var(--fold-slate-btn)',
+                                color: 'var(--text-primary)',
+                                padding: '0.36rem 0.72rem',
+                                borderRadius: '10px',
+                                fontSize: '0.78rem',
+                                fontWeight: 700,
+                              }}
+                            >
+                              <select
+                                value={selectedYear}
+                                onChange={(e) => {
+                                  triggerNativeHaptic('light', hapticsEnabled);
+                                  setSelectedYear(e.target.value);
+                                  setSelectedTrendIndex(null);
+                                }}
+                                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                                aria-label="Select year"
+                              >
+                                {[...availableTrendYears].reverse().map(yr => (
+                                  <option key={yr} value={yr}>{yr}</option>
+                                ))}
+                              </select>
+                              <span className="tabular">{selectedYear}</span>
+                              <ChevronDown size={13} />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Variables Trigger Row */}
+                      <label
+                        htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                          setShowGraphConfigSheet(true);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            triggerNativeHaptic('light', hapticsEnabled);
+                            setShowGraphConfigSheet(true);
+                          }
+                        }}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '0.58rem 0.8rem',
+                          background: 'var(--bg-well)',
+                          borderRadius: '14px',
+                          cursor: 'pointer',
+                          touchAction: 'manipulation',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          WebkitTouchCallout: 'none',
+                        }}
+                      >
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                          Variables
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem' }}>
+                            {showSavedPlot && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#13b145' }} />}
+                            {showSharePlot && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#2c8aff' }} />}
+                            {showOutgoingPlot && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f05243' }} />}
+                            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '0.12rem' }}>
+                              {mergeOutgoingAndSaved ? 'Merged' : `${trayColCount} active`}
+                            </span>
+                          </div>
+                          <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                        </div>
+                      </label>
                     </div>
                   </div>
                 );
@@ -4591,7 +4832,8 @@ export const Ledger: React.FC<LedgerProps> = ({
             />
             <div
               className={`bottom-sheet-panel ${showGraphConfigSheet ? 'show' : ''}`}
-              style={{ padding: '0.85rem 1.15rem 2rem 1.15rem', zIndex: 131 }}
+              {...graphConfigSwipe.dragHandlers}
+              style={{ padding: '0.85rem 1.15rem 2rem 1.15rem', zIndex: 131, ...graphConfigSwipe.dragStyle }}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="bottom-sheet-grab" />

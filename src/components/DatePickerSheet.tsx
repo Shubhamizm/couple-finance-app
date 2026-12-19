@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 
 export const DatePickerSheet: React.FC = () => {
   const { datePickerConfig, closeDatePicker } = useApp();
@@ -8,6 +9,10 @@ export const DatePickerSheet: React.FC = () => {
   // Local state to keep track of the month/year currently viewed in the calendar grid
   const [viewYear, setViewYear] = useState<number>(() => new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(() => new Date().getMonth()); // 0-indexed
+  const { dragHandlers, dragStyle } = useSwipeToDismiss({
+    isOpen: datePickerConfig.isOpen,
+    onClose: () => closeDatePicker(),
+  });
 
   useEffect(() => {
     if (datePickerConfig.isOpen && datePickerConfig.currentValue) {
@@ -123,13 +128,15 @@ export const DatePickerSheet: React.FC = () => {
       {/* Sliding Sheet Panel */}
       <div 
         className="bottom-sheet-panel show"
+        {...dragHandlers}
         style={{ 
           zIndex: 1201, 
           maxHeight: '90%', 
           padding: '1.25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px)) 1.25rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '1rem'
+          gap: '1rem',
+          ...dragStyle
         }}
       >
         {/* Grab Handle */}
