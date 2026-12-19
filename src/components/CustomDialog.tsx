@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { HelpCircle, AlertCircle, Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 export const CustomDialog: React.FC = () => {
   const { modalConfig, resolveModal } = useApp();
@@ -39,6 +40,7 @@ export const CustomDialog: React.FC = () => {
   if (!modalConfig.isOpen || !modalConfig.options) return null;
 
   const { type, title, message, confirmText, cancelText, isDangerous } = modalConfig.options;
+  const hapticsEnabled = isHapticEnabled();
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
     if (e.target !== dialogRef.current) return;
@@ -169,29 +171,61 @@ export const CustomDialog: React.FC = () => {
             justifyContent: 'center'
           }}>
             {type === 'confirm' && (
-              <button
-                type="button"
+              <label
+                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
                 className="fold-pill-slate"
-                onClick={() => resolveModal(false)}
+                onClick={() => {
+                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                  resolveModal(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    resolveModal(false);
+                  }
+                }}
                 style={{
                   flex: 1,
                   padding: '0.7rem 1rem',
                   fontSize: '0.82rem',
                   justifyContent: 'center',
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
                 }}
               >
                 {cancelText || 'Cancel'}
-              </button>
+              </label>
             )}
-            <button
-              type="button"
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
               className="fold-pill-navy"
-              onClick={() => resolveModal(type === 'confirm' ? true : undefined)}
+              onClick={() => {
+                triggerNativeHaptic(isDangerous ? 'warning' : 'medium', hapticsEnabled, { skipIosSwitch: true });
+                resolveModal(type === 'confirm' ? true : undefined);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic(isDangerous ? 'warning' : 'medium', hapticsEnabled);
+                  resolveModal(type === 'confirm' ? true : undefined);
+                }
+              }}
               style={{
                 flex: 1,
                 padding: '0.7rem 1rem',
                 fontSize: '0.82rem',
                 justifyContent: 'center',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
                 ...(isDangerous ? {
                   background: 'var(--semantic-negative)',
                   color: '#ffffff',
@@ -199,7 +233,7 @@ export const CustomDialog: React.FC = () => {
               }}
             >
               {confirmText || 'OK'}
-            </button>
+            </label>
           </div>
           
         </div>

@@ -828,29 +828,29 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   };
 
-  // Unified Fold selector chip style (monochrome inactive, crisp Fold accent active)
+  // Unified Fold selector chip style (ice-slate inactive, crisp Fold navy active)
   const chipStyle = (isSelected: boolean) => ({
     flexShrink: 0 as const,
-    padding: '0.4rem 0.78rem',
-    borderRadius: '20px',
-    border: isSelected
-      ? '1.5px solid var(--accent)'
-      : '1px solid var(--border-color)',
+    padding: '0.38rem 0.82rem',
+    borderRadius: '9999px',
+    border: 'none',
     background: isSelected
-      ? 'var(--accent-light)'
-      : 'var(--bg-card)',
+      ? 'var(--fold-navy-btn)'
+      : 'var(--fold-slate-btn)',
     color: isSelected
-      ? 'var(--accent)'
-      : 'var(--text-secondary)',
+      ? 'var(--fold-navy-btn-text)'
+      : 'var(--text-primary)',
     fontSize: '0.75rem',
-    fontWeight: isSelected ? 700 : 500,
+    fontWeight: isSelected ? 700 : 600,
+    fontFamily: 'var(--font-sans)',
     cursor: 'pointer',
     display: 'flex' as const,
     alignItems: 'center' as const,
     gap: '0.32rem',
-    transition: 'all 0.16s ease',
+    transition: 'background 0.16s ease, color 0.16s ease',
     whiteSpace: 'nowrap' as const,
-    boxShadow: 'none'
+    boxShadow: 'none',
+    touchAction: 'manipulation' as const,
   });
 
   // Tag handling functions
@@ -903,13 +903,14 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
   const allChipStyle: React.CSSProperties = {
     flexShrink: 0,
-    padding: '0.38rem 0.7rem',
-    borderRadius: '20px',
+    padding: '0.36rem 0.72rem',
+    borderRadius: '9999px',
     border: '1px solid var(--border-color)',
     background: 'var(--bg-well)',
     color: 'var(--text-primary)',
     fontSize: '0.73rem',
     fontWeight: 600,
+    fontFamily: 'var(--font-sans)',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
@@ -1377,18 +1378,19 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   type="button"
                   onClick={() => setIsExactDebitEnabled(!isExactDebitEnabled)}
                   style={{
-                    background: isExactDebitEnabled ? 'var(--accent-light)' : 'var(--bg-well)',
-                    border: isExactDebitEnabled ? '1px solid var(--accent)' : '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '0.2rem 0.45rem',
-                    color: isExactDebitEnabled ? 'var(--accent)' : 'var(--text-secondary)',
-                    fontSize: '0.66rem',
+                    background: isExactDebitEnabled ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                    border: 'none',
+                    borderRadius: '9999px',
+                    padding: '0.24rem 0.58rem',
+                    color: isExactDebitEnabled ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                    fontSize: '0.67rem',
                     fontWeight: 600,
+                    fontFamily: 'var(--font-sans)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.3rem',
-                    transition: 'all 0.15s'
+                    transition: 'background 0.16s ease, color 0.16s ease'
                   }}
                   title="If using a Zero-Forex card, enter exact amount charged on your bank statement"
                 >
@@ -1998,25 +2000,22 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                   {tags.length > 0 && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.15rem' }}>
                       {tags.map((tag) => (
-                        <span 
-                          key={tag} 
-                          className="tag-pill" 
-                          style={{ 
-                            background: 'var(--accent-light)', 
-                            color: 'var(--accent)',
-                            fontSize: '0.68rem',
+                        <span
+                          key={tag}
+                          className="fold-tag-pill"
+                          style={{
+                            background: 'var(--fold-navy-btn)',
+                            color: 'var(--fold-navy-btn-text)',
+                            borderColor: 'var(--fold-navy-btn)',
+                            fontSize: '0.7rem',
                             fontWeight: 700,
                             padding: '4px 10px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.28rem',
                             cursor: 'pointer',
-                            border: '1px solid var(--accent-border)'
                           }}
                           onClick={() => handleRemoveTag(tag)}
                         >
                           #{tag}
-                          <X size={11} style={{ color: 'var(--accent)' }} />
+                          <X size={11} style={{ color: 'var(--fold-navy-btn-text)' }} />
                         </span>
                       ))}
                     </div>
@@ -2026,17 +2025,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.2rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.45rem' }}>
                       <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>Recent:</span>
                       {suggestedTags.map((tag) => (
-                        <span 
-                          key={tag} 
-                          className="tag-pill" 
-                          style={{ 
-                            borderColor: 'var(--border-color)', 
-                            color: 'var(--text-secondary)',
-                            fontSize: '0.66rem',
-                            fontWeight: 500,
+                        <span
+                          key={tag}
+                          className="fold-tag-pill"
+                          style={{
+                            fontSize: '0.68rem',
                             padding: '3px 8px',
                             cursor: 'pointer',
-                            background: 'var(--bg-well)'
                           }}
                           onClick={() => handleAddTag(tag)}
                         >

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Search, X } from 'lucide-react';
 import { CategoryIcon } from '../context/AppContext';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 export interface FoldPickerItem {
   id: string;
@@ -49,6 +50,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
   const [query, setQuery] = useState('');
   const { dragHandlers, dragStyle } = useSwipeToDismiss({ onClose });
   const normalized = query.trim().toLowerCase();
+  const hapticsEnabled = isHapticEnabled();
 
   const filtered = normalized
     ? items.filter((item) => {
@@ -165,9 +167,21 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
           }}
         >
           {allowClear && !normalized && (
-            <button
-              type="button"
-              onClick={handleClear}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                handleClear();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  handleClear();
+                }
+              }}
               style={{
                 width: '100%',
                 display: 'flex',
@@ -184,11 +198,15 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                 fontSize: '0.82rem',
                 fontWeight: 600,
                 cursor: 'pointer',
+                boxSizing: 'border-box',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
               }}
             >
               <span>{clearLabel}</span>
               {!selectedId && <Check size={15} color="var(--accent)" />}
-            </button>
+            </label>
           )}
 
           {filtered.length === 0 ? (
@@ -215,10 +233,22 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
               {filtered.map((item) => {
                 const isSelected = item.id === selectedId;
                 return (
-                  <button
+                  <label
                     key={item.id}
-                    type="button"
-                    onClick={() => handlePick(item.id)}
+                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      triggerNativeHaptic('selection', hapticsEnabled, { skipIosSwitch: true });
+                      handlePick(item.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerNativeHaptic('selection', hapticsEnabled);
+                        handlePick(item.id);
+                      }
+                    }}
                     className="fold-inner-card"
                     style={{
                       padding: '0.75rem 0.45rem',
@@ -234,6 +264,9 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                         : '1px solid var(--border-color)',
                       background: isSelected ? 'var(--accent-light)' : 'var(--bg-card)',
                       transition: 'all 0.15s ease',
+                      touchAction: 'manipulation',
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
                     }}
                   >
                     {isSelected && (
@@ -281,7 +314,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                     >
                       {item.label}
                     </span>
-                  </button>
+                  </label>
                 );
               })}
             </div>
@@ -291,11 +324,23 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                 {filtered.map((item) => {
                   const isSelected = item.id === selectedId;
                   return (
-                    <button
+                    <label
                       key={item.id}
-                      type="button"
+                      htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={0}
                       className="fold-stack-item"
-                      onClick={() => handlePick(item.id)}
+                      onClick={() => {
+                        triggerNativeHaptic('selection', hapticsEnabled, { skipIosSwitch: true });
+                        handlePick(item.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerNativeHaptic('selection', hapticsEnabled);
+                          handlePick(item.id);
+                        }
+                      }}
                       style={{
                         width: '100%',
                         display: 'flex',
@@ -306,6 +351,10 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                         borderColor: isSelected ? 'var(--accent)' : undefined,
                         cursor: 'pointer',
                         textAlign: 'left',
+                        boxSizing: 'border-box',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
                       }}
                     >
                       <div
@@ -427,7 +476,7 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                           style={{ flexShrink: 0 }}
                         />
                       )}
-                    </button>
+                    </label>
                   );
                 })}
               </div>

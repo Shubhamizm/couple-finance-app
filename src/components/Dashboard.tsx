@@ -29,6 +29,7 @@ import { CashewDonutChart } from './CashewDonutChart';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 interface DashboardProps {
   onNavigate: (tab: string) => void;
@@ -90,6 +91,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
+  const hapticsEnabled = isHapticEnabled();
 
   const getCategoryColor = (catId: string) => {
     return categories.find(c => c.id === catId)?.color || '#6b7280';
@@ -401,24 +403,38 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <ArrowLeft size={20} />
             </button>
           )}
-          <button
-            type="button"
-            onClick={handlePrevMonth}
-            disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
+          <label
+            htmlFor={uniqueMonths.indexOf(selectedMonth) !== uniqueMonths.length - 1 && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? -1 : 0}
+            aria-disabled={uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
+            onClick={() => {
+              if (uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) return;
+              triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+              handlePrevMonth();
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && uniqueMonths.indexOf(selectedMonth) !== uniqueMonths.length - 1) {
+                e.preventDefault();
+                triggerNativeHaptic('light', hapticsEnabled);
+                handlePrevMonth();
+              }
+            }}
             style={{
-              background: 'none',
-              border: 'none',
               color: 'var(--text-primary)',
               cursor: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 'default' : 'pointer',
               padding: '0.3rem 0.4rem',
               opacity: uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.25 : 1,
               display: 'flex',
-              alignItems: 'center'
+              alignItems: 'center',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
             aria-label="Previous month"
           >
             <ChevronLeft size={18} />
-          </button>
+          </label>
         </div>
 
         {/* Centre: month name as the page title */}
@@ -435,28 +451,55 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         {/* Right: next month + customizer */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-          <button
-            type="button"
-            onClick={handleNextMonth}
-            disabled={uniqueMonths.indexOf(selectedMonth) === 0}
+          <label
+            htmlFor={uniqueMonths.indexOf(selectedMonth) !== 0 && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={uniqueMonths.indexOf(selectedMonth) === 0 ? -1 : 0}
+            aria-disabled={uniqueMonths.indexOf(selectedMonth) === 0}
+            onClick={() => {
+              if (uniqueMonths.indexOf(selectedMonth) === 0) return;
+              triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+              handleNextMonth();
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && uniqueMonths.indexOf(selectedMonth) !== 0) {
+                e.preventDefault();
+                triggerNativeHaptic('light', hapticsEnabled);
+                handleNextMonth();
+              }
+            }}
             style={{
-              background: 'none',
-              border: 'none',
               color: 'var(--text-primary)',
               cursor: uniqueMonths.indexOf(selectedMonth) === 0 ? 'default' : 'pointer',
               padding: '0.3rem 0.4rem',
               opacity: uniqueMonths.indexOf(selectedMonth) === 0 ? 0.25 : 1,
               display: 'flex',
-              alignItems: 'center'
+              alignItems: 'center',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
             aria-label="Next month"
           >
             <ChevronRight size={18} />
-          </button>
+          </label>
           {onOpenNotifications && (
-            <button
-              onClick={onOpenNotifications}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem', position: 'relative' }}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                onOpenNotifications();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  onOpenNotifications();
+                }
+              }}
+              style={{ color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem', position: 'relative', touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
               aria-label="Open notifications"
             >
               <Bell size={20} />
@@ -481,16 +524,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   {unreadCount}
                 </span>
               )}
-            </button>
+            </label>
           )}
           {onOpenCustomizer && (
-            <button
-              onClick={onOpenCustomizer}
-              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                onOpenCustomizer();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  onOpenCustomizer();
+                }
+              }}
+              style={{ color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem', touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
               aria-label="Customize dashboard"
             >
               <MoreVertical size={20} />
-            </button>
+            </label>
           )}
         </div>
       </div>
@@ -522,25 +578,37 @@ export const Dashboard: React.FC<DashboardProps> = ({
         );
 
         const renderWidgetMoreBtn = (onClick: () => void, ariaLabel: string) => (
-          <button
-            type="button"
+          <label
+            htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={0}
             onClick={(e) => {
               e.stopPropagation();
+              triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
               onClick();
             }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerNativeHaptic('light', hapticsEnabled);
+                onClick();
+              }
+            }}
             style={{
-              background: 'none',
-              border: 'none',
               color: 'var(--primary)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              padding: '0.15rem 0.2rem'
+              padding: '0.15rem 0.2rem',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
             aria-label={ariaLabel}
           >
             <MoreHorizontal size={18} />
-          </button>
+          </label>
         );
 
         const activeWidgets = isSolo
@@ -1377,7 +1445,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       const whoPaid = expense.paidBy === currentUser ? 'You' : partnerName;
                       return (
                         <div key={expense.id}
-                          onClick={() => onEditExpense && onEditExpense(expense.id)}
+                          onClick={() => {
+                            if (onEditExpense) {
+                              triggerNativeHaptic('light', hapticsEnabled);
+                              onEditExpense(expense.id);
+                            }
+                          }}
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -1584,6 +1657,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         key={re.id} 
                         onClick={() => {
                           if (onLogUpcomingPrefilled) {
+                            triggerNativeHaptic('light', hapticsEnabled);
                             let logDate = new Date().toISOString().split('T')[0];
                             if (selectedMonth && selectedMonth !== 'all') {
                               logDate = `${selectedMonth}-${String(re.dueDateDay).padStart(2, '0')}`;
@@ -1641,9 +1715,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 {showMoreBtn && (
                   <div style={{ padding: '0.15rem 0.9rem 0.85rem 0.9rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedUpcoming(!expandedUpcoming)}
+                    <label
+                      htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                        setExpandedUpcoming(!expandedUpcoming);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          setExpandedUpcoming(!expandedUpcoming);
+                        }
+                      }}
                       className="btn btn-secondary"
                       style={{
                         width: '100%',
@@ -1656,7 +1742,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '0.25rem'
+                        gap: '0.25rem',
+                        cursor: 'pointer',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
                       }}
                     >
                       {expandedUpcoming ? (
@@ -1670,7 +1760,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <span>Show More ({upcomingBills.length - 2} more)</span>
                         </>
                       )}
-                    </button>
+                    </label>
                   </div>
                 )}
               </div>

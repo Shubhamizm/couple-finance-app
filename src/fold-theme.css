@@ -279,6 +279,7 @@ html.fold-theme .summary-capsule-totals {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.65rem;
   padding: 0.68rem 1rem;
   background: var(--bg-well);
   border-bottom: 1px solid var(--fold-divider);
@@ -346,23 +347,48 @@ html.fold-theme .summary-capsule-totals {
 
 /* Centered Tab-Ear Pill Variant (matches Fold Cash Flow Graph hero tray) */
 .fold-tray.fold-tray-centered {
-  border-radius: 16px;
-  padding: 5px;
-  gap: 5px;
+  position: relative;
+  background: transparent;
+  border-radius: 18px;
+  padding: 0 7px 7px 7px;
+  gap: 6px;
+}
+
+.fold-tray.fold-tray-centered::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 22px;
+  background: var(--fold-tray-bg);
+  border-radius: 18px;
+  z-index: 0;
+}
+
+.fold-tray.fold-tray-centered .fold-ear-col {
+  position: relative;
+  z-index: 1;
 }
 
 .fold-tray.fold-tray-centered .fold-ear-tab {
   align-self: center;
-  padding: 0.16rem 0.62rem;
-  border-radius: 8px 8px 0 0;
-  font-size: 0.67rem;
+  padding: 0.2rem 0.68rem 0.16rem 0.68rem;
+  border-radius: 10px 10px 0 0;
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 1.15;
+  position: relative;
+  z-index: 1;
 }
 
 .fold-tray.fold-tray-centered .fold-ear-body {
-  border-radius: 11px;
-  padding: 0.44rem 0.35rem;
+  border-radius: 13px;
+  padding: 0.36rem 0.3rem;
   font-size: 0.84rem;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+  margin-top: -1px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.06);
 }
 
 /* Fold Stacked Review Deck */

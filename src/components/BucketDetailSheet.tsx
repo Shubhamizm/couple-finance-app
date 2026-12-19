@@ -6,10 +6,12 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
-  CheckCircle2
+  CheckCircle2,
+  Receipt
 } from 'lucide-react';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
+import { FoldWidget } from './FoldWidget';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 
@@ -22,7 +24,7 @@ interface BucketDetailSheetProps {
 
 export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ 
   bucketId, 
-  onClose, 
+  onClose: _onClose, 
   onAddTransaction,
   onEditExpense
 }) => {
@@ -31,7 +33,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     household, 
     expenses, 
     buckets, 
-    toggleBucketStatus,
     categories,
     formatMoney,
     formatDate,
@@ -260,152 +261,125 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }} className="animate-fade-in">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', fontFamily: 'var(--font-sans)' }} className="animate-fade-in">
       {detailBucket && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
           
-          {/* Header Card */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            <div className="fold-inner-card" style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.65rem',
-              padding: '0.9rem 1rem',
-            }}>
-              <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-                <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
-                  <CategoryIcon icon={detailBucket.icon || '📂'} size={20} color="var(--text-primary)" />
-                </div>
+          {/* Compact Fold Space Identity Card + Inline + Log Action */}
+          <div className="fold-inner-card" style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.6rem',
+            padding: '0.88rem 1rem',
+          }}>
+            <div style={{ display: 'flex', gap: '0.78rem', alignItems: 'center' }}>
+              <div className="fold-icon-squircle" style={{ width: '42px', height: '42px', flexShrink: 0 }}>
+                <CategoryIcon icon={detailBucket.icon || '📂'} size={20} color="var(--text-primary)" />
+              </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-                  <h3 style={{
-                    fontSize: '1.05rem',
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                    margin: 0,
-                    fontFamily: 'var(--font-title)',
-                    letterSpacing: '-0.01em'
-                  }}>
-                    {detailBucket.name}
-                  </h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-                    <span className="fold-tag-pill">
-                      {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed / Past'}
-                    </span>
-                    {(() => {
-                      const totalCount = visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared')).length;
-                      return (
-                        <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          • {totalCount} {totalCount === 1 ? 'transaction' : 'transactions'}
-                        </span>
-                      );
-                    })()}
-                  </div>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
+                <h3 style={{
+                  fontSize: '1.02rem',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  margin: 0,
+                  fontFamily: 'var(--font-sans)',
+                  letterSpacing: '-0.01em',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}>
+                  {detailBucket.name}
+                </h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
+                  <span className="fold-tag-pill" style={{ fontSize: '0.66rem', padding: '0.12rem 0.5rem' }}>
+                    {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed'}
+                  </span>
+                  {(() => {
+                    const totalCount = visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared')).length;
+                    return (
+                      <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {totalCount} {totalCount === 1 ? 'tx' : 'txs'}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
 
-              {detailBucket.description && (
-                <p style={{
-                  fontSize: '0.78rem',
-                  color: 'var(--text-secondary)',
-                  margin: 0,
-                  paddingTop: '0.55rem',
-                  borderTop: '1px solid var(--fold-divider)',
-                  lineHeight: 1.4
-                }}>
-                  {detailBucket.description}
-                </p>
+              {detailBucket.status === 'active' && (
+                <button
+                  type="button"
+                  onClick={() => onAddTransaction?.(detailBucket.id)}
+                  className="fold-pill-navy"
+                  style={{
+                    padding: '0.44rem 0.85rem',
+                    fontSize: '0.76rem',
+                    gap: '0.3rem',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Plus size={14} />
+                  <span>Log</span>
+                </button>
               )}
             </div>
 
-            {detailBucket.status === 'active' && (
-              <button
-                type="button"
-                onClick={() => onAddTransaction?.(detailBucket.id)}
-                className="fold-pill-navy"
-                style={{
-                  width: '100%',
-                  padding: '0.72rem 1rem',
-                  fontSize: '0.82rem',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                <Plus size={15} />
-                <span>Add Log in this Space</span>
-              </button>
+            {detailBucket.description && (
+              <p style={{
+                fontSize: '0.76rem',
+                color: 'var(--text-secondary)',
+                margin: 0,
+                paddingTop: '0.52rem',
+                borderTop: '1px solid var(--fold-divider)',
+                lineHeight: 1.4
+              }}>
+                {detailBucket.description}
+              </p>
             )}
           </div>
 
-            {/* Scoped Breakdown & Month Picker */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0 0.2rem' }}>
-              <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Scoped breakdown &amp; transactions</span>
-              
-              {/* Styled Month Selector Capsule */}
-              <div style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                gap: '0.35rem', 
-                background: 'var(--bg-card)', 
-                color: 'var(--text-primary)', 
-                padding: '0.34rem 0.8rem', 
-                borderRadius: '9999px', 
-                fontSize: '0.72rem', 
-                fontWeight: 700, 
-                fontFamily: 'var(--font-sans)',
-                position: 'relative', 
-                border: '1px solid var(--border-color)',
-                cursor: 'pointer',
-              }}>
-                <select 
-                  value={selectedMonth} 
-                  onChange={(e) => setSelectedMonth(e.target.value)} 
-                  style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-                >
-                  <option value="all">All Time</option>
-                  {uniqueMonths.map(m => (
-                    <option key={m} value={m}>{formatMonth(m)}</option>
-                  ))}
-                </select>
-                <span>{selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)}</span>
-                <ChevronDown size={11} style={{ color: 'var(--text-secondary)' }} />
-              </div>
-            </div>
-
-            {/* Close / Reopen Toggle Button */}
-            {detailBucket.id !== 'b-1' && (
-              <button
-                type="button"
-                className="fold-pill-slate"
-                onClick={() => {
-                  toggleBucketStatus(detailBucket.id);
-                  onClose();
-                }}
-                style={{ 
-                  width: '100%',
-                  justifyContent: 'center',
-                  fontSize: '0.75rem', 
-                  padding: '0.52rem 0.9rem', 
-                  color: detailBucket.status === 'active' ? 'var(--semantic-negative)' : 'var(--semantic-positive)',
-                  border: detailBucket.status === 'active' ? '1px solid var(--semantic-negative-border)' : '1px solid var(--semantic-positive-border)',
-                  background: detailBucket.status === 'active' ? 'var(--semantic-negative-bg)' : 'var(--semantic-positive-bg)'
-                }}
-              >
-                {detailBucket.status === 'active' ? `Archive & Close ${UI_TERMINOLOGY.bucket}` : `Restore & Reopen ${UI_TERMINOLOGY.bucket}`}
-              </button>
-            )}
-
-            {/* Total Spent & Contributions Card */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.35rem 0 0.35rem' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Total Spent ({formatMonth(selectedMonth)})
-                </span>
-                <span className="fold-tag-pill">
+          {/* Total Spent & Contributions Card (Period Picker lives cleanly inside header) */}
+          <FoldWidget
+            icon={<Receipt size={15} />}
+            title="Total Spent"
+            rightAction={
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.38rem' }}>
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.28rem',
+                  background: 'var(--bg-card)',
+                  color: 'var(--text-primary)',
+                  padding: '0.24rem 0.62rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  fontFamily: 'var(--font-sans)',
+                  position: 'relative',
+                  border: '1px solid var(--border-color)',
+                  cursor: 'pointer',
+                }}>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                    aria-label="Filter space by month"
+                  >
+                    <option value="all">All Time</option>
+                    {uniqueMonths.map(m => (
+                      <option key={m} value={m}>{formatMonth(m)}</option>
+                    ))}
+                  </select>
+                  <span>{selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)}</span>
+                  <ChevronDown size={11} style={{ color: 'var(--text-secondary)' }} />
+                </div>
+                <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
                   {detailExpenses.length} {detailExpenses.length === 1 ? 'log' : 'logs'}
                 </span>
               </div>
-              <div className="fold-inner-card" style={{ padding: '1.05rem 1rem', textAlign: 'center' }}>
+            }
+            bodyStyle={{ padding: '1.05rem 1rem', textAlign: 'center' }}
+          >
               <div style={{ margin: '0 0 0.2rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem' }}>
                 <FoldAmount value={Math.round(totalDetailSpent)} sign="" overridePrecision={0} fontSize="1.8rem" color="var(--text-primary)" />
                 {isMultiCurrency && (totalForeignSpent > 0 || totalDomesticSpent > 0) && (
@@ -601,46 +575,42 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                   </div>
                 );
               })()}
-              </div>
-            </div>
+            </FoldWidget>
 
             {/* Category Breakdown */}
             {totalDetailSpent > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                    <PieChart size={14} style={{ color: 'var(--text-primary)' }} />
-                    <span>Category Breakdown ({formatMonth(selectedMonth)})</span>
-                  </h4>
-                </div>
-                <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }} onClick={(e) => e.stopPropagation()}>
+              <FoldWidget
+                icon={<PieChart size={15} />}
+                title={`Category Breakdown (${formatMonth(selectedMonth)})`}
+                bodyStyle={{ padding: '0.95rem 1rem' }}
+              >
+                <div onClick={(e) => e.stopPropagation()}>
                   <CategoryProgressList
                     key={`${selectedMonth}-${bucketId}`}
                     data={chartPoints}
                     cSign={cSign}
                   />
                 </div>
-              </div>
+              </FoldWidget>
             )}
 
             {/* Scoped Transaction List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                <h4 style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                  Transactions ({formatMonth(selectedMonth)})
-                </h4>
-                <span className="tabular" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                  {detailExpenses.length} {detailExpenses.length === 1 ? 'item' : 'items'}
-                </span>
-              </div>
-
-              {detailExpenses.length === 0 ? (
-                <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                  No transactions recorded in this period.
-                </div>
-              ) : (
-                <>
-                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+              <FoldWidget
+                icon={<Receipt size={15} />}
+                title={`Transactions (${formatMonth(selectedMonth)})`}
+                rightAction={
+                  <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+                    {detailExpenses.length} {detailExpenses.length === 1 ? 'item' : 'items'}
+                  </span>
+                }
+              >
+                {detailExpenses.length === 0 ? (
+                  <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                    No transactions recorded in this period.
+                  </div>
+                ) : (
+                  <div>
                     {(showAllTransactions ? detailExpenses : detailExpenses.slice(0, 6)).map((exp, idx, arr) => {
                       const payer = exp.paidBy === currentUser ? 'You' : partnerName;
                       const isOurs = exp.ownership === 'ours';
@@ -736,34 +706,34 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       );
                     })}
                   </div>
+                )}
+              </FoldWidget>
 
-                  {detailExpenses.length > 6 && (
-                    <button
-                      type="button"
-                      className="fold-pill-slate"
-                      onClick={() => setShowAllTransactions(!showAllTransactions)}
-                      style={{
-                        width: '100%',
-                        padding: '0.5rem 0.9rem',
-                        fontSize: '0.74rem',
-                        justifyContent: 'center',
-                        gap: '0.3rem'
-                      }}
-                    >
-                      {showAllTransactions ? (
-                        <>
-                          <ChevronUp size={13} />
-                          <span>Show Fewer</span>
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown size={13} />
-                          <span>Show All {detailExpenses.length} Transactions</span>
-                        </>
-                      )}
-                    </button>
+              {detailExpenses.length > 6 && (
+                <button
+                  type="button"
+                  className="fold-pill-slate"
+                  onClick={() => setShowAllTransactions(!showAllTransactions)}
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.9rem',
+                    fontSize: '0.74rem',
+                    justifyContent: 'center',
+                    gap: '0.3rem'
+                  }}
+                >
+                  {showAllTransactions ? (
+                    <>
+                      <ChevronUp size={13} />
+                      <span>Show Fewer</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown size={13} />
+                      <span>Show All {detailExpenses.length} Transactions</span>
+                    </>
                   )}
-                </>
+                </button>
               )}
             </div>
 

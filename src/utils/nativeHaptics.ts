@@ -13,6 +13,9 @@ export interface HapticOptions {
 export const IOS_HAPTIC_SWITCH_ID = 'ios-haptic-switch';
 const IOS_HAPTIC_LABEL_ID = 'ios-haptic-label';
 
+export const isHapticEnabled = (): boolean =>
+  typeof localStorage === 'undefined' || localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+
 let sharedAudioCtx: AudioContext | null = null;
 let unlockListenersAttached = false;
 let selectionGeneratorPrepared = false;

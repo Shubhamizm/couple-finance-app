@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 export const DatePickerSheet: React.FC = () => {
   const { datePickerConfig, closeDatePicker } = useApp();
@@ -36,6 +37,7 @@ export const DatePickerSheet: React.FC = () => {
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const hapticsEnabled = isHapticEnabled();
 
   // Calculate calendar grid days
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -171,18 +173,34 @@ export const DatePickerSheet: React.FC = () => {
             { label: '1st of Month', action: () => applyPreset('startOfMonth') },
             { label: 'Last of Month', action: () => applyPreset('endOfMonth') }
           ].map((p, idx) => (
-            <button
+            <label
               key={idx}
-              type="button"
-              onClick={p.action}
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                p.action();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  p.action();
+                }
+              }}
               className="fold-pill-slate"
               style={{
                 padding: '0.36rem 0.78rem',
                 fontSize: '0.72rem',
+                cursor: 'pointer',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
               }}
             >
               {p.label}
-            </button>
+            </label>
           ))}
         </div>
 
@@ -191,41 +209,69 @@ export const DatePickerSheet: React.FC = () => {
           
           {/* Calendar Navigation Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button 
-              type="button" 
-              onClick={handlePrevMonth}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              aria-label="Previous month"
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                handlePrevMonth();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  handlePrevMonth();
+                }
+              }}
               style={{
-                background: 'none',
-                border: 'none',
                 color: 'var(--text-primary)',
                 cursor: 'pointer',
                 padding: '0.25rem',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
               }}
             >
               <ChevronLeft size={18} />
-            </button>
+            </label>
             <span style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', letterSpacing: '0.01em' }}>
               {MONTHS[viewMonth]} {viewYear}
             </span>
-            <button 
-              type="button" 
-              onClick={handleNextMonth}
+            <label
+              htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              aria-label="Next month"
+              onClick={() => {
+                triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                handleNextMonth();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  handleNextMonth();
+                }
+              }}
               style={{
-                background: 'none',
-                border: 'none',
                 color: 'var(--text-primary)',
                 cursor: 'pointer',
                 padding: '0.25rem',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
               }}
             >
               <ChevronRight size={18} />
-            </button>
+            </label>
           </div>
 
           {/* Weekdays Row */}
@@ -269,10 +315,22 @@ export const DatePickerSheet: React.FC = () => {
               const current = isToday(day);
 
               return (
-                <button
+                <label
                   key={`day-${day}`}
-                  type="button"
-                  onClick={() => selectDate(day)}
+                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    triggerNativeHaptic('selection', hapticsEnabled, { skipIosSwitch: true });
+                    selectDate(day);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      triggerNativeHaptic('selection', hapticsEnabled);
+                      selectDate(day);
+                    }
+                  }}
                   style={{
                     background: selected ? 'var(--fold-navy-btn)' : current ? 'var(--accent-light)' : 'transparent',
                     border: current && !selected ? '1.5px solid var(--accent)' : '1.5px solid transparent',
@@ -287,12 +345,15 @@ export const DatePickerSheet: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     transition: 'all 0.15s ease',
-                    fontVariantNumeric: 'tabular-nums'
+                    fontVariantNumeric: 'tabular-nums',
+                    touchAction: 'manipulation',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
                   }}
                   className={selected ? undefined : 'calendar-day-btn'}
                 >
                   {day}
-                </button>
+                </label>
               );
             })}
           </div>

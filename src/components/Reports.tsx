@@ -5,6 +5,7 @@ import { BarChart, PieChart, TrendingUp, Tag } from 'lucide-react';
 import { Fairness } from './Fairness';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
+import { FoldWidget } from './FoldWidget';
 
 export const Reports: React.FC = () => {
   const { expenses, savingsGoals, household, categories } = useApp();
@@ -135,101 +136,93 @@ export const Reports: React.FC = () => {
       
       {/* Title */}
       <div>
-        <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em' }}>Analytics</h2>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Monthly spending reports</p>
+        <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Analytics</h2>
+        <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>Monthly spending reports</p>
       </div>
 
       {/* Financial Health Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
         <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <span className="stat-label">Total Outflow</span>
+          <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Total Outflow</span>
           <FoldAmount value={totalJuneSharedSpent} sign="" overridePrecision={0} fontSize="1.35rem" color="var(--text-primary)" />
-          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
             Shared spent this month
           </span>
         </div>
 
         <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <span className="stat-label">Savings Rate</span>
+          <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Savings Rate</span>
           <span className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--semantic-positive)' }}>
             {Math.round(savingsRate)}%
           </span>
-          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
             Target: 25% or higher
           </span>
         </div>
       </div>
 
       {/* Category Breakdown */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
-          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-            <PieChart size={14} style={{ color: 'var(--accent)' }} />
-            <span>Category Breakdown</span>
-          </h3>
-        </div>
-        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
-          {totalJuneSharedSpent === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
-              No shared spending recorded for {currentMonthNameOnly}.
-            </p>
-          ) : (
-            <div onClick={(e) => e.stopPropagation()}>
-              <CategoryProgressList
-                data={chartPoints}
-                cSign={cSign}
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <FoldWidget
+        icon={<PieChart size={15} />}
+        title="Category Breakdown"
+        bodyStyle={{ padding: '0.95rem 1rem' }}
+      >
+        {totalJuneSharedSpent === 0 ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
+            No shared spending recorded for {currentMonthNameOnly}.
+          </p>
+        ) : (
+          <div onClick={(e) => e.stopPropagation()}>
+            <CategoryProgressList
+              data={chartPoints}
+              cSign={cSign}
+            />
+          </div>
+        )}
+      </FoldWidget>
 
       {/* Spending by Labels */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <div style={{ padding: '0.1rem 0.35rem 0 0.35rem' }}>
-          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-            <Tag size={14} style={{ color: 'var(--accent)' }} />
-            <span>Spending by Labels</span>
-          </h3>
-        </div>
-        <div className="fold-inner-card" style={{ padding: '0.95rem 1rem' }}>
-          {tagData.length === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
-              No labels tagged on shared transactions for {currentMonthNameOnly}.
-            </p>
-          ) : (
-            <div onClick={(e) => e.stopPropagation()}>
-              <CategoryProgressList
-                data={tagData}
-                cSign={cSign}
-                itemType="labels"
-              />
-            </div>
-          )}
-        </div>
-      </div>
+      <FoldWidget
+        icon={<Tag size={15} />}
+        title="Spending by Labels"
+        bodyStyle={{ padding: '0.95rem 1rem' }}
+      >
+        {tagData.length === 0 ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem', padding: '1.5rem 0', margin: 0 }}>
+            No labels tagged on shared transactions for {currentMonthNameOnly}.
+          </p>
+        ) : (
+          <div onClick={(e) => e.stopPropagation()}>
+            <CategoryProgressList
+              data={tagData}
+              cSign={cSign}
+              itemType="labels"
+            />
+          </div>
+        )}
+      </FoldWidget>
 
       {/* Fold Grouped Capsule Bar Chart (Trends) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.35rem 0 0.35rem' }}>
-          <h3 style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-            <BarChart size={14} style={{ color: 'var(--accent)' }} />
-            <span>Spending &amp; Savings Trends</span>
-          </h3>
-          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Tap bar to inspect
+      <FoldWidget
+        icon={<BarChart size={15} />}
+        title="Spending & Savings Trends"
+        rightAction={
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            Tap bar
           </span>
-        </div>
+        }
+        bodyStyle={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+      >
         {(() => {
           const activeIdx = Math.min(Math.max(selectedTrendBar, 0), trendData.length - 1);
           const activeItem = trendData[activeIdx];
           const maxVal = Math.max(1000, ...trendData.map(d => Math.max(d.spent, d.savings)));
 
           return (
-            <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <>
               {/* Selected Month Summary Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {activeItem.month}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
@@ -316,24 +309,23 @@ export const Reports: React.FC = () => {
                   <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Goals Saved</span>
                 </div>
               </div>
-            </div>
+            </>
           );
         })()}
-      </div>
+      </FoldWidget>
 
       {/* Monthly Household Summary Box */}
-      <div>
-        <div className="fold-inner-card" style={{ padding: '1rem' }}>
-          <h3 style={{ fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.45rem', color: 'var(--text-primary)' }}>
-            <TrendingUp size={15} style={{ color: 'var(--accent)' }} /> {currentMonthFullName} Summary
-          </h3>
-          <p className="tabular" style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: '1.55', margin: 0 }}>
-            • Total spent together: <strong>{cSign}{totalJuneSharedSpent.toLocaleString()}</strong>.<br />
-            • Combined savings: <strong>{cSign}{totalSavingsThisMonth.toLocaleString()}</strong> ({Math.round(savingsRate)}% rate).<br />
-            • Top category: <strong>{getCategoryName(categoryData[0]?.category) || 'None'}</strong> ({cSign}{categoryData[0]?.amount.toLocaleString() || 0}).
-          </p>
-        </div>
-      </div>
+      <FoldWidget
+        icon={<TrendingUp size={15} />}
+        title={`${currentMonthFullName} Summary`}
+        bodyStyle={{ padding: '0.95rem 1rem' }}
+      >
+        <p className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
+          • Total spent together: <strong style={{ color: 'var(--text-primary)' }}>{cSign}{totalJuneSharedSpent.toLocaleString()}</strong>.<br />
+          • Combined savings: <strong style={{ color: 'var(--text-primary)' }}>{cSign}{totalSavingsThisMonth.toLocaleString()}</strong> ({Math.round(savingsRate)}% rate).<br />
+          • Top category: <strong style={{ color: 'var(--text-primary)' }}>{getCategoryName(categoryData[0]?.category) || 'None'}</strong> ({cSign}{categoryData[0]?.amount.toLocaleString() || 0}).
+        </p>
+      </FoldWidget>
 
       {/* Fairness & Equity Dashboard Integration */}
       <div className="fold-hairline" style={{ margin: '0.25rem 0' }} />

@@ -10,9 +10,11 @@ import { CustomDialog } from './components/CustomDialog';
 import { DatePickerSheet } from './components/DatePickerSheet';
 import { FoldSwitch } from './components/FoldSwitch';
 import { FoldAmount } from './components/FoldAmount';
+import { FoldWidget } from './components/FoldWidget';
 import { FoldPickerSheet, type FoldPickerItem } from './components/FoldPickerSheet';
 import { HoneylyLogo } from './components/HoneylyLogo';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from './utils/pickerHelpers';
+import { useSwipeToDismiss } from './utils/useSwipeToDismiss';
 
 const Ledger = lazy(() => import('./components/Ledger').then(m => ({ default: m.Ledger })));
 const Budgets = lazy(() => import('./components/Budgets').then(m => ({ default: m.Budgets })));
@@ -510,7 +512,8 @@ const App: React.FC = () => {
     subscribeToPushNotifications,
     unsubscribeFromPushNotifications,
     updateNotificationPreference,
-    deleteBucket
+    deleteBucket,
+    toggleBucketStatus
   } = useApp();
 
   const isSolo = profile?.status === 'solo';
@@ -631,27 +634,27 @@ const App: React.FC = () => {
   // Unified Fold pill styling in settings and recurring forms
   const appChipStyle = (isSelected: boolean, _colorOverride?: string) => ({
     flexShrink: 0 as const,
-    padding: '0.4rem 0.78rem',
-    borderRadius: '20px',
-    border: isSelected
-      ? '1.5px solid var(--accent)'
-      : '1px solid var(--border-color)',
+    padding: '0.38rem 0.82rem',
+    borderRadius: '9999px',
+    border: 'none',
     background: isSelected
-      ? 'var(--accent-light)'
-      : 'var(--bg-card)',
+      ? 'var(--fold-navy-btn)'
+      : 'var(--fold-slate-btn)',
     color: isSelected
-      ? 'var(--accent)'
-      : 'var(--text-secondary)',
+      ? 'var(--fold-navy-btn-text)'
+      : 'var(--text-primary)',
     fontSize: '0.75rem',
-    fontWeight: isSelected ? 700 : 500,
+    fontWeight: isSelected ? 700 : 600,
+    fontFamily: 'var(--font-sans)',
     cursor: 'pointer',
     display: 'flex' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     gap: '0.32rem',
-    transition: 'all 0.16s ease',
+    transition: 'background 0.16s ease, color 0.16s ease',
     whiteSpace: 'nowrap' as const,
-    boxShadow: 'none'
+    boxShadow: 'none',
+    touchAction: 'manipulation' as const,
   });
 
   const toggleCategoriesInfo = () => {
@@ -1385,10 +1388,24 @@ const App: React.FC = () => {
   const [editColor, setEditColor] = useState('#10b981');
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [showFullColorGrid, setShowFullColorGrid] = useState(false);
   const [archiveWarningCategoryId, setArchiveWarningCategoryId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState<'smileys' | 'food' | 'travel' | 'activities' | 'objects' | 'finance' | 'lifestyle'>('smileys');
+
+  const closeCategorySheet = () => {
+    setEditName('');
+    setEditIcon('🏠');
+    setEditColor('#10b981');
+    setEditingCategoryId(null);
+    setIsAddingCategory(false);
+    setCategorySearchQuery('');
+    setShowEmojiPicker(false);
+  };
+
+  const categorySheetSwipe = useSwipeToDismiss({
+    isOpen: isAddingCategory || editingCategoryId !== null,
+    onClose: closeCategorySheet,
+  });
 
   // Subscriptions & Recurring manager states
   const [showAddRecForm, setShowAddRecForm] = useState(false);
@@ -1423,6 +1440,7 @@ const App: React.FC = () => {
   const [isAddingMilestone, setIsAddingMilestone] = useState(false);
   const [openSettlementLedgerDirectly, setOpenSettlementLedgerDirectly] = useState<boolean>(false);
   const [openLedgerTrendsDirectly, setOpenLedgerTrendsDirectly] = useState<boolean>(false);
+  const [openSpendingDetailDirectly, setOpenSpendingDetailDirectly] = useState<boolean>(false);
   const [budgetFormConfig, setBudgetFormConfig] = useState<{ category?: string; type?: 'shared' | 'personal'; limit?: string } | null>(null);
   const [budgetFormMonth, setBudgetFormMonth] = useState(() => getLocalDateString().substring(0, 7));
 
@@ -1844,23 +1862,50 @@ const App: React.FC = () => {
     setIsAddingCategory(false);
 
     if (screenName === 'settle_ledger' || screenName === 'settlement_ledger') {
-      setActiveTab('ledger');
-      setActiveSubScreen(null);
+      if (pinnedTabs.includes('ledger')) {
+        setActiveTab('ledger');
+        setActiveSubScreen(null);
+      } else {
+        setActiveTab('more');
+        setActiveSubScreen('ledger');
+      }
       setOpenLedgerTrendsDirectly(false);
+      setOpenSpendingDetailDirectly(false);
       setOpenSettlementLedgerDirectly(true);
       return;
     }
 
     if (screenName === 'ledger_trends' || screenName === 'trends') {
-      setActiveTab('ledger');
-      setActiveSubScreen(null);
+      if (pinnedTabs.includes('ledger')) {
+        setActiveTab('ledger');
+        setActiveSubScreen(null);
+      } else {
+        setActiveTab('more');
+        setActiveSubScreen('ledger');
+      }
       setOpenSettlementLedgerDirectly(false);
+      setOpenSpendingDetailDirectly(false);
       setOpenLedgerTrendsDirectly(true);
+      return;
+    }
+
+    if (screenName === 'reports' || screenName === 'spending_detail') {
+      if (pinnedTabs.includes('ledger')) {
+        setActiveTab('ledger');
+        setActiveSubScreen(null);
+      } else {
+        setActiveTab('more');
+        setActiveSubScreen('ledger');
+      }
+      setOpenSettlementLedgerDirectly(false);
+      setOpenLedgerTrendsDirectly(false);
+      setOpenSpendingDetailDirectly(true);
       return;
     }
 
     setOpenSettlementLedgerDirectly(false);
     setOpenLedgerTrendsDirectly(false);
+    setOpenSpendingDetailDirectly(false);
 
     if (pinnedTabs.includes(screenName)) {
       setActiveTab(screenName);
@@ -2721,8 +2766,8 @@ const App: React.FC = () => {
     const activeCategoryEmojis = EMOJI_CATEGORIES[emojiCategory] || [];
     const gridItems = buildUniqueIconGrid(categorySearchQuery, activeCategoryEmojis, editIcon);
 
-    const handleSaveCategory = async (e: React.FormEvent) => {
-      e.preventDefault();
+    const handleSaveCategory = async (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
       if (!editName.trim()) {
         await showAlert('Validation Error', 'Please enter a category name');
         return;
@@ -2735,316 +2780,192 @@ const App: React.FC = () => {
           color: editColor
         });
       } else {
+        const autoColor = CURATED_COLORS[categories.length % CURATED_COLORS.length] || editColor;
         addCategory({
           name: editName.trim(),
           icon: editIcon,
-          color: editColor
+          color: autoColor
         });
       }
 
-      // Reset state and exit editor
-      setEditName('');
-      setEditIcon('🏠');
-      setEditColor('#10b981');
-      setEditingCategoryId(null);
-      setIsAddingCategory(false);
-      setCategorySearchQuery('');
-      setShowFullColorGrid(false);
-      setShowEmojiPicker(false);
+      triggerHaptic('success');
+      closeCategorySheet();
     };
 
-    // Calm chart/badge palette matching Fold tokens
-    const QUICK_COLORS = ['#0a2d67', '#2e8cff', '#16a34a', '#d99326', '#ef5350'];
-
     return (
-      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        {/* Bottom sheet header: centered title, right close X button */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: 'var(--border-weight, 1px) solid var(--border-color)', paddingBottom: '0.75rem' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, fontFamily: 'var(--font-title)' }}>
-            {isEditMode ? 'Edit Category' : 'Create Category'}
-          </h3>
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }}>
+        {/* Signature Fold Circular [✕] Title [Archive] Header */}
+        <div className="fold-sheet-header" style={{ marginBottom: '0.1rem' }}>
           <button
             type="button"
-            className="info-banner-close"
-            onClick={() => {
-              setEditName('');
-              setEditIcon('🏠');
-              setEditColor('#10b981');
-              setEditingCategoryId(null);
-              setIsAddingCategory(false);
-              setCategorySearchQuery('');
-              setShowFullColorGrid(false);
-              setShowEmojiPicker(false);
-            }}
-            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+            onClick={closeCategorySheet}
+            aria-label="Close category editor"
+            className="fold-circle-close-btn"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
+          <div className="fold-sheet-title-wrap">
+            <h3 className="fold-sheet-title">
+              {isEditMode ? 'Edit Category' : 'Create Category'}
+            </h3>
+          </div>
+          {isEditMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('medium');
+                setArchiveWarningCategoryId(editingCategoryId);
+              }}
+              aria-label="Archive Category"
+              title="Archive Category"
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--semantic-negative-bg)',
+                border: '1px solid var(--semantic-negative-border)',
+                color: 'var(--semantic-negative)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <Archive size={16} />
+            </button>
+          ) : (
+            <span style={{ width: '36px' }} />
+          )}
         </div>
 
-        <form onSubmit={handleSaveCategory} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* Icon Preview + Name Input Row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            {/* Icon Preview Box */}
-            <div
-              onClick={() => {
-                setShowEmojiPicker(!showEmojiPicker);
-                setCategorySearchQuery('');
-                setTimeout(() => {
-                  const searchEl = document.getElementById('emoji-search-input');
-                  if (searchEl) searchEl.focus();
-                }, 50);
-              }}
-              className="fold-icon-squircle hover-scale"
-              style={{
-                width: '56px',
-                height: '56px',
-                cursor: 'pointer',
-                transition: 'all 0.25s ease',
-              }}
-              title="Click to select icon"
-            >
-              <CategoryIcon icon={editIcon} size={24} color="var(--text-primary)" />
-            </div>
-
-            {/* Flat Text Input for Name */}
-            <div style={{
-              flex: 1,
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              borderRadius: 'var(--radius-md)',
-              padding: '0.15rem 0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}>
-              <input
-                type="text"
-                placeholder="Category Name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                style={{
-                  flex: 1,
-                  background: 'none',
-                  border: 'none',
-                  outline: 'none',
-                  color: 'var(--text-primary)',
-                  fontSize: '1rem',
-                  fontWeight: 700,
-                  padding: '0.65rem 0',
-                  fontFamily: 'var(--font-title)'
+        <form onSubmit={handleSaveCategory} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+          {/* Fold Card: Icon Squircle + Borderless Name Input */}
+          <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.85rem 0.95rem' }}>
+              <label
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  triggerHaptic('light', { skipIosSwitch: true });
+                  setShowEmojiPicker(!showEmojiPicker);
+                  setCategorySearchQuery('');
+                  setTimeout(() => {
+                    const searchEl = document.getElementById('emoji-search-input');
+                    if (searchEl) searchEl.focus();
+                  }, 50);
                 }}
-                required
-              />
-              <Type size={18} style={{ color: 'var(--text-muted)', flexShrink: 0, opacity: 0.5 }} />
-            </div>
-          </div>
-
-          {/* Color Selection Row */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              {/* Palette Button */}
-              <button
-                type="button"
-                onClick={() => setShowFullColorGrid(!showFullColorGrid)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setShowEmojiPicker(!showEmojiPicker);
+                  }
+                }}
+                className="fold-icon-squircle"
                 style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  background: showFullColorGrid ? 'var(--accent-light)' : 'var(--bg-well)',
-                  border: `1.5px solid ${showFullColorGrid ? 'var(--accent)' : 'var(--border-color)'}`,
-                  color: showFullColorGrid ? 'var(--accent)' : 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  width: '48px',
+                  height: '48px',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  padding: 0,
-                  outline: 'none'
+                  position: 'relative',
+                  border: showEmojiPicker ? '1.5px solid var(--accent)' : undefined,
+                  flexShrink: 0,
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
                 }}
-                title="Custom chart color palette"
+                title="Tap to change icon"
               >
-                <Palette size={15} />
-              </button>
-
-              {/* Quick Colors */}
-              {QUICK_COLORS.map(color => {
-                const isSelected = editColor === color;
-                return (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => {
-                      setEditColor(color);
-                      setShowFullColorGrid(false);
-                    }}
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      backgroundColor: color,
-                      border: isSelected ? '2.5px solid var(--text-primary)' : '1px solid var(--border-color)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      padding: 0,
-                      outline: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      boxShadow: 'none'
-                    }}
-                  >
-                    {isSelected && <Check size={14} style={{ color: '#ffffff', strokeWidth: 3 }} />}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Collapsible Full Color Selection Grid */}
-            {showFullColorGrid && (
-              <div
-                className="glass-panel animate-fade-in"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(10, 1fr)',
-                  gap: '0.5rem',
-                  padding: '0.85rem',
-                  background: 'var(--bg-well)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderRadius: 'var(--radius-sm)',
-                  marginTop: '0.25rem'
-                }}
-              >
-                {CURATED_COLORS.map(color => {
-                  const isSelected = editColor === color;
-                  return (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => {
-                        setEditColor(color);
-                        setShowFullColorGrid(false);
-                      }}
-                      style={{
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '50%',
-                        backgroundColor: color,
-                        border: isSelected ? '2px solid white' : '2px solid transparent',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        padding: 0
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Select Icon Sheet/Card (Inspired by Screenshot) */}
-          {showEmojiPicker && (
-            <div
-              className="glass-panel"
-              style={{
-                background: 'var(--bg-card)',
-                border: 'var(--border-weight, 1px) solid var(--border-color)',
-                borderRadius: '24px',
-                padding: '1.25rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-                boxShadow: 'var(--shadow-md)'
-              }}
-            >
-              {/* Title */}
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, textAlign: 'center', letterSpacing: '0.05em', color: 'var(--text-primary)' }}>
-                Select Icon
-              </h3>
-
-              {/* Search Bar Container */}
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <div
+                <CategoryIcon icon={editIcon} size={22} color="var(--text-primary)" />
+                <span
                   style={{
-                    flex: 1,
+                    position: 'absolute',
+                    bottom: '-3px',
+                    right: '-3px',
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    background: 'var(--fold-navy-btn)',
+                    color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.5rem',
-                    background: 'var(--bg-well)',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    borderRadius: '12px',
-                    padding: '0.5rem 0.75rem'
+                    justifyContent: 'center',
+                    border: '2px solid var(--bg-card)',
                   }}
                 >
-                  <Search size={16} style={{ color: 'var(--text-muted)' }} />
+                  <Edit2 size={9} />
+                </span>
+              </label>
+
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
+                <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+                  Category Name
+                </span>
+                <input
+                  type="text"
+                  placeholder="e.g. Dining Out"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  style={{
+                    width: '100%',
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.98rem',
+                    fontWeight: 600,
+                    padding: '0.15rem 0',
+                    fontFamily: 'var(--font-sans)',
+                  }}
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Inline Icon Picker Widget */}
+          {showEmojiPicker && (
+            <FoldWidget
+              icon={<Smile size={15} />}
+              title="Select Icon"
+              bodyStyle={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+            >
+              {/* Search Bar */}
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+                <div className="fold-search-box" style={{ flex: 1 }}>
+                  <Search size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                   <input
                     id="emoji-search-input"
                     type="text"
-                    placeholder="Search..."
+                    placeholder="Search icons..."
                     value={categorySearchQuery}
                     onChange={(e) => setCategorySearchQuery(e.target.value)}
                     style={{
                       background: 'none',
                       border: 'none',
                       color: 'var(--text-primary)',
-                      fontSize: '0.85rem',
+                      fontSize: '0.84rem',
                       outline: 'none',
                       width: '100%',
-                      padding: 0
+                      padding: 0,
+                      fontFamily: 'var(--font-sans)',
                     }}
                   />
                   {categorySearchQuery && (
                     <button
                       type="button"
                       onClick={() => setCategorySearchQuery('')}
-                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, display: 'flex' }}
                     >
                       <X size={14} />
                     </button>
                   )}
                 </div>
-
-                {/* Smiley Button (clears search query and displays categories board) */}
-                <button
-                  type="button"
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '12px',
-                    background: 'var(--bg-well)',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)',
-                    color: 'var(--text-secondary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    padding: 0,
-                    outline: 'none',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onClick={() => {
-                    setCategorySearchQuery('');
-                    const searchEl = document.getElementById('emoji-search-input');
-                    if (searchEl) searchEl.focus();
-                  }}
-                  title="Reset search and show emoji board categories"
-                >
-                  <Smile size={18} />
-                </button>
               </div>
 
-              {/* Emoji Category Tabs (visible when no active search query) */}
+              {/* Emoji Category Tabs */}
               {!categorySearchQuery.trim() && (
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    background: 'var(--bg-well)',
-                    padding: '0.25rem',
-                    borderRadius: '10px',
-                    border: 'var(--border-weight, 1px) solid var(--border-color)'
-                  }}
-                >
+                <div className="segment-tabs" style={{ marginBottom: 0 }}>
                   {[
                     { id: 'smileys', char: '😀' },
                     { id: 'food', char: '🍔' },
@@ -3059,22 +2980,21 @@ const App: React.FC = () => {
                       <button
                         key={cat.id}
                         type="button"
-                        onClick={() => setEmojiCategory(cat.id as any)}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setEmojiCategory(cat.id as any);
+                        }}
+                        className={`segment-tab ${isActive ? 'active' : ''}`}
                         style={{
-                          flex: 1,
-                          background: isActive ? 'var(--bg-card)' : 'none',
-                          border: isActive ? '1px solid var(--border-color)' : '1px solid transparent',
-                          borderRadius: '8px',
-                          padding: '0.35rem 0',
-                          cursor: 'pointer',
-                          outline: 'none',
+                          padding: '0.32rem 0',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          transition: 'all 0.15s ease'
+                          border: 'none',
+                          cursor: 'pointer',
                         }}
                       >
-                        <CategoryIcon icon={cat.char} size={17} color={isActive ? 'var(--text-primary)' : 'var(--text-muted)'} />
+                        <CategoryIcon icon={cat.char} size={16} color={isActive ? 'var(--text-primary)' : 'var(--text-muted)'} />
                       </button>
                     );
                   })}
@@ -3083,251 +3003,240 @@ const App: React.FC = () => {
 
               {/* Icon Picker Grid */}
               <div
+                className="no-scrollbar"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(5, 1fr)',
-                  gap: '0.6rem',
-                  maxHeight: '220px',
+                  gap: '0.5rem',
+                  maxHeight: '200px',
                   overflowY: 'auto',
-                  padding: '0.25rem',
-                  scrollbarWidth: 'thin'
+                  padding: '0.15rem',
                 }}
               >
                 {gridItems.length === 0 ? (
-                  <div style={{ gridColumn: 'span 5', textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                  <div style={{ gridColumn: 'span 5', textAlign: 'center', padding: '1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                     No matching icons found.
                   </div>
                 ) : (
                   gridItems.map(item => {
                     const isSelected = editIcon === item.iconStr;
                     return (
-                      <button
+                      <label
                         key={item.iconStr}
-                        type="button"
-                        onClick={() => setEditIcon(item.iconStr)}
-                        className="fold-icon-squircle hover-scale"
+                        htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          triggerHaptic('light', { skipIosSwitch: true });
+                          setEditIcon(item.iconStr);
+                        }}
+                        className="fold-icon-squircle"
                         style={{
                           background: isSelected ? 'var(--accent-light)' : undefined,
                           border: isSelected ? '2px solid var(--accent)' : undefined,
-                          height: '52px',
+                          height: '48px',
                           cursor: 'pointer',
-                          outline: 'none',
-                          transition: 'all 0.15s ease',
                           padding: 0,
+                          touchAction: 'manipulation',
                         }}
                       >
-                        <CategoryIcon icon={item.iconStr} size={21} color="var(--text-primary)" />
-                      </button>
+                        <CategoryIcon icon={item.iconStr} size={20} color="var(--text-primary)" />
+                      </label>
                     );
                   })
                 )}
               </div>
-            </div>
+            </FoldWidget>
           )}
 
-          <button
-            type="submit"
-            className="btn btn-primary"
+          <label
+            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              triggerHaptic('medium', { skipIosSwitch: true });
+              handleSaveCategory();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSaveCategory();
+              }
+            }}
+            className="fold-pill-navy"
             style={{
-              padding: '0.65rem',
+              padding: '0.78rem 1rem',
               width: '100%',
-              borderRadius: 'var(--radius-full)',
-              fontWeight: 700
+              justifyContent: 'center',
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
           >
-            {isEditMode ? 'Save Changes' : 'Create Category'}
-          </button>
-
-          {isEditMode && (
-            <button
-              type="button"
-              onClick={() => setArchiveWarningCategoryId(editingCategoryId)}
-              style={{
-                padding: '0.65rem',
-                width: '100%',
-                borderRadius: 'var(--radius-full)',
-                fontWeight: 700,
-                background: 'var(--semantic-negative-bg)',
-                border: 'var(--border-weight, 1px) solid var(--semantic-negative-border)',
-                color: 'var(--semantic-negative)',
-                cursor: 'pointer',
-                transition: 'all 0.25s ease',
-                marginTop: '0.5rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.5rem'
-              }}
-            >
-              <Archive size={16} />
-              <span>Archive Category</span>
-            </button>
-          )}
+            <Check size={16} />
+            <span>{isEditMode ? 'Save Changes' : 'Create Category'}</span>
+          </label>
         </form>
       </div>
     );
   };
 
   const renderCategoriesScreen = () => {
-
     const activeCats = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
     const archivedCats = [...categories.filter(c => c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }} className="animate-fade-in">
-        <button
-          type="button"
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }} className="animate-fade-in">
+        <label
+          htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+          role="button"
+          tabIndex={0}
           onClick={() => {
+            triggerHaptic('light', { skipIosSwitch: true });
             setEditingCategoryId(null);
             setEditName('');
             setEditIcon('🏠');
             setEditColor('#10b981');
             setIsAddingCategory(true);
             setCategorySearchQuery('');
-            setShowFullColorGrid(false);
+            setShowEmojiPicker(false);
           }}
-          className="btn btn-primary"
+          className="fold-pill-navy"
           style={{
             width: '100%',
-            padding: '0.65rem',
-            borderRadius: 'var(--radius-full)',
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
+            padding: '0.72rem 1rem',
+            fontSize: '0.84rem',
             justifyContent: 'center',
-            gap: '0.5rem'
+            gap: '0.45rem',
+            cursor: 'pointer',
+            touchAction: 'manipulation',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
           }}
         >
-          <Plus size={18} />
+          <Plus size={16} />
           <span>Create New Category</span>
-        </button>
+        </label>
 
-        {/* Active Categories List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Active Categories ({activeCats.length})
-          </span>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.65rem' }}>
-            {activeCats.map(cat => (
+        {/* Active Categories Fold Widget */}
+        <FoldWidget
+          icon={<Tag size={15} />}
+          title="Active Categories"
+          rightAction={
+            <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+              {activeCats.length}
+            </span>
+          }
+          bodyStyle={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}
+        >
+          {activeCats.length === 0 ? (
+            <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              No active categories.
+            </div>
+          ) : (
+            activeCats.map((cat, idx) => (
               <div
                 key={cat.id}
                 onClick={() => {
+                  triggerHaptic('light');
                   setEditingCategoryId(cat.id);
                   setEditName(cat.name);
                   setEditIcon(cat.icon);
                   setEditColor(cat.color);
                   setIsAddingCategory(true);
                   setCategorySearchQuery('');
-                  setShowFullColorGrid(false);
+                  setShowEmojiPicker(false);
                 }}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: '0.75rem 1rem',
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  borderLeft: `4px solid ${cat.color}`,
-                  borderRadius: '16px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                  padding: '0.75rem 0',
+                  borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease'
+                  gap: '0.75rem',
                 }}
-                className="hover-scale"
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div className="fold-icon-squircle" style={{ width: '40px', height: '40px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                  <div className="fold-icon-squircle" style={{ width: '38px', height: '38px', flexShrink: 0 }}>
                     <CategoryIcon icon={cat.icon} size={18} color="var(--text-primary)" />
                   </div>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 750, color: 'var(--text-primary)' }}>{cat.name}</span>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cat.name}
+                  </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}>
-                  <ChevronRight size={16} />
+                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+              </div>
+            ))
+          )}
+        </FoldWidget>
+
+        {/* Collapsible Archived Categories Fold Widget */}
+        {archivedCats.length > 0 && (
+          <FoldWidget
+            icon={<Archive size={15} />}
+            title="Archived Categories"
+            onHeaderClick={() => {
+              triggerHaptic('light');
+              setShowArchived(!showArchived);
+            }}
+            rightAction={
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+                  {archivedCats.length}
+                </span>
+                {showArchived ? <ChevronUp size={15} style={{ color: 'var(--text-muted)' }} /> : <ChevronDown size={15} style={{ color: 'var(--text-muted)' }} />}
+              </div>
+            }
+            bodyStyle={showArchived ? { padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' } : { display: 'none' }}
+          >
+            {archivedCats.map((cat, idx) => (
+              <div
+                key={cat.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '0.72rem 0',
+                  borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                  opacity: 0.72,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                  <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
+                    <CategoryIcon icon={cat.icon} size={16} color="var(--text-muted)" />
+                  </div>
+                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cat.name}
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    toggleArchiveCategory(cat.id);
+                  }}
+                  className="fold-tag-pill"
+                  style={{
+                    background: 'var(--bg-card)',
+                    color: 'var(--primary)',
+                    cursor: 'pointer',
+                    padding: '0.28rem 0.62rem',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                  }}
+                  title="Restore Category"
+                >
+                  <RotateCcw size={12} />
+                  <span>Restore</span>
+                </button>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Collapsible Archived Categories Section */}
-        <div style={{ marginTop: '0.5rem' }}>
-          <button
-            type="button"
-            onClick={() => setShowArchived(!showArchived)}
-            style={{
-              width: '100%',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'var(--bg-opacity-01)',
-              border: '1px dashed var(--border-color)',
-              borderRadius: 'var(--radius-md)',
-              color: 'var(--text-muted)',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              cursor: 'pointer',
-              padding: '0.5rem 0',
-              outline: 'none'
-            }}
-          >
-            <span>Archived Categories ({archivedCats.length})</span>
-            {showArchived ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-
-          {showArchived && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginTop: '0.5rem' }} className="animate-fade-in">
-              {archivedCats.length === 0 ? (
-                <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', margin: 0, padding: '1rem', border: '1px dashed var(--border-color)', borderRadius: 'var(--radius-sm)' }}>
-                  No archived categories.
-                </p>
-              ) : (
-                archivedCats.map(cat => (
-                  <div
-                    key={cat.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.65rem 0.85rem',
-                      background: 'var(--bg-opacity-02)',
-                      border: '1px dashed var(--border-color)',
-                      borderRadius: '12px',
-                      opacity: 0.65
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                      <CategoryIcon icon={cat.icon} size={18} color="var(--text-muted)" />
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>{cat.name}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => toggleArchiveCategory(cat.id)}
-                      className="btn-icon"
-                      style={{
-                        background: 'var(--primary-light)',
-                        border: 'var(--border-weight, 1px) solid var(--primary-glow)',
-                        color: 'var(--primary)',
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
-                      title="Restore Category"
-                    >
-                      <RotateCcw size={12} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
+          </FoldWidget>
+        )}
       </div>
     );
   };
@@ -5197,7 +5106,6 @@ const App: React.FC = () => {
       setEditColor('#10b981');
       setIsAddingCategory(true);
       setCategorySearchQuery('');
-      setShowFullColorGrid(false);
     } else if (currentScreen === 'accounts') {
       setEditingAccountId(null);
       setAccName('');
@@ -5692,45 +5600,73 @@ const App: React.FC = () => {
                   <ArrowLeft size={20} />
                 </button>
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                  <h2 style={{ fontSize: '1.2rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  <h2 style={{ fontSize: '1.3rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
                     {`${UI_TERMINOLOGY.bucket} Details`}
                   </h2>
-                  <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.1rem' }}>
-                    View transactions and contribution split details
-                  </p>
                 </div>
               </div>
 
-              {/* Edit button in page header */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (selectedDetailBucketId) {
-                    setEditingBucketId(selectedDetailBucketId);
-                    setSelectedDetailBucketId(null);
-                  }
-                }}
-                className="bucket-edit-btn hover-scale"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--bg-card)',
-                  border: 'var(--border-weight, 1px) solid var(--border-color)',
-                  color: 'var(--accent)',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  boxShadow: 'var(--shadow-sm)',
-                  flexShrink: 0
-                }}
-              >
-                <Edit2 size={13} />
-                <span>Edit</span>
-              </button>
+              {/* Archive / Restore Icon + Edit Pill in page header */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                {selectedDetailBucketId && selectedDetailBucketId !== 'b-1' && (() => {
+                  const detailB = buckets.find((b) => b.id === selectedDetailBucketId);
+                  const isClosed = detailB?.status === 'closed';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!selectedDetailBucketId) return;
+                        triggerHaptic('medium');
+                        toggleBucketStatus(selectedDetailBucketId);
+                        setSelectedDetailBucketId(null);
+                      }}
+                      title={isClosed ? `Restore ${UI_TERMINOLOGY.bucket}` : `Archive & Close ${UI_TERMINOLOGY.bucket}`}
+                      aria-label={isClosed ? `Restore ${UI_TERMINOLOGY.bucket}` : `Archive & Close ${UI_TERMINOLOGY.bucket}`}
+                      style={{
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: 'var(--radius-full)',
+                        background: isClosed ? 'var(--semantic-positive-bg)' : 'var(--semantic-negative-bg)',
+                        border: isClosed ? '1px solid var(--semantic-positive-border)' : '1px solid var(--semantic-negative-border)',
+                        color: isClosed ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isClosed ? <RotateCcw size={14} /> : <Archive size={14} />}
+                    </button>
+                  );
+                })()}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedDetailBucketId) {
+                      triggerHaptic('light');
+                      setEditingBucketId(selectedDetailBucketId);
+                      setSelectedDetailBucketId(null);
+                    }
+                  }}
+                  className="fold-tag-pill"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.4rem 0.85rem',
+                    borderRadius: 'var(--radius-full)',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Edit2 size={13} />
+                  <span>Edit</span>
+                </button>
+              </div>
             </div>
             <BucketDetailSheet
               bucketId={selectedDetailBucketId}
@@ -5775,7 +5711,7 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            <form onSubmit={handleSavingsDepositSubmit} className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+            <form onSubmit={handleSavingsDepositSubmit} className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', padding: '1rem 1.05rem' }}>
               {/* Savings Goal Selection */}
               <div className="form-group">
                 <label className="form-label" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Savings Goal</label>
@@ -6263,13 +6199,14 @@ const App: React.FC = () => {
                             onClick={() => setRecPickerMode('category')}
                             style={{
                               flexShrink: 0,
-                              padding: '0.38rem 0.7rem',
-                              borderRadius: '20px',
+                              padding: '0.36rem 0.72rem',
+                              borderRadius: '9999px',
                               border: '1px solid var(--border-color)',
                               background: 'var(--bg-well)',
                               color: 'var(--text-primary)',
                               fontSize: '0.73rem',
                               fontWeight: 600,
+                              fontFamily: 'var(--font-sans)',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -6452,13 +6389,14 @@ const App: React.FC = () => {
                               onClick={() => setRecPickerMode('account')}
                               style={{
                                 flexShrink: 0,
-                                padding: '0.38rem 0.7rem',
-                                borderRadius: '20px',
+                                padding: '0.36rem 0.72rem',
+                                borderRadius: '9999px',
                                 border: '1px solid var(--border-color)',
                                 background: 'var(--bg-well)',
                                 color: 'var(--text-primary)',
                                 fontSize: '0.73rem',
                                 fontWeight: 600,
+                                fontFamily: 'var(--font-sans)',
                                 cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -6543,23 +6481,20 @@ const App: React.FC = () => {
                           {recTags.map((tag) => (
                             <span
                               key={tag}
-                              className="tag-pill"
+                              className="fold-tag-pill"
                               style={{
-                                background: 'var(--accent-light)',
-                                color: 'var(--accent)',
+                                background: 'var(--fold-navy-btn)',
+                                color: 'var(--fold-navy-btn-text)',
+                                borderColor: 'var(--fold-navy-btn)',
                                 fontSize: '0.7rem',
                                 fontWeight: 700,
                                 padding: '4px 10px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.28rem',
                                 cursor: 'pointer',
-                                border: '1px solid var(--accent-border)'
                               }}
                               onClick={() => handleRemoveRecTag(tag)}
                             >
                               #{tag}
-                              <X size={11} style={{ color: 'var(--accent)' }} />
+                              <X size={11} style={{ color: 'var(--fold-navy-btn-text)' }} />
                             </span>
                           ))}
                         </div>
@@ -7587,6 +7522,7 @@ const App: React.FC = () => {
                 selectedMonth={selectedMonth}
                 onSelectMonth={setSelectedMonth}
                 initialShowSettlementLedger={openSettlementLedgerDirectly}
+                initialShowSpendingDetail={openSpendingDetailDirectly}
                 initialMode={openLedgerTrendsDirectly ? 'trends' : undefined}
               />
             )}
@@ -7656,7 +7592,7 @@ const App: React.FC = () => {
             {activeTab === 'categories' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Categories</h2>
+                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
                     <button
@@ -7746,6 +7682,9 @@ const App: React.FC = () => {
                     onOpenReports={() => {
                       setActiveTab('ledger');
                       setActiveSubScreen(null);
+                      setOpenSettlementLedgerDirectly(false);
+                      setOpenLedgerTrendsDirectly(false);
+                      setOpenSpendingDetailDirectly(false);
                       setShowSettings(false);
                       setShowReportsSheet(false);
                       setShowExpenseForm(false);
@@ -7787,6 +7726,11 @@ const App: React.FC = () => {
                         onEditExpense={triggerEditExpense}
                         onLogUpcomingPrefilled={triggerPrefilledExpense}
                         onBack={() => setActiveSubScreen(null)}
+                        selectedMonth={selectedMonth}
+                        onSelectMonth={setSelectedMonth}
+                        initialShowSettlementLedger={openSettlementLedgerDirectly}
+                        initialShowSpendingDetail={openSpendingDetailDirectly}
+                        initialMode={openLedgerTrendsDirectly ? 'trends' : undefined}
                       />
                     )}
                     {activeSubScreen === 'subscriptions' && (
@@ -9498,6 +9442,9 @@ const App: React.FC = () => {
               triggerHaptic('light', { skipIosSwitch: true });
               setActiveTab(tabId);
               setActiveSubScreen(null);
+              setOpenSettlementLedgerDirectly(false);
+              setOpenLedgerTrendsDirectly(false);
+              setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
               setShowReportsSheet(false);
               setShowExpenseForm(false);
@@ -9538,6 +9485,9 @@ const App: React.FC = () => {
               triggerHaptic('light', { skipIosSwitch: true });
               setActiveTab('more');
               setActiveSubScreen(null);
+              setOpenSettlementLedgerDirectly(false);
+              setOpenLedgerTrendsDirectly(false);
+              setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
               setShowReportsSheet(false);
               setShowExpenseForm(false);
@@ -9622,7 +9572,6 @@ const App: React.FC = () => {
                     setEditingCategoryId(null);
                     setIsAddingCategory(false);
                     setCategorySearchQuery('');
-                    setShowFullColorGrid(false);
                   }
                   setArchiveWarningCategoryId(null);
                 }}
@@ -9639,18 +9588,11 @@ const App: React.FC = () => {
       <div
         className={`bottom-sheet-backdrop ${(isAddingCategory || editingCategoryId !== null) ? 'show' : ''}`}
         style={{ zIndex: 1100 }}
-        onClick={() => {
-          setEditName('');
-          setEditIcon('🏠');
-          setEditColor('#10b981');
-          setEditingCategoryId(null);
-          setIsAddingCategory(false);
-          setCategorySearchQuery('');
-          setShowFullColorGrid(false);
-        }}
+        onClick={closeCategorySheet}
       />
       <div
         className={`bottom-sheet-panel ${(isAddingCategory || editingCategoryId !== null) ? 'show' : ''}`}
+        {...categorySheetSwipe.dragHandlers}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -9658,7 +9600,8 @@ const App: React.FC = () => {
           paddingBottom: '2.5rem',
           zIndex: 1101,
           maxHeight: '85vh',
-          overflowY: 'auto'
+          overflowY: 'auto',
+          ...categorySheetSwipe.dragStyle,
         }}
       >
         <div className="bottom-sheet-grab" />
@@ -10348,7 +10291,6 @@ const App: React.FC = () => {
                   setEditColor('#2e8cff');
                   setIsAddingCategory(true);
                   setCategorySearchQuery('');
-                  setShowFullColorGrid(false);
                 }
               }
             ].map((action, idx) => (
@@ -10842,7 +10784,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
       </div>
 
       {/* Log In / Sign Up Card (Primary Focus, Above the Fold) */}
-      <div className="glass-panel" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem 1.1rem', marginBottom: '1.25rem', flexShrink: 0 }}>
+      <div className="fold-inner-card" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem 1.1rem', marginBottom: '1.25rem', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
         <div style={{ display: 'flex', borderBottom: 'var(--border-weight, 1px) solid var(--border-color)', paddingBottom: '0.4rem' }}>
           <button
             type="button"
@@ -11339,7 +11281,7 @@ const LinkingScreen: React.FC<LinkingScreenProps> = ({ profile, connectPartnerWi
         <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>Link your account with your partner to start sharing</p>
       </div>
 
-      <div className="glass-panel" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <div className="fold-inner-card" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1.5rem', padding: '1.25rem', boxShadow: 'var(--shadow-sm)' }}>
         {/* Invite Code Block */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Your Invite Code</span>

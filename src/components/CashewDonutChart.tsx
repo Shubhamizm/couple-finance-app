@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Package } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
+import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
 interface FoldChartSwatch {
   body: string;
@@ -60,6 +61,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
   const isDragging = useRef(false);
 
   const isOutgoing = type === 'outgoing';
+  const hapticsEnabled = isHapticEnabled();
 
   // Keep Top 5 individual categories + roll remaining into "Others" beyond 6 items
   const displayData: DisplayChartItem[] = (() => {
@@ -100,8 +102,12 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
   const selectedDetails = clampedActiveIndex > 0 ? displayData[clampedActiveIndex - 1] : null;
   const selectedCategoryName = selectedDetails?.category ?? null;
 
-  const goTo = (idx: number) => {
-    setActiveIndex(Math.max(0, Math.min(totalEntries - 1, idx)));
+  const goTo = (idx: number, opts?: { skipIosSwitch?: boolean }) => {
+    const nextIdx = Math.max(0, Math.min(totalEntries - 1, idx));
+    if (nextIdx !== clampedActiveIndex) {
+      triggerNativeHaptic('selection', hapticsEnabled, opts);
+    }
+    setActiveIndex(nextIdx);
   };
 
   const numSegments = displayData.length;
@@ -180,7 +186,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
               overflow: 'visible'
             }}
           >
-            <circle cx="50" cy="50" r={R} fill="transparent" stroke="var(--bg-well)" strokeWidth="11" />
+            <circle cx="50" cy="50" r={R} fill="none" stroke="var(--bg-well)" strokeWidth="11" pointerEvents="none" />
 
             {chartSegments.map((segment, idx) => {
               const isSelected = selectedCategoryName === segment.category;
@@ -191,47 +197,80 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
               const offset = (segment.offsetPercent / 100) * C;
 
               return (
-                <circle
-                  key={segment.category}
-                  cx="50"
-                  cy="50"
-                  r={R}
-                  fill="transparent"
-                  stroke={segment.swatch.body}
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={`${length} ${Math.max(0, C - length)}`}
-                  strokeDashoffset={offset}
-                  strokeLinecap="round"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    goTo(clampedActiveIndex === idx + 1 ? 0 : idx + 1);
-                  }}
-                  style={{
-                    cursor: 'pointer',
-                    opacity,
-                    transition: 'stroke-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s',
-                  }}
-                />
+                <g key={segment.category}>
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={R}
+                    fill="none"
+                    stroke={segment.swatch.body}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={`${length} ${Math.max(0, C - length)}`}
+                    strokeDashoffset={offset}
+                    strokeLinecap="round"
+                    pointerEvents="none"
+                    style={{
+                      opacity,
+                      transition: 'stroke-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s',
+                    }}
+                  />
+                  {/* Generous invisible hit-arc strictly along the ring stroke */}
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={R}
+                    fill="none"
+                    stroke="rgba(0,0,0,0.001)"
+                    strokeWidth={18}
+                    strokeDasharray={`${length} ${Math.max(0, C - length)}`}
+                    strokeDashoffset={offset}
+                    strokeLinecap="round"
+                    pointerEvents="stroke"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goTo(clampedActiveIndex === idx + 1 ? 0 : idx + 1);
+                    }}
+                    style={{
+                      cursor: 'pointer',
+                      touchAction: 'manipulation',
+                    }}
+                  />
+                </g>
               );
             })}
           </svg>
 
-          {/* Centered Fold Readout */}
-          <div
+          {/* Centered Fold Readout (circular & strictly inside the donut hole so ring taps are never blocked) */}
+          <label
+            htmlFor={selectedDetails && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+            role={selectedDetails ? 'button' : undefined}
+            tabIndex={selectedDetails ? 0 : undefined}
             onClick={(e) => {
+              if (!selectedDetails) return;
               e.stopPropagation();
-              goTo(0);
+              goTo(0, { skipIosSwitch: true });
+            }}
+            onKeyDown={(e) => {
+              if (selectedDetails && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                goTo(0);
+              }
             }}
             style={{
               position: 'absolute',
-              inset: '26px',
+              inset: '38px',
+              borderRadius: '50%',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               textAlign: 'center',
-              cursor: 'pointer',
-              padding: '0 0.35rem',
+              cursor: selectedDetails ? 'pointer' : 'default',
+              pointerEvents: selectedDetails ? 'auto' : 'none',
+              padding: '0 0.3rem',
+              touchAction: 'manipulation',
+              userSelect: 'none',
+              WebkitUserSelect: 'none',
             }}
           >
             <span style={{ fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
@@ -263,7 +302,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                   ? `${totalCount} txs · ${sortedData.length} cats`
                   : `${totalCount} txs`}
             </span>
-          </div>
+          </label>
         </div>
       </div>
 
@@ -388,10 +427,19 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
             </div>
 
             {topItem && (
-              <div
+              <label
+                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
                 className="fold-ear-col"
-                onClick={() => goTo(1)}
-                style={{ cursor: 'pointer' }}
+                onClick={() => goTo(1, { skipIosSwitch: true })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    goTo(1);
+                  }
+                }}
+                style={{ cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
                 title={`Inspect ${topItem.category}`}
               >
                 <span
@@ -417,7 +465,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                 >
                   {topItem.category} · {Math.round(topItem.percentage)}%
                 </div>
-              </div>
+              </label>
             )}
           </>
         )}
@@ -439,10 +487,18 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
             const isActive = clampedActiveIndex === idx + 1;
             const shortName = item.isOthers ? 'Others' : item.category;
             return (
-              <button
+              <label
                 key={`chip-${item.category}`}
-                type="button"
-                onClick={() => goTo(isActive ? 0 : idx + 1)}
+                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={() => goTo(isActive ? 0 : idx + 1, { skipIosSwitch: true })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    goTo(isActive ? 0 : idx + 1);
+                  }
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -457,6 +513,9 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                   cursor: 'pointer',
                   transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
                   maxWidth: '100%',
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
                 }}
               >
                 <span
@@ -481,7 +540,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                 <span style={{ fontVariantNumeric: 'tabular-nums', opacity: isActive ? 0.9 : 0.72 }}>
                   {Math.round(item.percentage)}%
                 </span>
-              </button>
+              </label>
             );
           })}
         </div>

@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users, TrendingUp } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldAmount } from './FoldAmount';
 import { FoldSwitch } from './FoldSwitch';
+import { FoldWidget } from './FoldWidget';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
@@ -24,6 +25,7 @@ interface LedgerProps {
   selectedMonth?: string;
   onSelectMonth?: (month: string) => void;
   initialShowSettlementLedger?: boolean;
+  initialShowSpendingDetail?: boolean;
   initialMode?: 'current' | 'trends';
 }
 
@@ -35,6 +37,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   selectedMonth: propSelectedMonth,
   onSelectMonth: propOnSelectMonth,
   initialShowSettlementLedger,
+  initialShowSpendingDetail,
   initialMode
 }) => {
   const {
@@ -456,7 +459,13 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [settlePayer, setSettlePayer] = useState<'A' | 'B'>('A');
   const [settleDate, setSettleDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [settleNotes, setSettleNotes] = useState<string>('Ledger balance settlement');
-  const [showSpendingDetail, setShowSpendingDetail] = useState<boolean>(false);
+  const [showSpendingDetail, setShowSpendingDetail] = useState<boolean>(!!initialShowSpendingDetail);
+
+  useEffect(() => {
+    if (initialShowSpendingDetail) {
+      setShowSpendingDetail(true);
+    }
+  }, [initialShowSpendingDetail]);
   const [spendingDetailType, setSpendingDetailType] = useState<'monthly' | 'yearly'>('monthly');
   const [detailTab, setDetailTab] = useState<'all' | 'shared' | 'personal'>('all');
   const [expandedDetailCategoryId, setExpandedDetailCategoryId] = useState<string | null>(null);
@@ -601,15 +610,6 @@ export const Ledger: React.FC<LedgerProps> = ({
       '2026-06',
       '2026-05',
       ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 7))
-    ])
-  ).sort((a, b) => b.localeCompare(a));
-
-  const uniqueYears = Array.from(
-    new Set([
-      '2026',
-      '2025',
-      '2024',
-      ...visibleExpenses.filter(e => e.date).map(e => e.date.substring(0, 4))
     ])
   ).sort((a, b) => b.localeCompare(a));
 
@@ -1063,31 +1063,36 @@ export const Ledger: React.FC<LedgerProps> = ({
           </p>
 
           {/* Segment Tab Selector */}
-          {!isSolo && (
-            <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
-              <button
-                type="button"
-                className={`segment-tab ${detailTab === 'all' ? 'active' : ''}`}
-                onClick={() => setDetailTab('all')}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                className={`segment-tab ${detailTab === 'shared' ? 'active' : ''}`}
-                onClick={() => setDetailTab('shared')}
-              >
-                Shared
-              </button>
-              <button
-                type="button"
-                className={`segment-tab ${detailTab === 'personal' ? 'active' : ''}`}
-                onClick={() => setDetailTab('personal')}
-              >
-                Personal
-              </button>
-            </div>
-          )}
+          {!isSolo && (() => {
+            const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+            return (
+              <div className="segment-tabs" style={{ marginBottom: '0.25rem' }}>
+                {(['all', 'shared', 'personal'] as const).map((tabKey) => (
+                  <label
+                    key={tabKey}
+                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    className={`segment-tab ${detailTab === tabKey ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                      setDetailTab(tabKey);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setDetailTab(tabKey);
+                      }
+                    }}
+                    style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
+                  >
+                    {tabKey === 'all' ? 'All' : tabKey === 'shared' ? 'Shared' : 'Personal'}
+                  </label>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Render detail view content based on active tab */}
           {(() => {
@@ -1170,79 +1175,77 @@ export const Ledger: React.FC<LedgerProps> = ({
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
                 {/* Total Stats */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-                      {detailTab === 'all' ? 'Total Spent' : detailTab === 'shared' ? 'Total Shared Spent' : 'Your Personal Spent'}
-                    </span>
-                    <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+                <FoldWidget
+                  icon={<Receipt size={15} />}
+                  title={detailTab === 'all' ? 'Total Spent' : detailTab === 'shared' ? 'Total Shared Spent' : 'Your Personal Spent'}
+                  rightAction={
+                    <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
                       {filteredDetailExpenses.length} {filteredDetailExpenses.length === 1 ? 'tx' : 'txs'}
                     </span>
-                  </div>
+                  }
+                  bodyStyle={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+                >
+                  <FoldAmount value={Math.round(totalAmount)} sign="" overridePrecision={0} fontSize="1.85rem" />
 
-                  <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                    <FoldAmount value={Math.round(totalAmount)} sign="" overridePrecision={0} fontSize="1.85rem" />
-
-                    {detailTab === 'all' && !isSolo && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingRight: '0.75rem' }}>
-                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Shared Part</span>
-                          <FoldAmount value={Math.round(detailBalances.totalSharedExpenses)} sign="" overridePrecision={0} fontSize="1rem" />
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                          <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Personal Part</span>
-                          <FoldAmount value={Math.round(detailBalances.totalPersonalExpenses)} sign="" overridePrecision={0} fontSize="1rem" />
-                        </div>
+                  {detailTab === 'all' && !isSolo && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingRight: '0.75rem' }}>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Shared Part</span>
+                        <FoldAmount value={Math.round(detailBalances.totalSharedExpenses)} sign="" overridePrecision={0} fontSize="1rem" />
                       </div>
-                    )}
-                  </div>
-                </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.75rem', borderLeft: '1px solid var(--fold-divider)' }}>
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Personal Part</span>
+                        <FoldAmount value={Math.round(detailBalances.totalPersonalExpenses)} sign="" overridePrecision={0} fontSize="1rem" />
+                      </div>
+                    </div>
+                  )}
+                </FoldWidget>
 
                 {/* Category Spending */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                    <h3 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                      Category Spending
-                    </h3>
+                <FoldWidget
+                  icon={<PieChart size={15} />}
+                  title="Category Spending"
+                  rightAction={
                     <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      Tap category for breakdown
+                      Tap category
                     </span>
-                  </div>
-                  <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                    {categoryData.length === 0 ? (
-                      <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem', padding: '1.25rem 0', margin: 0 }}>
-                        No transactions found for this selection.
-                      </p>
-                    ) : (
-                      <>
-                        <CategorySegmentedBar
-                          data={categoryData}
-                          totalAmount={totalAmount}
-                          cSign={cSign}
-                        />
-                        <div className="fold-hairline" />
-                        <CategoryProgressList
-                          data={categoryData}
-                          cSign={cSign}
-                          expandedKey={expandedDetailCategoryId}
-                          onItemClick={(item) => {
-                            triggerNativeHaptic('light');
-                            const key = item.id || item.category;
-                            setExpandedDetailCategoryId(prev => (prev === key ? null : key));
-                          }}
-                          renderExpanded={(item) => {
-                            const catId = item.id || item.category;
-                            const catExps = filteredDetailExpenses.filter(e => e.category === catId);
-                            const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
-                            const labelMap: Record<string, { amount: number; count: number }> = {};
+                  }
+                  bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+                >
+                  {categoryData.length === 0 ? (
+                    <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem', padding: '1.25rem 0', margin: 0 }}>
+                      No transactions found for this selection.
+                    </p>
+                  ) : (
+                    <>
+                      <CategorySegmentedBar
+                        data={categoryData}
+                        totalAmount={totalAmount}
+                        cSign={cSign}
+                      />
+                      <div className="fold-hairline" />
+                      <CategoryProgressList
+                        data={categoryData}
+                        cSign={cSign}
+                        expandedKey={expandedDetailCategoryId}
+                        onItemClick={(item) => {
+                          triggerNativeHaptic('light');
+                          const key = item.id || item.category;
+                          setExpandedDetailCategoryId(prev => (prev === key ? null : key));
+                        }}
+                        renderExpanded={(item) => {
+                          const catId = item.id || item.category;
+                          const catExps = filteredDetailExpenses.filter(e => e.category === catId);
+                          const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
+                          const labelMap: Record<string, { amount: number; count: number }> = {};
 
-                            catExps.forEach(e => {
-                              const cleanTitle = (e.title || item.category).trim();
-                              const titleKey = cleanTitle.toLowerCase();
-                              if (!merchantMap[titleKey]) {
-                                merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
-                              }
-                              merchantMap[titleKey].amount += e.amount;
+                          catExps.forEach(e => {
+                            const cleanTitle = (e.title || item.category).trim();
+                            const titleKey = cleanTitle.toLowerCase();
+                            if (!merchantMap[titleKey]) {
+                              merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
+                            }
+                            merchantMap[titleKey].amount += e.amount;
                               merchantMap[titleKey].count += 1;
 
                               (e.tags || []).forEach(tag => {
@@ -1373,40 +1376,36 @@ export const Ledger: React.FC<LedgerProps> = ({
                             );
                           }}
                         />
-                      </>
-                    )}
-                  </div>
-                </div>
+                    </>
+                  )}
+                </FoldWidget>
 
                 {/* Space Spending */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                    <h3 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                      {UI_TERMINOLOGY.bucket} Spending
-                    </h3>
-                  </div>
-                  <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                    {bucketData.length === 0 ? (
-                      <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem', padding: '1.25rem 0', margin: 0 }}>
-                        No transactions found for this selection.
-                      </p>
-                    ) : (
-                      <>
-                        <CategorySegmentedBar
-                          data={bucketData}
-                          totalAmount={totalAmount}
-                          cSign={cSign}
-                        />
-                        <div className="fold-hairline" />
-                        <CategoryProgressList
-                          data={bucketData}
-                          cSign={cSign}
-                          itemType={UI_TERMINOLOGY.bucketPluralLower}
-                        />
-                      </>
-                    )}
-                  </div>
-                </div>
+                <FoldWidget
+                  icon={<Layers size={15} />}
+                  title={`${UI_TERMINOLOGY.bucket} Spending`}
+                  bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+                >
+                  {bucketData.length === 0 ? (
+                    <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem', padding: '1.25rem 0', margin: 0 }}>
+                      No transactions found for this selection.
+                    </p>
+                  ) : (
+                    <>
+                      <CategorySegmentedBar
+                        data={bucketData}
+                        totalAmount={totalAmount}
+                        cSign={cSign}
+                      />
+                      <div className="fold-hairline" />
+                      <CategoryProgressList
+                        data={bucketData}
+                        cSign={cSign}
+                        itemType={UI_TERMINOLOGY.bucketPluralLower}
+                      />
+                    </>
+                  )}
+                </FoldWidget>
 
                 {/* Partner Breakdown (Shared only) */}
                 {detailTab === 'shared' && !isSolo && (() => {
@@ -1447,17 +1446,16 @@ export const Ledger: React.FC<LedgerProps> = ({
                   ];
 
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                        <h3 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
-                          Partner Breakdown
-                        </h3>
-                        <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    <FoldWidget
+                      icon={<Users size={15} />}
+                      title="Partner Breakdown"
+                      rightAction={
+                        <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.66rem' }}>
                           Target {pctShareA}% · {pctShareB}%
                         </span>
-                      </div>
-
-                      <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                      }
+                      bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+                    >
                         {/* Unified Net Headline + Overlapping Avatars */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
@@ -1654,8 +1652,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                             );
                           })}
                         </div>
-                      </div>
-                    </div>
+                    </FoldWidget>
                   );
                 })()}
               </div>
@@ -1754,11 +1751,10 @@ export const Ledger: React.FC<LedgerProps> = ({
                   const currentUserName = currentUser === 'A' ? household.nameA : household.nameB;
 
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          Yearly Summary ({activeLedgerYear})
-                        </span>
+                    <FoldWidget
+                      icon={<Calendar size={15} />}
+                      title={`Yearly Summary (${activeLedgerYear})`}
+                      rightAction={
                         <span
                           className="fold-tag-pill"
                           style={{
@@ -1769,9 +1765,9 @@ export const Ledger: React.FC<LedgerProps> = ({
                         >
                           {isYearlySettled ? 'Settled' : totalYearlyNet > 0 ? 'Overpaid' : 'Underpaid'}
                         </span>
-                      </div>
-
-                      <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                      }
+                      bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+                    >
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem' }}>
                             <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Shared Spending</span>
@@ -1870,8 +1866,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                             );
                           })()}
                         </div>
-                      </div>
-                    </div>
+                    </FoldWidget>
                   );
                 })()}
 
@@ -2275,188 +2270,203 @@ export const Ledger: React.FC<LedgerProps> = ({
           )}
 
           {/* Switcher Tabs & Period Capsule Container */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
-            <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
-              <button
-                type="button"
-                className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
-                onClick={() => {
-                  triggerNativeHaptic('light');
-                  setActiveMode('current');
-                }}
-              >
-                Transactions
-              </button>
-              <button
-                type="button"
-                className={`segment-tab ${activeMode === 'trends' ? 'active' : ''}`}
-                onClick={() => {
-                  triggerNativeHaptic('light');
-                  setActiveMode('trends');
-                }}
-              >
-                Trends
-              </button>
-            </div>
+          {(() => {
+            const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+            const prevDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1;
+            const nextDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0;
+            return (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: activeMode === 'trends' ? '0.3rem' : '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
+                <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
+                  <label
+                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                      setActiveMode('current');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setActiveMode('current');
+                      }
+                    }}
+                    style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
+                  >
+                    Transactions
+                  </label>
+                  <label
+                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    className={`segment-tab ${activeMode === 'trends' ? 'active' : ''}`}
+                    onClick={() => {
+                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                      setActiveMode('trends');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setActiveMode('trends');
+                      }
+                    }}
+                    style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
+                  >
+                    Trends
+                  </label>
+                </div>
 
-            {/* Date Selector Capsule next to tabs (tap center label to pick custom/yearly/all-time range) */}
-            {activeMode === 'current' && (
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.15rem',
-                  background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-well)',
-                  padding: '0.26rem 0.45rem',
-                  borderRadius: '9999px',
-                  border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
-                  minWidth: 0,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) {
-                      const range = getMonthRange(selectedMonth);
-                      setStartDate(range.start);
-                      setEndDate(range.end);
-                      setTempStartDate(range.start);
-                      setTempEndDate(range.end);
-                      setIsAllTime(false);
-                    } else {
-                      handlePrevMonth();
-                    }
-                  }}
-                  disabled={!isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    padding: '0.15rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    opacity: !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1 ? 0.3 : 1
-                  }}
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerNativeHaptic('light');
-                    setTempStartDate(startDate);
-                    setTempEndDate(endDate);
-                    setShowDatePicker(true);
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '0.1rem 0.2rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.22rem',
-                    fontSize: '0.73rem',
-                    fontWeight: 700,
-                    color: isNonMonthRange ? 'var(--accent)' : 'var(--text-primary)',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    maxWidth: '142px',
-                    overflow: 'hidden',
-                  }}
-                  title="Tap to pick date range, year, or all time"
-                >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {isAllTime
-                      ? 'All Time'
-                      : isCustomDateRange
-                        ? `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`
-                        : `${formatMonth(selectedMonth).split(' ')[0]} '${formatMonth(selectedMonth).split(' ')[1].substring(2)}`}
-                  </span>
-                  <ChevronDown size={12} style={{ opacity: 0.7, flexShrink: 0 }} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0) {
-                      const range = getMonthRange(selectedMonth);
-                      setStartDate(range.start);
-                      setEndDate(range.end);
-                      setTempStartDate(range.start);
-                      setTempEndDate(range.end);
-                      setIsAllTime(false);
-                    } else {
-                      handleNextMonth();
-                    }
-                  }}
-                  disabled={!isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    padding: '0.15rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    opacity: !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0 ? 0.3 : 1
-                  }}
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={14} />
-                </button>
+                {/* Date Selector Capsule next to tabs (tap center label to pick custom/yearly/all-time range) */}
+                {activeMode === 'current' && (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.15rem',
+                      background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-well)',
+                      padding: '0.26rem 0.45rem',
+                      borderRadius: '9999px',
+                      border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                      minWidth: 0,
+                    }}
+                  >
+                    <label
+                      htmlFor={!prevDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={prevDisabled ? -1 : 0}
+                      aria-disabled={prevDisabled}
+                      onClick={() => {
+                        if (prevDisabled) return;
+                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                        if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) {
+                          const range = getMonthRange(selectedMonth);
+                          setStartDate(range.start);
+                          setEndDate(range.end);
+                          setTempStartDate(range.start);
+                          setTempEndDate(range.end);
+                          setIsAllTime(false);
+                        } else {
+                          handlePrevMonth();
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!prevDisabled && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          handlePrevMonth();
+                        }
+                      }}
+                      style={{
+                        color: 'var(--text-primary)',
+                        cursor: prevDisabled ? 'default' : 'pointer',
+                        padding: '0.15rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        opacity: prevDisabled ? 0.3 : 1,
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                      }}
+                      aria-label="Previous month"
+                    >
+                      <ChevronLeft size={14} />
+                    </label>
+                    <label
+                      htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                        setTempStartDate(startDate);
+                        setTempEndDate(endDate);
+                        setShowDatePicker(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          setTempStartDate(startDate);
+                          setTempEndDate(endDate);
+                          setShowDatePicker(true);
+                        }
+                      }}
+                      style={{
+                        padding: '0.1rem 0.2rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.22rem',
+                        fontSize: '0.73rem',
+                        fontWeight: 700,
+                        color: isNonMonthRange ? 'var(--accent)' : 'var(--text-primary)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        maxWidth: '142px',
+                        overflow: 'hidden',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                      }}
+                      title="Tap to pick date range, year, or all time"
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {isAllTime
+                          ? 'All Time'
+                          : isCustomDateRange
+                            ? `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`
+                            : `${formatMonth(selectedMonth).split(' ')[0]} '${formatMonth(selectedMonth).split(' ')[1].substring(2)}`}
+                      </span>
+                      <ChevronDown size={12} style={{ opacity: 0.7, flexShrink: 0 }} />
+                    </label>
+                    <label
+                      htmlFor={!nextDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={nextDisabled ? -1 : 0}
+                      aria-disabled={nextDisabled}
+                      onClick={() => {
+                        if (nextDisabled) return;
+                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                        if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0) {
+                          const range = getMonthRange(selectedMonth);
+                          setStartDate(range.start);
+                          setEndDate(range.end);
+                          setTempStartDate(range.start);
+                          setTempEndDate(range.end);
+                          setIsAllTime(false);
+                        } else {
+                          handleNextMonth();
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (!nextDisabled && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          handleNextMonth();
+                        }
+                      }}
+                      style={{
+                        color: 'var(--text-primary)',
+                        cursor: nextDisabled ? 'default' : 'pointer',
+                        padding: '0.15rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        opacity: nextDisabled ? 0.3 : 1,
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                      }}
+                      aria-label="Next month"
+                    >
+                      <ChevronRight size={14} />
+                    </label>
+                  </div>
+                )}
               </div>
-            )}
-
-            {activeMode === 'trends' && (
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  background: 'var(--bg-well)',
-                  padding: '0.32rem 0.55rem',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--border-color)'
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    const idx = uniqueYears.indexOf(selectedYear);
-                    if (idx < uniqueYears.length - 1) {
-                      setSelectedYear(uniqueYears[idx + 1]);
-                      setSelectedTrendIndex(null);
-                    }
-                  }}
-                  disabled={uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === uniqueYears.length - 1 ? 0.3 : 1 }}
-                  aria-label="Previous year"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span className="tabular" style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-primary)', minWidth: '46px', textAlign: 'center' }}>
-                  {selectedYear}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const idx = uniqueYears.indexOf(selectedYear);
-                    if (idx > 0) {
-                      setSelectedYear(uniqueYears[idx - 1]);
-                      setSelectedTrendIndex(null);
-                    }
-                  }}
-                  disabled={uniqueYears.indexOf(selectedYear) === 0}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-primary)', cursor: 'pointer', padding: '0.15rem', display: 'flex', alignItems: 'center', opacity: uniqueYears.indexOf(selectedYear) === 0 ? 0.3 : 1 }}
-                  aria-label="Next year"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </div>
-            )}
-          </div>
+            );
+          })()}
 
 
 
@@ -3168,11 +3178,12 @@ export const Ledger: React.FC<LedgerProps> = ({
                 const trayColCount = (showSavedPlot ? 1 : 0) + (showSharePlot ? 1 : 0) + (showOutgoingPlot ? 1 : 0);
 
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                     {/* Minimal Header + Taptic Date Stepper Pill */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.1rem 0.15rem 0 0.15rem', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        Cash Flow Graph
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 0.15rem', gap: '0.5rem' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: 'var(--font-sans)' }}>
+                        <TrendingUp size={14} style={{ opacity: 0.78 }} />
+                        <span>Cash Flow Graph</span>
                       </span>
                       {points.length > 0 && (() => {
                         const canPrev = activeIdx > 0;
@@ -3289,15 +3300,15 @@ export const Ledger: React.FC<LedgerProps> = ({
                           {showSavedPlot && (
                             <div className="fold-ear-col">
                               <span className="fold-ear-tab" style={{ background: '#7ae597', color: '#0b4a1e' }}>Saved</span>
-                              <div className="fold-ear-body" style={{ background: '#13b145' }}>
-                                +{cSign}{Math.round(activePoint.saved).toLocaleString()}
+                              <div className="fold-ear-body" style={{ background: '#13b145', border: '3px solid #7ae597' }}>
+                                + {cSign}{Math.round(activePoint.saved).toLocaleString()}
                               </div>
                             </div>
                           )}
                           {showSharePlot && (
                             <div className="fold-ear-col">
                               <span className="fold-ear-tab" style={{ background: '#7bb9ff', color: '#0b3366' }}>Your Share</span>
-                              <div className="fold-ear-body" style={{ background: '#2c8aff' }}>
+                              <div className="fold-ear-body" style={{ background: '#2c8aff', border: '3px solid #7bb9ff' }}>
                                 {cSign}{Math.round(activePoint.yourShare).toLocaleString()}
                               </div>
                             </div>
@@ -3307,8 +3318,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                               <span className="fold-ear-tab" style={{ background: '#d9b5b0', color: '#4e1c17' }}>
                                 {mergeOutgoingAndSaved ? 'Outgoing + Saved' : 'Outgoing'}
                               </span>
-                              <div className="fold-ear-body" style={{ background: '#f05243' }}>
-                                -{cSign}{Math.round(activePoint.val).toLocaleString()}
+                              <div className="fold-ear-body" style={{ background: '#f05243', border: '3px solid #d9b5b0' }}>
+                                - {cSign}{Math.round(activePoint.val).toLocaleString()}
                               </div>
                             </div>
                           )}
@@ -3509,12 +3520,12 @@ export const Ledger: React.FC<LedgerProps> = ({
                         {/* Stationary Center Vertical Crosshair Line + Tray-Anchored Knob */}
                         <svg
                           width="16"
-                          height="179"
-                          viewBox="0 0 16 179"
+                          height="176"
+                          viewBox="0 0 16 176"
                           style={{
                             position: 'absolute',
                             left: '50%',
-                            top: '-5px',
+                            top: '0px',
                             transform: 'translateX(-50%)',
                             pointerEvents: 'none',
                             zIndex: 5,
@@ -3523,18 +3534,18 @@ export const Ledger: React.FC<LedgerProps> = ({
                         >
                           <line
                             x1="8"
-                            y1="6"
+                            y1="0"
                             x2="8"
-                            y2="179"
+                            y2="174"
                             stroke="var(--text-muted)"
                             strokeOpacity="0.65"
-                            strokeWidth="1.4"
+                            strokeWidth="1.5"
                           />
                           <circle
                             cx="8"
-                            cy="5"
-                            r="4.5"
-                            fill="var(--text-muted)"
+                            cy="-1"
+                            r="5.5"
+                            fill="#8c95aa"
                             stroke="var(--bg-app)"
                             strokeWidth="2.2"
                           />
@@ -3542,128 +3553,111 @@ export const Ledger: React.FC<LedgerProps> = ({
                       </div>
                     </div>
 
-                    {/* Fold Inline Controls Sheet (mirrors Fold bottom sheet directly below chart) */}
-                    <div
-                      className="fold-inner-card"
-                      style={{
-                        padding: '0.8rem',
-                        borderRadius: '22px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.6rem',
-                      }}
-                    >
+                    {/* Single Grouped Fold Card for Graph Controls */}
+                    <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden', fontFamily: 'var(--font-sans)' }}>
+                      {/* Range Row */}
                       <div
                         style={{
-                          background: 'var(--bg-well)',
-                          borderRadius: '14px',
-                          overflow: 'hidden',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '0.7rem 0.95rem',
                         }}
                       >
-                        {/* Range Row */}
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                          Range
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.38rem' }}>
+                          {(['monthly', 'yearly'] as const).map((mode) => {
+                            const active = trendRangeMode === mode;
+                            return (
+                              <label
+                                key={mode}
+                                htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => {
+                                  triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                                  setTrendRangeMode(mode);
+                                  setSelectedTrendIndex(null);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    triggerNativeHaptic('light', hapticsEnabled);
+                                    setTrendRangeMode(mode);
+                                    setSelectedTrendIndex(null);
+                                  }
+                                }}
+                                style={{
+                                  padding: '0.36rem 0.82rem',
+                                  borderRadius: 'var(--radius-full)',
+                                  background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                  color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                  fontSize: '0.76rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  transition: 'all 0.16s ease',
+                                  touchAction: 'manipulation',
+                                  userSelect: 'none',
+                                  WebkitUserSelect: 'none',
+                                  WebkitTouchCallout: 'none',
+                                }}
+                              >
+                                {mode === 'monthly' ? 'Monthly' : 'Yearly'}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* For year Row (when Monthly) */}
+                      {trendRangeMode === 'monthly' && (
                         <div
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
                             alignItems: 'center',
-                            padding: '0.62rem 0.8rem',
+                            padding: '0.7rem 0.95rem',
+                            borderTop: '1px solid var(--fold-divider)',
                           }}
                         >
                           <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                            Range
+                            For year
                           </span>
-                          <div style={{ display: 'flex', gap: '0.38rem' }}>
-                            {(['monthly', 'yearly'] as const).map((mode) => {
-                              const active = trendRangeMode === mode;
-                              return (
-                                <label
-                                  key={mode}
-                                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={() => {
-                                    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                                    setTrendRangeMode(mode);
-                                    setSelectedTrendIndex(null);
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      triggerNativeHaptic('light', hapticsEnabled);
-                                      setTrendRangeMode(mode);
-                                      setSelectedTrendIndex(null);
-                                    }
-                                  }}
-                                  style={{
-                                    padding: '0.38rem 0.82rem',
-                                    borderRadius: '10px',
-                                    background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
-                                    color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.16s ease',
-                                    touchAction: 'manipulation',
-                                    userSelect: 'none',
-                                    WebkitUserSelect: 'none',
-                                    WebkitTouchCallout: 'none',
-                                  }}
-                                >
-                                  {mode === 'monthly' ? 'Monthly' : 'Yearly'}
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* For year Row (when Monthly) */}
-                        {trendRangeMode === 'monthly' && (
                           <div
                             style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
+                              position: 'relative',
+                              display: 'inline-flex',
                               alignItems: 'center',
-                              padding: '0.62rem 0.8rem',
-                              borderTop: '1px solid var(--fold-divider)',
+                              gap: '0.3rem',
+                              background: 'var(--fold-slate-btn)',
+                              color: 'var(--text-primary)',
+                              padding: '0.34rem 0.72rem',
+                              borderRadius: 'var(--radius-full)',
+                              fontSize: '0.76rem',
+                              fontWeight: 700,
                             }}
                           >
-                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                              For year
-                            </span>
-                            <div
-                              style={{
-                                position: 'relative',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                background: 'var(--fold-slate-btn)',
-                                color: 'var(--text-primary)',
-                                padding: '0.36rem 0.72rem',
-                                borderRadius: '10px',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
+                            <select
+                              value={selectedYear}
+                              onChange={(e) => {
+                                triggerNativeHaptic('light', hapticsEnabled);
+                                setSelectedYear(e.target.value);
+                                setSelectedTrendIndex(null);
                               }}
+                              style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                              aria-label="Select year"
                             >
-                              <select
-                                value={selectedYear}
-                                onChange={(e) => {
-                                  triggerNativeHaptic('light', hapticsEnabled);
-                                  setSelectedYear(e.target.value);
-                                  setSelectedTrendIndex(null);
-                                }}
-                                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-                                aria-label="Select year"
-                              >
-                                {[...availableTrendYears].reverse().map(yr => (
-                                  <option key={yr} value={yr}>{yr}</option>
-                                ))}
-                              </select>
-                              <span className="tabular">{selectedYear}</span>
-                              <ChevronDown size={13} />
-                            </div>
+                              {[...availableTrendYears].reverse().map(yr => (
+                                <option key={yr} value={yr}>{yr}</option>
+                              ))}
+                            </select>
+                            <span className="tabular">{selectedYear}</span>
+                            <ChevronDown size={13} />
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {/* Variables Trigger Row */}
                       <label
@@ -3685,9 +3679,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          padding: '0.58rem 0.8rem',
-                          background: 'var(--bg-well)',
-                          borderRadius: '14px',
+                          padding: '0.7rem 0.95rem',
+                          borderTop: '1px solid var(--fold-divider)',
                           cursor: 'pointer',
                           touchAction: 'manipulation',
                           userSelect: 'none',
@@ -3765,25 +3758,37 @@ export const Ledger: React.FC<LedgerProps> = ({
 
                 return (
                   <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-                    {/* Annual Summary */}
-                    <div
-                      onClick={() => {
+                    {/* Annual Summary Fold Widget */}
+                    <FoldWidget
+                      icon={<Layers size={15} />}
+                      title={`Annual Outflows (${selectedYear})`}
+                      onHeaderClick={() => {
                         setShowSpendingDetail(true);
                         setSpendingDetailType('yearly');
                       }}
-                      style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', cursor: 'pointer' }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                          Annual Outflows ({selectedYear})
-                        </span>
-                        <span className="fold-tag-pill" style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+                      rightAction={
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowSpendingDetail(true);
+                            setSpendingDetailType('yearly');
+                          }}
+                          className="fold-tag-pill"
+                          style={{ background: 'var(--bg-card)', color: 'var(--text-primary)', cursor: 'pointer' }}
+                        >
                           <span>{yearlyOutflowsCount} txs</span>
                           <ChevronRight size={11} />
-                        </span>
-                      </div>
-
-                      <div className="fold-inner-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        </button>
+                      }
+                      bodyStyle={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem', cursor: 'pointer' }}
+                    >
+                      <div
+                        onClick={() => {
+                          setShowSpendingDetail(true);
+                          setSpendingDetailType('yearly');
+                        }}
+                        style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+                      >
                         <FoldAmount value={Math.round(yearlyOutflows)} sign="" overridePrecision={0} fontSize="1.9rem" />
 
                         {!isSolo && (
@@ -3799,20 +3804,19 @@ export const Ledger: React.FC<LedgerProps> = ({
                           </div>
                         )}
                       </div>
-                    </div>
+                    </FoldWidget>
 
-                    {/* Yearly Category Breakdown */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                        <h4 style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, margin: 0 }}>
-                          Category Breakdown ({selectedYear})
-                        </h4>
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          Tap category for merchants
+                    {/* Yearly Category Breakdown Fold Widget */}
+                    <FoldWidget
+                      icon={<PieChart size={15} />}
+                      title={`Category Breakdown (${selectedYear})`}
+                      rightAction={
+                        <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+                          {yearlyCategories.length} cats
                         </span>
-                      </div>
-
-                      <div className="fold-inner-card" style={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                      }
+                      bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+                    >
                         {yearlyChartData.length === 0 ? (
                           <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.78rem' }}>
                             No transaction data available for this year.
@@ -3976,77 +3980,129 @@ export const Ledger: React.FC<LedgerProps> = ({
                             />
                           </>
                         )}
-                      </div>
-                    </div>
+                    </FoldWidget>
                   </div>
                 );
               })()}
 
-              {/* Past Month / Year Listing */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                <div style={{ padding: '0.15rem 0.35rem 0 0.35rem' }}>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    {trendRangeMode === 'monthly' ? `Monthly Summary (${selectedYear})` : 'Yearly Summary History'}
-                  </span>
-                </div>
-                <div className="fold-inner-card" style={{ padding: '0.15rem 0.9rem', display: 'flex', flexDirection: 'column' }}>
-                  {[...chartData]
-                    .filter(d => trendRangeMode === 'yearly' || d.month <= todayMonthStr || d.outflow > 0 || d.saved > 0)
-                    .reverse()
-                    .map((d, idx, arr) => {
-                      const isMonth = d.month.includes('-');
-                      const isSelectedYearRow = !isMonth && d.month === selectedYear;
-                      const displayTitle = isMonth
-                        ? (() => {
-                          const [year, month] = d.month.split('-');
-                          const monthDate = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
-                          return monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-                        })()
-                        : `Year ${d.month}`;
-                      const isLast = idx === arr.length - 1;
+              {/* Past Month / Year Cashflow Summary Fold Widget */}
+              {(() => {
+                const summaryRows = [...chartData]
+                  .filter(d => trendRangeMode === 'yearly' || d.month <= todayMonthStr || d.outflow > 0 || d.saved > 0)
+                  .reverse();
+                const activeMonthsCount = summaryRows.filter(r => r.outflow > 0 || r.saved > 0).length;
+                const monthlyAvgOutflow = activeMonthsCount > 0
+                  ? Math.round(summaryRows.reduce((s, r) => s + r.outflow, 0) / activeMonthsCount)
+                  : 0;
+                const activeChartMonth = points[selectedTrendIndex !== null && selectedTrendIndex >= 0 && selectedTrendIndex < points.length ? selectedTrendIndex : defaultTrendIdx]?.month;
 
-                      return (
-                        <div
-                          key={d.month}
-                          onClick={() => {
-                            if (isMonth) {
-                              setSelectedMonth(d.month);
-                              setActiveMode('current');
-                            } else {
-                              setSelectedYear(d.month);
-                              setSelectedTrendIndex(null);
-                            }
-                          }}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '0.82rem 0',
-                            borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: isSelectedYearRow ? 'var(--accent)' : 'var(--text-primary)' }}>
-                                {displayTitle}
-                              </span>
-                              {isSelectedYearRow && (
-                                <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-light)', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
-                                  Selected
-                                </span>
-                              )}
-                            </div>
-                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                              {isMonth ? 'Tap to view month transactions' : 'Tap to inspect breakdown above'}
+                return (
+                  <FoldWidget
+                    icon={<Calendar size={15} />}
+                    title={trendRangeMode === 'monthly' ? 'Monthly Summary' : 'Yearly Summary History'}
+                    rightAction={
+                      trendRangeMode === 'monthly' && monthlyAvgOutflow > 0 ? (
+                        <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', color: 'var(--text-secondary)' }}>
+                          Avg {cSign}{monthlyAvgOutflow.toLocaleString()}/mo
+                        </span>
+                      ) : (
+                        <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+                          {summaryRows.length}
+                        </span>
+                      )
+                    }
+                    bodyStyle={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}
+                  >
+                    {summaryRows.length === 0 ? (
+                      <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        No cash flow history recorded for {selectedYear} yet.
+                      </div>
+                    ) : (
+                      summaryRows.map((d, idx, arr) => {
+                        const isMonth = d.month.includes('-');
+                        const isHighlighted = isMonth ? d.month === activeChartMonth : d.month === selectedYear;
+                        const displayTitle = isMonth
+                          ? (() => {
+                            const [year, month] = d.month.split('-');
+                            const monthDate = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+                            return monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                          })()
+                          : `Year ${d.month}`;
+                        const isLast = idx === arr.length - 1;
+                        const metaParts: React.ReactNode[] = [];
+                        if (d.saved > 0) {
+                          metaParts.push(
+                            <span key="saved" style={{ color: 'var(--semantic-positive)', fontWeight: 600 }}>
+                              +{cSign}{Math.round(d.saved).toLocaleString()} saved
                             </span>
+                          );
+                        }
+                        if (!isSolo && d.yourShare > 0) {
+                          metaParts.push(
+                            <span key="share">
+                              Your share {cSign}{Math.round(d.yourShare).toLocaleString()}
+                            </span>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={d.month}
+                            onClick={() => {
+                              triggerNativeHaptic('light');
+                              if (isMonth) {
+                                setSelectedMonth(d.month);
+                                setActiveMode('current');
+                              } else {
+                                setSelectedYear(d.month);
+                                setSelectedTrendIndex(null);
+                              }
+                            }}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.8rem 0',
+                              borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
+                              cursor: 'pointer',
+                              gap: '0.75rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: isHighlighted ? 'var(--accent)' : 'var(--text-primary)' }}>
+                                  {displayTitle}
+                                </span>
+                                {isHighlighted && (
+                                  <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-light)', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
+                                    Selected
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', fontSize: '0.69rem', color: 'var(--text-muted)' }}>
+                                {metaParts.length > 0 ? (
+                                  metaParts.map((part, pIdx) => (
+                                    <React.Fragment key={pIdx}>
+                                      {pIdx > 0 && <span>·</span>}
+                                      {part}
+                                    </React.Fragment>
+                                  ))
+                                ) : (
+                                  <span>{d.outflow > 0 ? 'Tap to inspect transactions' : 'No activity'}</span>
+                                )}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                              <FoldAmount value={Math.round(d.outflow)} sign="" overridePrecision={0} fontSize="0.96rem" />
+                              <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                            </div>
                           </div>
-                          <FoldAmount value={Math.round(d.outflow)} sign="" overridePrecision={0} fontSize="0.96rem" />
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
+                        );
+                      })
+                    )}
+                  </FoldWidget>
+                );
+              })()}
             </div>
           )}
         </>
@@ -4858,110 +4914,22 @@ export const Ledger: React.FC<LedgerProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowGraphConfigSheet(false)}
-                        aria-label="Close graph options"
+                        aria-label="Close graph variables"
                         className="fold-circle-close-btn"
                       >
                         <X size={16} />
                       </button>
                       <div className="fold-sheet-title-wrap">
-                        <h3 className="fold-sheet-title">Graph Options</h3>
+                        <h3 className="fold-sheet-title">Graph Variables</h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowGraphConfigSheet(false)}
-                        aria-label="Done graph options"
+                        aria-label="Done graph variables"
                         className="fold-circle-confirm-btn"
                       >
                         <Check size={16} />
                       </button>
-                    </div>
-
-                    {/* Range & For year Card */}
-                    <div>
-                      <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
-                        {/* Range row */}
-                        <div style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '0.75rem 0.9rem'
-                        }}>
-                          <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                            Range
-                          </span>
-                          <div style={{ display: 'flex', gap: '0.4rem' }}>
-                            {(['monthly', 'yearly'] as const).map((mode) => {
-                              const active = trendRangeMode === mode;
-                              return (
-                                <button
-                                  key={mode}
-                                  type="button"
-                                  onClick={() => {
-                                    setTrendRangeMode(mode);
-                                    setSelectedTrendIndex(null);
-                                  }}
-                                  style={{
-                                    padding: '0.4rem 0.85rem',
-                                    borderRadius: '10px',
-                                    border: 'none',
-                                    background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
-                                    color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.16s ease'
-                                  }}
-                                >
-                                  {mode === 'monthly' ? 'Monthly' : 'Yearly'}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* For year row */}
-                        {trendRangeMode === 'monthly' && (
-                          <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '0.75rem 0.9rem',
-                            borderTop: '1px solid var(--fold-divider)'
-                          }}>
-                            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                              For year
-                            </span>
-                            <div style={{
-                              position: 'relative',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              background: 'var(--fold-slate-btn)',
-                              color: 'var(--text-primary)',
-                              padding: '0.4rem 0.78rem',
-                              borderRadius: '10px',
-                              fontSize: '0.82rem',
-                              fontWeight: 700
-                            }}>
-                              <select
-                                value={selectedYear}
-                                onChange={(e) => {
-                                  setSelectedYear(e.target.value);
-                                  setSelectedTrendIndex(null);
-                                }}
-                                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-                                aria-label="Select year"
-                              >
-                                {[...availableTrendYears].reverse().map(yr => (
-                                  <option key={yr} value={yr}>{yr}</option>
-                                ))}
-                              </select>
-                              <span className="tabular">{selectedYear}</span>
-                              <ChevronDown size={13} />
-                            </div>
-                          </div>
-                        )}
-                      </div>
                     </div>
 
                     {/* Variables Section */}

@@ -138,22 +138,24 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
 
   const foldPillStyle = (isSelected: boolean, disabled = false): React.CSSProperties => ({
     flexShrink: 0,
-    padding: '0.44rem 0.85rem',
+    padding: '0.4rem 0.85rem',
     borderRadius: '9999px',
-    border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-color)',
-    background: isSelected ? 'var(--accent-light)' : 'var(--bg-card)',
-    color: isSelected ? 'var(--accent)' : 'var(--text-secondary)',
-    fontSize: '0.78rem',
+    border: 'none',
+    background: isSelected ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+    color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+    fontSize: '0.76rem',
     fontWeight: isSelected ? 700 : 600,
+    fontFamily: 'var(--font-sans)',
     cursor: disabled ? 'not-allowed' : 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.35rem',
-    transition: 'all 0.15s ease',
+    transition: 'background 0.16s ease, color 0.16s ease',
     whiteSpace: 'nowrap',
     opacity: disabled ? 0.42 : 1,
-    outline: 'none'
+    outline: 'none',
+    touchAction: 'manipulation',
   });
 
   const chipRowStyle: React.CSSProperties = {

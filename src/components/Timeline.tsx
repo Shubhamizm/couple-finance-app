@@ -6,8 +6,10 @@ import {
   ArrowLeft,
   Info,
   X,
-  Trash2
+  Trash2,
+  Heart
 } from 'lucide-react';
+import { FoldWidget } from './FoldWidget';
 
 // Legacy mapping for old icon strings to unicode emojis
 const LEGACY_ICON_MAP: Record<string, string> = {
@@ -231,15 +233,16 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
       )}
 
       {/* All-Time Highlights Stats Widget */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.25rem' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          All-Time Highlights 💖
-        </span>
+      <FoldWidget
+        icon={<Heart size={15} />}
+        title="All-Time Highlights"
+        bodyStyle={{ padding: '0.85rem' }}
+      >
         {totalAllTimeHighlights === 0 ? (
-          <div className="glass-panel" style={{
-            padding: '1.25rem 0.5rem', 
-            textAlign: 'center', 
-            fontSize: '0.78rem', 
+          <div style={{
+            padding: '0.75rem 0.5rem',
+            textAlign: 'center',
+            fontSize: '0.78rem',
             color: 'var(--text-muted)',
             lineHeight: 1.4,
             display: 'flex',
@@ -251,166 +254,58 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
             <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Log some shared experiences in the Ledger! 🍕✨</span>
           </div>
         ) : (
-          <div className="bucket-scroll-row" style={{ display: 'flex', gap: '0.75rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '0.25rem' }}>
-            
-            {/* Dinner Dates */}
-            <div className="glass-panel" style={{
-              flex: '0 0 135px',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              boxShadow: 'var(--shadow-sm)',
-              minHeight: '105px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.2rem' }}>🍽️</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--accent)', fontWeight: 700 }}>DINING</span>
-              </div>
-              <div style={{ marginTop: '0.4rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
-                  {dinnerCount}
+          <div className="bucket-scroll-row" style={{ display: 'flex', gap: '0.6rem', overflowX: 'auto', paddingBottom: '0.15rem' }}>
+            {[
+              { emoji: '🍽️', tag: 'Dining', count: dinnerCount, label: 'Dinner Dates', emptyText: 'Time for a date!', fillText: 'Delicious meals', tagColor: 'var(--accent)' },
+              { emoji: '☕', tag: 'Caffeine', count: coffeeCount, label: 'Coffee Runs', emptyText: 'Need coffee?', fillText: 'Fueling chats', tagColor: 'var(--text-secondary)' },
+              { emoji: '✈️', tag: 'Travel', count: travelCount, label: 'Getaways', emptyText: 'Where to next?', fillText: 'Making memories', tagColor: 'var(--accent)' },
+              { emoji: '🍿', tag: 'Fun', count: funCount, label: 'Movie Nights', emptyText: 'How about a movie?', fillText: 'Laughter & films', tagColor: 'var(--accent)' },
+              { emoji: '🛒', tag: 'Nest', count: groceryCount, label: 'Grocery Runs', emptyText: 'Fridge is empty!', fillText: 'Stocking our nest', tagColor: 'var(--text-secondary)' },
+            ].map((h) => (
+              <div
+                key={h.label}
+                style={{
+                  flex: '0 0 132px',
+                  padding: '0.75rem',
+                  borderRadius: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  background: 'var(--bg-well)',
+                  border: '1px solid var(--border-color)',
+                  minHeight: '104px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '1.15rem' }}>{h.emoji}</span>
+                  <span style={{ fontSize: '0.66rem', color: h.tagColor, fontWeight: 700 }}>{h.tag}</span>
                 </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                  Dinner Dates
+                <div style={{ marginTop: '0.35rem' }}>
+                  <div className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
+                    {h.count}
+                  </div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.12rem' }}>
+                    {h.label}
+                  </div>
                 </div>
-              </div>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {dinnerCount > 0 ? 'Delicious meals' : 'Time for a date!'}
-              </div>
-            </div>
-
-            {/* Coffee Runs */}
-            <div className="glass-panel" style={{
-              flex: '0 0 135px',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              boxShadow: 'var(--shadow-sm)',
-              minHeight: '105px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.2rem' }}>☕</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', fontWeight: 700 }}>CAFFEINE</span>
-              </div>
-              <div style={{ marginTop: '0.4rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
-                  {coffeeCount}
-                </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                  Coffee Runs
+                <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {h.count > 0 ? h.fillText : h.emptyText}
                 </div>
               </div>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {coffeeCount > 0 ? 'Fueling chats' : 'Need coffee?'}
-              </div>
-            </div>
-
-            {/* Trips */}
-            <div className="glass-panel" style={{
-              flex: '0 0 135px',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              boxShadow: 'var(--shadow-sm)',
-              minHeight: '105px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.2rem' }}>✈️</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--accent)', fontWeight: 700 }}>TRAVEL</span>
-              </div>
-              <div style={{ marginTop: '0.4rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
-                  {travelCount}
-                </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                  Getaways
-                </div>
-              </div>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {travelCount > 0 ? 'Making memories' : 'Where to next?'}
-              </div>
-            </div>
-
-            {/* Movie Nights */}
-            <div className="glass-panel" style={{
-              flex: '0 0 135px',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              boxShadow: 'var(--shadow-sm)',
-              minHeight: '105px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.2rem' }}>🍿</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--accent)', fontWeight: 700 }}>FUN</span>
-              </div>
-              <div style={{ marginTop: '0.4rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
-                  {funCount}
-                </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                  Movie Nights
-                </div>
-              </div>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {funCount > 0 ? 'Laughter & films' : 'How about a movie?'}
-              </div>
-            </div>
-
-            {/* Grocery Runs */}
-            <div className="glass-panel" style={{
-              flex: '0 0 135px',
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              border: 'var(--border-weight, 1px) solid var(--border-color)',
-              boxShadow: 'var(--shadow-sm)',
-              minHeight: '105px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '1.2rem' }}>🛒</span>
-                <span style={{ fontSize: '0.6rem', color: 'var(--text-secondary)', fontWeight: 700 }}>NEST</span>
-              </div>
-              <div style={{ marginTop: '0.4rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-title)', lineHeight: 1.1 }}>
-                  {groceryCount}
-                </div>
-                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '0.1rem' }}>
-                  Grocery Runs
-                </div>
-              </div>
-              <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {groceryCount > 0 ? 'Stocking our nest' : 'Fridge is empty!'}
-              </div>
-            </div>
-
+            ))}
           </div>
         )}
-      </div>
+      </FoldWidget>
 
       {/* Add Milestone Form */}
       {isAdding && (
-        <form onSubmit={handleCreateMilestone} className="glass-panel animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <h3 style={{ fontSize: '0.95rem', fontFamily: 'var(--font-title)', fontWeight: 700 }}>Log Event</h3>
+        <FoldWidget
+          icon={<Calendar size={15} />}
+          title="Log Event"
+          className="animate-fade-in"
+          bodyStyle={{ padding: '0.95rem 1rem' }}
+        >
+          <form onSubmit={handleCreateMilestone} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {/* Title Input Card */}
@@ -591,11 +486,12 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem', borderRadius: 'var(--radius-full)', fontWeight: 700 }}>
+          <button type="submit" className="fold-pill-navy" style={{ padding: '0.65rem', justifyContent: 'center', fontSize: '0.84rem' }}>
             <Check size={16} />
             <span>Add Event</span>
           </button>
-        </form>
+          </form>
+        </FoldWidget>
       )}
 
       {/* Segmented Filter Selector */}
@@ -735,7 +631,7 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
                   gap: '0.25rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                    <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0, flex: 1 }}>
+                    <h3 style={{ fontSize: '0.9rem', fontWeight: 600, fontFamily: 'var(--font-sans)', color: 'var(--text-primary)', margin: 0, flex: 1 }}>
                       {m.title}
                     </h3>
                     

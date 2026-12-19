@@ -4,7 +4,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit2,
+  PieChart,
   Plus,
+  Receipt,
   Sparkles,
   Star,
   X,
@@ -12,10 +14,12 @@ import {
 import { CategoryIcon, resolveItemIcon, isBrandIconKey, useApp } from '../context/AppContext';
 import { calculateMonthlyAccountRewards } from '../utils/cardRewardEngine';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
+import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import type { Account, Expense } from '../types';
 import { CategoryProgressList } from './CategoryProgressList';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { FoldAmount } from './FoldAmount';
+import { FoldWidget } from './FoldWidget';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 
@@ -59,6 +63,7 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
+  const { dragHandlers, dragStyle } = useSwipeToDismiss({ isOpen: !!account, onClose });
 
   if (!account) return null;
 
@@ -146,7 +151,8 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
       />
       <div
         className="bottom-sheet-panel show"
-        style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 111 }}
+        {...dragHandlers}
+        style={{ padding: '1rem 1.15rem 1.75rem 1.15rem', zIndex: 111, ...dragStyle }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bottom-sheet-grab" />
@@ -361,73 +367,81 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
 
         {/* Category Breakdown */}
         {categoryData.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.85rem' }}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
-              Spend by Category
-            </span>
-            <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ marginBottom: '0.85rem' }}>
+            <FoldWidget
+              icon={<PieChart size={15} />}
+              title="Spend by Category"
+              bodyStyle={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            >
               <CategorySegmentedBar data={categoryData} totalAmount={totalSpent} cSign={currency} />
               <div className="fold-hairline" />
               <CategoryProgressList data={categoryData} cSign={currency} />
-            </div>
+            </FoldWidget>
           </div>
         )}
 
         {/* Transactions on Account */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.9rem' }}>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
-            Transactions ({accountMonthlyExpenses.length})
-          </span>
-          {accountMonthlyExpenses.length === 0 ? (
-            <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              No expenses recorded on this account in {monthLabel}.
-            </div>
-          ) : (
-            <div className="fold-inner-card" style={{ padding: '0.1rem 0.95rem', overflow: 'hidden' }}>
-              {accountMonthlyExpenses.map((exp, idx) => {
-                const cat = categories.find((c) => c.id === exp.category);
-                const resolvedIcon = resolveItemIcon(exp, cat?.icon || '💳');
-                return (
-                  <div
-                    key={exp.id}
-                    onClick={() => {
-                      triggerNativeHaptic('light');
-                      setDetailExpenseId(exp.id);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.7rem',
-                      padding: '0.72rem 0',
-                      borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-                      <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                        <CategoryIcon icon={resolvedIcon} size={isBrandIconKey(resolvedIcon) ? 19 : 15} color="var(--text-primary)" />
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {exp.title}
+        <div style={{ marginBottom: '0.9rem' }}>
+          <FoldWidget
+            icon={<Receipt size={15} />}
+            title="Transactions"
+            rightAction={
+              <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)' }}>
+                {accountMonthlyExpenses.length}
+              </span>
+            }
+          >
+            {accountMonthlyExpenses.length === 0 ? (
+              <div style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                No expenses recorded on this account in {monthLabel}.
+              </div>
+            ) : (
+              <div style={{ padding: '0.1rem 0.95rem', overflow: 'hidden' }}>
+                {accountMonthlyExpenses.map((exp, idx) => {
+                  const cat = categories.find((c) => c.id === exp.category);
+                  const resolvedIcon = resolveItemIcon(exp, cat?.icon || '💳');
+                  return (
+                    <div
+                      key={exp.id}
+                      onClick={() => {
+                        triggerNativeHaptic('light');
+                        setDetailExpenseId(exp.id);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.7rem',
+                        padding: '0.72rem 0',
+                        borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
+                        <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
+                          <CategoryIcon icon={resolvedIcon} size={isBrandIconKey(resolvedIcon) ? 19 : 15} color="var(--text-primary)" />
                         </div>
-                        <div style={{ fontSize: '0.69rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.08rem' }}>
-                          {formatDate(exp.date)} · {cat?.name || exp.category}
-                          {!isSolo ? ` · ${exp.paidBy === currentUser ? 'You' : (exp.paidBy === 'A' ? household.nameA : household.nameB)}` : ''}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {exp.title}
+                          </div>
+                          <div style={{ fontSize: '0.69rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.08rem' }}>
+                            {formatDate(exp.date)} · {cat?.name || exp.category}
+                            {!isSolo ? ` · ${exp.paidBy === currentUser ? 'You' : (exp.paidBy === 'A' ? household.nameA : household.nameB)}` : ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
-                      <FoldAmount value={exp.amount} sign="-" fontSize="0.92rem" color="var(--text-primary)" />
-                      <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+                        <FoldAmount value={exp.amount} sign="-" fontSize="0.92rem" color="var(--text-primary)" />
+                        <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </FoldWidget>
         </div>
 
         {/* Sticky Thumb-Zone Actions */}
