@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp, CategoryIcon, resolveItemIcon, isBrandIconKey } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { 
@@ -22,6 +22,9 @@ interface BucketDetailSheetProps {
   onAddTransaction?: (bucketId: string) => void;
   onEditExpense?: (expenseId: string) => void;
 }
+
+const INITIAL_SPACE_TX_COUNT = 10;
+const SPACE_TX_PAGE_SIZE = 25;
 
 export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({ 
   bucketId, 
@@ -56,22 +59,13 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const partnerName = currentUser === 'A' ? household.nameB : household.nameA;
 
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
-  const [showAllTransactions, setShowAllTransactions] = useState<boolean>(false);
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_SPACE_TX_COUNT);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  useEffect(() => {
-    setShowAllTransactions(false);
-    setDetailExpenseId(null);
-  }, [bucketId, selectedMonth]);
-
-  const shellElement = isMounted ? (document.querySelector('.mobile-shell') || document.body) : null;
-
-
 
   const visibleExpenses = expenses.filter((expense) => {
     if (expense.visibility === 'private') {
@@ -86,11 +80,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
   const isPersonal = detailBucket?.type === 'personal';
 
-  const primaryCurrency = household.primaryCurrencyCode || 'INR';
-  const bucketCurrency = detailBucket?.currency || primaryCurrency;
-  const isMultiCurrency = bucketCurrency !== primaryCurrency;
-  const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
-
   // Extract all unique months from expenses scoped to this bucket (excluding settlements)
   const uniqueMonths = Array.from(
     new Set(
@@ -99,6 +88,30 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
         .map(e => e.date.substring(0, 7))
     )
   ).sort((a, b) => b.localeCompare(a));
+
+  const latestSpaceMonthsRef = useRef<string[]>([]);
+  latestSpaceMonthsRef.current = uniqueMonths;
+
+  // Default main household space ('b-1') to its latest active month; custom/trip spaces stay 'all'
+  useEffect(() => {
+    if (bucketId === 'b-1') {
+      setSelectedMonth(latestSpaceMonthsRef.current[0] || 'all');
+    } else {
+      setSelectedMonth('all');
+    }
+  }, [bucketId]);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_SPACE_TX_COUNT);
+    setDetailExpenseId(null);
+  }, [bucketId, selectedMonth]);
+
+  const shellElement = isMounted ? (document.querySelector('.mobile-shell') || document.body) : null;
+
+  const primaryCurrency = household.primaryCurrencyCode || 'INR';
+  const bucketCurrency = detailBucket?.currency || primaryCurrency;
+  const isMultiCurrency = bucketCurrency !== primaryCurrency;
+  const bucketCurrencySymbol = getCurrencySymbol(bucketCurrency);
 
   const formatMonth = (mStr: string) => {
     if (mStr === 'all') return 'All Time';
@@ -618,7 +631,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                   </div>
                 ) : (
                   <div>
-                    {(showAllTransactions ? detailExpenses : detailExpenses.slice(0, 6)).map((exp, idx, arr) => {
+                    {detailExpenses.slice(0, visibleCount).map((exp, idx, arr) => {
                       const payer = exp.paidBy === currentUser ? 'You' : partnerName;
                       const isOurs = exp.ownership === 'ours';
                       const catIcon = getCategoryIcon(exp.category);
@@ -719,35 +732,59 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 )}
               </FoldWidget>
 
-              {detailExpenses.length > 6 && (
-                <button
-                  type="button"
-                  className="fold-pill-slate"
-                  onClick={() => {
-                    triggerNativeHaptic('light', isHapticEnabled());
-                    setShowAllTransactions(!showAllTransactions);
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem 0.9rem',
-                    fontSize: '0.74rem',
-                    justifyContent: 'center',
-                    gap: '0.3rem'
-                  }}
-                >
-                  {showAllTransactions ? (
-                    <>
-                      <ChevronUp size={13} />
-                      <span>Show Fewer</span>
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown size={13} />
-                      <span>Show All {detailExpenses.length} Transactions</span>
-                    </>
-                  )}
-                </button>
-              )}
+              {detailExpenses.length > INITIAL_SPACE_TX_COUNT && (() => {
+                const remaining = detailExpenses.length - visibleCount;
+                const nextBatch = Math.min(SPACE_TX_PAGE_SIZE, remaining);
+                const isExpanded = visibleCount > INITIAL_SPACE_TX_COUNT;
+
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    {remaining > 0 ? (
+                      <button
+                        type="button"
+                        className="fold-pill-slate"
+                        onClick={() => {
+                          triggerNativeHaptic('light', isHapticEnabled());
+                          setVisibleCount(prev => prev + SPACE_TX_PAGE_SIZE);
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: '0.5rem 0.9rem',
+                          fontSize: '0.74rem',
+                          justifyContent: 'center',
+                          gap: '0.3rem',
+                        }}
+                      >
+                        <ChevronDown size={13} />
+                        <span>
+                          Load {nextBatch} More ({Math.min(visibleCount, detailExpenses.length)} of {detailExpenses.length})
+                        </span>
+                      </button>
+                    ) : null}
+
+                    {isExpanded && (
+                      <button
+                        type="button"
+                        className="fold-pill-slate"
+                        onClick={() => {
+                          triggerNativeHaptic('light', isHapticEnabled());
+                          setVisibleCount(INITIAL_SPACE_TX_COUNT);
+                        }}
+                        style={{
+                          flex: remaining > 0 ? '0 0 auto' : 1,
+                          padding: '0.5rem 0.9rem',
+                          fontSize: '0.74rem',
+                          justifyContent: 'center',
+                          gap: '0.3rem',
+                        }}
+                      >
+                        <ChevronUp size={13} />
+                        <span>{remaining > 0 ? 'Collapse' : 'Show Fewer'}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {shellElement && detailExpenseId && (() => {
