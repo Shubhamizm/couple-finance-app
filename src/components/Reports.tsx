@@ -6,6 +6,7 @@ import { Fairness } from './Fairness';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 
 export const Reports: React.FC = () => {
   const { expenses, savingsGoals, household, categories } = useApp();
@@ -248,7 +249,10 @@ export const Reports: React.FC = () => {
                     <button
                       key={data.month}
                       type="button"
-                      onClick={() => setSelectedTrendBar(idx)}
+                      onClick={() => {
+                        triggerNativeHaptic('light', isHapticEnabled());
+                        setSelectedTrendBar(idx);
+                      }}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',

@@ -21,10 +21,10 @@ const Budgets = lazy(() => import('./components/Budgets').then(m => ({ default: 
 const Savings = lazy(() => import('./components/Savings').then(m => ({ default: m.Savings })));
 const Timeline = lazy(() => import('./components/Timeline').then(m => ({ default: m.Timeline })));
 const ActivityHistory = lazy(() => import('./components/ActivityHistory').then(m => ({ default: m.ActivityHistory })));
-const Reports = lazy(() => import('./components/Reports').then(m => ({ default: m.Reports })));
 const ExpenseForm = lazy(() => import('./components/ExpenseForm').then(m => ({ default: m.ExpenseForm })));
 const BucketDetailSheet = lazy(() => import('./components/BucketDetailSheet').then(m => ({ default: m.BucketDetailSheet })));
 const AccountDetailSheet = lazy(() => import('./components/AccountDetailSheet').then(m => ({ default: m.AccountDetailSheet })));
+const TransactionDetailSheet = lazy(() => import('./components/TransactionDetailSheet').then(m => ({ default: m.TransactionDetailSheet })));
 import type { RecurringExpense, Account, AppNotification, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
@@ -180,18 +180,79 @@ const ReactSplash: React.FC = () => {
   );
 };
 
+const parseNotificationMeta = (rawMeta: AppNotification['meta']): Record<string, any> | undefined => {
+  if (!rawMeta) return undefined;
+  if (typeof rawMeta === 'string') {
+    try {
+      return JSON.parse(rawMeta);
+    } catch {
+      return undefined;
+    }
+  }
+  return rawMeta as Record<string, any>;
+};
+
+const hasNotificationAction = (n: AppNotification): boolean => {
+  const meta = parseNotificationMeta(n.meta);
+  if (!meta) return false;
+  return Boolean(meta.expenseId || meta.goalId || meta.url || meta.prefill || meta.amount);
+};
+
+const formatRelativeNotificationTime = (timestamp?: string): string => {
+  if (!timestamp) return '';
+  const d = new Date(timestamp);
+  if (isNaN(d.getTime())) return '';
+
+  const diffMs = Date.now() - d.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins >= 0 && diffMins < 1) return 'Just now';
+  if (diffMins > 0 && diffMins < 60) return `${diffMins}m ago`;
+
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours > 0 && diffHours < 24 && d.toDateString() === new Date().toDateString()) {
+    return `${diffHours}h ago`;
+  }
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) {
+    return `Yesterday · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  }
+
+  const isSameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString([], isSameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: '2-digit' });
+};
+
+type NotificationDateGroup = 'Today' | 'Yesterday' | 'Earlier';
+
+const getNotificationDateGroup = (timestamp?: string): NotificationDateGroup => {
+  if (!timestamp) return 'Earlier';
+  const d = new Date(timestamp);
+  if (isNaN(d.getTime())) return 'Earlier';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return 'Earlier';
+};
+
 interface SwipeableNotificationCardProps {
   notification: AppNotification;
   onClick: () => void;
   onDelete: (id: string) => void;
+  onHaptic?: (type?: HapticType) => void;
   showDivider?: boolean;
+  isActionable?: boolean;
 }
 
 const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
   notification: n,
   onClick,
   onDelete,
-  showDivider = false
+  onHaptic,
+  showDivider = false,
+  isActionable = false
 }) => {
   const [translateX, setTranslateX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -201,6 +262,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
   const startYRef = useRef(0);
   const isDraggingRef = useRef(false);
   const isHorizontalSwipeRef = useRef<boolean | null>(null);
+  const thresholdHapticFiredRef = useRef(false);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
@@ -208,6 +270,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
     startYRef.current = touch.clientY;
     isDraggingRef.current = true;
     isHorizontalSwipeRef.current = null;
+    thresholdHapticFiredRef.current = false;
     setIsSwiping(true);
   };
 
@@ -236,7 +299,14 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
     if (!isHorizontalSwipeRef.current) return;
 
     if (deltaX < 0) {
-      setTranslateX(Math.max(deltaX, -100));
+      const clampedX = Math.max(deltaX, -100);
+      if (clampedX < -60 && !thresholdHapticFiredRef.current) {
+        thresholdHapticFiredRef.current = true;
+        onHaptic?.('light');
+      } else if (clampedX >= -60) {
+        thresholdHapticFiredRef.current = false;
+      }
+      setTranslateX(clampedX);
     } else {
       setTranslateX(Math.min(deltaX * 0.15, 10));
     }
@@ -251,6 +321,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
     setIsSwiping(false);
 
     if (isHorizontalSwipeRef.current && translateX < -60) {
+      onHaptic?.('medium');
       setTranslateX(-250);
       setIsDeleting(true);
       setTimeout(() => {
@@ -263,18 +334,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
   };
 
   const isUnread = n.status === 'unread';
-
-  let formattedTime = '';
-  if (n.timestamp) {
-    try {
-      const d = new Date(n.timestamp);
-      if (!isNaN(d.getTime())) {
-        formattedTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-      }
-    } catch (err) {
-      console.error("Error formatting notification timestamp:", err);
-    }
-  }
+  const formattedTime = formatRelativeNotificationTime(n.timestamp);
 
   const renderNotifIcon = () => {
     const iconColor = isUnread ? 'var(--accent)' : 'var(--text-primary)';
@@ -305,6 +365,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
       <div
         onClick={(e) => {
           e.stopPropagation();
+          onHaptic?.('medium');
           setIsDeleting(true);
           setTimeout(() => onDelete(n.id), 200);
         }}
@@ -344,9 +405,9 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: '0.75rem',
-          padding: '0.85rem 0.9rem',
-          minHeight: '54px',
-          background: 'var(--bg-card, #ffffff)',
+          padding: '0.82rem 0.95rem',
+          minHeight: '56px',
+          background: 'var(--bg-card)',
           cursor: 'pointer',
           position: 'relative',
           zIndex: 2,
@@ -380,7 +441,7 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                 }} />
               )}
               <span style={{
-                fontSize: '0.82rem',
+                fontSize: '0.84rem',
                 fontWeight: isUnread ? 700 : 600,
                 color: isUnread ? 'var(--text-primary)' : 'var(--text-secondary)',
                 textOverflow: 'ellipsis',
@@ -390,41 +451,18 @@ const SwipeableNotificationCard: React.FC<SwipeableNotificationCardProps> = ({
                 {n.title || 'Notification'}
               </span>
             </div>
-            <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
               {formattedTime}
             </span>
           </div>
-          <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.38 }}>
             {n.message || ''}
           </span>
         </div>
 
-        {/* Delete trash button */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsDeleting(true);
-            setTimeout(() => onDelete(n.id), 200);
-          }}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-muted)',
-            opacity: 0.65,
-            cursor: 'pointer',
-            padding: '0.35rem',
-            borderRadius: 'var(--radius-sm)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            transition: 'all 0.18s'
-          }}
-          title="Delete notification"
-        >
-          <Trash2 size={14} />
-        </button>
+        {isActionable && (
+          <ChevronRight size={15} style={{ color: 'var(--text-muted)', opacity: 0.65, flexShrink: 0 }} />
+        )}
       </div>
     </div>
   );
@@ -618,6 +656,8 @@ const App: React.FC = () => {
 
   const [showDashboardCustomizer, setShowDashboardCustomizer] = useState(false);
   const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
+  const [notifFilter, setNotifFilter] = useState<'all' | 'unread'>('all');
+  const [notifDetailExpenseId, setNotifDetailExpenseId] = useState<string | null>(null);
   const [partnerCodeInput, setPartnerCodeInput] = useState('');
 
   const [rateSearchQuery, setRateSearchQuery] = useState('');
@@ -732,7 +772,6 @@ const App: React.FC = () => {
       if (settingsSubScreen === 'notifications') return 'Notifications';
       return 'Settings';
     }
-    if (showReportsSheet) return 'Reports';
     if (showExpenseForm) return editExpenseId ? 'Edit Expense' : 'New Expense';
     if (showAddRecForm) return editingRecId ? 'Configure Recurring Item' : 'New Recurring Item';
     if (isAddingBucket || editingBucketId !== null) return editingBucketId ? `Edit ${UI_TERMINOLOGY.bucket}` : `Configure ${UI_TERMINOLOGY.bucket}`;
@@ -887,7 +926,6 @@ const App: React.FC = () => {
     const month = String(today.getMonth() + 1).padStart(2, '0');
     return `${year}-${month}`;
   });
-  const [showReportsSheet, setShowReportsSheet] = useState(false);
   const [showRecConfigSheet, setShowRecConfigSheet] = useState(false);
   const [editExpenseId, setEditExpenseId] = useState<string | undefined>(undefined);
 
@@ -1521,7 +1559,6 @@ const App: React.FC = () => {
     }
     setShowAddRecForm(false);
     setShowSettings(false);
-    setShowReportsSheet(false);
   }, [activeSubScreen, activeTab]);
 
   const buildUniqueIconGrid = (searchText: string, categoryEmojis: string[], selectedChar: string): { iconStr: string; type: 'emoji' }[] => {
@@ -1854,7 +1891,6 @@ const App: React.FC = () => {
 
   const handleNavigateToScreen = (screenName: string) => {
     setShowSettings(false);
-    setShowReportsSheet(false);
     setShowExpenseForm(false);
     setShowAddRecForm(false);
     setIsAddingBudget(false);
@@ -7068,19 +7104,6 @@ const App: React.FC = () => {
                               "Show labels history inside forms"
                             )
                           ])}
-
-                          {renderSettingsSection("Analytics", [
-                            renderSettingsRow(
-                              <Activity size={18} style={{ color: 'var(--primary)' }} />,
-                              "Reports & Analytics",
-                              <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                              () => {
-                                setShowSettings(false);
-                                setShowReportsSheet(true);
-                              },
-                              "View historical category statistics and monthly cashflow reports"
-                            )
-                          ])}
                         </div>
                       )}
 
@@ -7463,6 +7486,7 @@ const App: React.FC = () => {
                               <Bell size={18} style={{ color: 'var(--primary)' }} />,
                               "Push Notifications",
                               renderToggle(isPushSubscribed, async () => {
+                                triggerHaptic('light');
                                 if (isPushSubscribed) {
                                   await unsubscribeFromPushNotifications();
                                 } else {
@@ -7477,30 +7501,37 @@ const App: React.FC = () => {
                           {isPushSubscribed && renderSettingsSection("Preferences", [
                             renderSettingsRow(
                               <Receipt size={18} style={{ color: 'var(--primary)' }} />,
-                              "Shared Expenses",
-                              renderToggle(notificationPreferences?.expense !== false, () =>
-                                updateNotificationPreference('expense', !notificationPreferences?.expense)
-                              ),
+                              isSolo ? "Expenses & Bills" : "Shared Expenses",
+                              renderToggle(notificationPreferences?.expense !== false, () => {
+                                triggerHaptic('light');
+                                updateNotificationPreference('expense', !(notificationPreferences?.expense !== false));
+                              }),
                               undefined,
-                              "Notify when partner adds/updates transactions"
+                              isSolo
+                                ? "Notify when bills or expenses are logged"
+                                : "Notify when partner adds/updates transactions"
                             ),
                             renderSettingsRow(
                               <PiggyBank size={18} style={{ color: 'var(--primary)' }} />,
                               "Savings Goals",
-                              renderToggle(notificationPreferences?.goal !== false, () =>
-                                updateNotificationPreference('goal', !notificationPreferences?.goal)
-                              ),
+                              renderToggle(notificationPreferences?.goal !== false, () => {
+                                triggerHaptic('light');
+                                updateNotificationPreference('goal', !(notificationPreferences?.goal !== false));
+                              }),
                               undefined,
                               "Notify when savings milestones are reached"
                             ),
                             renderSettingsRow(
                               <Bell size={18} style={{ color: 'var(--primary)' }} />,
                               "General Activity",
-                              renderToggle(notificationPreferences?.activity !== false, () =>
-                                updateNotificationPreference('activity', !notificationPreferences?.activity)
-                              ),
+                              renderToggle(notificationPreferences?.activity !== false, () => {
+                                triggerHaptic('light');
+                                updateNotificationPreference('activity', !(notificationPreferences?.activity !== false));
+                              }),
                               undefined,
-                              "Notify when budgets are updated or partner logs in"
+                              isSolo
+                                ? "Notify for budget alerts and account activity"
+                                : "Notify when budgets are updated or partner logs in"
                             )
                           ])}
                         </div>
@@ -7701,7 +7732,6 @@ const App: React.FC = () => {
                       setOpenLedgerTrendsDirectly(false);
                       setOpenSpendingDetailDirectly(false);
                       setShowSettings(false);
-                      setShowReportsSheet(false);
                       setShowExpenseForm(false);
                       setShowAddRecForm(false);
                       setIsAddingBudget(false);
@@ -8022,7 +8052,10 @@ const App: React.FC = () => {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <button
                               type="button"
-                              onClick={() => setActiveSubScreen(null)}
+                              onClick={() => {
+                                triggerHaptic('light');
+                                setActiveSubScreen(null);
+                              }}
                               style={{
                                 background: 'none',
                                 border: 'none',
@@ -8037,10 +8070,10 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Link Partner</h2>
+                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Link Partner</h2>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Generate invite code or sync timelines</p>
+                            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Generate invite code or sync timelines</p>
                             <button
                               type="button"
                               onClick={togglePartnerLinkInfo}
@@ -8095,7 +8128,7 @@ const App: React.FC = () => {
       </div>
 
       {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showReportsSheet && !showDashboardCustomizer && !showNotificationsDrawer && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
+      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showDashboardCustomizer && !showNotificationsDrawer && !notifDetailExpenseId && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
         <div
           className={`fab-container ${isFabScrollHidden ? 'is-scroll-hidden' : ''}`}
           style={{
@@ -8143,32 +8176,6 @@ const App: React.FC = () => {
         </div>
       )}
 
-
-      {/* CASHEW SLIDING BOTTOM SHEET FOR REPORTS */}
-      <div
-        className={`bottom-sheet-backdrop ${showReportsSheet ? 'show' : ''}`}
-        onClick={() => setShowReportsSheet(false)}
-      />
-      <div className={`bottom-sheet-panel ${showReportsSheet ? 'show' : ''}`} style={{ maxHeight: '90%' }}>
-        <div className="bottom-sheet-grab" />
-        {showReportsSheet && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.5rem', marginBottom: '0.25rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowReportsSheet(false)}
-                style={{ padding: '0.25rem 0.65rem', fontSize: '0.7rem', borderRadius: 'var(--radius-full)' }}
-              >
-                Close Analytics
-              </button>
-            </div>
-            <Suspense fallback={null}>
-              <Reports />
-            </Suspense>
-          </div>
-        )}
-      </div>
 
       {/* ACCOUNTS SETTINGS BOTTOM SHEET */}
       <div
@@ -9446,7 +9453,7 @@ const App: React.FC = () => {
       </div>
 
       {/* BOTTOM TAB FLOATING BAR */}
-      {!showSettings && !showExpenseForm && !showReportsSheet && !showAddRecForm && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !activeSubScreen && (
+      {!showSettings && !showExpenseForm && !showAddRecForm && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !activeSubScreen && (
         <nav className="bottom-nav">
           {pinnedTabs.map((tabId) => {
             const meta = tabMetadata[tabId];
@@ -9461,7 +9468,6 @@ const App: React.FC = () => {
               setOpenLedgerTrendsDirectly(false);
               setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
-              setShowReportsSheet(false);
               setShowExpenseForm(false);
               setShowAddRecForm(false);
               setIsAddingBudget(false);
@@ -9504,7 +9510,6 @@ const App: React.FC = () => {
               setOpenLedgerTrendsDirectly(false);
               setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
-              setShowReportsSheet(false);
               setShowExpenseForm(false);
               setShowAddRecForm(false);
               setIsAddingBudget(false);
@@ -9520,7 +9525,6 @@ const App: React.FC = () => {
                 setActiveTab('more');
                 setActiveSubScreen(null);
                 setShowSettings(false);
-                setShowReportsSheet(false);
                 setShowExpenseForm(false);
                 setShowAddRecForm(false);
                 setIsAddingBudget(false);
@@ -10339,194 +10343,337 @@ const App: React.FC = () => {
       </div>
 
       {/* ACTIVITY NOTIFICATIONS DRAWER BOTTOM SHEET */}
-      <div
-        className={`bottom-sheet-backdrop ${showNotificationsDrawer ? 'show' : ''}`}
-        style={{ zIndex: 1300 }}
-        onClick={() => setShowNotificationsDrawer(false)}
-      />
-      <div className={`bottom-sheet-panel ${showNotificationsDrawer ? 'show' : ''}`} style={{ height: '80vh', maxHeight: '90%', display: 'flex', flexDirection: 'column', zIndex: 1301 }}>
-        <div className="bottom-sheet-grab" />
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '0.5rem 0.25rem', overflow: 'hidden' }}>
-          {/* Header */}
-          <div className="fold-sheet-header" style={{ marginBottom: '1rem', flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setShowNotificationsDrawer(false)}
-              aria-label="Close notifications"
-              className="fold-circle-close-btn"
-            >
-              <X size={16} />
-            </button>
-            <div className="fold-sheet-title-wrap">
-              <h3 className="fold-sheet-title">Activity Notifications</h3>
-              <p className="fold-sheet-subtitle">Real-time updates from your partner</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowNotificationsDrawer(false)}
-              aria-label="Done notifications"
-              className="fold-circle-confirm-btn"
-            >
-              <Check size={16} />
-            </button>
-          </div>
+      {(() => {
+        const closeNotificationsDrawer = () => {
+          setShowNotificationsDrawer(false);
+          setNotifFilter('all');
+        };
 
-          {/* Action buttons (Mark all read, Clear) */}
-          {userNotifications.length > 0 && (
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={markAllNotificationsAsRead}
-                className="fold-pill-slate"
-                style={{ flex: 1, padding: '0.48rem', fontSize: '0.74rem', justifyContent: 'center', gap: '0.3rem' }}
-              >
-                <Check size={14} />
-                <span>Mark all read</span>
-              </button>
-              <button
-                type="button"
-                onClick={clearAllNotifications}
-                style={{
-                  flex: 1,
-                  padding: '0.48rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--semantic-negative-bg)',
-                  border: '1px solid var(--semantic-negative-border)',
-                  color: 'var(--semantic-negative)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.3rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <Trash2 size={14} />
-                <span>Clear all</span>
-              </button>
-            </div>
-          )}
+        const filteredNotifications =
+          notifFilter === 'unread'
+            ? userNotifications.filter((n) => n.status === 'unread')
+            : userNotifications;
 
-          {/* Notifications List */}
-          <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingBottom: '2.5rem' }}>
-            {userNotifications.length === 0 ? (
-              <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 1.5rem', gap: '0.55rem', marginTop: '0.5rem' }}>
-                <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
-                  <Bell size={20} style={{ color: 'var(--text-secondary)' }} />
-                </div>
-                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>All caught up!</span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center' }}>No new activity notifications from your partner.</span>
-              </div>
-            ) : (
-              <div>
-                <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
-                  {userNotifications.map((n, idx) => (
-                    <SwipeableNotificationCard
-                      key={n.id}
-                      notification={n}
-                      showDivider={idx > 0}
-                      onDelete={deleteNotification}
+        const dateGroups: { label: NotificationDateGroup; items: AppNotification[] }[] = (
+          ['Today', 'Yesterday', 'Earlier'] as NotificationDateGroup[]
+        )
+          .map((label) => ({
+            label,
+            items: filteredNotifications.filter((n) => getNotificationDateGroup(n.timestamp) === label),
+          }))
+          .filter((g) => g.items.length > 0);
+
+        const openLoggedExpenseDetail = async (targetId: string) => {
+          const found = expenses.find((e) => e.id === targetId);
+          closeNotificationsDrawer();
+          if (found) {
+            setNotifDetailExpenseId(found.id);
+          } else {
+            await showAlert(
+              'Transaction Unavailable',
+              'This transaction may have been deleted or archived.'
+            );
+          }
+        };
+
+        const handleNotificationClick = async (n: AppNotification) => {
+          triggerHaptic('light');
+          markNotificationAsRead(n.id);
+          const meta = parseNotificationMeta(n.meta);
+
+          if (meta?.expenseId) {
+            await openLoggedExpenseDetail(meta.expenseId);
+            return;
+          }
+
+          if (meta?.goalId) {
+            setActiveTab('savings');
+            setActiveSubScreen(null);
+            setSelectedSavingsGoalId(meta.goalId);
+            closeNotificationsDrawer();
+            return;
+          }
+
+          const openPrefillExpenseForm = (
+            fields: {
+              amount: number;
+              title: string;
+              category: string;
+              date?: string;
+              originalAmount?: number;
+              originalCurrency?: string;
+              exchangeRate?: number;
+              recurringExpenseId?: string;
+            }
+          ) => {
+            let notifDate = fields.date;
+            if (!notifDate && n.timestamp) {
+              const d = new Date(n.timestamp);
+              if (!isNaN(d.getTime())) {
+                notifDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              }
+            }
+            setPrefilledExpenseData({
+              amount: fields.amount,
+              title: fields.title,
+              category: fields.category,
+              date: notifDate,
+              originalAmount: fields.originalAmount,
+              originalCurrency: fields.originalCurrency,
+              exchangeRate: fields.exchangeRate,
+              recurringExpenseId: fields.recurringExpenseId,
+              isRecurring: !!fields.recurringExpenseId,
+            });
+            setEditExpenseId(undefined);
+            setShowExpenseForm(true);
+            closeNotificationsDrawer();
+          };
+
+          if (meta?.url) {
+            const resolvedUrl = new URL(meta.url, window.location.href);
+            const urlParams = resolvedUrl.searchParams;
+            if (urlParams.get('prefill') === 'true') {
+              openPrefillExpenseForm({
+                amount: parseFloat(urlParams.get('amount') || '0'),
+                title: urlParams.get('title') || '',
+                category: urlParams.get('category') || '',
+                date: urlParams.get('date') || meta?.date,
+                originalAmount: urlParams.get('originalAmount') ? parseFloat(urlParams.get('originalAmount') || '0') : undefined,
+                originalCurrency: urlParams.get('originalCurrency') || undefined,
+                exchangeRate: urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined,
+                recurringExpenseId: urlParams.get('recurringExpenseId') || undefined,
+              });
+              return;
+            }
+
+            const editId = urlParams.get('editId');
+            if (editId) {
+              await openLoggedExpenseDetail(editId);
+              return;
+            }
+          }
+
+          if (meta?.prefill || meta?.amount) {
+            openPrefillExpenseForm({
+              amount: meta?.amount || 0,
+              title: meta?.title || '',
+              category: meta?.category || '',
+              date: meta?.date,
+              originalAmount: meta?.originalAmount,
+              originalCurrency: meta?.originalCurrency,
+              exchangeRate: meta?.exchangeRate,
+              recurringExpenseId: meta?.recurringExpenseId,
+            });
+            return;
+          }
+
+          closeNotificationsDrawer();
+        };
+
+        return (
+          <>
+            <div
+              className={`bottom-sheet-backdrop ${showNotificationsDrawer ? 'show' : ''}`}
+              style={{ zIndex: 1300 }}
+              onClick={() => {
+                triggerHaptic('light');
+                closeNotificationsDrawer();
+              }}
+            />
+            <div className={`bottom-sheet-panel ${showNotificationsDrawer ? 'show' : ''}`} style={{ height: '80vh', maxHeight: '90%', display: 'flex', flexDirection: 'column', zIndex: 1301 }}>
+              <div className="bottom-sheet-grab" />
+              <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: '0.5rem 0.25rem', overflow: 'hidden' }}>
+                {/* Header */}
+                <div className="fold-sheet-header" style={{ marginBottom: '0.85rem', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      closeNotificationsDrawer();
+                    }}
+                    aria-label="Close notifications"
+                    className="fold-circle-close-btn"
+                  >
+                    <X size={16} />
+                  </button>
+                  <div className="fold-sheet-title-wrap">
+                    <h3 className="fold-sheet-title">Notifications</h3>
+                    <p className="fold-sheet-subtitle">
+                      {unreadCount > 0
+                        ? `${unreadCount} unread`
+                        : isSolo
+                          ? 'Expenses, bills & goal updates'
+                          : 'Activity, bills & partner updates'}
+                    </p>
+                  </div>
+                  {unreadCount > 0 ? (
+                    <button
+                      type="button"
                       onClick={() => {
-                    markNotificationAsRead(n.id);
-                    let meta = n.meta;
-                    if (typeof meta === 'string') {
-                      try {
-                        meta = JSON.parse(meta);
-                      } catch (err) {
-                        console.error("Failed to parse metadata JSON string:", err);
-                      }
-                    }
+                        triggerHaptic('light');
+                        markAllNotificationsAsRead();
+                      }}
+                      aria-label="Mark all notifications as read"
+                      title="Mark all as read"
+                      className="fold-circle-confirm-btn"
+                    >
+                      <Check size={16} />
+                    </button>
+                  ) : (
+                    <div style={{ width: '36px', height: '36px', flexShrink: 0 }} />
+                  )}
+                </div>
 
-                    if (meta?.expenseId) {
-                      setEditExpenseId(meta.expenseId);
-                      setPrefilledExpenseData(undefined);
-                      setShowExpenseForm(true);
-                      setActiveTab('ledger');
-                      setActiveSubScreen(null);
-                    } else if (meta?.goalId) {
-                      setActiveTab('savings');
-                      setActiveSubScreen(null);
-                      setSelectedSavingsGoalId(meta.goalId);
-                    } else if (meta?.url) {
-                      const resolvedUrl = new URL(meta.url, window.location.href);
-                      const urlParams = resolvedUrl.searchParams;
-                      if (urlParams.get('prefill') === 'true') {
-                        const amount = parseFloat(urlParams.get('amount') || '0');
-                        const title = urlParams.get('title') || '';
-                        const category = urlParams.get('category') || '';
-                        const originalAmount = urlParams.get('originalAmount') ? parseFloat(urlParams.get('originalAmount') || '0') : undefined;
-                        const originalCurrency = urlParams.get('originalCurrency') || undefined;
-                        const exchangeRate = urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined;
-                        const recurringExpenseId = urlParams.get('recurringExpenseId') || undefined;
+                {/* Filter + Clear bar */}
+                {userNotifications.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.85rem', flexShrink: 0 }}>
+                    <div className="segment-tabs" style={{ display: 'inline-flex', width: 'auto' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setNotifFilter('all');
+                        }}
+                        className={`segment-tab ${notifFilter === 'all' ? 'active' : ''}`}
+                        style={{ padding: '0.3rem 0.78rem', fontSize: '0.73rem', border: 'none', cursor: 'pointer' }}
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setNotifFilter('unread');
+                        }}
+                        className={`segment-tab ${notifFilter === 'unread' ? 'active' : ''}`}
+                        style={{ padding: '0.3rem 0.78rem', fontSize: '0.73rem', border: 'none', cursor: 'pointer' }}
+                      >
+                        Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}
+                      </button>
+                    </div>
 
-                        let notifDate: string | undefined = urlParams.get('date') || (meta as any)?.date;
-                        if (!notifDate && n.timestamp) {
-                          const d = new Date(n.timestamp);
-                          if (!isNaN(d.getTime())) {
-                            const year = d.getFullYear();
-                            const month = String(d.getMonth() + 1).padStart(2, '0');
-                            const day = String(d.getDate()).padStart(2, '0');
-                            notifDate = `${year}-${month}-${day}`;
-                          }
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        triggerHaptic('medium');
+                        const confirmed = await showConfirm(
+                          'Clear Notifications',
+                          'Remove all notifications from your inbox? This cannot be undone.',
+                          'Clear All',
+                          'Cancel',
+                          true
+                        );
+                        if (confirmed) {
+                          triggerHaptic('medium');
+                          clearAllNotifications();
+                          setNotifFilter('all');
                         }
+                      }}
+                      style={{
+                        padding: '0.38rem 0.78rem',
+                        fontSize: '0.73rem',
+                        fontWeight: 700,
+                        borderRadius: 'var(--radius-full)',
+                        background: 'var(--semantic-negative-bg)',
+                        border: '1px solid var(--semantic-negative-border)',
+                        color: 'var(--semantic-negative)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.3rem',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Trash2 size={13} />
+                      <span>Clear all</span>
+                    </button>
+                  </div>
+                )}
 
-                        setPrefilledExpenseData({
-                          amount,
-                          title,
-                          category,
-                          date: notifDate,
-                          originalAmount,
-                          originalCurrency,
-                          exchangeRate,
-                          recurringExpenseId,
-                          isRecurring: !!recurringExpenseId
-                        });
-                        setEditExpenseId(undefined);
-                        setShowExpenseForm(true);
-                      } else if (urlParams.get('editId')) {
-                        const editId = urlParams.get('editId');
-                        if (editId) {
-                          setEditExpenseId(editId);
-                          setPrefilledExpenseData(undefined);
-                          setShowExpenseForm(true);
-                        }
-                      }
-                    } else if ((meta as any)?.prefill || (meta as any)?.amount) {
-                      let notifDate: string | undefined = (meta as any)?.date;
-                      if (!notifDate && n.timestamp) {
-                        const d = new Date(n.timestamp);
-                        if (!isNaN(d.getTime())) {
-                          const year = d.getFullYear();
-                          const month = String(d.getMonth() + 1).padStart(2, '0');
-                          const day = String(d.getDate()).padStart(2, '0');
-                          notifDate = `${year}-${month}-${day}`;
-                        }
-                      }
-                      setPrefilledExpenseData({
-                        amount: (meta as any)?.amount || 0,
-                        title: (meta as any)?.title || '',
-                        category: (meta as any)?.category || '',
-                        date: notifDate,
-                        originalAmount: (meta as any)?.originalAmount,
-                        originalCurrency: (meta as any)?.originalCurrency,
-                        exchangeRate: (meta as any)?.exchangeRate,
-                        recurringExpenseId: (meta as any)?.recurringExpenseId,
-                        isRecurring: !!(meta as any)?.recurringExpenseId
-                      });
-                      setEditExpenseId(undefined);
-                      setShowExpenseForm(true);
-                    }
-                    setShowNotificationsDrawer(false);
-                  }}
-                />
-                  ))}
+                {/* Notifications List */}
+                <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem', paddingBottom: '2.5rem' }}>
+                  {userNotifications.length === 0 ? (
+                    <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2.5rem 1.5rem', gap: '0.55rem', marginTop: '0.5rem' }}>
+                      <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
+                        <Bell size={20} style={{ color: 'var(--text-secondary)' }} />
+                      </div>
+                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>All caught up!</span>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                        No new expenses, bills, or goal alerts.
+                      </span>
+                    </div>
+                  ) : filteredNotifications.length === 0 ? (
+                    <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2.25rem 1.5rem', gap: '0.55rem', marginTop: '0.5rem' }}>
+                      <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
+                        <Check size={19} style={{ color: 'var(--semantic-positive)' }} />
+                      </div>
+                      <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>No unread notifications</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setNotifFilter('all');
+                        }}
+                        className="fold-pill-slate"
+                        style={{ marginTop: '0.25rem', padding: '0.4rem 0.9rem', fontSize: '0.74rem' }}
+                      >
+                        Show all ({userNotifications.length})
+                      </button>
+                    </div>
+                  ) : (
+                    dateGroups.map((group) => (
+                      <div key={group.label} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        <span style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          color: 'var(--text-muted)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.06em',
+                          paddingLeft: '0.25rem',
+                        }}>
+                          {group.label}
+                        </span>
+                        <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                          {group.items.map((n, idx) => (
+                            <SwipeableNotificationCard
+                              key={n.id}
+                              notification={n}
+                              showDivider={idx > 0}
+                              isActionable={hasNotificationAction(n)}
+                              onHaptic={triggerHaptic}
+                              onDelete={deleteNotification}
+                              onClick={() => {
+                                handleNotificationClick(n);
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      </div>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* Read-First Transaction Detail Sheet from Notification Tap */}
+      {notifDetailExpenseId && (
+        <Suspense fallback={null}>
+          <TransactionDetailSheet
+            expense={expenses.find((e) => e.id === notifDetailExpenseId) || null}
+            onClose={() => setNotifDetailExpenseId(null)}
+            onEditExpense={(id) => {
+              setNotifDetailExpenseId(null);
+              setEditExpenseId(id);
+              setPrefilledExpenseData(undefined);
+              setShowExpenseForm(true);
+            }}
+          />
+        </Suspense>
+      )}
       {/* Custom Global overlays */}
       {/* Manual Exchange Rate Override Dialog */}
       {editingRateCode && (
@@ -10775,9 +10922,9 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
         }
         .privacy-card:hover {
           transform: translateY(-1px);
-          border-color: var(--primary) !important;
-          background: linear-gradient(135deg, rgba(212, 149, 39, 0.12) 0%, rgba(212, 149, 39, 0.05) 100%) !important;
-          box-shadow: 0 4px 12px rgba(212, 149, 39, 0.06);
+          border-color: var(--accent) !important;
+          background: var(--accent-light) !important;
+          box-shadow: var(--shadow-sm);
         }
       `}</style>
 
@@ -10794,51 +10941,45 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
         <HoneylyLogo size={56} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.1rem' }}>
           <h1 style={{ margin: 0, fontFamily: "var(--font-title)", fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>honeyly</h1>
-          <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: "var(--font-sans)", fontWeight: 500 }}>Shared Finances, Together</p>
+          <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: "var(--font-sans)", fontWeight: 500 }}>Shared Finances, Together</p>
         </div>
       </div>
 
       {/* Log In / Sign Up Card (Primary Focus, Above the Fold) */}
       <div className="fold-inner-card" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem 1.1rem', marginBottom: '1.25rem', flexShrink: 0, boxShadow: 'var(--shadow-sm)' }}>
-        <div style={{ display: 'flex', borderBottom: 'var(--border-weight, 1px) solid var(--border-color)', paddingBottom: '0.4rem' }}>
+        <div className="segment-tabs" style={{ display: 'flex', width: '100%' }}>
           <button
             type="button"
-            onClick={() => { setIsSignUp(false); setErrorMsg(null); }}
+            onClick={() => {
+              triggerNativeHaptic('light', localStorage.getItem('us_finance_haptic_feedback') !== 'false');
+              setIsSignUp(false);
+              setErrorMsg(null);
+            }}
+            className={`segment-tab ${!isSignUp ? 'active' : ''}`}
             style={{
               flex: 1,
-              background: 'none',
               border: 'none',
-              fontFamily: 'var(--font-sans)',
               fontSize: '0.82rem',
-              fontWeight: 700,
-              color: !isSignUp ? 'var(--accent)' : 'var(--text-muted)',
-              padding: '0.4rem 0',
+              padding: '0.45rem 0',
               cursor: 'pointer',
-              letterSpacing: '0.01em',
-              borderBottom: !isSignUp ? '2px solid var(--accent)' : '2px solid transparent',
-              marginBottom: '-0.45rem',
-              transition: 'all 0.2s ease'
             }}
           >
             Log In
           </button>
           <button
             type="button"
-            onClick={() => { setIsSignUp(true); setErrorMsg(null); }}
+            onClick={() => {
+              triggerNativeHaptic('light', localStorage.getItem('us_finance_haptic_feedback') !== 'false');
+              setIsSignUp(true);
+              setErrorMsg(null);
+            }}
+            className={`segment-tab ${isSignUp ? 'active' : ''}`}
             style={{
               flex: 1,
-              background: 'none',
               border: 'none',
-              fontFamily: 'var(--font-sans)',
               fontSize: '0.82rem',
-              fontWeight: 700,
-              color: isSignUp ? 'var(--accent)' : 'var(--text-muted)',
-              padding: '0.4rem 0',
+              padding: '0.45rem 0',
               cursor: 'pointer',
-              letterSpacing: '0.01em',
-              borderBottom: isSignUp ? '2px solid var(--accent)' : '2px solid transparent',
-              marginBottom: '-0.45rem',
-              transition: 'all 0.2s ease'
             }}
           >
             Sign Up
@@ -10847,12 +10988,13 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ signUp, signIn, signInWithGoogl
 
         {errorMsg && (
           <div style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
-            border: 'var(--border-weight, 1px) solid rgba(239, 68, 68, 0.2)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '0.6rem',
-            fontSize: '0.7rem',
-            color: '#fda4af',
+            backgroundColor: 'var(--semantic-negative-bg)',
+            border: '1px solid var(--semantic-negative-border)',
+            borderRadius: '12px',
+            padding: '0.6rem 0.75rem',
+            fontSize: '0.73rem',
+            fontWeight: 600,
+            color: 'var(--semantic-negative)',
             textAlign: 'left'
           }}>
             {errorMsg}

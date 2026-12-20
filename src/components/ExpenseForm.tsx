@@ -784,7 +784,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
     const amt = getEvaluatedAmount(amount);
     if (amt <= 0) {
-      alert('Please enter a valid amount');
+      triggerHaptic?.('warning');
+      await showAlert('Invalid Amount', 'Please enter a valid amount greater than 0.');
       return;
     }
 
@@ -817,7 +818,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         const pctA = parseFloat(splitA);
         const pctB = parseFloat(splitB);
         if (isNaN(pctA) || isNaN(pctB) || Math.round(pctA + pctB) !== 100) {
-          alert('Percentages must sum to 100%');
+          triggerHaptic?.('warning');
+          await showAlert('Invalid Split', 'Percentages must sum to 100%.');
           return;
         }
         details = { A: pctA, B: pctB };
@@ -825,7 +827,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         const valA = parseFloat(splitA.replace(/,/g, ''));
         const valB = parseFloat(splitB.replace(/,/g, ''));
         if (isNaN(valA) || isNaN(valB) || Math.abs(valA + valB - amt) > 0.05) {
-          alert(`Exact amounts must sum to the total amount (${expenseCurrencySymbol}${formatNumberString(amt.toString())})`);
+          triggerHaptic?.('warning');
+          await showAlert(
+            'Invalid Split',
+            `Exact amounts must sum to the total amount (${expenseCurrencySymbol}${formatNumberString(amt.toString())}).`
+          );
           return;
         }
         // Convert split values to primary currency proportionately
@@ -854,7 +860,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         finalReceipt = await uploadReceipt(receiptFile);
       } catch (err: any) {
         console.error("Receipt upload failed:", err);
-        alert("Failed to upload receipt: " + err.message);
+        triggerHaptic?.('error');
+        await showAlert('Upload Failed', 'Failed to upload receipt: ' + err.message);
         setIsUploading(false);
         return;
       }

@@ -4,6 +4,7 @@ import { type SplitMethod } from '../types';
 import { UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from '../constants/appConfig';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { MessageSquare, Check, Users, User, Gift, Lock, Pencil, ChevronDown, Coins } from 'lucide-react';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 
 interface BucketFormProps {
   bucketId?: string;
@@ -109,10 +110,12 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
     const pctB = parseFloat(splitB);
     if (bucketSplitMethod === 'percentage') {
       if (isNaN(pctA) || isNaN(pctB) || Math.round(pctA + pctB) !== 100) {
+        triggerNativeHaptic('warning', isHapticEnabled());
         showAlert('Invalid Split', 'Custom split percentages must sum to 100%.');
         return;
       }
     }
+    triggerNativeHaptic('medium', isHapticEnabled());
 
     const payload = {
       name: bucketName.trim(),
@@ -322,7 +325,10 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                       <button
                         key={t}
                         type="button"
-                        onClick={() => setBucketType(t)}
+                        onClick={() => {
+                          triggerNativeHaptic('light', isHapticEnabled());
+                          setBucketType(t);
+                        }}
                         style={foldPillStyle(isSelected)}
                       >
                         <Icon size={13} />
@@ -340,7 +346,10 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                 <span style={labelStyle}>Currency</span>
                 <button
                   type="button"
-                  onClick={() => setShowCurrencyPicker(true)}
+                  onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
+                    setShowCurrencyPicker(true);
+                  }}
                   style={{
                     flex: 1,
                     display: 'flex',
@@ -380,6 +389,7 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                       key={id}
                       type="button"
                       onClick={() => {
+                        triggerNativeHaptic('light', isHapticEnabled());
                         setBucketOwnership(id);
                         if (id !== 'ours') setBucketSplitMethod('exact');
                       }}
@@ -398,24 +408,24 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <span style={labelStyle}>Split</span>
                 <div style={chipRowStyle} className="no-scrollbar">
-                  <button type="button" onClick={() => setBucketSplitMethod('equal')} style={foldPillStyle(bucketSplitMethod === 'equal')}>
+                  <button type="button" onClick={() => { triggerNativeHaptic('light', isHapticEnabled()); setBucketSplitMethod('equal'); }} style={foldPillStyle(bucketSplitMethod === 'equal')}>
                     {bucketSplitMethod === 'equal' && <Check size={12} />}
                     <span>50/50</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setBucketSplitMethod('income')}
+                    onClick={() => { triggerNativeHaptic('light', isHapticEnabled()); setBucketSplitMethod('income'); }}
                     disabled={household.incomeA === 0 || household.incomeB === 0}
                     style={foldPillStyle(bucketSplitMethod === 'income', household.incomeA === 0 || household.incomeB === 0)}
                   >
                     {bucketSplitMethod === 'income' && <Check size={12} />}
                     <span>Income</span>
                   </button>
-                  <button type="button" onClick={() => setBucketSplitMethod('percentage')} style={foldPillStyle(bucketSplitMethod === 'percentage')}>
+                  <button type="button" onClick={() => { triggerNativeHaptic('light', isHapticEnabled()); setBucketSplitMethod('percentage'); }} style={foldPillStyle(bucketSplitMethod === 'percentage')}>
                     {bucketSplitMethod === 'percentage' && <Check size={12} />}
                     <span>% Custom</span>
                   </button>
-                  <button type="button" onClick={() => setBucketSplitMethod('exact')} style={foldPillStyle(bucketSplitMethod === 'exact')}>
+                  <button type="button" onClick={() => { triggerNativeHaptic('light', isHapticEnabled()); setBucketSplitMethod('exact'); }} style={foldPillStyle(bucketSplitMethod === 'exact')}>
                     {bucketSplitMethod === 'exact' && <Check size={12} />}
                     <span>Exact</span>
                   </button>
@@ -492,7 +502,10 @@ export const BucketForm: React.FC<BucketFormProps> = ({ bucketId, onClose, onOpe
                     <button
                       key={s}
                       type="button"
-                      onClick={() => setBucketStatus(s)}
+                      onClick={() => {
+                        triggerNativeHaptic('light', isHapticEnabled());
+                        setBucketStatus(s);
+                      }}
                       style={foldPillStyle(bucketStatus === s)}
                     >
                       {bucketStatus === s && <Check size={12} />}

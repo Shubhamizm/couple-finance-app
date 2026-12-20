@@ -14,6 +14,7 @@ import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 
 interface BucketDetailSheetProps {
   bucketId: string | null;
@@ -309,7 +310,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
               {detailBucket.status === 'active' && (
                 <button
                   type="button"
-                  onClick={() => onAddTransaction?.(detailBucket.id)}
+                  onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
+                    onAddTransaction?.(detailBucket.id);
+                  }}
                   className="fold-pill-navy"
                   style={{
                     padding: '0.44rem 0.85rem',
@@ -361,7 +365,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 }}>
                   <select
                     value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    onChange={(e) => {
+                      triggerNativeHaptic('light', isHapticEnabled());
+                      setSelectedMonth(e.target.value);
+                    }}
                     style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
                     aria-label="Filter space by month"
                   >
@@ -634,7 +641,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                       return (
                         <div
                           key={exp.id}
-                          onClick={() => setDetailExpenseId(exp.id)}
+                          onClick={() => {
+                            triggerNativeHaptic('light', isHapticEnabled());
+                            setDetailExpenseId(exp.id);
+                          }}
                           style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -713,7 +723,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                 <button
                   type="button"
                   className="fold-pill-slate"
-                  onClick={() => setShowAllTransactions(!showAllTransactions)}
+                  onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
+                    setShowAllTransactions(!showAllTransactions);
+                  }}
                   style={{
                     width: '100%',
                     padding: '0.5rem 0.9rem',

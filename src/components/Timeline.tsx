@@ -33,7 +33,7 @@ interface TimelineProps {
 }
 
 export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAdding, setIsAdding: propSetIsAdding }) => {
-  const { milestones, addMilestone, deleteMilestone, expenses, categories, showConfirm, showDatePicker } = useApp();
+  const { milestones, addMilestone, deleteMilestone, expenses, categories, showAlert, showConfirm, showDatePicker } = useApp();
 
   const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') === 'false');
 
@@ -50,10 +50,10 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
   const [activeFilter, setActiveFilter] = useState<'all' | 'life' | 'financial'>('all');
   const [selectedYear, setSelectedYear] = useState<string>('all');
 
-  const handleCreateMilestone = (e: React.FormEvent) => {
+  const handleCreateMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) {
-      alert('Please fill out title and description.');
+      await showAlert('Missing Details', 'Please fill out both a title and a description.');
       return;
     }
     

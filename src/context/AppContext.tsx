@@ -3322,10 +3322,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const markNotificationAsRead = async (id: string) => {
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, status: 'read' } : n));
     if (profile?.household_id) {
-      await supabase.from('notifications').update({ status: 'read' }).eq('id', id);
-    } else {
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, status: 'read' } : n));
+      const { error } = await supabase.from('notifications').update({ status: 'read' }).eq('id', id);
+      if (error) console.error('Error marking notification as read:', error);
     }
   };
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { UI_TERMINOLOGY } from '../constants/appConfig';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 import { 
   Settings, 
   LineChart, 
@@ -116,6 +117,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
     newOrder[draggedIndex] = newOrder[hoverIndex];
     newOrder[hoverIndex] = temp;
 
+    triggerNativeHaptic('selection', isHapticEnabled());
     setTileOrder(newOrder);
     setDraggedIndex(hoverIndex);
   };
@@ -261,10 +263,20 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Additional features & customize navigation</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', color: 'var(--text-muted)', position: 'relative' }}>
-          <HelpCircle size={18} style={{ cursor: 'pointer' }} onClick={() => setShowModeGuide(true)} />
+          <HelpCircle
+            size={18}
+            style={{ cursor: 'pointer' }}
+            onClick={() => {
+              triggerNativeHaptic('light', isHapticEnabled());
+              setShowModeGuide(true);
+            }}
+          />
           <button 
             type="button"
-            onClick={() => setShowMenu(!showMenu)}
+            onClick={() => {
+              triggerNativeHaptic('light', isHapticEnabled());
+              setShowMenu(!showMenu);
+            }}
             style={{ 
               background: 'none', 
               border: 'none', 
@@ -309,6 +321,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
                     setIsRearranging(true);
                     setShowMenu(false);
                   }}
@@ -363,7 +376,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
           <button
             type="button"
             className="fold-pill-navy"
-            onClick={() => setIsRearranging(false)}
+            onClick={() => {
+              triggerNativeHaptic('light', isHapticEnabled());
+              setIsRearranging(false);
+            }}
             style={{ padding: '0.4rem 1.05rem', fontSize: '0.72rem' }}
           >
             Done
@@ -419,7 +435,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setCurrentUser(currentUser === 'A' ? 'B' : 'A')}
+                  onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
+                    setCurrentUser(currentUser === 'A' ? 'B' : 'A');
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -461,6 +480,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
+                    triggerNativeHaptic('medium', isHapticEnabled());
                     const confirm = await showConfirm(
                       'Exit Demo',
                       'Exit demo mode and start using Honeyly fresh? This will clear all sample data.',
@@ -524,6 +544,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
+                    triggerNativeHaptic('light', isHapticEnabled());
                     const confirm = await showConfirm(
                       'Enable Cloud Sync',
                       'Would you like to switch to Cloud Sync Mode? This will allow you to pair with a partner and sync data.',
@@ -548,6 +569,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 <button
                   type="button"
                   onClick={async () => {
+                    triggerNativeHaptic('medium', isHapticEnabled());
                     const confirm = await showConfirm(
                       'Log Out',
                       'Are you sure you want to log out?',
@@ -621,7 +643,10 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 onPointerDown={(e) => handlePointerDown(e, index)}
                 onPointerMove={(e) => handlePointerMove(e, index)}
                 onPointerUp={handlePointerUp}
-                onClick={isRearranging ? undefined : tile.onClick}
+                onClick={isRearranging ? undefined : () => {
+                  triggerNativeHaptic('light', isHapticEnabled());
+                  tile.onClick();
+                }}
                 style={{ 
                   gridColumn: tile.fullWidth ? 'span 2' : 'auto',
                   background: tile.bg || 'var(--bg-card)',

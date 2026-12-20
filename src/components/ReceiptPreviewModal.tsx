@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, ExternalLink, FileText, Loader2, RefreshCw, RotateCw, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { isPdfReceipt, RECEIPT_ACCEPT } from '../utils/receiptHelpers';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 
 interface ReceiptPreviewModalProps {
   imageUrl: string | null;
@@ -119,16 +120,24 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
   const safeSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'download';
   const downloadFilename = isPdf ? `receipt-${safeSlug}.pdf` : `receipt-${safeSlug}`;
 
-  const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.25, 4));
+  const handleZoomIn = () => {
+    triggerNativeHaptic('light', isHapticEnabled());
+    setZoom(prev => Math.min(prev + 0.25, 4));
+  };
   const handleZoomOut = () => {
+    triggerNativeHaptic('light', isHapticEnabled());
     setZoom(prev => {
       const next = Math.max(prev - 0.25, 1);
       if (next === 1) setPosition({ x: 0, y: 0 });
       return next;
     });
   };
-  const handleRotate = () => setRotation(prev => (prev + 90) % 360);
+  const handleRotate = () => {
+    triggerNativeHaptic('light', isHapticEnabled());
+    setRotation(prev => (prev + 90) % 360);
+  };
   const handleReset = () => {
+    triggerNativeHaptic('light', isHapticEnabled());
     setZoom(1);
     setRotation(0);
     setPosition({ x: 0, y: 0 });
@@ -239,6 +248,7 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
       const now = Date.now();
       if (now - lastTapTimeRef.current < 280) {
         lastTapTimeRef.current = 0;
+        triggerNativeHaptic('light', isHapticEnabled());
         if (zoomRef.current > 1.05) {
           setZoom(1);
           setPosition({ x: 0, y: 0 });
@@ -572,7 +582,10 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
               <button
                 type="button"
                 disabled={isUpdating}
-                onClick={() => void onRemove()}
+                onClick={() => {
+                  triggerNativeHaptic('medium', isHapticEnabled());
+                  void onRemove();
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -610,7 +623,10 @@ export const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({
             </a>
             <button 
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                triggerNativeHaptic('light', isHapticEnabled());
+                onClose();
+              }}
               className="fold-pill-slate"
               style={{ padding: '0.45rem 0.82rem', fontSize: '0.75rem' }}
             >

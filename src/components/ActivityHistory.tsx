@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ArrowLeft, Trash2, Edit2, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, Trash2, Edit2, Plus, Settings, Activity } from 'lucide-react';
 import type { ActivityLogEntry } from '../types';
+import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 
 interface ActivityHistoryProps {
   onBack: () => void;
@@ -72,6 +73,7 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
   const hasMore = sortedLogs.length > visibleCount;
 
   const loadMore = () => {
+    triggerNativeHaptic('light', isHapticEnabled());
     setVisibleCount(prev => prev + 30);
   };
 
@@ -89,45 +91,52 @@ export const ActivityHistory: React.FC<ActivityHistoryProps> = ({ onBack }) => {
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2.5rem' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-        <button 
-          type="button"
-          onClick={onBack}
-          style={{ 
-            background: 'none', 
-            border: 'none', 
-            color: 'var(--text-primary)', 
-            cursor: 'pointer', 
-            padding: '0.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '50%',
-            transition: 'background-color 0.2s'
-          }}
-          className="hover-bg-opacity"
-        >
-          <ArrowLeft size={20} />
-        </button>
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0 }}>Activity History</h2>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Automatic audit log of updates</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <button 
+            type="button"
+            onClick={() => {
+              triggerNativeHaptic('light', isHapticEnabled());
+              onBack();
+            }}
+            style={{ 
+              background: 'none', 
+              border: 'none', 
+              color: 'var(--text-primary)', 
+              cursor: 'pointer', 
+              padding: '0.25rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%',
+              transition: 'background-color 0.2s'
+            }}
+            className="hover-bg-opacity"
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Activity History</h2>
         </div>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 0 2.5rem' }}>Automatic audit log of updates</p>
       </div>
       
       {/* List Container */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         {sortedLogs.length === 0 ? (
-          <div style={{ 
-            padding: '3rem 1.5rem', 
-            textAlign: 'center', 
-            background: 'var(--bg-card)', 
-            border: 'var(--border-weight) solid var(--border-color)', 
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--text-muted)',
-            fontSize: '0.85rem'
+          <div className="fold-inner-card" style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '2.75rem 1.5rem',
+            gap: '0.55rem',
+            textAlign: 'center',
           }}>
-            No activity logged yet.
+            <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
+              <Activity size={20} style={{ color: 'var(--text-secondary)' }} />
+            </div>
+            <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>No activity logged yet</span>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Updates, edits, and deletions will appear here.</span>
           </div>
         ) : (
           Object.keys(groups).map(dateHeader => (
