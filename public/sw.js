@@ -1,10 +1,12 @@
-const CACHE_NAME = 'us-finance-cache-v2';
+const CACHE_NAME = 'us-finance-cache-v3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './favicon.svg',
   './favicon.png',
+  './apple-touch-icon.png',
+  './icon-512.png',
   './logo.png',
   './logo_dark.png',
   './sw.js'

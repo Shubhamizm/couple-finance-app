@@ -803,28 +803,21 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   activeTags.length > 0 ? (
                     <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                       {activeTags.map((tag) => (
-                        <span key={tag} className="fold-tag-pill" style={{ fontSize: '0.72rem', padding: '0.2rem 0.58rem' }}>
+                        <span key={tag} className="fold-tag-pill" style={{ fontSize: '0.72rem', fontWeight: 600, padding: '3px 9px' }}>
                           #{tag}
                         </span>
                       ))}
                       <button
                         type="button"
                         onClick={() => {
-                          triggerNativeHaptic('light');
+                          triggerNativeHaptic('light', hapticsEnabled);
                           setIsEditingTags(true);
                         }}
+                        className="fold-pill-slate"
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.18rem',
-                          background: 'var(--bg-well)',
-                          border: '1px solid var(--border-color)',
-                          borderRadius: '999px',
-                          padding: '0.18rem 0.5rem',
+                          padding: '3px 8px',
                           fontSize: '0.7rem',
-                          fontWeight: 700,
-                          color: 'var(--text-secondary)',
-                          cursor: 'pointer',
+                          gap: '0.2rem',
                         }}
                       >
                         <Plus size={11} />
@@ -930,7 +923,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   </div>
 
                   {activeTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                       {activeTags.map((tag) => (
                         <button
                           key={tag}
@@ -938,38 +931,36 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                           onClick={() => removeTagValue(tag)}
                           className="fold-tag-pill"
                           style={{
+                            background: 'var(--fold-navy-btn)',
+                            color: 'var(--fold-navy-btn-text)',
+                            borderColor: 'var(--fold-navy-btn)',
                             fontSize: '0.72rem',
-                            padding: '0.22rem 0.55rem',
-                            background: 'var(--accent-light)',
-                            color: 'var(--accent)',
-                            border: '1px solid var(--accent-border)',
+                            fontWeight: 600,
+                            padding: '3px 9px',
                             cursor: 'pointer',
                           }}
                           title="Tap to remove label"
                         >
                           <span>#{tag}</span>
-                          <X size={11} />
+                          <X size={11} style={{ color: 'var(--fold-navy-btn-text)' }} />
                         </button>
                       ))}
                     </div>
                   )}
 
                   {suggestedTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.66rem', fontWeight: 600, color: 'var(--text-muted)' }}>Quick:</span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center', paddingTop: '0.1rem' }}>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.1rem' }}>Recent</span>
                       {suggestedTags.map((tag) => (
                         <button
                           key={tag}
                           type="button"
                           onClick={() => addTagValue(tag)}
+                          className="fold-tag-pill"
                           style={{
-                            border: '1px solid var(--border-color)',
-                            background: 'var(--bg-well)',
-                            color: 'var(--text-secondary)',
-                            fontSize: '0.68rem',
+                            fontSize: '0.7rem',
                             fontWeight: 600,
-                            padding: '0.2rem 0.52rem',
-                            borderRadius: '999px',
+                            padding: '2px 8px',
                             cursor: 'pointer',
                           }}
                         >

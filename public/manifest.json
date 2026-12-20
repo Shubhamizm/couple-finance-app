@@ -9,14 +9,16 @@
       "type": "image/svg+xml"
     },
     {
-      "src": "favicon.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "logo.png",
+      "src": "favicon.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "sizes": "1024x1024"
+      "purpose": "any"
     }
   ],
   "start_url": "./index.html",
