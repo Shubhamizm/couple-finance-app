@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../constants/appConfig';
-import { type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
+import { type Account, type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
 import { Camera, Save, X, Calendar, Folder, LayoutGrid, Pencil, Repeat, Scale, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw, CreditCard, User, Users, Smile } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
 import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
@@ -121,6 +121,17 @@ const NUMPAD_KEYS: Array<{ key: string; isOperator?: boolean; isBackspace?: bool
   { key: '+', isOperator: true },
 ];
 
+const isAccountValidForPayer = (acc: Account | undefined, payer: 'A' | 'B'): boolean =>
+  Boolean(acc && acc.status === 'active' && (acc.owner === 'joint' || acc.owner === payer));
+
+const findDefaultAccountIdForPayer = (accounts: Account[], payer: 'A' | 'B', autoSelect: boolean): string => {
+  if (!autoSelect) return '';
+  const defaultAcc = accounts.find(
+    (a) => a.status === 'active' && a.defaultForPayer === payer && (a.owner === 'joint' || a.owner === payer)
+  );
+  return defaultAcc ? defaultAcc.id : '';
+};
+
 interface ExpenseFormProps {
   expenseId?: string; // If editing
   prefilledData?: Partial<Expense>; // If creating from template
@@ -192,7 +203,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [paidBy, setPaidBy] = useState<'A' | 'B'>('A');
+  const [paidBy, setPaidBy] = useState<'A' | 'B'>(() => editingExpense?.paidBy || prefilledData?.paidBy || currentUser);
   const [ownership, setOwnership] = useState<OwnershipType>('ours');
   const [visibility, setVisibility] = useState<VisibilityType>('shared');
   const [splitMethod, setSplitMethod] = useState<SplitMethod>(() => {
@@ -233,22 +244,31 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     !!(prefilledData?.recurringExpenseId || editingExpense?.recurringExpenseId)
   );
 
-  // Set initial default account on creation mode
+  // Set/sync default account on creation mode without overriding valid manual selections
   useEffect(() => {
-    if (!isEditing) {
-      if (prefilledData && prefilledData.accountId) {
-        setSelectedAccountId(prefilledData.accountId);
-      } else if (accountsAutoSelect) {
-        const defaultAcc = accounts.find(a => a.status === 'active' && a.defaultForPayer === paidBy);
-        if (defaultAcc) {
-          setSelectedAccountId(defaultAcc.id);
-        }
-      } else {
-        setSelectedAccountId('');
-      }
+    if (isEditing) return;
+    const effectivePayer = prefilledData?.paidBy || paidBy || currentUser;
+
+    if (prefilledData?.accountId) {
+      const prefilledAcc = accounts.find((a) => a.id === prefilledData.accountId);
+      setSelectedAccountId(
+        isAccountValidForPayer(prefilledAcc, effectivePayer)
+          ? prefilledData.accountId
+          : findDefaultAccountIdForPayer(accounts, effectivePayer, accountsAutoSelect)
+      );
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefilledData, accountsAutoSelect]);
+
+    setSelectedAccountId((prevId) => {
+      if (prevId) {
+        const prevAcc = accounts.find((a) => a.id === prevId);
+        if (isAccountValidForPayer(prevAcc, effectivePayer)) {
+          return prevId;
+        }
+      }
+      return findDefaultAccountIdForPayer(accounts, effectivePayer, accountsAutoSelect);
+    });
+  }, [isEditing, prefilledData, paidBy, currentUser, accountsAutoSelect, accounts]);
 
   useEffect(() => {
     if (editingExpense && editingExpense.accountId) {
@@ -259,18 +279,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const handlePayerChange = (payer: 'A' | 'B') => {
     setPaidBy(payer);
     const currentAcc = accounts.find(a => a.id === selectedAccountId);
-    const isCurrentValid = currentAcc && currentAcc.status === 'active' && (currentAcc.owner === 'joint' || currentAcc.owner === payer);
-    if (!isCurrentValid) {
-      if (accountsAutoSelect) {
-        const defaultAcc = accounts.find(a => a.status === 'active' && a.defaultForPayer === payer);
-        if (defaultAcc) {
-          setSelectedAccountId(defaultAcc.id);
-        } else {
-          setSelectedAccountId('');
-        }
-      } else {
-        setSelectedAccountId('');
-      }
+    if (!isAccountValidForPayer(currentAcc, payer)) {
+      setSelectedAccountId(findDefaultAccountIdForPayer(accounts, payer, accountsAutoSelect));
     }
   };
 
@@ -694,7 +704,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setOwnership('mine');
         setVisibility('private');
         setSplitMethod('exact');
-        setPaidBy(currentUser);
+        handlePayerChange(currentUser);
       } else {
         setOwnership(selectedBucket.defaultOwnership);
         setVisibility('shared');
@@ -739,11 +749,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
 
     if (o === 'mine') {
       setVisibility('private');
-      setPaidBy(currentUser);
+      handlePayerChange(currentUser);
       setSplitMethod('exact');
     } else if (o === 'partner') {
       setVisibility('gift');
-      setPaidBy(currentUser);
+      handlePayerChange(currentUser);
       setSplitMethod('exact');
     } else {
       setVisibility('shared');

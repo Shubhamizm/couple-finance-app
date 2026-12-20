@@ -2,19 +2,22 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users, LayoutGrid, Folder, Scale, Trash2 } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldAmount } from './FoldAmount';
 import { FoldSwitch } from './FoldSwitch';
 import { FoldWidget } from './FoldWidget';
+import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
 import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
 import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, prepareHapticSelection, isHapticEnabled } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
+import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
+import type { OwnershipType } from '../types';
 
 
 interface LedgerProps {
@@ -49,7 +52,8 @@ export const Ledger: React.FC<LedgerProps> = ({
     recurringExpenses,
     skipRecurringExpenseForMonth,
     categories,
-    deleteExpense,
+    bulkEditExpenses,
+    bulkDeleteExpenses,
     formatMoney,
     formatDate,
     showAlert,
@@ -94,9 +98,15 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
 
-  // Multi-select & Bulk Deletion States
+  // Multi-select & Bulk Actions States
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<string[]>([]);
+  const [bulkActionMode, setBulkActionMode] = useState<'category' | 'space' | 'split' | null>(null);
+  const [bulkOwnership, setBulkOwnership] = useState<OwnershipType>('ours');
+  const [bulkSplitMethod, setBulkSplitMethod] = useState<'equal' | 'income' | 'none'>(() => {
+    if (household.incomeA === 0 || household.incomeB === 0) return 'equal';
+    return household.mode === 'income-based' ? 'income' : 'equal';
+  });
   const [showAllUpcomingAccordionBills, setShowAllUpcomingAccordionBills] = useState(false);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
 
@@ -179,8 +189,31 @@ export const Ledger: React.FC<LedgerProps> = ({
     }
   };
 
+  const exitSelectionMode = () => {
+    setBulkActionMode(null);
+    setIsSelectionMode(false);
+    setSelectedExpenseIds([]);
+  };
+
+  const selectedExpensesList = expenses.filter(e => selectedExpenseIds.includes(e.id));
+  const editableSelectedExpenses = selectedExpensesList.filter(e => !e.isSettlement);
+
+  const ensureEditableSelection = async () => {
+    if (selectedExpenseIds.length === 0) return null;
+    if (editableSelectedExpenses.length === 0) {
+      triggerNativeHaptic('warning', isHapticEnabled());
+      await showAlert(
+        'Settlements Excluded',
+        'Category, Space, and Split cannot be modified on settlement transactions.'
+      );
+      return null;
+    }
+    return editableSelectedExpenses;
+  };
+
   const handleBulkDelete = async () => {
     if (selectedExpenseIds.length === 0) return;
+    triggerNativeHaptic('medium', isHapticEnabled());
     const confirmMessage = `Are you sure you want to permanently delete these ${selectedExpenseIds.length} transactions? This will recalculate your shared balances.`;
     const confirm = await showConfirm(
       'Delete Transactions',
@@ -190,17 +223,135 @@ export const Ledger: React.FC<LedgerProps> = ({
       true
     );
     if (confirm) {
-      selectedExpenseIds.forEach(id => {
-        deleteExpense(id);
-      });
-      setIsSelectionMode(false);
-      setSelectedExpenseIds([]);
+      await bulkDeleteExpenses(selectedExpenseIds);
+      triggerNativeHaptic('success', isHapticEnabled());
+      exitSelectionMode();
     }
   };
 
-  const selectedExpensesSum = expenses
-    .filter(e => selectedExpenseIds.includes(e.id))
-    .reduce((sum, e) => sum + e.amount, 0);
+  const handleBulkCategorySelect = async (categoryId: string) => {
+    const targets = await ensureEditableSelection();
+    if (!targets) {
+      setBulkActionMode(null);
+      return;
+    }
+    const catName = categories.find(c => c.id === categoryId)?.name || 'Category';
+    await bulkEditExpenses(
+      targets.map(e => ({ id: e.id, changes: { category: categoryId } })),
+      `Bulk set category "${catName}" on ${targets.length} transaction${targets.length === 1 ? '' : 's'}`
+    );
+    triggerNativeHaptic('success', isHapticEnabled());
+    exitSelectionMode();
+  };
+
+  const handleBulkSpaceSelect = async (targetBucketId: string) => {
+    const targets = await ensureEditableSelection();
+    if (!targets) {
+      setBulkActionMode(null);
+      return;
+    }
+    const targetBucket = buckets.find(b => b.id === targetBucketId);
+    const isPersonalTarget = targetBucket?.type === 'personal';
+
+    const updates = targets.map(e => {
+      if (isPersonalTarget) {
+        return {
+          id: e.id,
+          changes: {
+            bucketId: targetBucketId,
+            ownership: 'mine' as const,
+            visibility: 'private' as const,
+            splitMethod: 'exact' as const,
+            paidBy: currentUser,
+            splitDetails: {
+              A: currentUser === 'A' ? e.amount : 0,
+              B: currentUser === 'B' ? e.amount : 0,
+            },
+          },
+        };
+      }
+      return { id: e.id, changes: { bucketId: targetBucketId } };
+    });
+
+    await bulkEditExpenses(
+      updates,
+      `Bulk moved ${targets.length} transaction${targets.length === 1 ? '' : 's'} to "${targetBucket?.name || UI_TERMINOLOGY.bucket}"`
+    );
+    triggerNativeHaptic('success', isHapticEnabled());
+    exitSelectionMode();
+  };
+
+  const handleApplyBulkSplit = async () => {
+    const targets = await ensureEditableSelection();
+    if (!targets) {
+      setBulkActionMode(null);
+      return;
+    }
+
+    const totalIncome = (household.incomeA || 0) + (household.incomeB || 0);
+    const ratioA = totalIncome > 0 ? (household.incomeA || 0) / totalIncome : 0.5;
+    const ratioB = totalIncome > 0 ? (household.incomeB || 0) / totalIncome : 0.5;
+    const fallbackSharedBucketId =
+      buckets.find(b => b.type !== 'personal' && b.status === 'active')?.id || 'b-1';
+
+    const updates = targets.map(e => {
+      if (bulkOwnership === 'mine' || bulkOwnership === 'partner') {
+        const nextVisibility = bulkOwnership === 'mine' ? 'private' : 'gift';
+        return {
+          id: e.id,
+          changes: {
+            ownership: bulkOwnership,
+            visibility: nextVisibility as 'private' | 'gift',
+            splitMethod: 'exact' as const,
+            paidBy: currentUser,
+            splitDetails: {
+              A: currentUser === 'A' ? e.amount : 0,
+              B: currentUser === 'B' ? e.amount : 0,
+            },
+          },
+        };
+      }
+
+      const expBucket = buckets.find(b => b.id === e.bucketId);
+      const needsSharedBucket = !expBucket || expBucket.type === 'personal';
+      const splitDetails =
+        bulkSplitMethod === 'equal'
+          ? { A: e.amount * 0.5, B: e.amount * 0.5 }
+          : bulkSplitMethod === 'income'
+            ? { A: e.amount * ratioA, B: e.amount * ratioB }
+            : {
+                A: e.paidBy === 'A' ? e.amount : 0,
+                B: e.paidBy === 'B' ? e.amount : 0,
+              };
+
+      return {
+        id: e.id,
+        changes: {
+          ownership: 'ours' as const,
+          visibility: 'shared' as const,
+          splitMethod: bulkSplitMethod,
+          splitDetails,
+          ...(needsSharedBucket ? { bucketId: fallbackSharedBucketId } : {}),
+        },
+      };
+    });
+
+    const summaryLabel =
+      bulkOwnership === 'mine'
+        ? 'Type: Mine'
+        : bulkOwnership === 'partner'
+          ? 'Type: Gift'
+          : `Split: ${bulkSplitMethod === 'equal' ? '50/50' : bulkSplitMethod === 'income' ? 'Income' : 'No Split'}`;
+
+    await bulkEditExpenses(
+      updates,
+      `Bulk updated ${summaryLabel} on ${targets.length} transaction${targets.length === 1 ? '' : 's'}`
+    );
+    triggerNativeHaptic('success', isHapticEnabled());
+    exitSelectionMode();
+  };
+
+  const selectedExpensesSum = selectedExpensesList.reduce((sum, e) => sum + e.amount, 0);
 
   const toggleCategoryFilter = (cat: string) => {
     if (cat === 'All') {
@@ -5189,79 +5340,392 @@ export const Ledger: React.FC<LedgerProps> = ({
             />
 
             {/* Floating Selection Action Panel */}
-            {isSelectionMode && (
-              <div
-                style={{
-                  position: 'fixed',
-                  bottom: onBack ? '20px' : '95px',
-                  left: 0,
-                  right: 0,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  pointerEvents: 'none',
-                  zIndex: 990
-                }}
-              >
-                <div
-                  style={{
-                    width: 'calc(100% - 2.2rem)',
-                    maxWidth: '440px',
-                    boxShadow: 'var(--shadow-lg)',
-                    pointerEvents: 'auto',
-                    animation: 'slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
-                  }}
-                >
+            {isSelectionMode && (() => {
+              const allFilteredSelected =
+                filteredExpenses.length > 0 &&
+                filteredExpenses.every(e => selectedExpenseIds.includes(e.id));
+
+              const catFreqMap = buildFrequencyMap(expenses, e => e.category);
+              const bulkCategoryItems: FoldPickerItem[] = sortByFrequency(
+                categories.filter(c => !c.isArchived),
+                '',
+                catFreqMap
+              ).map(cat => ({
+                id: cat.id,
+                label: cat.name,
+                icon: cat.icon,
+                keywords: cat.name,
+              }));
+
+              const spaceFreqMap = buildFrequencyMap(expenses, e => e.bucketId);
+              const bulkSpaceItems: FoldPickerItem[] = sortByFrequency(
+                buckets.filter(b => b.status === 'active'),
+                '',
+                spaceFreqMap
+              ).map(b => ({
+                id: b.id,
+                label: b.name,
+                icon: b.icon || '📂',
+                subtitle: b.type === 'personal' ? 'Personal Space' : 'Shared Space',
+                keywords: b.name,
+              }));
+
+              const hasSelected = selectedExpenseIds.length > 0;
+              const incomeAvailable = household.incomeA > 0 && household.incomeB > 0;
+
+              return (
+                <>
                   <div
-                    className="fold-inner-card"
                     style={{
-                      padding: '0.8rem 1rem',
+                      position: 'fixed',
+                      bottom: onBack ? '18px' : '88px',
+                      left: 0,
+                      right: 0,
                       display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.75rem',
+                      justifyContent: 'center',
+                      pointerEvents: 'none',
+                      zIndex: 990,
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {selectedExpenseIds.length} Selected
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                        <span>Sum:</span>
-                        <FoldAmount value={Math.round(selectedExpensesSum)} sign="" overridePrecision={0} fontSize="0.82rem" color="var(--text-primary)" />
+                    <div
+                      style={{
+                        width: 'calc(100% - 1.8rem)',
+                        maxWidth: '440px',
+                        boxShadow: 'var(--shadow-lg)',
+                        pointerEvents: 'auto',
+                        animation: 'slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                      }}
+                    >
+                      <div
+                        className="fold-inner-card"
+                        style={{
+                          padding: '0.78rem 0.9rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.62rem',
+                        }}
+                      >
+                        {/* Row 1: Selection Summary + Select All + Done */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                              {selectedExpenseIds.length} selected
+                            </span>
+                            {hasSelected && (
+                              <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>·</span>
+                            )}
+                            {hasSelected && (
+                              <FoldAmount
+                                value={Math.round(selectedExpensesSum)}
+                                sign=""
+                                overridePrecision={0}
+                                fontSize="0.86rem"
+                                color="var(--text-primary)"
+                              />
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+                            {filteredExpenses.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerNativeHaptic('light', isHapticEnabled());
+                                  if (allFilteredSelected) {
+                                    setSelectedExpenseIds([]);
+                                  } else {
+                                    setSelectedExpenseIds(filteredExpenses.map(e => e.id));
+                                  }
+                                }}
+                                className="fold-pill-slate"
+                                style={{ padding: '0.34rem 0.72rem', fontSize: '0.72rem' }}
+                              >
+                                {allFilteredSelected ? 'Clear' : 'Select all'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerNativeHaptic('light', isHapticEnabled());
+                                exitSelectionMode();
+                              }}
+                              className="fold-pill-slate"
+                              style={{ padding: '0.34rem 0.72rem', fontSize: '0.72rem' }}
+                            >
+                              Done
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="fold-hairline" />
+
+                        {/* Row 2: Bulk Action Pills (Category, Space, Split/Type, Delete) */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.42rem', overflowX: 'auto', scrollbarWidth: 'none' }}>
+                          <button
+                            type="button"
+                            disabled={!hasSelected}
+                            onClick={async () => {
+                              triggerNativeHaptic('light', isHapticEnabled());
+                              const targets = await ensureEditableSelection();
+                              if (targets) setBulkActionMode('category');
+                            }}
+                            className="fold-pill-slate"
+                            style={{
+                              flex: 1,
+                              justifyContent: 'center',
+                              padding: '0.45rem 0.6rem',
+                              fontSize: '0.72rem',
+                              gap: '0.3rem',
+                              opacity: hasSelected ? 1 : 0.45,
+                              cursor: hasSelected ? 'pointer' : 'not-allowed',
+                            }}
+                          >
+                            <LayoutGrid size={13} />
+                            <span>Category</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={!hasSelected}
+                            onClick={async () => {
+                              triggerNativeHaptic('light', isHapticEnabled());
+                              const targets = await ensureEditableSelection();
+                              if (targets) setBulkActionMode('space');
+                            }}
+                            className="fold-pill-slate"
+                            style={{
+                              flex: 1,
+                              justifyContent: 'center',
+                              padding: '0.45rem 0.6rem',
+                              fontSize: '0.72rem',
+                              gap: '0.3rem',
+                              opacity: hasSelected ? 1 : 0.45,
+                              cursor: hasSelected ? 'pointer' : 'not-allowed',
+                            }}
+                          >
+                            <Folder size={13} />
+                            <span>{UI_TERMINOLOGY.bucket}</span>
+                          </button>
+
+                          {!isSolo && (
+                            <button
+                              type="button"
+                              disabled={!hasSelected}
+                              onClick={async () => {
+                                triggerNativeHaptic('light', isHapticEnabled());
+                                const targets = await ensureEditableSelection();
+                                if (targets) {
+                                  setBulkOwnership('ours');
+                                  setBulkSplitMethod(
+                                    household.mode === 'income-based' && incomeAvailable ? 'income' : 'equal'
+                                  );
+                                  setBulkActionMode('split');
+                                }
+                              }}
+                              className="fold-pill-slate"
+                              style={{
+                                flex: 1,
+                                justifyContent: 'center',
+                                padding: '0.45rem 0.6rem',
+                                fontSize: '0.72rem',
+                                gap: '0.3rem',
+                                opacity: hasSelected ? 1 : 0.45,
+                                cursor: hasSelected ? 'pointer' : 'not-allowed',
+                              }}
+                            >
+                              <Scale size={13} />
+                              <span>Split</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={!hasSelected}
+                            onClick={handleBulkDelete}
+                            style={{
+                              padding: '0.45rem 0.72rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              borderRadius: 'var(--radius-full)',
+                              background: 'var(--semantic-negative-bg)',
+                              border: '1px solid var(--semantic-negative-border)',
+                              color: 'var(--semantic-negative)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '0.28rem',
+                              opacity: hasSelected ? 1 : 0.45,
+                              cursor: hasSelected ? 'pointer' : 'not-allowed',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.45rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsSelectionMode(false);
-                          setSelectedExpenseIds([]);
-                        }}
-                        className="fold-pill-slate"
-                        style={{ padding: '0.45rem 0.85rem', fontSize: '0.72rem' }}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleBulkDelete}
-                        disabled={selectedExpenseIds.length === 0}
-                        className="fold-pill-navy"
-                        style={{
-                          padding: '0.45rem 0.9rem',
-                          fontSize: '0.72rem',
-                          background: 'var(--semantic-negative)',
-                          color: '#ffffff',
-                          opacity: selectedExpenseIds.length === 0 ? 0.5 : 1,
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
                   </div>
-                </div>
-              </div>
-            )}
+
+                  {/* Bulk Category Picker */}
+                  <FoldPickerSheet
+                    isOpen={bulkActionMode === 'category'}
+                    onClose={() => setBulkActionMode(null)}
+                    title="Bulk Set Category"
+                    subtitle={`Updating ${editableSelectedExpenses.length} transaction${editableSelectedExpenses.length === 1 ? '' : 's'}`}
+                    mode="grid"
+                    items={bulkCategoryItems}
+                    selectedId=""
+                    onSelect={(catId) => {
+                      void handleBulkCategorySelect(catId);
+                    }}
+                    searchPlaceholder="Search categories..."
+                  />
+
+                  {/* Bulk Space Picker */}
+                  <FoldPickerSheet
+                    isOpen={bulkActionMode === 'space'}
+                    onClose={() => setBulkActionMode(null)}
+                    title={`Move to ${UI_TERMINOLOGY.bucket}`}
+                    subtitle={`Moving ${editableSelectedExpenses.length} transaction${editableSelectedExpenses.length === 1 ? '' : 's'}`}
+                    mode="list"
+                    items={bulkSpaceItems}
+                    selectedId=""
+                    onSelect={(bId) => {
+                      void handleBulkSpaceSelect(bId);
+                    }}
+                    searchPlaceholder={`Search ${UI_TERMINOLOGY.bucketPluralLower}...`}
+                  />
+
+                  {/* Bulk Type & Split Sheet */}
+                  {shellElement && bulkActionMode === 'split' && createPortal(
+                    <>
+                      <div
+                        className="bottom-sheet-backdrop show"
+                        onClick={() => setBulkActionMode(null)}
+                        style={{ zIndex: 1200 }}
+                      />
+                      <div
+                        className="bottom-sheet-panel show"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ padding: '0.9rem 1.15rem 1.75rem 1.15rem', zIndex: 1201 }}
+                      >
+                        <div className="bottom-sheet-grab" />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.2rem' }}>
+                          <div className="fold-sheet-header" style={{ marginBottom: '0.1rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerNativeHaptic('light', isHapticEnabled());
+                                setBulkActionMode(null);
+                              }}
+                              aria-label="Close bulk split editor"
+                              className="fold-circle-close-btn"
+                            >
+                              <X size={16} />
+                            </button>
+                            <div className="fold-sheet-title-wrap">
+                              <h3 className="fold-sheet-title">Bulk Type &amp; Split</h3>
+                              <p className="fold-sheet-subtitle">
+                                Apply to {editableSelectedExpenses.length} transaction{editableSelectedExpenses.length === 1 ? '' : 's'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleApplyBulkSplit()}
+                              aria-label="Apply bulk split"
+                              className="fold-circle-confirm-btn"
+                            >
+                              <Check size={16} />
+                            </button>
+                          </div>
+
+                          <div className="fold-inner-card" style={{ padding: '0.9rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                Transaction Type
+                              </span>
+                              <div className="segment-tabs" style={{ display: 'flex', width: '100%' }}>
+                                {([
+                                  { id: 'ours', label: 'Ours' },
+                                  { id: 'mine', label: 'Mine' },
+                                  { id: 'partner', label: 'Gift' },
+                                ] as const).map(opt => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      triggerNativeHaptic('light', isHapticEnabled());
+                                      setBulkOwnership(opt.id);
+                                    }}
+                                    className={`segment-tab ${bulkOwnership === opt.id ? 'active' : ''}`}
+                                    style={{ flex: 1, border: 'none', padding: '0.42rem 0', fontSize: '0.78rem', cursor: 'pointer' }}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {bulkOwnership === 'ours' && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', paddingTop: '0.35rem', borderTop: '1px solid var(--fold-divider)' }}>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                  Split Method
+                                </span>
+                                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                  {([
+                                    { id: 'equal', label: '50/50', disabled: false },
+                                    { id: 'income', label: 'Income', disabled: !incomeAvailable },
+                                    { id: 'none', label: 'No Split', disabled: false },
+                                  ] as const).map(opt => {
+                                    const active = bulkSplitMethod === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        disabled={opt.disabled}
+                                        onClick={() => {
+                                          if (opt.disabled) return;
+                                          triggerNativeHaptic('light', isHapticEnabled());
+                                          setBulkSplitMethod(opt.id);
+                                        }}
+                                        className={active ? 'fold-pill-navy' : 'fold-pill-slate'}
+                                        style={{
+                                          flex: 1,
+                                          justifyContent: 'center',
+                                          padding: '0.45rem 0.7rem',
+                                          fontSize: '0.76rem',
+                                          opacity: opt.disabled ? 0.45 : 1,
+                                          cursor: opt.disabled ? 'not-allowed' : 'pointer',
+                                        }}
+                                      >
+                                        {active && <Check size={12} />}
+                                        <span>{opt.label}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleApplyBulkSplit()}
+                            className="fold-pill-navy"
+                            style={{ width: '100%', padding: '0.8rem', fontSize: '0.85rem', justifyContent: 'center', gap: '0.4rem' }}
+                          >
+                            <Check size={15} />
+                            <span>Apply to {editableSelectedExpenses.length} Transaction{editableSelectedExpenses.length === 1 ? '' : 's'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </>,
+                    shellElement
+                  )}
+                </>
+              );
+            })()}
 
             {/* Fold Read-First Transaction Detail Sheet with Inline Editing */}
             {detailExpenseId && (() => {

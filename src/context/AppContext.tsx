@@ -123,7 +123,9 @@ interface AppContextType {
   expenses: Expense[];
   addExpense: (expense: Omit<Expense, 'id'>) => void;
   editExpense: (id: string, updated: Omit<Expense, 'id'>) => void;
+  bulkEditExpenses: (updates: { id: string; changes: Partial<Omit<Expense, 'id'>> }[], summaryDesc?: string) => Promise<void>;
   deleteExpense: (id: string) => void;
+  bulkDeleteExpenses: (ids: string[]) => Promise<void>;
   categories: Category[];
   addCategory: (category: { name: string; icon: string; color: string }) => void;
   editCategory: (id: string, updated: Partial<Category>) => void;
@@ -2632,6 +2634,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const bulkEditExpenses = async (
+    updates: { id: string; changes: Partial<Omit<Expense, 'id'>> }[],
+    summaryDesc?: string
+  ) => {
+    if (updates.length === 0) return;
+    const updateMap = new Map(updates.map(u => [u.id, u.changes]));
+
+    setExpenses(prev =>
+      sortExpenses(
+        prev.map(exp => {
+          const patch = updateMap.get(exp.id);
+          return patch ? { ...exp, ...patch } : exp;
+        })
+      )
+    );
+
+    if (profile?.household_id) {
+      const hId = profile.household_id;
+      try {
+        const results = await Promise.all(
+          updates.map(({ id, changes }) => {
+            const payload: Record<string, any> = {};
+            if (changes.category !== undefined) payload.category = changes.category;
+            if (changes.bucketId !== undefined) payload.bucket_id = changes.bucketId === 'b-1' ? hId : changes.bucketId;
+            if (changes.ownership !== undefined) payload.ownership = changes.ownership;
+            if (changes.visibility !== undefined) payload.visibility = changes.visibility;
+            if (changes.splitMethod !== undefined) payload.split_method = changes.splitMethod;
+            if (changes.splitDetails !== undefined) payload.split_details = changes.splitDetails;
+            if (changes.paidBy !== undefined) payload.paid_by = changes.paidBy;
+            if (changes.tags !== undefined) payload.tags = changes.tags;
+            if (changes.accountId !== undefined) payload.account_id = changes.accountId || null;
+            return safeSupabaseCall(() =>
+              supabase.from('transactions').update(payload).eq('id', id)
+            );
+          })
+        );
+        const firstErr = results.find(r => r.error)?.error;
+        if (firstErr) {
+          console.error('Error bulk updating transactions:', firstErr);
+          alert('Some transactions failed to update. Refreshing from server. Error: ' + firstErr.message);
+        }
+        await fetchHouseholdData(hId);
+      } catch (err: any) {
+        console.error('Bulk update error:', err);
+        await fetchHouseholdData(hId);
+      }
+    }
+
+    logActivity(
+      'update',
+      'expense',
+      updates[0].id,
+      summaryDesc || `Bulk updated ${updates.length} transaction${updates.length === 1 ? '' : 's'}`
+    );
+  };
+
+  const bulkDeleteExpenses = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const removed = expenses.filter(e => idSet.has(e.id));
+
+    setExpenses(prev => prev.filter(e => !idSet.has(e.id)));
+
+    if (profile?.household_id) {
+      const hId = profile.household_id;
+      const { error } = await safeSupabaseCall(() =>
+        supabase.from('transactions').delete().in('id', ids)
+      );
+      if (error) {
+        console.error('Error bulk deleting transactions:', error);
+        alert('Failed to delete selected transactions. Refreshing from server. Error: ' + error.message);
+      }
+      await fetchHouseholdData(hId);
+    }
+
+    if (removed.length > 0) {
+      const totalAmt = removed.reduce((sum, e) => sum + e.amount, 0);
+      logActivity(
+        'delete',
+        'expense',
+        removed[0].id,
+        `Bulk deleted ${removed.length} transaction${removed.length === 1 ? '' : 's'}`,
+        totalAmt
+      );
+    }
+  };
+
   const addCategory = async (category: { name: string; icon: string; color: string }) => {
     const newId = generateUUID();
     if (profile?.household_id) {
@@ -3971,7 +4060,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       expenses,
       addExpense,
       editExpense,
+      bulkEditExpenses,
       deleteExpense,
+      bulkDeleteExpenses,
       categories,
       addCategory,
       editCategory,
