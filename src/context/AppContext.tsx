@@ -1897,6 +1897,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const loadedUserIdRef = useRef<string | null>(null);
+  const latestContextCallbacksRef = useRef<{
+    hasProfile: boolean;
+    reloadProfile: () => Promise<void>;
+    fetchHouseholdData: (hId: string, membersList?: any[]) => Promise<void>;
+    addExpense: (expense: Omit<Expense, 'id'>) => Promise<void>;
+    addNotification: (
+      title: string,
+      message: string,
+      type: AppNotification['type'],
+      meta?: AppNotification['meta'],
+      targetRecipient?: 'A' | 'B'
+    ) => Promise<void>;
+    logActivity: (
+      action: ActivityLogEntry['action'],
+      entityType: ActivityLogEntry['entityType'],
+      entityId: string,
+      description: string,
+      amount?: number
+    ) => Promise<void>;
+    formatMoney: (amount: number, overridePrecision?: number, customSymbol?: string) => string;
+  } | null>(null);
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -1907,12 +1928,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.removeItem('us_finance_is_demo_mode');
       localStorage.removeItem('us_finance_local_mode');
 
-      if (isNewUser || !profile) {
+      const hasProfile = latestContextCallbacksRef.current?.hasProfile ?? false;
+      const runReload = () => latestContextCallbacksRef.current?.reloadProfile() ?? Promise.resolve();
+      if (isNewUser || !hasProfile) {
         setLoading(true);
-        reloadProfile().then(() => setLoading(false));
+        runReload().then(() => setLoading(false));
       } else {
         // Background silent refresh without triggering full-screen loading UI on app switch
-        reloadProfile();
+        runReload();
       }
     } else {
       loadedUserIdRef.current = null;
@@ -1921,27 +1944,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [session?.user?.id]);
 
   useEffect(() => {
-    if (!profile?.household_id) {
+    const hId = profile?.household_id;
+    if (!hId) {
       autoPaidRef.current.clear();
       return;
     }
     autoPaidRef.current.clear(); // Clear cache when household changes
 
+    const refreshHousehold = () => latestContextCallbacksRef.current?.fetchHouseholdData(hId);
+    const refreshProfile = () => latestContextCallbacksRef.current?.reloadProfile();
+
     const channel = supabase
-      .channel(`household-${profile.household_id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'households', filter: `id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `household_id=eq.${profile.household_id}` }, () => reloadProfile())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'buckets', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'budgets', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_goals', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_contributions' }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'recurring_expenses', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'accounts', filter: `household_id=eq.${profile.household_id}` }, () => fetchHouseholdData(profile.household_id))
+      .channel(`household-${hId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'households', filter: `id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `household_id=eq.${hId}` }, refreshProfile)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'buckets', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'budgets', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_goals', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'savings_contributions' }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'recurring_expenses', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `household_id=eq.${hId}` }, refreshHousehold)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'accounts', filter: `household_id=eq.${hId}` }, refreshHousehold)
       .subscribe();
 
     return () => {
@@ -2072,16 +2099,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (newExpensesToAdd.length > 0) {
       newExpensesToAdd.forEach(async (expense) => {
-        await addExpense(expense);
-        logActivity('create', 'expense', expense.id, `Automatically paid recurring: ${expense.title}`, expense.amount);
+        const callbacks = latestContextCallbacksRef.current;
+        if (!callbacks) return;
+        await callbacks.addExpense(expense);
+        callbacks.logActivity('create', 'expense', expense.id, `Automatically paid recurring: ${expense.title}`, expense.amount);
         
         const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
 
         if (expense.visibility === 'shared') {
           const senderName = currentUser === 'A' ? household.nameA : household.nameB;
-          addNotification(
+          callbacks.addNotification(
             'Recurring Paid Automatically 🐝',
-            `${senderName} automatically paid recurring item: ${expense.title} (${catName}) for ${formatMoney(expense.amount)}.`,
+            `${senderName} automatically paid recurring item: ${expense.title} (${catName}) for ${callbacks.formatMoney(expense.amount)}.`,
             'expense',
             { expenseId: expense.id }
           );
@@ -3878,6 +3907,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const symbol = customSymbol !== undefined ? customSymbol : (household.currency || '₹');
     if (numberFormatStyle === 'Suffix') return `${formattedNum} ${symbol}`;
     return `${symbol}${formattedNum}`;
+  };
+
+  latestContextCallbacksRef.current = {
+    hasProfile: !!profile,
+    reloadProfile,
+    fetchHouseholdData,
+    addExpense,
+    addNotification,
+    logActivity,
+    formatMoney,
   };
 
   const formatDate = (dateStr: string) => {

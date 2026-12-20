@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { Check, ChevronDown, LayoutGrid, Trash2, Users, X } from 'lucide-react';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
@@ -52,13 +52,17 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
   }));
 
   // Sync state when config changes
+  const activeCategoriesRef = useRef(activeCategories);
+  activeCategoriesRef.current = activeCategories;
+
   useEffect(() => {
+    const defaultCategoryId = activeCategoriesRef.current[0]?.id || '';
     if (config) {
-      setSelectedCategory(config.category || activeCategories[0]?.id || '');
+      setSelectedCategory(config.category || defaultCategoryId);
       setBudgetType(config.type || 'shared');
       setLimit(config.limit ? formatNumberString(config.limit) : '');
     } else {
-      setSelectedCategory(activeCategories[0]?.id || '');
+      setSelectedCategory(defaultCategoryId);
       setBudgetType('shared');
       setLimit('');
     }

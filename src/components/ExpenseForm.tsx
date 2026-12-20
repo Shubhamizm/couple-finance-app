@@ -519,13 +519,33 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     ? (rawEvaluatedAmount / effectiveInrAmount)
     : currentRate;
 
+  const initFormContextRef = useRef({
+    bucketId,
+    category,
+    primaryCurrency,
+    exchangeRates: household.exchangeRates,
+  });
+  initFormContextRef.current = {
+    bucketId,
+    category,
+    primaryCurrency,
+    exchangeRates: household.exchangeRates,
+  };
+
   useEffect(() => {
+    const {
+      bucketId: latestBucketId,
+      category: latestCategory,
+      primaryCurrency: latestPrimaryCurrency,
+      exchangeRates: latestExchangeRates,
+    } = initFormContextRef.current;
+
     if (editingExpense) {
       if (editingExpense.originalCurrency && editingExpense.originalAmount !== undefined) {
         setAmount(formatNumberString(editingExpense.originalAmount.toString()));
         setExpenseCurrency(editingExpense.originalCurrency);
-        const stdRate = (household.exchangeRates?.[editingExpense.originalCurrency] || 1) > 0 
-          ? (household.exchangeRates?.[editingExpense.originalCurrency] || 1) 
+        const stdRate = (latestExchangeRates?.[editingExpense.originalCurrency] || 1) > 0 
+          ? (latestExchangeRates?.[editingExpense.originalCurrency] || 1) 
           : 1;
         const stdInr = editingExpense.originalAmount / stdRate;
         if (editingExpense.amount && Math.abs(editingExpense.amount - stdInr) > 0.1) {
@@ -537,7 +557,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         }
       } else {
         setAmount(formatNumberString(editingExpense.amount.toString()));
-        setExpenseCurrency(primaryCurrency);
+        setExpenseCurrency(latestPrimaryCurrency);
         setIsExactDebitEnabled(false);
         setExactDebitedAmount('');
       }
@@ -575,7 +595,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setExpenseCurrency(prefilledData.originalCurrency);
       } else if (prefilledData.amount !== undefined) {
         setAmount(formatNumberString(prefilledData.amount.toString()));
-        setExpenseCurrency(primaryCurrency);
+        setExpenseCurrency(latestPrimaryCurrency);
       }
       if (prefilledData.title) setTitle(prefilledData.title);
       setCustomIcon(prefilledData.icon || undefined);
@@ -606,7 +626,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setBucketId(prefilledData.bucketId);
         const b = buckets.find(b => b.id === prefilledData.bucketId);
         if (b && !prefilledData.originalCurrency) {
-          setExpenseCurrency(b.currency || primaryCurrency);
+          setExpenseCurrency(b.currency || latestPrimaryCurrency);
         }
       }
       if (prefilledData.accountId) setSelectedAccountId(prefilledData.accountId);
@@ -625,13 +645,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     } else {
       setPaidBy(currentUser);
       setTags([]);
-      const targetBId = bucketId || 'b-1';
+      const targetBId = latestBucketId || 'b-1';
       const b = buckets.find(b => b.id === targetBId);
-      setExpenseCurrency(b?.currency || primaryCurrency);
+      setExpenseCurrency(b?.currency || latestPrimaryCurrency);
       setIsExactDebitEnabled(false);
       setExactDebitedAmount('');
       
-      const isValid = categories.some(c => c.id === category);
+      const isValid = categories.some(c => c.id === latestCategory);
       if (!isValid) {
         const defaultCat = categories.find(c => !c.isArchived && c.name.toLowerCase() === 'groceries')
           || categories.find(c => !c.isArchived)
