@@ -973,15 +973,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                   minWidth: '15px',
                                   height: '15px',
                                   borderRadius: '9999px',
-                                  background: 'var(--fold-navy-btn)',
-                                  border: '1.5px solid var(--bg-card)',
-                                  color: 'var(--fold-navy-btn-text)',
+                                  background: 'var(--bg-card)',
+                                  border: '1px solid var(--border-color)',
+                                  color: 'var(--text-secondary)',
                                   fontSize: '0.55rem',
-                                  fontWeight: 800,
+                                  fontWeight: 700,
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
-                                  padding: '0 3px'
+                                  padding: '0 3px',
+                                  boxShadow: 'var(--shadow-sm)',
                                 }}
                               >
                                 {txCount}
@@ -1092,7 +1093,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   {topCashflowCategories.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginTop: '0.1rem' }}>
                       {topCashflowCategories.map((c) => {
-                        const barWidthPct = c.amount > 0 ? Math.max(8, (c.amount / maxCatAmt) * 76) : 0;
+                        const barWidthPct = c.amount > 0 ? Math.max(12, (c.amount / maxCatAmt) * 56) : 0;
                         return (
                           <div
                             key={c.category}
@@ -1102,12 +1103,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             }}
                             style={{
                               position: 'relative',
-                              height: '38px',
+                              height: '36px',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '0 0.25rem 0 0.65rem',
-                              gap: '0.5rem',
+                              padding: '0 0.25rem 0 0.72rem',
+                              gap: '0.75rem',
                               cursor: 'pointer'
                             }}
                           >
@@ -1120,7 +1121,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 bottom: '2px',
                                 width: `${barWidthPct}%`,
                                 background: 'var(--fold-pill-bg)',
-                                borderRadius: '11px',
+                                borderRadius: '10px',
                                 zIndex: 0,
                                 transition: 'width 0.3s ease'
                               }}
@@ -1130,16 +1131,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               zIndex: 1,
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '0.45rem',
                               minWidth: 0,
-                              maxWidth: '62%'
+                              maxWidth: '58%'
                             }}>
-                              <span style={{ display: 'inline-flex', flexShrink: 0 }}>
-                                {getCategoryIcon(c.category, 14)}
-                              </span>
                               <span style={{
                                 fontSize: '0.84rem',
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 color: 'var(--text-primary)',
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -1148,10 +1145,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 {getCategoryName(c.category)}
                               </span>
                             </div>
-                            <div style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'baseline', gap: '0.35rem', flexShrink: 0 }}>
-                              <span className="tabular" style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                                {Math.round(c.percentage)}%
-                              </span>
+                            <div style={{ position: 'relative', zIndex: 1, display: 'inline-flex', alignItems: 'baseline', flexShrink: 0 }}>
                               <FoldAmount
                                 value={Math.round(c.amount)}
                                 sign="-"

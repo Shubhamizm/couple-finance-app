@@ -39,6 +39,7 @@ const isValidUUID = (str?: string): boolean => {
 
 const ITEM_ICON_STORAGE_KEY = 'us_finance_item_icons';
 const RECURRING_DATES_STORAGE_KEY = 'us_finance_recurring_dates';
+const ACCOUNT_LAST4_STORAGE_KEY = 'us_finance_account_last4';
 
 const readLocalStringMap = (storageKey: string): Record<string, string> => {
   try {
@@ -1374,6 +1375,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return [];
         }
       })();
+      const accountLast4Map = readLocalStringMap(ACCOUNT_LAST4_STORAGE_KEY);
 
       const finalAccs: Account[] = (dbAccs && dbAccs.length > 0 ? dbAccs : INITIAL_ACCOUNTS).map((a: any) => {
         let rewardConfig = a.reward_config;
@@ -1392,12 +1394,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           rewardConfig = a.rewardConfig;
         }
 
+        const savedLocalLast4 = accountLast4Map[a.id] || savedLocalAccounts.find(la => la.id === a.id)?.last4;
+
         return {
           id: a.id,
           name: a.name,
           type: a.type as any,
           owner: a.owner as any,
           limit: a.limit_amount ? parseFloat(a.limit_amount) : (a.limit || undefined),
+          last4: a.last_4 || a.last4 || savedLocalLast4 || undefined,
           color: a.color,
           icon: a.icon,
           status: a.status as any,
@@ -2897,6 +2902,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addAccount = async (account: Omit<Account, 'id'>) => {
     const newId = generateUUID();
     const newAccount = { ...account, id: newId };
+    writeLocalStringEntry(ACCOUNT_LAST4_STORAGE_KEY, newId, account.last4);
     
     if (profile?.household_id) {
       if (account.defaultForPayer) {
@@ -2922,10 +2928,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (account.rewardConfig !== undefined) {
         payload.reward_config = account.rewardConfig;
       }
+      if (account.last4) {
+        payload.last_4 = account.last4;
+      }
 
       let { error } = await supabase.from('accounts').insert(payload);
-      if (error && error.message?.includes('reward_config')) {
-        delete payload.reward_config;
+      for (let attempt = 0; attempt < 2 && error; attempt++) {
+        let stripped = false;
+        if (error.message?.includes('reward_config') && 'reward_config' in payload) {
+          delete payload.reward_config;
+          stripped = true;
+        }
+        if (error.message?.includes('last_4') && 'last_4' in payload) {
+          delete payload.last_4;
+          stripped = true;
+        }
+        if (!stripped) break;
         const retry = await supabase.from('accounts').insert(payload);
         error = retry.error;
       }
@@ -2953,6 +2971,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const editAccount = async (id: string, updated: Partial<Account>) => {
+    if ('last4' in updated) {
+      writeLocalStringEntry(ACCOUNT_LAST4_STORAGE_KEY, id, updated.last4 || undefined);
+    }
     if (profile?.household_id) {
       if (updated.defaultForPayer) {
         await supabase
@@ -2967,6 +2988,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.type !== undefined) payload.type = updated.type;
       if (updated.owner !== undefined) payload.owner = updated.owner;
       if ('limit' in updated) payload.limit_amount = (updated.limit === undefined || updated.limit === null) ? null : updated.limit;
+      if ('last4' in updated) payload.last_4 = updated.last4 || null;
       if (updated.color !== undefined) payload.color = updated.color;
       if (updated.icon !== undefined) payload.icon = updated.icon;
       if (updated.status !== undefined) payload.status = updated.status;
@@ -2978,8 +3000,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .update(payload)
         .eq('id', id);
 
-      if (error && error.message?.includes('reward_config')) {
-        delete payload.reward_config;
+      for (let attempt = 0; attempt < 2 && error; attempt++) {
+        let stripped = false;
+        if (error.message?.includes('reward_config') && 'reward_config' in payload) {
+          delete payload.reward_config;
+          stripped = true;
+        }
+        if (error.message?.includes('last_4') && 'last_4' in payload) {
+          delete payload.last_4;
+          stripped = true;
+        }
+        if (!stripped) break;
         const retry = await supabase.from('accounts').update(payload).eq('id', id);
         error = retry.error;
       }

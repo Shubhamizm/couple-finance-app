@@ -4,8 +4,6 @@ import {
   Check, 
   Calendar,
   ArrowLeft,
-  Info,
-  X,
   Trash2,
   Heart
 } from 'lucide-react';
@@ -34,8 +32,6 @@ interface TimelineProps {
 
 export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAdding, setIsAdding: propSetIsAdding }) => {
   const { milestones, addMilestone, deleteMilestone, expenses, categories, showAlert, showConfirm, showDatePicker } = useApp();
-
-  const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_timeline_info_toggle') === 'false');
 
   const [localIsAdding, setLocalIsAdding] = useState(false);
   const isAdding = propIsAdding !== undefined ? propIsAdding : localIsAdding;
@@ -148,56 +144,31 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
       
       {/* Header and Toggle */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          {onBack && (
-            <button 
-              type="button"
-              onClick={onBack}
-              style={{ 
-                background: 'none', 
-                border: 'none', 
-                color: 'var(--text-primary)', 
-                cursor: 'pointer', 
-                padding: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '50%'
-              }}
-            >
-              <ArrowLeft size={20} />
-            </button>
-          )}
-          <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Journey Map</h2>
-        </div>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: onBack ? '2.5rem' : '0' }}>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Life milestones we built together</p>
-            <button
-              type="button"
-              onClick={() => {
-                const nextVal = !showInfo;
-                setShowInfo(nextVal);
-                localStorage.setItem('hide_timeline_info_toggle', nextVal ? 'false' : 'true');
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '2px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '4px',
-                transition: 'all 0.2s'
-              }}
-              title="Toggle help information"
-            >
-              <Info size={14} />
-            </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  padding: '0.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  transition: 'background-color 0.2s'
+                }}
+              >
+                <ArrowLeft size={20} />
+              </button>
+            )}
+            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Journey Map</h2>
           </div>
+
           <button 
             className="btn btn-secondary"
             style={{ padding: '0.4rem 0.85rem', fontSize: '0.75rem', borderRadius: 'var(--radius-full)' }}
@@ -207,30 +178,6 @@ export const Timeline: React.FC<TimelineProps> = ({ onBack, isAdding: propIsAddi
           </button>
         </div>
       </div>
-
-      {showInfo && (
-        <div className="info-banner-card animate-fade-in" style={{ marginBottom: '0.5rem' }}>
-          <div className="info-banner-header">
-            <div className="info-banner-title">
-              <Info size={16} style={{ color: 'var(--accent)' }} />
-              <span>Journey Map</span>
-            </div>
-            <button 
-              type="button" 
-              className="info-banner-close"
-              onClick={() => {
-                localStorage.setItem('hide_timeline_info_toggle', 'true');
-                setShowInfo(false);
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-          <p className="info-banner-body">
-            Document your relationship's major milestones—both financial achievements and memorable life events. Track when you started sharing expenses, moved in together, reached a major savings goal, or went on a special trip. Customize each entry with dedicated icons and descriptions to build a visual, chronological scrapbook of your shared path.
-          </p>
-        </div>
-      )}
 
       {/* All-Time Highlights Stats Widget */}
       <FoldWidget

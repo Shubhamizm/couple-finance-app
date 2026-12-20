@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
-import { ArrowLeft, Info, X, Calendar, MoreVertical, ChevronDown, PieChart } from 'lucide-react';
+import { ArrowLeft, Calendar, MoreVertical, ChevronDown, PieChart } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 
@@ -52,8 +52,6 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
     if (typeFilter === 'all') return true;
     return b.type === typeFilter;
   });
-
-  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_budget_info_toggle') === 'false');
 
   const isDateInBudgetMonth = (dateStr: string, budgetMonth: string, startDay: number) => {
     if (!dateStr) return false;
@@ -197,28 +195,6 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
             <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
               Budgets
             </h2>
-            <button
-              type="button"
-              onClick={() => {
-                const nextVal = !showInfo;
-                setShowInfo(nextVal);
-                localStorage.setItem('hide_budget_info_toggle', nextVal ? 'false' : 'true');
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: '50%',
-              }}
-              title="Toggle help information"
-            >
-              <Info size={14} />
-            </button>
           </div>
 
           {onOpenSettings && (
@@ -337,30 +313,6 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
           </div>
         </div>
       </div>
-
-      {showInfo && (
-        <div className="info-banner-card animate-fade-in">
-          <div className="info-banner-header">
-            <div className="info-banner-title">
-              <Info size={16} style={{ color: 'var(--accent)' }} />
-              <span>Budgets</span>
-            </div>
-            <button 
-              type="button" 
-              className="info-banner-close"
-              onClick={() => {
-                localStorage.setItem('hide_budget_info_toggle', 'true');
-                setShowInfo(false);
-              }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-          <p className="info-banner-body">
-            Set monthly spending caps for individual expense categories to control your shared outgoing cashflow. Honeyly tracks live usage rates, remaining limits, and flags categories nearing or exceeding their targets.
-          </p>
-        </div>
-      )}
 
       {/* Fold Summary Card */}
       {budgetedCategories.length > 0 && (

@@ -38,14 +38,17 @@ import {
   Compass,
   RotateCcw,
   Plus,
+  Minus,
   Target,
   LineChart,
   FolderHeart,
   Trash2,
   Edit2,
   ArrowLeft,
+  ChevronLeft,
   ChevronRight,
   MoreHorizontal,
+  Hash,
   Tag,
   MoreVertical,
   Check,
@@ -60,7 +63,6 @@ import {
   Search,
   Smile,
   Palette,
-  Info,
   Receipt,
   CreditCard,
   Type,
@@ -85,9 +87,6 @@ import {
   Lock,
   Copy,
   Unlink,
-  Wifi,
-  Zap,
-  Banknote,
   Landmark,
   Star,
   Heart,
@@ -123,9 +122,7 @@ const ReactSplash: React.FC = () => {
     <div className="react-splash" style={{
       position: 'fixed',
       inset: 0,
-      backgroundColor: 'var(--bg-app, #f8f9fc)',
-      backgroundImage: 'radial-gradient(var(--dot-grid-color, rgba(108, 118, 150, 0.16)) 1px, transparent 1px)',
-      backgroundSize: '16px 16px',
+      backgroundColor: 'var(--bg-app, #f4f6fb)',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -303,13 +300,13 @@ const App: React.FC = () => {
   const [accType, setAccType] = useState<'credit' | 'debit' | 'cash' | 'upi' | 'other'>('debit');
   const [accOwner, setAccOwner] = useState<'A' | 'B' | 'joint'>('A');
   const [accLimit, setAccLimit] = useState('');
+  const [accLast4, setAccLast4] = useState('');
   const [accColor, setAccColor] = useState('#4f46e5');
   const [accIcon, setAccIcon] = useState('🏦');
   const [accDefaultForPayer, setAccDefaultForPayer] = useState<'A' | 'B' | null>(null);
   const [accEnableRewards, setAccEnableRewards] = useState<boolean>(false);
   const [accRewardPreset, setAccRewardPreset] = useState<string>('custom');
   const [accRewardConfig, setAccRewardConfig] = useState<CardRewardConfig | undefined>(undefined);
-  const [accountTypeFilter, setAccountTypeFilter] = useState<string>('all');
   const [accountOwnerFilter, setAccountOwnerFilter] = useState<string>('all');
   const [accountMonthFilter, setAccountMonthFilter] = useState<string>(() => new Date().toISOString().substring(0, 7));
 
@@ -364,6 +361,9 @@ const App: React.FC = () => {
   const [themeMode, setThemeMode] = useState<'system' | 'light' | 'dark'>(() => {
     return (localStorage.getItem('us_finance_theme_mode') as 'system' | 'light' | 'dark') || 'system';
   });
+  const [darkStyle, setDarkStyle] = useState<'navy' | 'black'>(() => {
+    return (localStorage.getItem('us_finance_dark_style') as 'navy' | 'black') || 'navy';
+  });
 
   const [unpaidExpanded, setUnpaidExpanded] = useState<boolean>(true);
 
@@ -378,12 +378,6 @@ const App: React.FC = () => {
   const [isAddingCustomRate, setIsAddingCustomRate] = useState(false);
   const [newRateCode, setNewRateCode] = useState('');
   const [newRateValue, setNewRateValue] = useState('');
-
-  const [showCategoriesInfo, setShowCategoriesInfo] = useState<boolean>(() => localStorage.getItem('hide_categories_info_toggle') === 'false');
-  const [showSubscriptionsInfo, setShowSubscriptionsInfo] = useState<boolean>(() => localStorage.getItem('hide_subscriptions_info_toggle') === 'false');
-  const [showIncomesInfo, setShowIncomesInfo] = useState<boolean>(() => localStorage.getItem('hide_incomes_info_toggle') === 'false');
-  const [showAccountsInfo, setShowAccountsInfo] = useState<boolean>(() => localStorage.getItem('hide_accounts_info_toggle') === 'false');
-  const [showPartnerLinkInfo, setShowPartnerLinkInfo] = useState<boolean>(() => localStorage.getItem('hide_partnerLink_info_toggle') === 'false');
 
   // Unified Fold pill styling in settings and recurring forms
   const appChipStyle = (isSelected: boolean, _colorOverride?: string) => ({
@@ -410,32 +404,6 @@ const App: React.FC = () => {
     boxShadow: 'none',
     touchAction: 'manipulation' as const,
   });
-
-  const toggleCategoriesInfo = () => {
-    const nextVal = !showCategoriesInfo;
-    setShowCategoriesInfo(nextVal);
-    localStorage.setItem('hide_categories_info_toggle', nextVal ? 'false' : 'true');
-  };
-  const toggleSubscriptionsInfo = () => {
-    const nextVal = !showSubscriptionsInfo;
-    setShowSubscriptionsInfo(nextVal);
-    localStorage.setItem('hide_subscriptions_info_toggle', nextVal ? 'false' : 'true');
-  };
-  const toggleIncomesInfo = () => {
-    const nextVal = !showIncomesInfo;
-    setShowIncomesInfo(nextVal);
-    localStorage.setItem('hide_incomes_info_toggle', nextVal ? 'false' : 'true');
-  };
-  const toggleAccountsInfo = () => {
-    const nextVal = !showAccountsInfo;
-    setShowAccountsInfo(nextVal);
-    localStorage.setItem('hide_accounts_info_toggle', nextVal ? 'false' : 'true');
-  };
-  const togglePartnerLinkInfo = () => {
-    const nextVal = !showPartnerLinkInfo;
-    setShowPartnerLinkInfo(nextVal);
-    localStorage.setItem('hide_partnerLink_info_toggle', nextVal ? 'false' : 'true');
-  };
 
   const [scrollTop, setScrollTop] = useState(0);
   const [isFabScrollHidden, setIsFabScrollHidden] = useState(false);
@@ -596,13 +564,36 @@ const App: React.FC = () => {
 
     // Handle light, dark, or system preferences dynamically
     const applyThemeClasses = (isDark: boolean) => {
+      const activeBg = isDark
+        ? (darkStyle === 'black' ? '#000000' : '#09121c')
+        : '#f4f6fb';
+
       if (isDark) {
         doc.classList.add('dark-mode');
         doc.classList.remove('light-mode');
+        if (darkStyle === 'black') {
+          doc.classList.add('dark-black');
+        } else {
+          doc.classList.remove('dark-black');
+        }
       } else {
         doc.classList.add('light-mode');
-        doc.classList.remove('dark-mode');
+        doc.classList.remove('dark-mode', 'dark-black');
       }
+
+      doc.style.backgroundColor = activeBg;
+      if (document.body) {
+        document.body.style.backgroundColor = activeBg;
+      }
+
+      // Replace meta[name="theme-color"] so iOS Safari / PWA immediately repaints the status bar area
+      document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+      const freshMeta = document.createElement('meta');
+      freshMeta.id = 'app-theme-color';
+      freshMeta.name = 'theme-color';
+      freshMeta.content = activeBg;
+      document.head.appendChild(freshMeta);
+
       initNativeCapabilities(isDark);
     };
 
@@ -624,11 +615,12 @@ const App: React.FC = () => {
     }
 
     localStorage.setItem('us_finance_theme_mode', themeMode);
+    localStorage.setItem('us_finance_dark_style', darkStyle);
 
     return () => {
       if (cleanupListener) cleanupListener();
     };
-  }, [themeMode]);
+  }, [themeMode, darkStyle]);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -1269,7 +1261,7 @@ const App: React.FC = () => {
       setEditingBucketId(null);
       setSelectedDetailBucketId(null);
     }
-    if (activeSubScreen !== 'accounts') {
+    if (activeSubScreen !== 'accounts' && activeTab !== 'accounts') {
       setDetailAccountId(null);
     }
     setShowAddRecForm(false);
@@ -3777,12 +3769,14 @@ const App: React.FC = () => {
 
       const limitVal = parseFloat(accLimit.replace(/,/g, ''));
       const parsedLimit = isNaN(limitVal) || limitVal <= 0 ? undefined : limitVal;
+      const cleanLast4 = accLast4.replace(/\D/g, '').slice(0, 4);
 
       const payload = {
         name: accName.trim(),
         type: accType,
         owner: isSolo ? 'A' : accOwner,
         limit: parsedLimit,
+        last4: cleanLast4 || undefined,
         color: accColor,
         icon: accIcon,
         status: 'active' as const,
@@ -3803,6 +3797,7 @@ const App: React.FC = () => {
       setAccType('debit');
       setAccOwner('A');
       setAccLimit('');
+      setAccLast4('');
       setAccColor('#0a2d67');
       setAccIcon('🏦');
       setAccDefaultForPayer(null);
@@ -3811,12 +3806,29 @@ const App: React.FC = () => {
       setAccRewardConfig(undefined);
     };
 
+    const openNewAccountForm = () => {
+      setEditingAccountId(null);
+      setAccName('');
+      setAccType('debit');
+      setAccOwner(currentUser);
+      setAccLimit('');
+      setAccLast4('');
+      setAccColor('#0a2d67');
+      setAccIcon('🏦');
+      setAccDefaultForPayer(null);
+      setAccEnableRewards(false);
+      setAccRewardPreset('custom');
+      setAccRewardConfig(undefined);
+      setShowAccountForm(true);
+    };
+
     const triggerEditAccount = (acc: Account) => {
       setEditingAccountId(acc.id);
       setAccName(acc.name);
       setAccType(acc.type);
       setAccOwner(acc.owner);
       setAccLimit(acc.limit ? acc.limit.toLocaleString() : '');
+      setAccLast4(acc.last4 || '');
       setAccColor(acc.color);
       setAccIcon(resolveAccountIcon(acc, '🏦'));
       setAccDefaultForPayer(acc.defaultForPayer || null);
@@ -3865,75 +3877,27 @@ const App: React.FC = () => {
     );
 
     return (
-      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: showAccountForm ? '0.9rem' : '1.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.6rem' }}>
-          <div style={{ display: 'flex', alignItems: showAccountForm ? 'center' : 'flex-start', gap: '0.75rem', minWidth: 0 }}>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                if (showAccountForm) {
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: showAccountForm ? '0.9rem' : '1.1rem', paddingBottom: '2.25rem' }}>
+        {showAccountForm ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
                   setShowAccountForm(false);
                   setEditingAccountId(null);
-                } else {
-                  setActiveSubScreen(null);
-                }
-              }}
-              aria-label="Go back"
-              className={showAccountForm ? 'fold-circle-close-btn' : undefined}
-              style={
-                showAccountForm
-                  ? undefined
-                  : {
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      padding: '0.25rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '50%',
-                      marginTop: '0.15rem',
-                    }
-              }
-            >
-              <ArrowLeft size={showAccountForm ? 17 : 20} />
-            </button>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
-              <h2 style={{ fontSize: showAccountForm ? '1.2rem' : '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
-                {showAccountForm ? (isEditMode ? 'Edit Account' : 'New Account') : 'Payment Accounts'}
+                }}
+                aria-label="Go back"
+                className="fold-circle-close-btn"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <h2 style={{ fontSize: '1.16rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+                {isEditMode ? 'Edit Account' : 'New Account'}
               </h2>
-              {!showAccountForm && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    Cards, checking accounts, and monthly limits
-                  </span>
-                  <button
-                    type="button"
-                    onClick={toggleAccountsInfo}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: showAccountsInfo ? 'var(--accent)' : 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '2px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '4px',
-                      transition: 'all 0.2s'
-                    }}
-                    title="Toggle help information"
-                  >
-                    <Info size={13} />
-                  </button>
-                </div>
-              )}
             </div>
-          </div>
-          {showAccountForm ? (
-            isEditMode && editingAccountId ? (
+            {isEditMode && editingAccountId ? (
               <button
                 type="button"
                 onClick={() => {
@@ -3961,47 +3925,88 @@ const App: React.FC = () => {
               </button>
             ) : (
               <span style={{ width: '36px', flexShrink: 0 }} />
-            )
-          ) : (
-            <button
-              type="button"
+            )}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <label
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                aria-label="Go back"
+                onClick={() => {
+                  triggerHaptic('light', { skipIosSwitch: true });
+                  setActiveSubScreen(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setActiveSubScreen(null);
+                  }
+                }}
+                style={{
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  padding: '0.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                }}
+              >
+                <ArrowLeft size={20} />
+              </label>
+              <h2
+                style={{
+                  fontSize: '1.55rem',
+                  fontFamily: 'var(--font-title)',
+                  fontWeight: 800,
+                  letterSpacing: '-0.02em',
+                  margin: 0,
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Payment Accounts
+              </h2>
+            </div>
+
+            <label
+              htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+              role="button"
+              tabIndex={0}
+              aria-label="Accounts settings"
+              title="Accounts Settings"
               onClick={() => {
+                triggerHaptic('light', { skipIosSwitch: true });
                 setShowAccountsSettingsSheet(true);
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-primary)',
-                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                padding: '0.35rem',
-                marginTop: '0.15rem',
-                transition: 'opacity 0.2s ease'
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  triggerHaptic('light');
+                  setShowAccountsSettingsSheet(true);
+                }
               }}
-              title="Accounts Settings"
+              style={{
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                padding: '0.35rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '50%',
+                touchAction: 'manipulation',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+              }}
             >
-              <MoreVertical size={18} />
-            </button>
-          )}
-        </div>
-
-        {!showAccountForm && showAccountsInfo && (
-          <div className="info-banner-card animate-fade-in" style={{ marginTop: '-0.25rem' }}>
-            <div className="info-banner-header">
-              <div className="info-banner-title">
-                <Info size={16} style={{ color: 'var(--accent)' }} />
-                <span>Payment Accounts</span>
-              </div>
-              <button
-                type="button"
-                className="info-banner-close"
-                onClick={toggleAccountsInfo}
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <p className="info-banner-body">
-              Configure your credit cards, checking/debit accounts, and cash wallets. You can associate expenses with specific accounts to track balances, enforce credit card limits, and set auto-selection options so transactions assign to the right payment method automatically.
-            </p>
+              <MoreVertical size={20} />
+            </label>
           </div>
         )}
 
@@ -4223,6 +4228,39 @@ const App: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {/* Last 4 Digits Row (Optional, helpful for statements & auto-logging) */}
+              {(accType === 'credit' || accType === 'debit') && (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<Hash size={16} />, 'Last 4 digits')}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: accLast4 ? 'var(--text-primary)' : 'var(--text-muted)', letterSpacing: '0.06em' }}>
+                      ••••
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      className="tabular"
+                      placeholder="4628"
+                      value={accLast4}
+                      onChange={(e) => setAccLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      style={{
+                        width: '52px',
+                        background: 'none',
+                        border: 'none',
+                        outline: 'none',
+                        padding: 0,
+                        textAlign: 'right',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        fontFamily: 'var(--font-sans)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* ── Card 3: Defaults & Rewards ── */}
@@ -4421,14 +4459,11 @@ const App: React.FC = () => {
             </button>
           </form>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {accounts.filter(a => a.status !== 'archived').length === 0 ? (
-              <div>
-                <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                  No payment accounts configured yet. Tap + to add one.
-                </div>
-              </div>
-            ) : (() => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {(() => {
+              const partnerUser: 'A' | 'B' = currentUser === 'A' ? 'B' : 'A';
+              const partnerName = (partnerUser === 'A' ? household.nameA : household.nameB)?.trim() || 'Partner';
+              const activeAccounts = accounts.filter(a => a.status !== 'archived');
               const todayStr = new Date().toISOString().split('T')[0];
               const currentCalendarMonth = todayStr.substring(0, 7);
               const accountMonths = Array.from(
@@ -4440,366 +4475,507 @@ const App: React.FC = () => {
                 ])
               ).sort((a, b) => b.localeCompare(a));
 
-              const filteredAccounts = accounts
-                .filter(a => a.status !== 'archived')
-                .filter(a => accountTypeFilter === 'all' || a.type === accountTypeFilter)
-                .filter(a => accountOwnerFilter === 'all' || a.owner === accountOwnerFilter);
+              const effectiveOwnerFilter =
+                accountOwnerFilter === 'A' || accountOwnerFilter === 'B' ? accountOwnerFilter : 'all';
+
+              const filteredAccounts = activeAccounts.filter(
+                a => effectiveOwnerFilter === 'all' || a.owner === effectiveOwnerFilter
+              );
 
               const categoryNameMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
-              const monthlyExpensesForSelectedMonth = expenses.filter(e => e.date && e.date.startsWith(accountMonthFilter) && !e.isSettlement);
-              const filteredAccountIds = new Set(filteredAccounts.map(a => a.id));
-              const totalFilteredSpent = monthlyExpensesForSelectedMonth
-                .filter(e => e.accountId && filteredAccountIds.has(e.accountId))
-                .reduce((sum, e) => sum + e.amount, 0);
-              const limitsCount = filteredAccounts.filter(a => (a.limit || 0) > 0).length;
-              const totalRewardsThisMonthInr = filteredAccounts
-                .filter(a => a.type === 'credit' && a.rewardConfig)
-                .reduce((sum, a) => {
-                  const res = calculateMonthlyAccountRewards(a, monthlyExpensesForSelectedMonth, categoryNameMap);
-                  return sum + res.totalValueInInr;
-                }, 0);
+              const monthlyExpensesForSelectedMonth = expenses.filter(
+                e => e.date && e.date.startsWith(accountMonthFilter) && !e.isSettlement
+              );
+
               const creditAccounts = [...filteredAccounts]
                 .filter(a => a.type === 'credit')
                 .sort((x, y) => x.name.localeCompare(y.name));
               const bankAndWalletAccounts = [...filteredAccounts]
                 .filter(a => a.type !== 'credit')
                 .sort((x, y) => x.name.localeCompare(y.name));
+
+              const totalCreditSpent = creditAccounts.reduce((sum, acc) => {
+                const spent = monthlyExpensesForSelectedMonth
+                  .filter(e => e.accountId === acc.id)
+                  .reduce((s, e) => s + e.amount, 0);
+                return sum + spent;
+              }, 0);
+
               const detailAccount = detailAccountId ? accounts.find(a => a.id === detailAccountId) || null : null;
               const shellEl = typeof document !== 'undefined' ? (document.querySelector('.mobile-shell') || document.body) : null;
 
-              const renderAccountCard = (acc: Account) => {
-                const limit = acc.limit || 0;
-                const hasLimit = limit > 0;
-                const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
-                const spent = accExpenses.reduce((sum, e) => sum + e.amount, 0);
-                const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
-                const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+              const [selY, selM] = accountMonthFilter.split('-');
+              const selectedMonthLabel = new Date(parseInt(selY, 10), parseInt(selM, 10) - 1, 1).toLocaleDateString('en-US', {
+                month: 'short',
+                year: 'numeric',
+              });
 
-                const ownerName = acc.owner === 'joint' ? 'Joint' : acc.owner === 'A' ? household.nameA : household.nameB;
-                const typeLabel = (acc.type || '').toLowerCase() === 'upi'
-                  ? 'UPI'
-                  : (acc.type || '').toLowerCase() === 'debit'
-                    ? 'Bank'
-                    : (acc.type || '').charAt(0).toUpperCase() + (acc.type || '').slice(1);
-                const typeLower = (acc.type || '').toLowerCase();
-
-                return (
-                  <div
-                    key={acc.id}
-                    className="fold-inner-card clickable"
-                    onClick={() => {
+              const monthPickerControl = (
+                <div
+                  style={{
+                    position: 'relative',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.28rem',
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '9999px',
+                    padding: '0.24rem 0.65rem',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <select
+                    aria-label="Filter account spend by month"
+                    value={accountMonthFilter}
+                    onChange={(e) => {
                       triggerHaptic('light');
-                      setDetailAccountId(acc.id);
+                      setAccountMonthFilter(e.target.value);
                     }}
-                    style={{
-                      padding: '0.95rem 1rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.7rem',
-                      cursor: 'pointer',
-                    }}
+                    style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
                   >
-                    {/* Card Header */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
-                        <div className="fold-icon-squircle" style={{ width: '42px', height: '42px' }}>
-                          {(() => {
-                            const accDisplayIcon = resolveAccountIcon(acc, '🏦');
-                            return <CategoryIcon icon={accDisplayIcon} size={isBrandIconKey(accDisplayIcon) ? 24 : 19} color="var(--text-primary)" />;
-                          })()}
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: 0 }}>
-                          <h4 style={{
-                            fontSize: '0.96rem',
-                            fontWeight: 700,
-                            color: 'var(--text-primary)',
-                            margin: 0,
-                            fontFamily: 'var(--font-title)',
-                            letterSpacing: '-0.01em',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}>
-                            {acc.name}
-                          </h4>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                            <span className="fold-tag-pill">{typeLabel}</span>
-                            {!isSolo && (
-                              <span className="fold-tag-pill">{ownerName}</span>
-                            )}
-                            {acc.defaultForPayer && (
-                              <span
-                                className="fold-tag-pill"
-                                style={{
-                                  background: 'var(--fold-navy-btn)',
-                                  borderColor: 'var(--fold-navy-btn)',
-                                  color: '#ffffff',
-                                }}
-                              >
-                                <Star size={10} fill="#ffffff" />
-                                {isSolo ? 'Default' : `${acc.defaultForPayer === 'A' ? household.nameA : household.nameB} default`}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Account Type Emblem + Tx Count Chevron */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-muted)', flexShrink: 0, marginTop: '0.15rem' }}>
-                        <span className="tabular" style={{ fontSize: '0.68rem', fontWeight: 600 }}>
-                          {accExpenses.length} {accExpenses.length === 1 ? 'tx' : 'txs'}
-                        </span>
-                        {typeLower.includes('upi') || typeLower.includes('qr') ? (
-                          <Zap size={14} />
-                        ) : typeLower.includes('cash') || typeLower.includes('wallet') ? (
-                          <Banknote size={15} />
-                        ) : typeLower.includes('savings') || typeLower.includes('bank') || typeLower.includes('debit') ? (
-                          <Landmark size={14} />
-                        ) : (
-                          <Wifi size={14} style={{ transform: 'rotate(90deg)' }} />
-                        )}
-                        <ChevronRight size={14} />
-                      </div>
-                    </div>
-
-                    {/* Hairline Spent & Limit Metrics */}
-                    <div style={{
-                      borderTop: '1px solid var(--fold-divider)',
-                      paddingTop: '0.65rem',
-                      display: 'grid',
-                      gridTemplateColumns: hasLimit ? '1fr 1fr' : '1fr',
-                      gap: '0.65rem',
-                      alignItems: 'center',
-                    }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
-                        <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          {hasLimit ? 'Monthly Spent' : 'Spent This Month'}
-                        </span>
-                        <FoldAmount value={Math.round(spent)} sign="" overridePrecision={0} fontSize="1.05rem" color="var(--text-primary)" />
-                      </div>
-
-                      {hasLimit && (
-                        <div style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
-                          gap: '0.12rem',
-                          paddingLeft: '0.75rem',
-                          borderLeft: '1px solid var(--fold-divider)',
-                        }}>
-                          <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                            Limit {currency}{limit.toLocaleString()}
-                          </span>
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.28rem' }}>
-                            <FoldAmount
-                              value={Math.round(Math.abs(limit - spent))}
-                              sign={limit - spent < 0 ? '-' : ''}
-                              overridePrecision={0}
-                              fontSize="0.96rem"
-                              color={isHighUtil ? 'var(--semantic-negative)' : 'var(--text-primary)'}
-                            />
-                            <span style={{ fontSize: '0.66rem', fontWeight: 600, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-muted)' }}>
-                              {limit - spent < 0 ? 'over' : 'left'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Utilization Gauge */}
-                    {hasLimit && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          <span>Utilization</span>
-                          <span className="tabular" style={{ fontWeight: 700, color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-secondary)' }}>
-                            {pct}%
-                          </span>
-                        </div>
-                        <div className="progress-container" style={{ width: '100%', height: '5px' }}>
-                          <div
-                            className="progress-bar"
-                            style={{
-                              width: `${pct}%`,
-                              background: isHighUtil ? 'var(--semantic-negative)' : 'var(--fold-navy-btn)',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Card Rewards Row (if configured) */}
-                    {acc.rewardConfig && (() => {
-                      const reward = calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap);
+                    {accountMonths.map(month => {
+                      const [year, monthNum] = month.split('-');
+                      const label = new Date(parseInt(year, 10), parseInt(monthNum, 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
                       return (
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingTop: '0.55rem',
-                          borderTop: '1px solid var(--fold-divider)',
-                        }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
-                            <Sparkles size={12} style={{ color: 'var(--text-secondary)' }} />
-                            <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                              {acc.rewardConfig.unitName} Earned
-                            </span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                            <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
-                              {reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
-                            </span>
-                            {acc.rewardConfig.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
-                              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                (~{currency}{reward.totalValueInInr.toLocaleString()})
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                        <option key={month} value={month}>
+                          {label}
+                        </option>
                       );
-                    })()}
-                  </div>
-                );
-              };
+                    })}
+                  </select>
+                  <span>{selectedMonthLabel}</span>
+                  <ChevronDown size={11} style={{ color: 'var(--text-secondary)' }} />
+                </div>
+              );
 
               return (
                 <>
-                  {/* Compact Single-Row Fold Accounts Summary Card */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.15rem 0.25rem 0 0.25rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        Monthly Spend
-                      </span>
-                      <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '9999px', padding: '0.24rem 0.65rem', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        <select
-                          value={accountMonthFilter}
-                          onChange={(e) => setAccountMonthFilter(e.target.value)}
-                          style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
-                        >
-                          {accountMonths.map(month => {
-                            const [year, monthNum] = month.split('-');
-                            const label = new Date(parseInt(year, 10), parseInt(monthNum, 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-                            return (
-                              <option key={month} value={month}>
-                                {label}
-                              </option>
-                            );
-                          })}
-                        </select>
-                        <span>
-                          {(() => {
-                            const [y, m] = accountMonthFilter.split('-');
-                            return new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-                          })()}
-                        </span>
-                        <ChevronDown size={11} style={{ color: 'var(--text-secondary)' }} />
-                      </div>
-                    </div>
-
-                    <div
-                      className="fold-inner-card"
-                      style={{
-                        padding: '0.82rem 1rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                      }}
-                    >
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {filteredAccounts.length} {filteredAccounts.length === 1 ? 'account' : 'accounts'}
-                          {limitsCount > 0 ? ` · ${limitsCount} with limits` : ''}
-                        </div>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: totalRewardsThisMonthInr > 0 ? 'var(--semantic-positive)' : 'var(--text-muted)', marginTop: '0.12rem' }}>
-                          {totalRewardsThisMonthInr > 0
-                            ? `+${currency}${Math.round(totalRewardsThisMonthInr).toLocaleString()} card rewards earned`
-                            : 'Tap any account to view spend & txs'}
-                        </div>
-                      </div>
-
-                      <FoldAmount value={Math.round(totalFilteredSpent)} sign="" overridePrecision={0} fontSize="1.38rem" color="var(--text-primary)" />
-                    </div>
-                  </div>
-
-                  {/* Unified Fold Filter Pills */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div className="fold-filter-pill-row" role="tablist" aria-label="Account type filter">
-                      {(['all', 'credit', 'debit', 'upi', 'cash', 'other'] as const).map((t) => {
-                        const isSelected = accountTypeFilter === t;
-                        const label = t === 'all' ? 'All' : t === 'upi' ? 'UPI' : t === 'debit' ? 'Bank' : t.charAt(0).toUpperCase() + t.slice(1);
+                  {/* Segmented Owner Filter Tabs */}
+                  {!isSolo && (
+                    <div className="segment-tabs" role="tablist" aria-label="Account owner filter">
+                      {(
+                        [
+                          { id: 'all', label: 'All accounts' },
+                          { id: currentUser, label: 'Mine' },
+                          { id: partnerUser, label: partnerName },
+                        ] as const
+                      ).map((tab) => {
+                        const isSelected = effectiveOwnerFilter === tab.id;
                         return (
-                          <button
-                            key={t}
-                            type="button"
+                          <label
+                            key={tab.id}
+                            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
                             role="tab"
+                            tabIndex={0}
                             aria-selected={isSelected}
-                            onClick={() => setAccountTypeFilter(t)}
-                            className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
+                            onClick={() => {
+                              triggerHaptic('light', { skipIosSwitch: true });
+                              setAccountOwnerFilter(tab.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                triggerHaptic('light');
+                                setAccountOwnerFilter(tab.id);
+                              }
+                            }}
+                            className={`segment-tab ${isSelected ? 'active' : ''}`}
+                            style={{
+                              touchAction: 'manipulation',
+                              userSelect: 'none',
+                              WebkitUserSelect: 'none',
+                            }}
                           >
-                            {label}
-                          </button>
+                            {tab.label}
+                          </label>
                         );
                       })}
                     </div>
+                  )}
 
-                    {!isSolo && (
-                      <div className="fold-filter-pill-row" role="tablist" aria-label="Account owner filter">
-                        {(['all', 'joint', 'A', 'B'] as const).map((owner) => {
-                          const isSelected = accountOwnerFilter === owner;
-                          const label = owner === 'all' ? 'All Owners' : owner === 'joint' ? 'Joint' : owner === 'A' ? household.nameA : household.nameB;
-                          return (
-                            <button
-                              key={owner}
-                              type="button"
-                              role="tab"
-                              aria-selected={isSelected}
-                              onClick={() => setAccountOwnerFilter(owner)}
-                              className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
+                  {activeAccounts.length === 0 ? (
+                    <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      No payment accounts configured yet. Tap below to add one.
+                    </div>
+                  ) : filteredAccounts.length === 0 ? (
+                    <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      No accounts assigned to this member yet.
+                    </div>
+                  ) : (
+                    <>
+                      {/* Credit Cards Grouped Card */}
+                      {creditAccounts.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
+                              Credit cards
+                            </span>
+                            {monthPickerControl}
+                          </div>
+
+                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                            {/* Top Total Summary Header */}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '0.75rem',
+                                padding: '1rem 1.05rem',
+                              }}
                             >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Grouped Accounts List (Credit Cards vs Bank, UPI & Wallets) */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    {filteredAccounts.length === 0 ? (
-                      <div className="fold-inner-card" style={{ padding: '2.25rem 1.25rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                        No accounts match the selected filters.
-                      </div>
-                    ) : accountTypeFilter === 'all' ? (
-                      <>
-                        {creditAccounts.length > 0 && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
-                              Credit Cards ({creditAccounts.length})
-                            </span>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                              {creditAccounts.map(renderAccountCard)}
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                  Total used this month
+                                </span>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                  {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
+                                </span>
+                              </div>
+                              <FoldAmount
+                                value={Math.round(totalCreditSpent)}
+                                sign=""
+                                overridePrecision={0}
+                                fontSize="1.22rem"
+                                color="var(--text-primary)"
+                              />
                             </div>
-                          </div>
-                        )}
 
-                        {bankAndWalletAccounts.length > 0 && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
-                              Banks, UPI &amp; Wallets ({bankAndWalletAccounts.length})
-                            </span>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                              {bankAndWalletAccounts.map(renderAccountCard)}
-                            </div>
+                            {creditAccounts.map((acc) => {
+                              const limit = acc.limit || 0;
+                              const hasLimit = limit > 0;
+                              const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
+                              const spent = accExpenses.reduce((sum, e) => sum + e.amount, 0);
+                              const pct = hasLimit ? Math.min(Math.round((spent / limit) * 100), 100) : 0;
+                              const isHighUtil = hasLimit && pct >= accountsWarningThreshold;
+                              const ownerLabel =
+                                acc.owner === 'joint'
+                                  ? 'Shared'
+                                  : acc.owner === currentUser
+                                    ? 'You'
+                                    : partnerName;
+                              const reward = acc.rewardConfig
+                                ? calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap)
+                                : null;
+                              const accDisplayIcon = resolveAccountIcon(acc, '💳');
+
+                              return (
+                                <label
+                                  key={acc.id}
+                                  htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                                  className="clickable"
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => {
+                                    triggerHaptic('light', { skipIosSwitch: true });
+                                    setDetailAccountId(acc.id);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      triggerHaptic('light');
+                                      setDetailAccountId(acc.id);
+                                    }
+                                  }}
+                                  style={{
+                                    borderTop: '1px solid var(--fold-divider)',
+                                    padding: '0.94rem 1.05rem',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '0.55rem',
+                                    cursor: 'pointer',
+                                    touchAction: 'manipulation',
+                                    userSelect: 'none',
+                                    WebkitUserSelect: 'none',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.78rem', minWidth: 0, flex: 1 }}>
+                                      <div className="fold-icon-squircle" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
+                                        <CategoryIcon
+                                          icon={accDisplayIcon}
+                                          size={isBrandIconKey(accDisplayIcon) ? 23 : 18}
+                                          color="var(--text-primary)"
+                                        />
+                                      </div>
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0, flex: 1 }}>
+                                        <span
+                                          style={{
+                                            fontSize: '0.9rem',
+                                            fontWeight: 700,
+                                            color: 'var(--text-primary)',
+                                            fontFamily: 'var(--font-title)',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                            whiteSpace: 'nowrap',
+                                          }}
+                                        >
+                                          {acc.name}
+                                        </span>
+                                        <span
+                                          style={{
+                                            fontSize: '0.74rem',
+                                            color: 'var(--text-muted)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.32rem',
+                                            flexWrap: 'wrap',
+                                          }}
+                                        >
+                                          {!isSolo && <span>{ownerLabel}</span>}
+                                          {acc.last4 && (
+                                            <>
+                                              {!isSolo && <span>·</span>}
+                                              <span className="tabular">•••• {acc.last4}</span>
+                                            </>
+                                          )}
+                                          {hasLimit && (
+                                            <>
+                                              {(!isSolo || acc.last4) && <span>·</span>}
+                                              <span
+                                                className="tabular"
+                                                style={{
+                                                  color: isHighUtil ? 'var(--semantic-negative)' : 'var(--text-muted)',
+                                                  fontWeight: isHighUtil ? 700 : 500,
+                                                }}
+                                              >
+                                                {pct}% used
+                                              </span>
+                                            </>
+                                          )}
+                                          {acc.defaultForPayer && (
+                                            <>
+                                              {(!isSolo || acc.last4 || hasLimit) && <span>·</span>}
+                                              <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                                {isSolo
+                                                  ? 'Default'
+                                                  : acc.defaultForPayer === currentUser
+                                                    ? 'Your default'
+                                                    : `${partnerName}'s default`}
+                                              </span>
+                                            </>
+                                          )}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
+                                      <FoldAmount
+                                        value={Math.round(spent)}
+                                        sign=""
+                                        overridePrecision={0}
+                                        fontSize="0.98rem"
+                                        color="var(--text-primary)"
+                                      />
+                                      <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
+                                    </div>
+                                  </div>
+
+                                  {acc.rewardConfig && reward && (
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: '0.5rem',
+                                        padding: '0.38rem 0.65rem',
+                                        borderRadius: '8px',
+                                        background: 'var(--semantic-positive-bg)',
+                                        color: 'var(--semantic-positive)',
+                                        fontSize: '0.73rem',
+                                        fontWeight: 700,
+                                      }}
+                                    >
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                        <Check size={13} strokeWidth={2.5} />
+                                        <span>Rewards enabled</span>
+                                      </span>
+                                      {reward.totalPoints > 0 && (
+                                        <span className="tabular">
+                                          +{reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </label>
+                              );
+                            })}
                           </div>
-                        )}
-                      </>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                        {[...filteredAccounts].sort((x, y) => x.name.localeCompare(y.name)).map(renderAccountCard)}
-                      </div>
-                    )}
-                  </div>
+                        </div>
+                      )}
+
+                      {/* Bank, UPI & Cash Grouped Card */}
+                      {bankAndWalletAccounts.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
+                              Bank &amp; cash
+                            </span>
+                            {creditAccounts.length === 0 ? (
+                              monthPickerControl
+                            ) : (
+                              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                {bankAndWalletAccounts.length}{' '}
+                                {bankAndWalletAccounts.length === 1 ? 'account' : 'accounts'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                            {bankAndWalletAccounts.map((acc, idx) => {
+                              const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
+                              const spent = accExpenses.reduce((sum, e) => sum + e.amount, 0);
+                              const ownerLabel =
+                                acc.owner === 'joint'
+                                  ? 'Shared'
+                                  : acc.owner === currentUser
+                                    ? 'You'
+                                    : partnerName;
+                              const subtitleDesc =
+                                acc.owner === 'joint'
+                                  ? 'Shared payment account'
+                                  : acc.type === 'cash'
+                                    ? `${ownerLabel} · Cash wallet`
+                                    : acc.type === 'upi'
+                                      ? `${ownerLabel} · UPI payments`
+                                      : acc.type === 'debit'
+                                        ? `${ownerLabel} · UPI and bank transfers`
+                                        : `${ownerLabel} · Payment account`;
+                              const fullSubtitle = [
+                                acc.last4 ? `•••• ${acc.last4}` : null,
+                                subtitleDesc,
+                                acc.defaultForPayer ? 'Default' : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ');
+                              const accDisplayIcon = resolveAccountIcon(
+                                acc,
+                                acc.type === 'cash' ? '💵' : acc.type === 'upi' ? '📱' : '🏦'
+                              );
+
+                              return (
+                                <label
+                                  key={acc.id}
+                                  htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                                  className="clickable"
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => {
+                                    triggerHaptic('light', { skipIosSwitch: true });
+                                    setDetailAccountId(acc.id);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      triggerHaptic('light');
+                                      setDetailAccountId(acc.id);
+                                    }
+                                  }}
+                                  style={{
+                                    borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                                    padding: '0.88rem 1rem',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.75rem',
+                                    cursor: 'pointer',
+                                    touchAction: 'manipulation',
+                                    userSelect: 'none',
+                                    WebkitUserSelect: 'none',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.78rem', minWidth: 0, flex: 1 }}>
+                                    <div className="fold-icon-squircle" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
+                                      <CategoryIcon
+                                        icon={accDisplayIcon}
+                                        size={isBrandIconKey(accDisplayIcon) ? 23 : 18}
+                                        color="var(--text-primary)"
+                                      />
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0, flex: 1 }}>
+                                      <span
+                                        style={{
+                                          fontSize: '0.9rem',
+                                          fontWeight: 700,
+                                          color: 'var(--text-primary)',
+                                          fontFamily: 'var(--font-title)',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          whiteSpace: 'nowrap',
+                                        }}
+                                      >
+                                        {acc.name}
+                                      </span>
+                                      <span
+                                        style={{
+                                          fontSize: '0.74rem',
+                                          color: 'var(--text-muted)',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          whiteSpace: 'nowrap',
+                                        }}
+                                      >
+                                        {fullSubtitle}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
+                                    {spent > 0 && (
+                                      <FoldAmount
+                                        value={Math.round(spent)}
+                                        sign=""
+                                        overridePrecision={0}
+                                        fontSize="0.94rem"
+                                        color="var(--text-primary)"
+                                      />
+                                    )}
+                                    <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
+                                  </div>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {/* Bottom Primary CTA */}
+                  <label
+                    htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      triggerHaptic('light', { skipIosSwitch: true });
+                      openNewAccountForm();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerHaptic('light');
+                        openNewAccountForm();
+                      }
+                    }}
+                    className="fold-pill-navy"
+                    style={{
+                      width: '100%',
+                      padding: '0.86rem 1rem',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      justifyContent: 'center',
+                      gap: '0.4rem',
+                      marginTop: '0.15rem',
+                      touchAction: 'manipulation',
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
+                    }}
+                  >
+                    <Plus size={16} />
+                    <span>Add payment account</span>
+                  </label>
 
                   {/* Read-First Account Detail Sheet */}
                   {detailAccount && (
@@ -4876,11 +5052,15 @@ const App: React.FC = () => {
       setEditingAccountId(null);
       setAccName('');
       setAccType('debit');
-      setAccOwner('A');
+      setAccOwner(currentUser);
       setAccLimit('');
+      setAccLast4('');
       setAccColor('#0a2d67');
       setAccIcon('🏦');
       setAccDefaultForPayer(null);
+      setAccEnableRewards(false);
+      setAccRewardPreset('custom');
+      setAccRewardConfig(undefined);
       setShowAccountForm(true);
     } else {
       triggerAddExpense();
@@ -6427,26 +6607,7 @@ const App: React.FC = () => {
                 {settingsSubScreen === 'notifications' && 'Notifications'}
                 {settingsSubScreen === null && 'Settings'}
               </h3>
-              {settingsSubScreen === 'exchangeRates' ? (
-                <button
-                  type="button"
-                  onClick={async () => { await showAlert('Exchange Rates', 'Set custom conversion factors or sync real-time rates relative to your primary currency.'); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    padding: '0.25rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <Info size={20} />
-                </button>
-              ) : (
-                <div style={{ width: '28px' }} />
-              )}
+              <div style={{ width: '28px' }} />
             </div>
 
             {(() => {
@@ -6772,6 +6933,16 @@ const App: React.FC = () => {
                               ]),
                               undefined,
                               "Switch between Light Mode, Dark Mode, or device default"
+                            ),
+                            renderSettingsRow(
+                              <Palette size={18} style={{ color: 'var(--primary)' }} />,
+                              "Dark Style",
+                              renderPillSelect(darkStyle, setDarkStyle, [
+                                { value: 'navy', label: 'Midnight Navy' },
+                                { value: 'black', label: 'Pure Black' }
+                              ]),
+                              undefined,
+                              "Choose deep navy or pitch-black OLED surfaces for dark mode"
                             )
                           ])}
 
@@ -7294,61 +7465,17 @@ const App: React.FC = () => {
 
             {activeTab === 'subscriptions' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                    <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
-                    <button
-                      type="button"
-                      onClick={() => setShowRecConfigSheet(true)}
-                      style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
-                      aria-label="Recurring settings"
-                    >
-                      <MoreVertical size={20} />
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Recurring bills and subscriptions</p>
-                    <button
-                      type="button"
-                      onClick={toggleSubscriptionsInfo}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: showSubscriptionsInfo ? 'var(--accent)' : 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '4px',
-                        transition: 'all 0.2s'
-                      }}
-                      title="Toggle help information"
-                    >
-                      <Info size={14} />
-                    </button>
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowRecConfigSheet(true)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+                    aria-label="Recurring settings"
+                  >
+                    <MoreVertical size={20} />
+                  </button>
                 </div>
-                {showSubscriptionsInfo && (
-                  <div className="info-banner-card animate-fade-in">
-                    <div className="info-banner-header">
-                      <div className="info-banner-title">
-                        <Info size={16} style={{ color: 'var(--accent)' }} />
-                        <span>Recurring</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="info-banner-close"
-                        onClick={toggleSubscriptionsInfo}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                    <p className="info-banner-body">
-                      Manage your repeating commitments like rent, streaming subscriptions, and utility bills. When you select 'Mark Paid' on a due item, Honeyly automatically generates a new ledger transaction using your default settings and advances the due date to the next cycle. You can configure custom billing frequencies (monthly, weekly, yearly), choose multi-currency payments, or customize how the bill splits (50/50, paid by one, or proportional to income).
-                    </p>
-                  </div>
-                )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   {renderSubscriptionsManager()}
                 </div>
@@ -7356,51 +7483,7 @@ const App: React.FC = () => {
             )}
             {activeTab === 'categories' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
-                    <button
-                      type="button"
-                      onClick={toggleCategoriesInfo}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: showCategoriesInfo ? 'var(--accent)' : 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '4px',
-                        transition: 'all 0.2s'
-                      }}
-                      title="Toggle help information"
-                    >
-                      <Info size={14} />
-                    </button>
-                  </div>
-                </div>
-                {showCategoriesInfo && (
-                  <div className="info-banner-card animate-fade-in">
-                    <div className="info-banner-header">
-                      <div className="info-banner-title">
-                        <Info size={16} style={{ color: 'var(--accent)' }} />
-                        <span>Categories</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="info-banner-close"
-                        onClick={toggleCategoriesInfo}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                    <p className="info-banner-body">
-                      Group your expenses and budgets with custom categories. Assign each category a unique color code and emoji to visually track spending patterns in your charts. If you want to retire a category, you can safely archive it: this hides it from transaction creation lists but preserves the category's name, emoji, and color tag on all historical transactions in your ledger.
-                    </p>
-                  </div>
-                )}
+                <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
                 {renderCategoriesScreen()}
               </div>
             )}
@@ -7499,88 +7582,7 @@ const App: React.FC = () => {
                     )}
                     {activeSubScreen === 'subscriptions' && (
                       <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                              <button
-                                type="button"
-                                onClick={() => setActiveSubScreen(null)}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: 'var(--text-primary)',
-                                  cursor: 'pointer',
-                                  padding: '0.25rem',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '50%'
-                                }}
-                              >
-                                <ArrowLeft size={20} />
-                              </button>
-                              <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setShowRecConfigSheet(true)}
-                              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
-                              aria-label="Recurring settings"
-                            >
-                              <MoreVertical size={20} />
-                            </button>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>Recurring bills and subscriptions</p>
-                            <button
-                              type="button"
-                              onClick={toggleSubscriptionsInfo}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: showSubscriptionsInfo ? 'var(--accent)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '2px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                                transition: 'all 0.2s'
-                              }}
-                              title="Toggle help information"
-                            >
-                              <Info size={14} />
-                            </button>
-                          </div>
-                        </div>
-                        {showSubscriptionsInfo && (
-                          <div className="info-banner-card animate-fade-in">
-                            <div className="info-banner-header">
-                              <div className="info-banner-title">
-                                <Info size={16} style={{ color: 'var(--accent)' }} />
-                                <span>Recurring</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="info-banner-close"
-                                onClick={toggleSubscriptionsInfo}
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                            <p className="info-banner-body">
-                              Manage your repeating commitments like rent, streaming subscriptions, and utility bills. When you select 'Mark Paid' on a due item, Honeyly automatically generates a new ledger transaction using your default settings and advances the due date to the next cycle. You can configure custom billing frequencies (monthly, weekly, yearly), choose multi-currency payments, or customize how the bill splits (50/50, paid by one, or proportional to income).
-                            </p>
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                          {renderSubscriptionsManager()}
-                        </div>
-                      </div>
-                    )}
-                    {activeSubScreen === 'categories' && (
-                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <button
                               type="button"
@@ -7599,51 +7601,44 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
+                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Manage custom expense categories</p>
-                            <button
-                              type="button"
-                              onClick={toggleCategoriesInfo}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: showCategoriesInfo ? 'var(--accent)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '2px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                                transition: 'all 0.2s'
-                              }}
-                              title="Toggle help information"
-                            >
-                              <Info size={14} />
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowRecConfigSheet(true)}
+                            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+                            aria-label="Recurring settings"
+                          >
+                            <MoreVertical size={20} />
+                          </button>
                         </div>
-                        {showCategoriesInfo && (
-                          <div className="info-banner-card animate-fade-in">
-                            <div className="info-banner-header">
-                              <div className="info-banner-title">
-                                <Info size={16} style={{ color: 'var(--accent)' }} />
-                                <span>Categories</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="info-banner-close"
-                                onClick={toggleCategoriesInfo}
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                            <p className="info-banner-body">
-                              Group your expenses and budgets with custom categories. Assign each category a unique color code and emoji to visually track spending patterns in your charts. If you want to retire a category, you can safely archive it: this hides it from transaction creation lists but preserves the category's name, emoji, and color tag on all historical transactions in your ledger.
-                            </p>
-                          </div>
-                        )}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                          {renderSubscriptionsManager()}
+                        </div>
+                      </div>
+                    )}
+                    {activeSubScreen === 'categories' && (
+                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => setActiveSubScreen(null)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--text-primary)',
+                              cursor: 'pointer',
+                              padding: '0.25rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderRadius: '50%'
+                            }}
+                          >
+                            <ArrowLeft size={20} />
+                          </button>
+                          <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Categories</h2>
+                        </div>
                         {renderCategoriesScreen()}
                       </div>
                     )}
@@ -7677,6 +7672,50 @@ const App: React.FC = () => {
                     {activeSubScreen === 'activityLog' && (
                       <ActivityHistory
                         onBack={() => setActiveSubScreen(null)}
+                        onSelectExpense={(expenseId) => setNotifDetailExpenseId(expenseId)}
+                        onSelectActivity={(log) => {
+                          const lowerDesc = log.description.toLowerCase();
+                          if (lowerDesc.includes('payment account')) {
+                            setDetailAccountId(log.entityId);
+                            handleNavigateToScreen('accounts');
+                            return;
+                          }
+                          if (lowerDesc.includes('category')) {
+                            handleNavigateToScreen('categories');
+                            return;
+                          }
+                          switch (log.entityType) {
+                            case 'expense':
+                              setNotifDetailExpenseId(log.entityId);
+                              break;
+                            case 'bucket':
+                              setSelectedDetailBucketId(log.entityId);
+                              handleNavigateToScreen('buckets');
+                              break;
+                            case 'goal':
+                              handleNavigateToGoal(log.entityId);
+                              break;
+                            case 'recurring': {
+                              const rec = recurringExpenses.find((r) => r.id === log.entityId);
+                              if (rec) {
+                                setSelectedDetailRec(rec);
+                                handleNavigateToScreen('subscriptions');
+                              }
+                              break;
+                            }
+                            case 'budget':
+                              handleNavigateToScreen('budgets');
+                              break;
+                            case 'milestone':
+                              handleNavigateToScreen('timeline');
+                              break;
+                            case 'household':
+                              setShowSettings(true);
+                              break;
+                            default:
+                              break;
+                          }
+                        }}
                       />
                     )}
                     {activeSubScreen === 'buckets' && (
@@ -7715,125 +7754,35 @@ const App: React.FC = () => {
                               {isSolo ? 'Profile & Income' : 'Partner Incomes'}
                             </h2>
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
-                              {isSolo ? 'Update your name, monthly income, and default currency' : 'Profiles, incomes, and money sharing modes'}
-                            </p>
-                            {!isSolo && (
-                              <button
-                                type="button"
-                                onClick={toggleIncomesInfo}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: showIncomesInfo ? 'var(--accent)' : 'var(--text-muted)',
-                                  cursor: 'pointer',
-                                  padding: '2px',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  borderRadius: '4px',
-                                  transition: 'all 0.2s'
-                                }}
-                                title="Toggle help information"
-                              >
-                                <Info size={14} />
-                              </button>
-                            )}
-                          </div>
                         </div>
-                        {!isSolo && showIncomesInfo && (
-                          <div className="info-banner-card animate-fade-in">
-                            <div className="info-banner-header">
-                              <div className="info-banner-title">
-                                <Info size={16} style={{ color: 'var(--accent)' }} />
-                                <span>Partner Incomes & Split Modes</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="info-banner-close"
-                                onClick={toggleIncomesInfo}
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                            <p className="info-banner-body">
-                              Set your money management style and individual monthly incomes to align on financial contributions. Honeyly supports multiple allocation modes: Equal 50/50 split, Custom Percentages, Exact Amount splits, and Proportional (Income-based) split. Income-based split automatically adjusts your shared transaction contribution rates proportionally to your earnings, offering a fair and transparent system for shared household expenses.
-                            </p>
-                          </div>
-                        )}
                         {renderIncomesScreen()}
                       </div>
                     )}
                     {activeSubScreen === 'partnerLink' && (
                       <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic('light');
-                                setActiveSubScreen(null);
-                              }}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: 'var(--text-primary)',
-                                cursor: 'pointer',
-                                padding: '0.25rem',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '50%'
-                              }}
-                            >
-                              <ArrowLeft size={20} />
-                            </button>
-                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Link Partner</h2>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '2.5rem' }}>
-                            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Generate invite code or sync timelines</p>
-                            <button
-                              type="button"
-                              onClick={togglePartnerLinkInfo}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: showPartnerLinkInfo ? 'var(--accent)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                padding: '2px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                                transition: 'all 0.2s'
-                              }}
-                              title="Toggle help information"
-                            >
-                              <Info size={14} />
-                            </button>
-                          </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              triggerHaptic('light');
+                              setActiveSubScreen(null);
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--text-primary)',
+                              cursor: 'pointer',
+                              padding: '0.25rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              borderRadius: '50%'
+                            }}
+                          >
+                            <ArrowLeft size={20} />
+                          </button>
+                          <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Link Partner</h2>
                         </div>
-                        {showPartnerLinkInfo && (
-                          <div className="info-banner-card animate-fade-in">
-                            <div className="info-banner-header">
-                              <div className="info-banner-title">
-                                <Info size={16} style={{ color: 'var(--accent)' }} />
-                                <span>Link Partner</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="info-banner-close"
-                                onClick={togglePartnerLinkInfo}
-                              >
-                                <X size={14} />
-                              </button>
-                            </div>
-                            <p className="info-banner-body">
-                              Sync your financial world in real-time by linking profiles. Enter your partner's invite code or share yours to connect databases instantly. Once connected, your shared expenses, customized category budgets, joint savings goals, and relationship milestones will sync instantly across both devices, keeping you both updated with real-time push notifications.
-                            </p>
-                          </div>
-                        )}
                         {renderPartnerLinkScreen()}
                       </div>
                     )}
@@ -7847,7 +7796,7 @@ const App: React.FC = () => {
       </div>
 
       {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showDashboardCustomizer && !showNotificationsDrawer && !notifDetailExpenseId && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories', 'activityLog', 'accounts'].includes(activeSubScreen || activeTab) && (
+      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showDashboardCustomizer && !showNotificationsDrawer && !notifDetailExpenseId && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories'].includes(activeSubScreen || activeTab) && (
         <div
           className={`fab-container ${isFabScrollHidden ? 'is-scroll-hidden' : ''}`}
           style={{
@@ -7905,81 +7854,198 @@ const App: React.FC = () => {
       <div className={`bottom-sheet-panel ${showAccountsSettingsSheet ? 'show' : ''}`} style={{ maxHeight: '85%', zIndex: 991 }}>
         <div className="bottom-sheet-grab" />
         {showAccountsSettingsSheet && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-
-            <div className="fold-sheet-header" style={{ marginBottom: '0.35rem' }}>
-              <button
-                type="button"
-                onClick={() => setShowAccountsSettingsSheet(false)}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', paddingBottom: '1rem' }}>
+            <div className="fold-sheet-header" style={{ marginBottom: '0.1rem' }}>
+              <label
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  triggerHaptic('light', { skipIosSwitch: true });
+                  setShowAccountsSettingsSheet(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setShowAccountsSettingsSheet(false);
+                  }
+                }}
                 aria-label="Close accounts settings"
                 className="fold-circle-close-btn"
               >
                 <X size={16} />
-              </button>
+              </label>
               <div className="fold-sheet-title-wrap">
                 <h3 className="fold-sheet-title">Accounts Settings</h3>
-                <p className="fold-sheet-subtitle">Configure warning limits and card preferences</p>
+                <p className="fold-sheet-subtitle">Alert limits and default selection</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAccountsSettingsSheet(false)}
+              <label
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  triggerHaptic('light', { skipIosSwitch: true });
+                  setShowAccountsSettingsSheet(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setShowAccountsSettingsSheet(false);
+                  }
+                }}
                 aria-label="Done accounts settings"
                 className="fold-circle-confirm-btn"
               >
                 <Check size={16} />
-              </button>
+              </label>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <div className="fold-inner-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
-                    <h4 style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
-                      Global Warning Threshold
-                    </h4>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
-                      Warn when account spending exceeds this limit percentage
+            <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+              {/* Warning Threshold Row */}
+              <div
+                className="fold-form-row"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.8rem',
+                  padding: '0.95rem 1rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0, flex: 1 }}>
+                  <div className="fold-icon-squircle" style={{ width: '36px', height: '36px', flexShrink: 0, color: 'var(--text-primary)' }}>
+                    <Gauge size={16} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.14rem', minWidth: 0 }}>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Alert threshold
+                    </span>
+                    <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      Warn when card spend hits limit %
                     </span>
                   </div>
-                  <span className="fold-tag-pill" style={{ color: 'var(--semantic-negative)', background: 'var(--semantic-negative-bg)', borderColor: 'var(--semantic-negative-border)', fontWeight: 800 }}>
-                    {accountsWarningThreshold}%
-                  </span>
                 </div>
 
-                <div style={{ position: 'relative', marginTop: '0.25rem' }}>
-                  <input
-                    type="range"
-                    min="50"
-                    max="95"
-                    step="5"
-                    value={accountsWarningThreshold}
-                    onChange={(e) => setAccountsWarningThreshold(parseInt(e.target.value, 10))}
-                    style={{
-                      width: '100%',
-                      accentColor: 'var(--fold-navy-btn)',
-                      cursor: 'pointer',
-                      height: '6px',
-                      borderRadius: '99px',
-                      outline: 'none'
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '3px',
+                    borderRadius: '9999px',
+                    background: 'var(--bg-well)',
+                    border: '1px solid var(--border-color)',
+                    flexShrink: 0,
+                  }}
+                >
+                  <label
+                    htmlFor={hapticFeedback && accountsWarningThreshold > 50 ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Decrease warning threshold"
+                    onClick={() => {
+                      if (accountsWarningThreshold <= 50) return;
+                      triggerHaptic('light', { skipIosSwitch: true });
+                      setAccountsWarningThreshold(Math.max(50, accountsWarningThreshold - 5));
                     }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600, marginTop: '0.3rem', padding: '0 0.1rem' }}>
-                    <span>50%</span>
-                    <span>75%</span>
-                    <span>95%</span>
-                  </div>
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ' ') && accountsWarningThreshold > 50) {
+                        e.preventDefault();
+                        triggerHaptic('light');
+                        setAccountsWarningThreshold(Math.max(50, accountsWarningThreshold - 5));
+                      }
+                    }}
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: 'var(--bg-card)',
+                      color: 'var(--text-primary)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: accountsWarningThreshold <= 50 ? 'default' : 'pointer',
+                      opacity: accountsWarningThreshold <= 50 ? 0.35 : 1,
+                      boxShadow: 'var(--shadow-sm)',
+                    }}
+                  >
+                    <Minus size={13} />
+                  </label>
+                  <span
+                    className="tabular"
+                    style={{
+                      minWidth: '38px',
+                      textAlign: 'center',
+                      fontSize: '0.82rem',
+                      fontWeight: 800,
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {accountsWarningThreshold}%
+                  </span>
+                  <label
+                    htmlFor={hapticFeedback && accountsWarningThreshold < 95 ? IOS_HAPTIC_SWITCH_ID : undefined}
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Increase warning threshold"
+                    onClick={() => {
+                      if (accountsWarningThreshold >= 95) return;
+                      triggerHaptic('light', { skipIosSwitch: true });
+                      setAccountsWarningThreshold(Math.min(95, accountsWarningThreshold + 5));
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ' ') && accountsWarningThreshold < 95) {
+                        e.preventDefault();
+                        triggerHaptic('light');
+                        setAccountsWarningThreshold(Math.min(95, accountsWarningThreshold + 5));
+                      }
+                    }}
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '50%',
+                      background: 'var(--bg-card)',
+                      color: 'var(--text-primary)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: accountsWarningThreshold >= 95 ? 'default' : 'pointer',
+                      opacity: accountsWarningThreshold >= 95 ? 0.35 : 1,
+                      boxShadow: 'var(--shadow-sm)',
+                    }}
+                  >
+                    <Plus size={13} />
+                  </label>
                 </div>
               </div>
 
-              <div className="fold-inner-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', maxWidth: '80%' }}>
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-title)', color: 'var(--text-primary)', margin: 0 }}>
-                    Auto-Select Default Accounts
-                  </h4>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)', lineHeight: 1.35 }}>
-                    Pre-select payer's default account when recording new transactions
-                  </span>
+              {/* Auto-Select Row */}
+              <div
+                className="fold-form-row"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.8rem',
+                  padding: '0.95rem 1rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0, flex: 1 }}>
+                  <div className="fold-icon-squircle" style={{ width: '36px', height: '36px', flexShrink: 0, color: 'var(--text-primary)' }}>
+                    <CreditCard size={16} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.14rem', minWidth: 0 }}>
+                    <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Auto-select default card
+                    </span>
+                    <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      Pre-select payer&apos;s default account on new expenses
+                    </span>
+                  </div>
                 </div>
+
                 <FoldSwitch
                   checked={accountsAutoSelect}
                   compact
@@ -7989,7 +8055,6 @@ const App: React.FC = () => {
                 />
               </div>
             </div>
-
           </div>
         )}
       </div>

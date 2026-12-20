@@ -48,7 +48,7 @@ html.fold-theme.dark-mode {
 /* ── FOLD LIGHT PALETTE (Figma Design System v1.1 Tokens) ── */
 :root.fold-theme.light-mode {
   color-scheme: light;
-  --bg-app: #f8f9fc;
+  --bg-app: #f4f6fb;
   --bg-desktop: #e7ebf3;
   --bg-well: #f0f1f5;
   --bg-card: #ffffff;
@@ -118,20 +118,20 @@ html.fold-theme.dark-mode {
 /* ── FOLD NAVY DARK PALETTE (mockup-ios-dark.png) ── */
 :root.fold-theme.dark-mode {
   color-scheme: dark;
-  --bg-app: #08131f;
+  --bg-app: #09121c;
   --bg-desktop: #040b12;
-  --bg-well: #0e1c2b;
-  --bg-card: #112234;
-  --bg-card-hover: #172c42;
-  --bg-sheet: #0f1e2e;
-  --bg-nav: rgba(11, 24, 38, 0.96);
+  --bg-well: #0d1824;
+  --bg-card: #101d2b;
+  --bg-card-hover: #152536;
+  --bg-sheet: #0f1b28;
+  --bg-nav: rgba(11, 20, 31, 0.96);
 
-  --border-color: #1e344c;
-  --fold-well-border: #192b3f;
-  --fold-divider: #1d3249;
-  --fold-pill-bg: #182b40;
-  --fold-tray-bg: #16283c;
-  --fold-slate-btn: #1c3148;
+  --border-color: #192a3c;
+  --fold-well-border: #162535;
+  --fold-divider: #172738;
+  --fold-pill-bg: #1b283b;
+  --fold-tray-bg: #142233;
+  --fold-slate-btn: #18293d;
   --fold-navy-btn: #2e8cff;
   --fold-navy-btn-text: #ffffff;
   --fold-focus-border: #53a2ff;
@@ -187,6 +187,33 @@ html.fold-theme.dark-mode {
   --bg-opacity-20: rgba(243, 246, 250, 0.20);
 }
 
+/* ── FOLD PURE BLACK PALETTE (OLED Charcoal & Pitch Black) ── */
+:root.fold-theme.dark-mode.dark-black {
+  --bg-app: #000000;
+  --bg-desktop: #000000;
+  --bg-well: #151519;
+  --bg-card: #0e0e11;
+  --bg-card-hover: #17171c;
+  --bg-sheet: #111115;
+  --bg-nav: rgba(16, 16, 20, 0.94);
+
+  --border-color: #24242a;
+  --fold-well-border: #1e1e24;
+  --fold-divider: #202026;
+  --fold-pill-bg: #1c1c22;
+  --fold-tray-bg: #18181d;
+  --fold-slate-btn: #222229;
+  --fold-tertiary-border: #32323a;
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.78);
+}
+
 /* ── GLOBAL BODY & SHELL ── */
 html.fold-theme body {
   font-family: var(--font-sans);
@@ -203,8 +230,7 @@ html.fold-theme body {
 
 html.fold-theme .mobile-shell {
   background-color: var(--bg-app);
-  background-image: radial-gradient(var(--dot-grid-color) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-image: none;
   box-shadow: var(--shadow-lg);
 }
 
@@ -285,11 +311,15 @@ html.fold-theme .summary-capsule-totals {
   border-bottom: 1px solid var(--fold-divider);
 }
 
-.fold-widget-frame > .fold-inner-card {
+html.fold-theme.dark-mode .fold-widget-header {
   background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
+}
+
+.fold-widget-frame > .fold-inner-card {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 .fold-hairline {
@@ -536,28 +566,29 @@ html.fold-theme .summary-capsule-totals {
   display: inline-flex;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 2px;
+  gap: 1px;
   font-variant-numeric: tabular-nums;
   line-height: 1.08;
 }
 
 .fold-txn-sign {
-  font-size: 0.64em;
+  font-size: 0.68em;
   font-weight: 600;
   color: var(--text-muted);
-  margin-top: 0.18em;
+  margin-top: 0.14em;
+  margin-right: 1px;
 }
 
 .fold-txn-currency {
   font-size: 0.72em;
-  font-weight: 400;
+  font-weight: 500;
   color: currentColor;
   margin-top: 0.06em;
 }
 
 .fold-txn-digits {
   font-family: var(--font-title);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -634,6 +665,12 @@ html.fold-theme.dark-mode .bottom-nav {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
+html.fold-theme.dark-mode.dark-black .bottom-nav {
+  background: rgba(20, 20, 24, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
 html.fold-theme .nav-item {
   font-family: var(--font-sans);
   font-size: 0.68rem;
@@ -674,6 +711,11 @@ html.fold-theme .nav-item.active {
 html.fold-theme.dark-mode .nav-item.active {
   color: var(--primary);
   background: rgba(46, 140, 255, 0.16);
+}
+
+html.fold-theme.dark-mode.dark-black .nav-item.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* Buttons */

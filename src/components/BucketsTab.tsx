@@ -5,8 +5,6 @@ import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 import { 
-  Info,
-  X,
   ArrowLeft,
   Users,
   User,
@@ -50,7 +48,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
   
   // Selected month filter: 'all' or 'YYYY-MM'
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
-  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_buckets_info_toggle') === 'false');
 
   const visibleExpenses = expenses.filter((expense) => {
     if (expense.visibility === 'private') {
@@ -189,42 +186,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   </label>
                 )}
                 <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>{UI_TERMINOLOGY.bucketPlural}</h2>
-                <label
-                  htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                    const nextVal = !showInfo;
-                    setShowInfo(nextVal);
-                    localStorage.setItem('hide_buckets_info_toggle', nextVal ? 'false' : 'true');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      triggerNativeHaptic('light', hapticsEnabled);
-                      const nextVal = !showInfo;
-                      setShowInfo(nextVal);
-                      localStorage.setItem('hide_buckets_info_toggle', nextVal ? 'false' : 'true');
-                    }
-                  }}
-                  style={{
-                    color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                    transition: 'all 0.2s',
-                    touchAction: 'manipulation',
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                  }}
-                  title="Toggle help information"
-                >
-                  <Info size={14} />
-                </label>
               </div>
 
               <label
@@ -446,30 +407,6 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
               </div>
             )}
           </div>
-
-          {showInfo && (
-            <div className="info-banner-card animate-fade-in" style={{ marginBottom: '1.25rem' }}>
-              <div className="info-banner-header">
-                <div className="info-banner-title">
-                  <Info size={16} style={{ color: 'var(--accent)' }} />
-                  <span>{UI_TERMINOLOGY.bucketPlural}</span>
-                </div>
-                <button 
-                  type="button" 
-                  className="info-banner-close"
-                  onClick={() => {
-                    localStorage.setItem('hide_buckets_info_toggle', 'true');
-                    setShowInfo(false);
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              <p className="info-banner-body">
-                Use Spaces (formerly Buckets) as micro-ledgers to isolate and track expenses for specific short-term projects or events, such as a vacation, wedding preparation, or home renovation. Each Space can specify its own default ownership rules, split methods, and transaction currency, helping you manage project-specific budgets without cluttering your main ledger.
-              </p>
-            </div>
-          )}
 
           {/* Fold Spaces Total Summary Widget */}
           {filteredBuckets.length > 0 && (() => {

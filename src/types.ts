@@ -195,6 +195,7 @@ export interface Account {
   type: 'credit' | 'debit' | 'cash' | 'upi' | 'other';
   owner: 'A' | 'B' | 'joint';
   limit?: number; // spending limit
+  last4?: string; // optional last 4 digits of card or bank account
   color: string; // for UI matching
   icon: string; // Emoji character, e.g. "💳"
   status: 'active' | 'archived';

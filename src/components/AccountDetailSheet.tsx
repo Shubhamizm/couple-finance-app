@@ -250,6 +250,9 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                   <span className="fold-tag-pill">{typeLabel}</span>
+                  {account.last4 && (
+                    <span className="fold-tag-pill tabular">•••• {account.last4}</span>
+                  )}
                   {!isSolo && <span className="fold-tag-pill">{ownerName}</span>}
                   {account.defaultForPayer && (
                     <span

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp, CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
-import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, Info, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users, LayoutGrid, Folder, Scale, Trash2 } from 'lucide-react';
+import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users, LayoutGrid, Folder, Scale, Trash2 } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -70,7 +70,6 @@ export const Ledger: React.FC<LedgerProps> = ({
   const cSign = household.currency || '₹';
 
   const [isMounted, setIsMounted] = useState<boolean>(false);
-  const [showInfo, setShowInfo] = useState<boolean>(() => localStorage.getItem('hide_ledger_info_toggle') === 'false');
 
   useEffect(() => {
     setIsMounted(true);
@@ -1239,7 +1238,7 @@ export const Ledger: React.FC<LedgerProps> = ({
     return (
       <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
         {catObj && (
-          <span className="fold-tag-pill" style={{ color: 'var(--text-primary)' }}>
+          <span className="fold-tag-pill">
             {catObj.name}
           </span>
         )}
@@ -2704,36 +2703,9 @@ export const Ledger: React.FC<LedgerProps> = ({
                     <ArrowLeft size={20} />
                   </button>
                 )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
-                    {activeMode === 'trends' ? 'Cash Flow' : 'Transactions'}
-                  </h2>
-                  {activeMode === 'current' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextVal = !showInfo;
-                        setShowInfo(nextVal);
-                        localStorage.setItem('hide_ledger_info_toggle', nextVal ? 'false' : 'true');
-                      }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '4px',
-                        transition: 'all 0.2s'
-                      }}
-                      title="Toggle help information"
-                    >
-                      <Info size={15} />
-                    </button>
-                  )}
-                </div>
+                <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+                  {activeMode === 'trends' ? 'Cash Flow' : 'Transactions'}
+                </h2>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
@@ -2798,30 +2770,6 @@ export const Ledger: React.FC<LedgerProps> = ({
               </div>
             </div>
           </div>
-
-          {activeMode === 'current' && showInfo && (
-            <div className="info-banner-card animate-fade-in" style={{ marginBottom: '1.25rem' }}>
-              <div className="info-banner-header">
-                <div className="info-banner-title">
-                  <Info size={16} style={{ color: 'var(--accent)' }} />
-                  <span>Summary</span>
-                </div>
-                <button
-                  type="button"
-                  className="info-banner-close"
-                  onClick={() => {
-                    localStorage.setItem('hide_ledger_info_toggle', 'true');
-                    setShowInfo(false);
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              <p className="info-banner-body">
-                Browse your complete cashflow records in a double-sorted chronological order (latest first). Use the tabs to toggle between the current month's transactions, historical archives, and yearly aggregate summaries. You can filter the ledger by category, payment owner, or specific search keywords, split individual expenses retroactively, and export data summaries.
-              </p>
-            </div>
-          )}
 
           {/* Switcher Tabs & Period Capsule Container */}
           {(() => {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Calendar, Check, ArrowLeft, Info, X, MessageSquare, CreditCard, Users, MoreVertical, Target, Star, PiggyBank, ChevronRight } from 'lucide-react';
+import { Calendar, Check, ArrowLeft, MessageSquare, CreditCard, Users, MoreVertical, Target, Star, PiggyBank, ChevronRight } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { handleNumberInputChange } from '../utils/numberHelpers';
@@ -37,9 +37,6 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
   });
 
   const cSign = household.currency || '₹';
-
-  // UI state toggles
-  const [showInfo, setShowInfo] = useState(() => localStorage.getItem('hide_savings_info_toggle') === 'false');
 
   // New Goal Form
   const [goalName, setGoalName] = useState('');
@@ -337,28 +334,6 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                 <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, color: 'var(--text-primary)' }}>
                   Savings
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextVal = !showInfo;
-                    setShowInfo(nextVal);
-                    localStorage.setItem('hide_savings_info_toggle', nextVal ? 'false' : 'true');
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: showInfo ? 'var(--accent)' : 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                  }}
-                  title="Toggle help information"
-                >
-                  <Info size={14} />
-                </button>
               </div>
 
               {onOpenSettings && (
@@ -427,30 +402,6 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               </div>
             )}
           </div>
-
-          {showInfo && (
-            <div className="info-banner-card animate-fade-in">
-              <div className="info-banner-header">
-                <div className="info-banner-title">
-                  <Info size={16} style={{ color: 'var(--accent)' }} />
-                  <span>Savings Goals</span>
-                </div>
-                <button 
-                  type="button" 
-                  className="info-banner-close"
-                  onClick={() => {
-                    localStorage.setItem('hide_savings_info_toggle', 'true');
-                    setShowInfo(false);
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-              <p className="info-banner-body">
-                Plan your future together by creating dedicated savings pools. Track target amounts, target dates, contributions by partner, and projected completion velocity.
-              </p>
-            </div>
-          )}
 
           {/* Fold Summary Card */}
           {savingsGoals.length > 0 && (() => {
