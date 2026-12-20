@@ -130,7 +130,7 @@ html.fold-theme.dark-mode {
   --fold-well-border: #162535;
   --fold-divider: #172738;
   --fold-pill-bg: #1b283b;
-  --fold-tray-bg: #142233;
+  --fold-tray-bg: #0c1724;
   --fold-slate-btn: #18293d;
   --fold-navy-btn: #2e8cff;
   --fold-navy-btn-text: #ffffff;
@@ -201,7 +201,7 @@ html.fold-theme.dark-mode {
   --fold-well-border: #1e1e24;
   --fold-divider: #202026;
   --fold-pill-bg: #1c1c22;
-  --fold-tray-bg: #18181d;
+  --fold-tray-bg: #121216;
   --fold-slate-btn: #222229;
   --fold-tertiary-border: #32323a;
 
@@ -775,8 +775,15 @@ html.fold-theme.dark-mode .segment-tab {
 }
 
 html.fold-theme.dark-mode .segment-tab.active {
-  background: var(--bg-card) !important;
-  color: var(--text-primary) !important;
+  background: #1b2f46 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+html.fold-theme.dark-mode.dark-black .segment-tab.active {
+  background: #272730 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
 /* Badges */

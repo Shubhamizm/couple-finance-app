@@ -187,11 +187,17 @@ export const triggerNativeHaptic = async (
     } catch { }
   }
 
-  // 3. iOS 18+ Safari / PWA Checkbox Switch Taptic feedback (only safe on tap/gesture, not passive scroll)
-  if (!options?.fromScroll && !options?.skipIosSwitch && isIosWebKit()) {
-    try {
-      triggerIosSwitchHaptic();
-    } catch { }
+  // 3. iOS 18+ Safari / PWA Checkbox Switch Taptic feedback (for discrete taps);
+  // allow subtle Web Audio fallback only during fromScroll chart scrubbing when unmuted.
+  if (isIosWebKit()) {
+    if (!options?.fromScroll) {
+      if (!options?.skipIosSwitch) {
+        try {
+          triggerIosSwitchHaptic();
+        } catch { }
+      }
+      return;
+    }
   }
 
   // 4. Singleton Web Audio API tactile tap fallback (unlocked on first touch/pointerdown)
@@ -203,7 +209,8 @@ export const triggerNativeHaptic = async (
 
       const freq = type === 'light' || type === 'selection' ? 750 : type === 'medium' ? 550 : 350;
       const duration = type === 'light' || type === 'selection' ? 0.008 : type === 'medium' ? 0.015 : 0.025;
-      const volume = type === 'light' || type === 'selection' ? 0.025 : type === 'medium' ? 0.05 : 0.08;
+      const baseVolume = type === 'light' || type === 'selection' ? 0.025 : type === 'medium' ? 0.05 : 0.08;
+      const volume = options?.fromScroll ? 0.014 : baseVolume;
 
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, ctx.currentTime);

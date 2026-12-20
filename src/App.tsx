@@ -2139,7 +2139,7 @@ const App: React.FC = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }}>
         {/* Top Period Switcher + Calendar Button + Filter Pills */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
             <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
               {(['monthly', 'yearly'] as const).map(p => (
@@ -2189,21 +2189,28 @@ const App: React.FC = () => {
                   setShowCalendarModal(true);
                 }
               }}
-              className="fold-tag-pill"
               style={{
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
                 background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '9999px',
                 color: 'var(--text-primary)',
-                padding: '0.34rem 0.78rem',
+                height: '32px',
+                padding: '0 0.78rem',
                 fontSize: '0.75rem',
-                fontWeight: 600,
+                fontWeight: 700,
+                fontFamily: 'var(--font-sans)',
+                flexShrink: 0,
                 touchAction: 'manipulation',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
                 WebkitTouchCallout: 'none',
               }}
             >
-              <Calendar size={13} />
+              <Calendar size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
               <span>Calendar</span>
             </label>
           </div>
@@ -4624,6 +4631,7 @@ const App: React.FC = () => {
                                 justifyContent: 'space-between',
                                 gap: '0.75rem',
                                 padding: '1rem 1.05rem',
+                                background: 'var(--bg-well)',
                               }}
                             >
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
@@ -7464,7 +7472,7 @@ const App: React.FC = () => {
             )}
 
             {activeTab === 'subscriptions' && (
-              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                   <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
                   <button
@@ -7581,7 +7589,7 @@ const App: React.FC = () => {
                       />
                     )}
                     {activeSubScreen === 'subscriptions' && (
-                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <button

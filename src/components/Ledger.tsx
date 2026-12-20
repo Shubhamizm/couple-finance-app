@@ -1252,7 +1252,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingBottom: '2rem' }}>
 
       {/* Spending Detail Full Page */}
       {showSpendingDetail ? (
@@ -2671,15 +2671,15 @@ export const Ledger: React.FC<LedgerProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '0.6rem',
-              marginBottom: '0.25rem',
+              marginBottom: '0',
               position: 'sticky',
               top: '-1.25rem',
               zIndex: 18,
               background: 'color-mix(in srgb, var(--bg-app) 88%, transparent)',
               backdropFilter: 'blur(14px)',
               WebkitBackdropFilter: 'blur(14px)',
-              padding: '0.55rem 0 0.45rem 0',
-              marginTop: '-0.55rem'
+              padding: '0.45rem 0 0.25rem 0',
+              marginTop: '-0.45rem'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
@@ -2828,8 +2828,9 @@ export const Ledger: React.FC<LedgerProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.15rem',
-                      background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-well)',
-                      padding: '0.26rem 0.45rem',
+                      background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-card)',
+                      height: '32px',
+                      padding: '0 0.55rem',
                       borderRadius: '9999px',
                       border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
                       minWidth: 0,

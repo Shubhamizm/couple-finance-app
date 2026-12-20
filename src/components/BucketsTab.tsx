@@ -6,11 +6,8 @@ import { FoldWidget } from './FoldWidget';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 import { 
   ArrowLeft,
-  Users,
-  User,
   Calendar,
   Clock,
-  CheckCircle,
   MoreVertical,
   ChevronRight,
   ChevronDown,
@@ -144,10 +141,10 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
   };
 
   return (
-    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', fontFamily: 'var(--font-sans)' }}>
+    <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontFamily: 'var(--font-sans)' }}>
       <>
           {/* Consolidated Header (2-Row Layout) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {/* Row 1: Title and Settings */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: '36px', width: '100%' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -250,10 +247,9 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                       setStatusSegment('active');
                     }
                   }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
+                  style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
                 >
-                  <Clock size={12} style={{ flexShrink: 0 }} />
-                  <span>Active</span>
+                  Active
                 </label>
                 <label
                   htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
@@ -271,10 +267,9 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                       setStatusSegment('past');
                     }
                   }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
+                  style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
                 >
-                  <CheckCircle size={12} style={{ flexShrink: 0 }} />
-                  <span>Past</span>
+                  Past
                 </label>
               </div>
 
@@ -285,11 +280,12 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '0.35rem',
-                  background: selectedMonth !== 'all' ? 'var(--accent-light)' : 'var(--fold-slate-btn)',
+                  background: selectedMonth !== 'all' ? 'var(--accent-light)' : 'var(--bg-card)',
+                  border: `1px solid ${selectedMonth !== 'all' ? 'var(--accent-border)' : 'var(--border-color)'}`,
                   color: selectedMonth !== 'all' ? 'var(--accent)' : 'var(--text-primary)',
-                  padding: '0 0.72rem',
+                  padding: '0 0.75rem',
                   height: '32px',
-                  borderRadius: 'var(--radius-full)',
+                  borderRadius: '9999px',
                   fontSize: '0.75rem',
                   fontWeight: 700,
                   fontFamily: 'var(--font-sans)',
@@ -379,8 +375,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   className={`fold-filter-pill ${typeFilter === 'shared' ? 'active' : ''}`}
                   style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
                 >
-                  <Users size={12} />
-                  <span>Shared</span>
+                  Shared
                 </label>
                 <label
                   htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
@@ -401,8 +396,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   className={`fold-filter-pill ${typeFilter === 'personal' ? 'active' : ''}`}
                   style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
                 >
-                  <User size={12} />
-                  <span>Personal</span>
+                  Personal
                 </label>
               </div>
             )}
