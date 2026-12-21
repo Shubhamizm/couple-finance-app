@@ -324,26 +324,26 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
               {budgetedCategories.length} {budgetedCategories.length === 1 ? 'category' : 'categories'}
             </span>
           }
-          bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+          bodyStyle={{ padding: '1.05rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
         >
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Spent so far</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem' }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Spent so far</span>
               <FoldAmount
                 value={Math.round(totalBudgetSpent)}
                 sign=""
                 overridePrecision={0}
-                fontSize="1.28rem"
+                fontSize="1.46rem"
                 color={totalBudgetPct >= 100 ? 'var(--semantic-negative)' : 'var(--text-primary)'}
               />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem', paddingLeft: '0.85rem', borderLeft: '1px solid var(--fold-divider)' }}>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total limit</span>
-              <FoldAmount value={Math.round(totalBudgetLimit)} sign="" overridePrecision={0} fontSize="1.28rem" />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.9rem', borderLeft: '1px solid var(--fold-divider)' }}>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total limit</span>
+              <FoldAmount value={Math.round(totalBudgetLimit)} sign="" overridePrecision={0} fontSize="1.46rem" />
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.7rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
             <div className="progress-container" style={{ height: '7px' }}>
               <div
                 className="progress-bar"
@@ -354,7 +354,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="tabular" style={{ color: summaryStatusColor, fontWeight: 700, fontSize: '0.74rem' }}>
+              <span className="tabular" style={{ color: summaryStatusColor, fontWeight: 700, fontSize: '0.82rem' }}>
                 {Math.round(totalBudgetPct)}% used
               </span>
               <span
@@ -362,7 +362,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                 style={{
                   color: totalBudgetRemaining >= 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)',
                   fontWeight: 700,
-                  fontSize: '0.74rem',
+                  fontSize: '0.82rem',
                 }}
               >
                 {totalBudgetRemaining >= 0
@@ -440,13 +440,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                       value={Math.round(b.actualSpent)}
                       sign=""
                       overridePrecision={0}
-                      fontSize="1.04rem"
+                      fontSize="1.1rem"
                       color={isOver ? 'var(--semantic-negative)' : 'var(--text-primary)'}
                     />
-                    <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.06rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'block', marginTop: '0.08rem' }}>
                       of {cSign}{Math.round(b.limit).toLocaleString()}
                       {b.rollover !== 0 && (
-                        <span style={{ fontSize: '0.68rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
+                        <span style={{ fontSize: '0.74rem', display: 'block', color: b.rollover > 0 ? 'var(--semantic-positive)' : 'var(--semantic-negative)' }}>
                           {b.rollover > 0 ? '+' : '-'}{cSign}{Math.round(Math.abs(b.rollover)).toLocaleString()} rollover
                         </span>
                       )}
@@ -465,15 +465,15 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.52rem' }}>
-                  <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.72rem' }}>
+                  <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.78rem' }}>
                     {Math.round(b.percent)}% used
                   </span>
                   {b.remaining >= 0 ? (
-                    <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.72rem' }}>
+                    <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.78rem' }}>
                       {cSign}{Math.round(b.remaining).toLocaleString()} left
                     </span>
                   ) : (
-                    <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.72rem' }}>
+                    <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.78rem' }}>
                       {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
                     </span>
                   )}

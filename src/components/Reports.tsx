@@ -142,21 +142,21 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Financial Health Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
-        <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Total Outflow</span>
-          <FoldAmount value={totalJuneSharedSpent} sign="" overridePrecision={0} fontSize="1.35rem" color="var(--text-primary)" />
-          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+        <div className="fold-inner-card" style={{ padding: '0.98rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.26rem' }}>
+          <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Total Outflow</span>
+          <FoldAmount value={totalJuneSharedSpent} sign="" overridePrecision={0} fontSize="1.5rem" color="var(--text-primary)" />
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
             Shared spent this month
           </span>
         </div>
 
-        <div className="fold-inner-card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-          <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Savings Rate</span>
-          <span className="tabular" style={{ fontSize: '1.35rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--semantic-positive)' }}>
+        <div className="fold-inner-card" style={{ padding: '0.98rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.26rem' }}>
+          <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-secondary)', fontFamily: 'var(--font-sans)' }}>Savings Rate</span>
+          <span className="tabular" style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--semantic-positive)' }}>
             {Math.round(savingsRate)}%
           </span>
-          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
             Target: 25% or higher
           </span>
         </div>

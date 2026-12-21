@@ -192,23 +192,23 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 const sectionHeadingStyle: React.CSSProperties = {
+  fontFamily: 'var(--font-sans)',
   color: 'var(--text-secondary)',
-  fontSize: '0.72rem',
-  fontWeight: 700,
-  letterSpacing: '0.05em',
-  textTransform: 'uppercase',
+  fontSize: '0.88rem',
+  fontWeight: 600,
+  letterSpacing: '-0.01em',
   margin: 0,
-  paddingLeft: '0.2rem',
+  paddingLeft: '0.25rem',
 };
 
 const compactInputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '0.52rem 0.7rem',
+  padding: '0.58rem 0.78rem',
   borderRadius: '10px',
   border: '1px solid var(--border-color)',
   background: 'var(--bg-well)',
   color: 'var(--text-primary)',
-  fontSize: '0.8rem',
+  fontSize: '0.86rem',
   fontFamily: 'var(--font-sans)',
   outline: 'none',
   boxSizing: 'border-box',
@@ -529,10 +529,10 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
         <div className="fold-icon-squircle" style={{ width: '44px', height: '44px' }}>
           <Mail size={20} style={{ color: 'var(--primary)' }} />
         </div>
-        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Cloud Sync Required
         </span>
-        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.45, maxWidth: '280px' }}>
+        <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.45, maxWidth: '280px' }}>
           Email Auto-Logging forwards bank alert emails to a private household inbox and syncs parsed transactions across devices. Switch to Cloud Sync mode to enable it.
         </span>
       </div>
@@ -569,10 +569,10 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
           </div>
         ) : mailboxes.length === 0 ? (
           <div className="fold-inner-card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               No forwarding inbox provisioned yet
             </span>
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.42 }}>
               Ask your household admin or check your inbound mailbox setup to generate your personal forwarding email address.
             </span>
           </div>
@@ -621,8 +621,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                         </div>
                         <span
                           style={{
-                            fontFamily: 'var(--font-sans)',
-                            fontSize: '0.78rem',
+                            fontFamily: 'var(--font-title)',
+                            fontSize: '0.9rem',
                             fontWeight: 600,
                             color: 'var(--text-primary)',
                             overflow: 'hidden',
@@ -667,7 +667,7 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                           ariaLabel="Toggle email forwarding inbox"
                           onChange={(next) => void handleToggleMailboxEnabled(mailbox, next)}
                         />
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: mailbox.enabled ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: mailbox.enabled ? 'var(--text-primary)' : 'var(--text-muted)' }}>
                           {mailbox.enabled ? 'Active' : 'Paused'}
                         </span>
                       </div>
@@ -744,25 +744,25 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
               width: '100%',
               background: 'none',
               border: 'none',
-              padding: '0.8rem 0.95rem',
+              padding: '0.96rem 1.05rem',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.75rem',
+              gap: '0.85rem',
               cursor: 'pointer',
               textAlign: 'left',
               fontFamily: 'var(--font-sans)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
-              <div className="fold-icon-squircle" style={{ width: '34px', height: '34px' }}>
-                <Filter size={16} style={{ color: 'var(--primary)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
+              <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Filter size={19} style={{ color: 'var(--primary)' }} />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
+                <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-primary)' }}>
                   Gmail Filter Guide
                 </span>
-                <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.79rem', color: 'var(--text-muted)' }}>
                   1-tap Indian bank alert filter & forwarding setup
                 </span>
               </div>
@@ -855,19 +855,19 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '0.85rem 0.95rem',
+              padding: '0.96rem 1.05rem',
               cursor: 'pointer',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-              <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
-                <Tag size={17} style={{ color: 'var(--primary)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
+              <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Tag size={19} style={{ color: 'var(--primary)' }} />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
-                <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0 }}>
+                <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', color: 'var(--text-primary)', fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.28 }}>
                   Auto-Tagging Rules
                 </span>
-                <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                <span style={{ fontSize: '0.79rem', color: 'var(--text-muted)', lineHeight: 1.38 }}>
                   {rules.length === 0 ? 'No learned rules yet • Manage or learn from history' : `${rules.length} learned ${rules.length === 1 ? 'rule' : 'rules'} • Manage & backfill`}
                 </span>
               </div>
@@ -895,19 +895,19 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '0.85rem 0.95rem',
+              padding: '0.96rem 1.05rem',
               cursor: 'pointer',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-              <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
-                <Mail size={17} style={{ color: 'var(--primary)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
+              <div style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Mail size={19} style={{ color: 'var(--primary)' }} />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
-                <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0 }}>
+                <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', color: 'var(--text-primary)', fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.28 }}>
                   Recent Email Activity
                 </span>
-                <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                <span style={{ fontSize: '0.79rem', color: 'var(--text-muted)', lineHeight: 1.38 }}>
                   {events.length === 0 ? 'No emails processed yet' : `${events.length} recent ${events.length === 1 ? 'email' : 'emails'} • View parse status`}
                 </span>
               </div>
@@ -1031,10 +1031,10 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
 
         {rules.length === 0 ? (
           <div className="fold-inner-card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               No custom merchant rules yet
             </span>
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
               Tap &ldquo;Learn from History&rdquo; to auto-generate rules from your logged expenses, or add a rule manually. Edits to email alerts also learn automatically.
             </span>
           </div>
@@ -1128,23 +1128,23 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.6rem' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                             {rule.normalized_merchant}
                           </span>
                           <span
                             style={{
                               fontFamily: 'var(--font-sans)',
-                              fontSize: '0.7rem',
+                              fontSize: '0.76rem',
                               fontWeight: 600,
                               color: 'var(--text-muted)',
                               background: 'var(--bg-well)',
-                              padding: '0.1rem 0.4rem',
+                              padding: '0.14rem 0.48rem',
                               borderRadius: '6px',
                             }}
                           >
                             {rule.pattern}
                           </span>
-                          <span style={{ fontSize: '0.69rem', fontWeight: 600, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
                             ×{rule.hit_count}
                           </span>
                         </div>
@@ -1229,10 +1229,10 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
 
         {events.length === 0 ? (
           <div className="fold-inner-card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               No emails received yet
             </span>
-            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
               Forwarded bank transaction alerts and Gmail confirmations will appear here with parse status.
             </span>
           </div>
@@ -1277,8 +1277,9 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem' }}>
                       <span
                         style={{
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
+                          fontFamily: 'var(--font-title)',
+                          fontSize: '0.94rem',
+                          fontWeight: 600,
                           color: 'var(--text-primary)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -1290,7 +1291,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                       {amountLabel && (
                         <span
                           style={{
-                            fontSize: '0.82rem',
+                            fontFamily: 'var(--font-title)',
+                            fontSize: '0.94rem',
                             fontWeight: 700,
                             color: 'var(--text-primary)',
                             fontVariantNumeric: 'tabular-nums',
@@ -1334,13 +1336,13 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                         </span>
                       )}
 
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>
                         {formatEventTimestamp(ev.created_at)}
                       </span>
                     </div>
 
                     {ev.error_message && (ev.status === 'failed' || ev.status === 'skipped') && (
-                      <span style={{ fontSize: '0.69rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.38 }}>
                         {ev.error_message}
                       </span>
                     )}

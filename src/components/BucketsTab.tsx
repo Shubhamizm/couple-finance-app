@@ -423,7 +423,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   </span>
                 }
                 bodyStyle={{
-                  padding: '0.9rem 1rem',
+                  padding: '1.05rem 1.1rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -431,10 +431,10 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                 }}
               >
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                     {statusSegment === 'active' ? 'Active Spaces Spend' : 'Past Spaces Spend'}
                   </div>
-                  <div className="tabular" style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '0.18rem' }}>
+                  <div className="tabular" style={{ fontSize: '0.79rem', fontWeight: 500, color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     {!isSolo && typeFilter === 'all' ? `${sharedCount} shared · ` : ''}
                     {totalTxAllSpaces} {totalTxAllSpaces === 1 ? 'tx' : 'txs'}
                   </div>
@@ -444,7 +444,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                   value={totalSpentAllSpaces}
                   sign=""
                   overridePrecision={0}
-                  fontSize="1.42rem"
+                  fontSize="1.58rem"
                   color="var(--text-primary)"
                 />
               </FoldWidget>
@@ -554,10 +554,10 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                         {/* Description line */}
                         {(b.description || b.id === 'b-1') && (
                           <p style={{
-                            fontSize: '0.76rem',
+                            fontSize: '0.82rem',
                             color: 'var(--text-secondary)',
                             margin: 0,
-                            lineHeight: 1.4,
+                            lineHeight: 1.42,
                           }}>
                             {b.id === 'b-1'
                               ? 'Primary household ledger handling default allocations.'
@@ -568,21 +568,21 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                         {/* Hairline Metrics Footer with Matched Title/Tabular Typography */}
                         <div style={{
                           borderTop: '1px solid var(--fold-divider)',
-                          paddingTop: '0.65rem',
+                          paddingTop: '0.72rem',
                           display: 'grid',
                           gridTemplateColumns: '1fr 1fr',
-                          gap: '0.65rem',
+                          gap: '0.7rem',
                           alignItems: 'center',
                         }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.14rem' }}>
-                            <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem' }}>
+                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                               Spent ({selectedMonth === 'all' ? 'All Time' : formatMonth(selectedMonth)})
                             </span>
                             <FoldAmount
                               value={Math.round(totalSpent)}
                               sign=""
                               overridePrecision={0}
-                              fontSize="1.04rem"
+                              fontSize="1.14rem"
                               color="var(--text-primary)"
                             />
                           </div>
@@ -591,18 +591,18 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'flex-start',
-                            gap: '0.14rem',
-                            paddingLeft: '0.75rem',
+                            gap: '0.18rem',
+                            paddingLeft: '0.8rem',
                             borderLeft: '1px solid var(--fold-divider)',
                           }}>
-                            <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                               Activity
                             </span>
-                            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.28rem' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.3rem' }}>
                               <span
                                 className="tabular"
                                 style={{
-                                  fontSize: '1.04rem',
+                                  fontSize: '1.14rem',
                                   fontWeight: 800,
                                   fontFamily: 'var(--font-title)',
                                   color: 'var(--text-primary)',
@@ -612,7 +612,7 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
                               >
                                 {txCount}
                               </span>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                                 {txCount === 1 ? 'record' : 'records'}
                               </span>
                             </div>

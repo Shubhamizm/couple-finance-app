@@ -33,8 +33,8 @@ export const FoldWidget: React.FC<FoldWidgetProps> = ({
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: '0.45rem',
-          fontSize: '0.92rem',
+          gap: '0.5rem',
+          fontSize: '0.96rem',
           fontWeight: 600,
           color: 'var(--text-secondary)',
           letterSpacing: '-0.01em',

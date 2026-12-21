@@ -2301,19 +2301,19 @@ const App: React.FC = () => {
               </span>
             )}
             <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-              <div style={{ padding: '0.95rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.18rem', minWidth: 0 }}>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              <div style={{ padding: '1.05rem 1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', minWidth: 0 }}>
+                  <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                     Total Scheduled
                   </span>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500 }}>
                     {activeBills.length} {activeBills.length === 1 ? 'bill' : 'bills'} · {activeSubs.length} {activeSubs.length === 1 ? 'subscription' : 'subscriptions'}
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.2rem', flexShrink: 0 }}>
-                  <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.65rem" color="var(--text-primary)" />
-                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.24rem', flexShrink: 0 }}>
+                  <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.82rem" color="var(--text-primary)" />
+                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
                 </div>
               </div>
 
@@ -2322,12 +2322,12 @@ const App: React.FC = () => {
                   className="tabular"
                   style={{
                     borderTop: '1px solid var(--fold-divider)',
-                    padding: '0.68rem 1rem',
+                    padding: '0.76rem 1.1rem',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '0.75rem',
-                    fontSize: '0.74rem',
+                    fontSize: '0.8rem',
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -4652,7 +4652,7 @@ const App: React.FC = () => {
                       {creditAccounts.length > 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: '0.88rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>
                               Credit cards
                             </span>
                             {monthPickerControl}
@@ -4666,15 +4666,15 @@ const App: React.FC = () => {
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 gap: '0.75rem',
-                                padding: '1rem 1.05rem',
+                                padding: '1.08rem 1.1rem',
                                 background: 'var(--bg-well)',
                               }}
                             >
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
+                                <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                                   Total used this month
                                 </span>
-                                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                                   {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
                                 </span>
                               </div>
@@ -4682,7 +4682,7 @@ const App: React.FC = () => {
                                 value={Math.round(totalCreditSpent)}
                                 sign=""
                                 overridePrecision={0}
-                                fontSize="1.22rem"
+                                fontSize="1.42rem"
                                 color="var(--text-primary)"
                               />
                             </div>
@@ -4747,8 +4747,8 @@ const App: React.FC = () => {
                                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0, flex: 1 }}>
                                         <span
                                           style={{
-                                            fontSize: '0.9rem',
-                                            fontWeight: 700,
+                                            fontSize: '0.96rem',
+                                            fontWeight: 600,
                                             color: 'var(--text-primary)',
                                             fontFamily: 'var(--font-title)',
                                             overflow: 'hidden',
@@ -4760,7 +4760,7 @@ const App: React.FC = () => {
                                         </span>
                                         <span
                                           style={{
-                                            fontSize: '0.74rem',
+                                            fontSize: '0.8rem',
                                             color: 'var(--text-muted)',
                                             display: 'flex',
                                             alignItems: 'center',
@@ -4810,7 +4810,7 @@ const App: React.FC = () => {
                                         value={Math.round(spent)}
                                         sign=""
                                         overridePrecision={0}
-                                        fontSize="0.98rem"
+                                        fontSize="1.06rem"
                                         color="var(--text-primary)"
                                       />
                                       <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
@@ -4854,13 +4854,13 @@ const App: React.FC = () => {
                       {bankAndWalletAccounts.length > 0 && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-                            <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: '0.88rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>
                               Bank &amp; cash
                             </span>
                             {creditAccounts.length === 0 ? (
                               monthPickerControl
                             ) : (
-                              <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                                 {bankAndWalletAccounts.length}{' '}
                                 {bankAndWalletAccounts.length === 1 ? 'account' : 'accounts'}
                               </span>
@@ -4941,8 +4941,8 @@ const App: React.FC = () => {
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0, flex: 1 }}>
                                       <span
                                         style={{
-                                          fontSize: '0.9rem',
-                                          fontWeight: 700,
+                                          fontSize: '0.96rem',
+                                          fontWeight: 600,
                                           color: 'var(--text-primary)',
                                           fontFamily: 'var(--font-title)',
                                           overflow: 'hidden',
@@ -4954,7 +4954,7 @@ const App: React.FC = () => {
                                       </span>
                                       <span
                                         style={{
-                                          fontSize: '0.74rem',
+                                          fontSize: '0.8rem',
                                           color: 'var(--text-muted)',
                                           overflow: 'hidden',
                                           textOverflow: 'ellipsis',
@@ -4972,7 +4972,7 @@ const App: React.FC = () => {
                                         value={Math.round(spent)}
                                         sign=""
                                         overridePrecision={0}
-                                        fontSize="0.94rem"
+                                        fontSize="1.06rem"
                                         color="var(--text-primary)"
                                       />
                                     )}
@@ -6641,7 +6641,7 @@ const App: React.FC = () => {
               >
                 <ArrowLeft size={20} />
               </button>
-              <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, textAlign: 'center', flex: 1 }}>
+              <h3 style={{ fontSize: '1.2rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, textAlign: 'center', flex: 1 }}>
                 {settingsSubScreen === 'general' && 'General Settings'}
                 {settingsSubScreen === 'theme' && 'Theme & Style'}
                 {settingsSubScreen === 'localization' && 'Localization'}
@@ -6669,10 +6669,10 @@ const App: React.FC = () => {
                     gap: '0.35rem',
                     background: 'var(--bg-well)',
                     color: 'var(--text-primary)',
-                    padding: '0.34rem 0.78rem',
+                    padding: '0.4rem 0.85rem',
                     borderRadius: 'var(--radius-full)',
-                    fontSize: '0.76rem',
-                    fontWeight: 700,
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
                     position: 'relative',
                     border: '1px solid var(--border-color)',
                     flexShrink: 0
@@ -6688,7 +6688,7 @@ const App: React.FC = () => {
                       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                     <span>{options.find(o => o.value === value)?.label || value}</span>
-                    <ChevronDown size={12} style={{ color: 'var(--text-secondary)', opacity: 0.8 }} />
+                    <ChevronDown size={13} style={{ color: 'var(--text-secondary)', opacity: 0.8 }} />
                   </div>
                 );
               };
@@ -6707,20 +6707,28 @@ const App: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '0.75rem',
-                      padding: '0.8rem 0.95rem',
+                      gap: '0.85rem',
+                      padding: '0.96rem 1.05rem',
                       cursor: onClick ? 'pointer' : 'default',
                       transition: 'background 0.15s ease',
                     }}
                     className={onClick ? "settings-hover-row" : undefined}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                      <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0, flex: 1 }}>
+                      <div style={{
+                        width: '24px',
+                        height: '24px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        color: 'var(--text-secondary)',
+                      }}>
                         {icon}
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
-                        <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>{label}</span>
-                        {description && <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>{description}</span>}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem', minWidth: 0 }}>
+                        <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', color: 'var(--text-primary)', fontWeight: 600, letterSpacing: '-0.01em', lineHeight: 1.28 }}>{label}</span>
+                        {description && <span style={{ fontFamily: 'var(--font-sans)', fontSize: '0.79rem', color: 'var(--text-muted)', fontWeight: 400, lineHeight: 1.38 }}>{description}</span>}
                       </div>
                     </div>
                     <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
@@ -6734,15 +6742,15 @@ const App: React.FC = () => {
                 const validRows = rows.filter(Boolean);
                 if (validRows.length === 0) return null;
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1.15rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1.3rem' }}>
                     <h4 style={{
+                      fontFamily: 'var(--font-sans)',
                       color: 'var(--text-secondary)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.05em',
-                      textTransform: 'uppercase',
+                      fontSize: '0.88rem',
+                      fontWeight: 600,
+                      letterSpacing: '-0.01em',
                       margin: 0,
-                      paddingLeft: '0.2rem'
+                      paddingLeft: '0.25rem'
                     }}>
                       {title}
                     </h4>
@@ -6959,12 +6967,12 @@ const App: React.FC = () => {
                                 gap: '0.35rem',
                                 background: 'var(--bg-opacity-04)',
                                 color: 'var(--text-primary)',
-                                padding: '0.35rem 0.85rem',
+                                padding: '0.4rem 0.85rem',
                                 borderRadius: 'var(--radius-full)',
-                                fontSize: '0.78rem',
+                                fontSize: '0.84rem',
                                 fontWeight: 600,
                                 position: 'relative',
-                                border: 'var(--border-weight, 1px) solid var(--border-color)'
+                                border: '1px solid var(--border-color)'
                               }}>
                                 <select
                                   value={household.primaryCurrencyCode || 'INR'}
@@ -6984,7 +6992,7 @@ const App: React.FC = () => {
                                   {AVAILABLE_CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
                                 </select>
                                 <span>{household.primaryCurrencyCode || 'INR'}</span>
-                                <ChevronRight size={12} style={{ color: 'var(--text-secondary)', marginLeft: '0.15rem' }} />
+                                <ChevronDown size={13} style={{ color: 'var(--text-secondary)', opacity: 0.8 }} />
                               </div>
                             )
                           ])}
@@ -7028,12 +7036,12 @@ const App: React.FC = () => {
                                 gap: '0.35rem',
                                 background: 'var(--bg-opacity-04)',
                                 color: 'var(--text-primary)',
-                                padding: '0.35rem 0.85rem',
+                                padding: '0.4rem 0.85rem',
                                 borderRadius: 'var(--radius-full)',
-                                fontSize: '0.78rem',
+                                fontSize: '0.84rem',
                                 fontWeight: 600,
                                 position: 'relative',
-                                border: 'var(--border-weight, 1px) solid var(--border-color)'
+                                border: '1px solid var(--border-color)'
                               }}>
                                 <select
                                   value={decimalPrecision}
@@ -7046,7 +7054,7 @@ const App: React.FC = () => {
                                   <option value={4}>4 Decimals</option>
                                 </select>
                                 <span>{decimalPrecision} Decimals</span>
-                                <ChevronRight size={12} style={{ color: 'var(--text-secondary)', marginLeft: '0.15rem' }} />
+                                <ChevronDown size={13} style={{ color: 'var(--text-secondary)', opacity: 0.8 }} />
                               </div>
                             ),
                             renderSettingsRow(
@@ -7174,7 +7182,7 @@ const App: React.FC = () => {
                                       cursor: 'pointer',
                                       fontFamily: 'var(--font-sans)',
                                       fontVariantNumeric: 'tabular-nums',
-                                      fontSize: '0.92rem',
+                                      fontSize: '0.96rem',
                                       borderRadius: '6px',
                                       transition: 'background 0.15s ease'
                                     }}

@@ -3121,7 +3121,7 @@ export const Ledger: React.FC<LedgerProps> = ({
 
                     return (
                       <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                        {/* Row 1: Compact Spent Summary -> Details */}
+                        {/* Row 1: Hero Spent Summary -> Details */}
                         <div
                           onClick={() => {
                             triggerNativeHaptic('light');
@@ -3133,12 +3133,12 @@ export const Ledger: React.FC<LedgerProps> = ({
                             justifyContent: 'space-between',
                             alignItems: 'center',
                             gap: '0.75rem',
-                            padding: '0.75rem 0.95rem',
+                            padding: '1rem 1.1rem',
                             cursor: 'pointer',
                           }}
                         >
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.24rem', minWidth: 0, flex: 1 }}>
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '-0.005em' }}>
                               {hasActiveFilters
                                 ? 'Spent (Filtered)'
                                 : isAllTime
@@ -3146,22 +3146,39 @@ export const Ledger: React.FC<LedgerProps> = ({
                                   : isCustomDateRange
                                     ? `Spent (${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)})`
                                     : `Spent in ${monthShort}`}
-                            </div>
+                            </span>
+
+                            <FoldAmount value={totalMonthSpend} sign="" overridePrecision={0} fontSize="1.68rem" color="var(--text-primary)" />
+
                             {!isSolo && (
-                              <div className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500, marginTop: '0.12rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                Shared {cSign}{Math.round(filteredMonthlyShared).toLocaleString()}
-                                {filteredMonthlyPersonal > 0 ? ` · Personal ${cSign}${Math.round(filteredMonthlyPersonal).toLocaleString()}` : ''}
+                              <div
+                                className="tabular"
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                  gap: '0.15rem 0.35rem',
+                                  fontSize: '0.8rem',
+                                  color: 'var(--text-muted)',
+                                  fontWeight: 500,
+                                  marginTop: '0.06rem',
+                                }}
+                              >
+                                <span>Shared {cSign}{Math.round(filteredMonthlyShared).toLocaleString()}</span>
+                                {filteredMonthlyPersonal > 0 && (
+                                  <>
+                                    <span style={{ opacity: 0.6 }}>·</span>
+                                    <span>Personal {cSign}{Math.round(filteredMonthlyPersonal).toLocaleString()}</span>
+                                  </>
+                                )}
                               </div>
                             )}
                           </div>
 
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
-                            <FoldAmount value={totalMonthSpend} sign="" overridePrecision={0} fontSize="1.22rem" color="var(--text-primary)" />
-                            <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
-                          </div>
+                          <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                         </div>
 
-                        {/* Row 2: Compact Balance & Inline Settle Pill -> Settlement History */}
+                        {/* Row 2: Balance & Inline Settle Pill -> Settlement History */}
                         {showBalanceRow && (
                           <div
                             onClick={() => {
@@ -3173,37 +3190,36 @@ export const Ledger: React.FC<LedgerProps> = ({
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
-                              gap: '0.65rem',
-                              padding: '0.72rem 0.95rem',
+                              gap: '0.75rem',
+                              padding: '1rem 1.1rem',
                               cursor: 'pointer',
                             }}
                           >
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)' }}>
-                                  {isSettled
-                                    ? 'All settled between you'
-                                    : youAreOwed
-                                      ? `${partnerName} owes you`
-                                      : `You owe ${partnerName}`}
-                                </span>
-                                {!isSettled && (
-                                  <FoldAmount
-                                    value={Math.round(Math.abs(totalOwed))}
-                                    sign=""
-                                    overridePrecision={0}
-                                    fontSize="1.05rem"
-                                    color="var(--text-primary)"
-                                  />
-                                )}
-                              </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', minWidth: 0, flex: 1 }}>
+                              <span style={{ fontSize: '0.84rem', fontWeight: 600, color: isSettled ? 'var(--semantic-positive)' : 'var(--text-secondary)' }}>
+                                {isSettled
+                                  ? 'All settled between you'
+                                  : youAreOwed
+                                    ? `${partnerName} owes you`
+                                    : `You owe ${partnerName}`}
+                              </span>
+
+                              {!isSettled && (
+                                <FoldAmount
+                                  value={Math.round(Math.abs(totalOwed))}
+                                  sign=""
+                                  overridePrecision={0}
+                                  fontSize="1.44rem"
+                                  color="var(--text-primary)"
+                                />
+                              )}
 
                               {monthShiftMeta && (
                                 <div className="tabular" style={{
-                                  fontSize: '0.7rem',
+                                  fontSize: '0.8rem',
                                   fontWeight: 600,
                                   color: monthShiftMeta.monthNet > 0 ? 'var(--semantic-positive)' : monthShiftMeta.monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-muted)',
-                                  marginTop: '0.12rem',
+                                  marginTop: '0.04rem',
                                 }}>
                                   {monthShiftMeta.monthNet > 0
                                     ? `+${cSign}${Math.round(monthShiftMeta.monthNet).toLocaleString()} net shift in ${monthShiftMeta.monthNameStr}`
@@ -3214,7 +3230,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                               )}
                             </div>
 
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
                               {!isSettled && (
                                 <button
                                   type="button"
@@ -3223,13 +3239,13 @@ export const Ledger: React.FC<LedgerProps> = ({
                                     handleSettleUp();
                                   }}
                                   className="fold-pill-navy"
-                                  style={{ padding: '0.32rem 0.72rem', fontSize: '0.72rem', gap: '0.28rem' }}
+                                  style={{ padding: '0.42rem 0.85rem', fontSize: '0.78rem', gap: '0.32rem' }}
                                 >
-                                  <ArrowRightLeft size={12} />
+                                  <ArrowRightLeft size={13} />
                                   <span>Settle</span>
                                 </button>
                               )}
-                              <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                              <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                             </div>
                           </div>
                         )}
@@ -5107,12 +5123,12 @@ export const Ledger: React.FC<LedgerProps> = ({
               <form onSubmit={handleSaveSettlement} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 {/* Hero balance summary */}
                 <div>
-                  <div className="fold-inner-card" style={{ padding: '0.85rem 1rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem' }}>
-                    <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                  <div className="fold-inner-card" style={{ padding: '1rem 1.05rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.28rem' }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700 }}>
                       Outstanding Balance
                     </span>
-                    <FoldAmount value={Math.round(Math.abs(allTimeBalances.totalOwed))} sign="" overridePrecision={0} fontSize="1.65rem" color="var(--accent)" />
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    <FoldAmount value={Math.round(Math.abs(allTimeBalances.totalOwed))} sign="" overridePrecision={0} fontSize="1.9rem" color="var(--accent)" />
+                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                       {allTimeBalances.totalOwed < 0
                         ? `You owe ${partnerName}`
                         : `${partnerName} owes you`}

@@ -424,20 +424,20 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     {filteredGoals.length} {filteredGoals.length === 1 ? 'goal' : 'goals'}
                   </span>
                 }
-                bodyStyle={{ padding: '0.95rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}
+                bodyStyle={{ padding: '1.05rem 1.1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
               >
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem' }}>
-                    <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Saved so far</span>
-                    <FoldAmount value={Math.round(totalSaved)} sign="" overridePrecision={0} fontSize="1.28rem" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem' }}>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Saved so far</span>
+                    <FoldAmount value={Math.round(totalSaved)} sign="" overridePrecision={0} fontSize="1.46rem" />
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12rem', paddingLeft: '0.85rem', borderLeft: '1px solid var(--fold-divider)' }}>
-                    <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Target goal</span>
-                    <FoldAmount value={Math.round(totalTarget)} sign="" overridePrecision={0} fontSize="1.28rem" />
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.18rem', paddingLeft: '0.9rem', borderLeft: '1px solid var(--fold-divider)' }}>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Target goal</span>
+                    <FoldAmount value={Math.round(totalTarget)} sign="" overridePrecision={0} fontSize="1.46rem" />
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.7rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
                   <div className="progress-container" style={{ height: '7px' }}>
                     <div
                       className="progress-bar"
@@ -448,10 +448,10 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                     />
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span className="tabular" style={{ color: barColor, fontWeight: 700, fontSize: '0.74rem' }}>
+                    <span className="tabular" style={{ color: barColor, fontWeight: 700, fontSize: '0.82rem' }}>
                       {percentage}% funded
                     </span>
-                    <span className="tabular" style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.74rem' }}>
+                    <span className="tabular" style={{ color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.82rem' }}>
                       {cSign}{Math.round(Math.max(0, totalTarget - totalSaved)).toLocaleString()} remaining
                     </span>
                   </div>
@@ -559,7 +559,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                         <div style={{ minWidth: 0 }}>
                           <h3
                             style={{
-                              fontSize: '0.95rem',
+                              fontSize: '0.98rem',
                               fontFamily: 'var(--font-title)',
                               fontWeight: 700,
                               color: 'var(--text-primary)',
@@ -577,7 +577,7 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                             </span>
                           </h3>
                           {goal.description && (
-                            <p style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '0.12rem', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.14rem', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {goal.description}
                             </p>
                           )}
@@ -607,16 +607,16 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
                             value={Math.round(goal.currentAmount)}
                             sign=""
                             overridePrecision={0}
-                            fontSize="1.04rem"
+                            fontSize="1.12rem"
                             color={isComplete ? 'var(--semantic-positive)' : 'var(--text-primary)'}
                           />
-                          <span className="tabular" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.06rem' }}>
+                          <span className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.08rem' }}>
                             of {cSign}{Math.round(goal.targetAmount).toLocaleString()}
                           </span>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.4rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.45rem' }}>
                         <span className="tabular" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
                           <Calendar size={11} style={{ color: 'var(--text-muted)' }} />
                           <span>Target {formatGoalDate(goal.targetDate)}</span>

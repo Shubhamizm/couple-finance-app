@@ -560,8 +560,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              fontSize: '0.92rem',
+              gap: '0.5rem',
+              fontSize: '0.96rem',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               letterSpacing: '-0.01em',
@@ -780,22 +780,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 )}
 
-                <div className="fold-inner-card" style={{ padding: '1rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                <div className="fold-inner-card" style={{ padding: '1.1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   {/* Hero Balance + Partner Avatars */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
-                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 700 }}>
                         {isSettled ? 'Balance Status' : 'Outstanding Balance'}
                       </span>
-                      <span style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      <span style={{ fontFamily: 'var(--font-title)', fontSize: '1rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                         {debtorText}
                       </span>
-                      <div style={{ marginTop: '0.2rem' }}>
+                      <div style={{ marginTop: '0.22rem' }}>
                         <FoldAmount
                           value={totalAmt}
                           sign=""
                           overridePrecision={0}
-                          fontSize="2.05rem"
+                          fontSize="2.2rem"
                           color={isSettled ? 'var(--semantic-positive)' : 'var(--text-primary)'}
                         />
                       </div>
@@ -845,6 +845,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <span
                       className="fold-tag-pill"
                       style={{
+                        fontSize: '0.78rem',
+                        padding: '0.26rem 0.65rem',
                         color: monthNet > 0 ? 'var(--semantic-positive)' : monthNet < 0 ? 'var(--semantic-negative)' : 'var(--text-secondary)',
                         background: monthNet > 0 ? 'var(--semantic-positive-bg)' : monthNet < 0 ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
                         borderColor: monthNet > 0 ? 'var(--semantic-positive-border)' : monthNet < 0 ? 'var(--semantic-negative-border)' : 'var(--border-color)'
@@ -861,11 +863,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                 {/* Focused Action Footer */}
                 {!isSolo && (
-                  <div style={{ display: 'flex', gap: '0.5rem', padding: '0 1.05rem 1rem 1.05rem' }}>
+                  <div style={{ display: 'flex', gap: '0.55rem', padding: '0 1.15rem 1.05rem 1.15rem' }}>
                     <button
                       type="button"
                       className="fold-pill-navy"
-                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.62rem 0.9rem' }}
+                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.68rem 0.95rem', fontSize: '0.84rem' }}
                       onClick={() => onNavigate('settle_ledger')}
                     >
                       Settle Ledger
@@ -873,7 +875,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       className="fold-pill-tertiary"
-                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.62rem 0.9rem' }}
+                      style={{ flex: 1, justifyContent: 'center', borderRadius: '14px', padding: '0.68rem 0.95rem', fontSize: '0.84rem' }}
                       onClick={() => onNavigate('ledger')}
                     >
                       View Activity
@@ -915,18 +917,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   renderWidgetMoreBtn(() => onNavigate('ledger_trends'), 'Open Cash Flow Graph')
                 )}
 
-                <div className="fold-inner-card" style={{ padding: '1rem 1rem 0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div className="fold-inner-card" style={{ padding: '1.05rem 1.05rem 0.95rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
                   {/* Period Title + Share Pill */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {monthYearLabel}
                     </span>
                     {!isSolo ? (
-                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.68rem', padding: '0.2rem 0.58rem' }}>
+                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.76rem', padding: '0.24rem 0.65rem' }}>
                         Your share: {formatMoney(Math.round(mySharedShare), 0)}
                       </span>
                     ) : (
-                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.68rem', padding: '0.2rem 0.58rem' }}>
+                      <span className="fold-tag-pill tabular" style={{ fontSize: '0.76rem', padding: '0.24rem 0.65rem' }}>
                         {nonSettlementCount} {nonSettlementCount === 1 ? 'tx' : 'txs'}
                       </span>
                     )}
@@ -1029,26 +1031,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
                         borderRadius: '16px',
-                        padding: '0.8rem 0.9rem',
+                        padding: '0.88rem 0.95rem',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '0.22rem',
+                        gap: '0.28rem',
                         cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        <PlusCircle size={13} style={{ color: '#13b145', flexShrink: 0 }} />
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        <PlusCircle size={14} style={{ color: '#13b145', flexShrink: 0 }} />
                         <span>Saved</span>
                       </span>
                       <FoldAmount
                         value={Math.round(totalSavingsThisMonth)}
                         sign={totalSavingsThisMonth > 0 ? '+' : ''}
                         overridePrecision={0}
-                        fontSize="1.34rem"
+                        fontSize="1.48rem"
                         color="var(--text-primary)"
                       />
-                      <span className="tabular" style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {!isSolo ? `You: ${formatMoney(Math.round(mySavingsThisMonth), 0)}` : 'Goal contributions'}
                       </span>
                     </div>
@@ -1062,26 +1064,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
                         borderRadius: '16px',
-                        padding: '0.8rem 0.9rem',
+                        padding: '0.88rem 0.95rem',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '0.22rem',
+                        gap: '0.28rem',
                         cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        <MinusCircle size={13} style={{ color: '#f05243', flexShrink: 0 }} />
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        <MinusCircle size={14} style={{ color: '#f05243', flexShrink: 0 }} />
                         <span>Outgoing</span>
                       </span>
                       <FoldAmount
                         value={Math.round(totalOutgoing)}
                         sign=""
                         overridePrecision={0}
-                        fontSize="1.34rem"
+                        fontSize="1.48rem"
                         color="var(--text-primary)"
                       />
-                      <span className="tabular" style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <span className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {!isSolo
                           ? `Pers: ${formatMoney(Math.round(myPersonalSpentThisMonth), 0)}`
                           : `${nonSettlementCount} ${nonSettlementCount === 1 ? 'expense' : 'expenses'}`}
@@ -1103,11 +1105,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             }}
                             style={{
                               position: 'relative',
-                              height: '36px',
+                              height: '38px',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '0 0.25rem 0 0.72rem',
+                              padding: '0 0.25rem 0 0.78rem',
                               gap: '0.75rem',
                               cursor: 'pointer'
                             }}
@@ -1135,7 +1137,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               maxWidth: '58%'
                             }}>
                               <span style={{
-                                fontSize: '0.84rem',
+                                fontFamily: 'var(--font-title)',
+                                fontSize: '0.92rem',
                                 fontWeight: 600,
                                 color: 'var(--text-primary)',
                                 whiteSpace: 'nowrap',
@@ -1150,7 +1153,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                                 value={Math.round(c.amount)}
                                 sign="-"
                                 overridePrecision={0}
-                                fontSize="0.86rem"
+                                fontSize="0.94rem"
                                 color="var(--text-primary)"
                               />
                             </div>
@@ -1172,10 +1175,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             const amountString = formatMoney(centerValue, 0);
             const amountLength = amountString.length;
             const fontSizeAmount = amountLength > 10 
-              ? '1.1rem' 
+              ? '1.2rem' 
               : amountLength > 8 
-                ? '1.3rem' 
-                : '1.5rem';
+                ? '1.4rem' 
+                : '1.62rem';
 
             return (
               <div key="circularRingBudget" className="fold-widget-frame">
@@ -1208,15 +1211,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     { label: 'wk', val: spentThisWeek },
                     { label: 'mth', val: totalOutgoing }
                   ].map((s, idx) => (
-                    <div key={s.label} className="fold-inner-card" style={{ padding: '0.6rem 0.7rem', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.25rem' }}>
+                    <div key={s.label} className="fold-inner-card" style={{ padding: '0.68rem 0.78rem', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.25rem' }}>
                       <FoldAmount
                         value={s.val}
                         sign=""
                         overridePrecision={0}
-                        fontSize="0.86rem"
+                        fontSize="0.95rem"
                         color={idx === 0 ? 'var(--text-primary)' : 'var(--text-secondary)'}
                       />
-                      <span style={{ fontSize: '0.64rem', fontWeight: 700, color: 'var(--text-muted)' }}>{s.label}</span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>{s.label}</span>
                     </div>
                   ))}
                 </div>
@@ -1242,19 +1245,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       />
                     </svg>
                     <div className="circle-gauge-text">
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em' }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
                         {!hasBudget ? 'Spent' : remainingBudget >= 0 ? 'Remaining' : 'Over Limit'}
                       </span>
                       <span className="tabular" style={{ fontSize: fontSizeAmount, fontWeight: 800, color: hasBudget ? gaugeColor : 'var(--text-primary)' }}>
                         {amountString}
                       </span>
-                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         {hasBudget ? `of ${formatMoney(totalBudgetLimit, 0)}` : 'No budget limit set'}
                       </span>
                       {daysLeft !== null && (
                         <span style={{
                           marginTop: '0.3rem',
-                          fontSize: '0.69rem',
+                          fontSize: '0.75rem',
                           fontWeight: 700,
                           color: daysLeft <= 5 ? 'var(--coral)' : daysLeft <= 10 ? 'var(--amber)' : 'var(--text-muted)',
                           letterSpacing: '0.04em',
@@ -1266,18 +1269,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.85rem', textAlign: 'center' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.9rem', textAlign: 'center' }}>
                     <div style={{ borderRight: '1px solid var(--fold-divider)' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>Total Spent</span>
-                      <p className="tabular" style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>Total Spent</span>
+                      <p className="tabular" style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-primary)', margin: '0.12rem 0 0 0' }}>
                         {formatMoney(hasBudget ? totalSpentAgainstBudgets : totalOutgoing, 0)}
                       </p>
                     </div>
                     <div>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.04em' }}>
                         {hasBudget ? 'Usage Rate' : 'Budget Limit'}
                       </span>
-                      <p className="tabular" style={{ fontSize: '1.08rem', fontWeight: 800, color: hasBudget ? gaugeColor : 'var(--text-muted)', margin: 0 }}>
+                      <p className="tabular" style={{ fontSize: '1.18rem', fontWeight: 800, color: hasBudget ? gaugeColor : 'var(--text-muted)', margin: '0.12rem 0 0 0' }}>
                         {hasBudget ? `${Math.round(budgetPercentage)}%` : 'Not set'}
                       </p>
                     </div>
@@ -1368,11 +1371,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.1rem' }}>
-                    <span className="tabular" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.28rem' }}>
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
                       {household.nameA} · {Math.round(pctA)}%
                     </span>
-                    <span className="tabular" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <span className="tabular" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.28rem' }}>
                       {Math.round(pctB)}% · {household.nameB}
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
                     </span>
@@ -1383,18 +1386,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       display: 'grid',
                       gridTemplateColumns: '1fr 1fr',
                       borderTop: '1px solid var(--fold-divider)',
-                      paddingTop: '0.65rem',
+                      paddingTop: '0.72rem',
                       marginTop: '0.2rem'
                     }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem', borderRight: '1px solid var(--fold-divider)', paddingRight: '0.75rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameA} paid</span>
-                        <strong className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--accent)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', borderRight: '1px solid var(--fold-divider)', paddingRight: '0.75rem' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameA} paid</span>
+                        <strong className="tabular" style={{ fontFamily: 'var(--font-title)', fontSize: '1.16rem', fontWeight: 800, color: 'var(--accent)' }}>
                           {formatMoney(spentA, 0)}
                         </strong>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.05rem', alignItems: 'flex-end', paddingLeft: '0.75rem' }}>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{household.nameB} paid</span>
-                        <strong className="tabular" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', alignItems: 'flex-end', paddingLeft: '0.75rem' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{household.nameB} paid</span>
+                        <strong className="tabular" style={{ fontFamily: 'var(--font-title)', fontSize: '1.16rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                           {formatMoney(spentB, 0)}
                         </strong>
                       </div>
@@ -1402,7 +1405,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   )}
 
                   {!splitExpanded && (
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.75 }}>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', opacity: 0.78 }}>
                       tap to see exact amounts
                     </span>
                   )}
@@ -1441,14 +1444,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               <CategoryIcon icon={b.icon || '📂'} size={18} color="var(--text-primary)" />
                             </div>
                             <div>
-                              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>{b.name}</p>
-                              <p className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.12rem', margin: 0 }}>
+                              <p style={{ fontFamily: 'var(--font-title)', fontSize: '0.94rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{b.name}</p>
+                              <p className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.14rem', margin: 0 }}>
                                 {Math.round(b.pct)}% of total
                               </p>
                             </div>
                           </div>
                           <div style={{ textAlign: 'right' }}>
-                            <p className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                            <p className="tabular" style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                               {formatMoney(b.spent, 0)}
                             </p>
                           </div>
@@ -1497,8 +1500,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         >
                           <div style={{ minWidth: 0 }}>
                             <p style={{
-                              fontSize: '0.85rem',
-                              fontWeight: 700,
+                              fontFamily: 'var(--font-title)',
+                              fontSize: '0.94rem',
+                              fontWeight: 600,
                               color: 'var(--text-primary)',
                               margin: 0,
                               display: 'flex',
@@ -1519,15 +1523,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               )}
                             </p>
                             {!isSolo && (
-                              <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.12rem', margin: 0 }}>
+                              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.14rem', margin: 0 }}>
                                 {whoPaid} paid
                               </p>
                             )}
                           </div>
-                          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem', flexShrink: 0 }}>
-                            <FoldAmount value={expense.amount} sign="-" overridePrecision={0} fontSize="0.92rem" />
+                          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.18rem', flexShrink: 0 }}>
+                            <FoldAmount value={expense.amount} sign="-" overridePrecision={0} fontSize="1.02rem" />
                             {expense.originalCurrency && expense.originalCurrency !== (household.primaryCurrencyCode || 'INR') && expense.originalAmount !== undefined && (
-                              <p className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', margin: 0 }}>
+                              <p className="tabular" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: 0 }}>
                                 {formatMoney(expense.originalAmount, undefined, getCurrencySymbol(expense.originalCurrency))}
                               </p>
                             )}
@@ -1639,7 +1643,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           }}
                           style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', cursor: onNavigateToGoal ? 'pointer' : 'default' }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem' }}>
                             <span style={{ color: 'var(--text-primary)', fontWeight: isFocus ? 700 : 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                               {isFocus && <span style={{ color: 'var(--accent)', fontSize: '0.7rem' }}>⭐</span>}
                               {goal.name}
