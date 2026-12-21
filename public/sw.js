@@ -1,4 +1,4 @@
-const CACHE_NAME = 'us-finance-cache-v5';
+const CACHE_NAME = 'us-finance-cache-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -144,17 +144,19 @@ self.addEventListener('notificationclick', (e) => {
       console.error('Failed to write redirect cache in SW:', err);
     }
 
-    // 2. Focus an existing same-origin window cleanly without client.navigate() (which breaks iOS PWA)
+    // 2. Focus an existing same-origin window FIRST so iOS resumes WebView JS, then notify via postMessage
     const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
 
     for (const client of clientList) {
       const clientUrl = new URL(client.url, self.location.href);
       if (clientUrl.origin === parsedUrl.origin && 'focus' in client) {
         try {
-          if ('postMessage' in client) {
-            client.postMessage({ type: 'honeyly-redirect', url: targetUrl });
+          const focusedClient = await client.focus();
+          const targetClient = focusedClient || client;
+          if ('postMessage' in targetClient) {
+            targetClient.postMessage({ type: 'honeyly-redirect', url: targetUrl });
           }
-          return await client.focus();
+          return targetClient;
         } catch (focusErr) {
           console.warn('client.focus failed, falling back to openWindow:', focusErr);
         }

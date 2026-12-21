@@ -194,20 +194,25 @@
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
             .then((reg) => {
               console.log('Service Worker registered successfully:', reg.scope);
-              
-              // Detect updates to service worker
+              reg.update().catch(() => {});
+
+              // Detect updates to service worker without interrupting active notification deep-links
               reg.onupdatefound = () => {
                 const installingWorker = reg.installing;
                 if (installingWorker) {
                   installingWorker.onstatechange = () => {
-                    if (installingWorker.state === 'installed') {
-                      if (navigator.serviceWorker.controller) {
-                        // New update available, reload page automatically to apply
-                        console.log('New content is available; please refresh.');
-                        window.location.reload();
+                    if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                      const hasSearchDeepLink = window.location.search.includes('prefill=true') || window.location.search.includes('editId=');
+                      if (hasSearchDeepLink) return;
+                      if (typeof caches !== 'undefined') {
+                        caches.open('honeyly-pending-redirect').then((cache) => cache.match('/pending-redirect')).then((res) => {
+                          if (!res) {
+                            window.location.reload();
+                          }
+                        }).catch(() => {});
                       }
                     }
                   };

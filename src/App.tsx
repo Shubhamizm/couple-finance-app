@@ -1419,11 +1419,10 @@ const App: React.FC = () => {
           cache.match('/pending-redirect').then((res) => {
             if (res) {
               res.text().then((url) => {
-                const resolvedUrl = new URL(url, window.location.href);
-                const urlParams = resolvedUrl.searchParams;
-                applyParams(urlParams);
-                // Clear the cache
+                if (!url) return;
                 cache.delete('/pending-redirect');
+                const resolvedUrl = new URL(url, window.location.href);
+                applyParams(resolvedUrl.searchParams);
               });
             } else {
               // 2. Fallback to direct URL search parameters
@@ -1448,6 +1447,10 @@ const App: React.FC = () => {
       }
     };
 
+    const handleWindowWake = () => {
+      checkQueryParams();
+    };
+
     // Listen for direct messages from the service worker (postMessage)
     const handleSWMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'honeyly-redirect') {
@@ -1463,12 +1466,16 @@ const App: React.FC = () => {
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleWindowWake);
+    window.addEventListener('pageshow', handleWindowWake);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleSWMessage);
     }
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleWindowWake);
+      window.removeEventListener('pageshow', handleWindowWake);
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleSWMessage);
       }
