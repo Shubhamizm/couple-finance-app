@@ -264,6 +264,7 @@ const App: React.FC = () => {
     subscribeToPushNotifications,
     unsubscribeFromPushNotifications,
     updateNotificationPreference,
+    refreshHouseholdData,
     deleteBucket,
     toggleBucketStatus
   } = useApp();
@@ -372,7 +373,21 @@ const App: React.FC = () => {
   const [showDashboardCustomizer, setShowDashboardCustomizer] = useState(false);
   const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
   const [notifDetailExpenseId, setNotifDetailExpenseId] = useState<string | null>(null);
+  const [pendingDeepLinkEditId, setPendingDeepLinkEditId] = useState<string | null>(null);
+  const expensesRef = useRef(expenses);
+  expensesRef.current = expenses;
+  const refreshHouseholdDataRef = useRef(refreshHouseholdData);
+  refreshHouseholdDataRef.current = refreshHouseholdData;
   const [partnerCodeInput, setPartnerCodeInput] = useState('');
+
+  useEffect(() => {
+    if (!pendingDeepLinkEditId) return;
+    const found = expenses.find((e) => e.id === pendingDeepLinkEditId);
+    if (found) {
+      setNotifDetailExpenseId(found.id);
+      setPendingDeepLinkEditId(null);
+    }
+  }, [expenses, pendingDeepLinkEditId]);
 
   const [rateSearchQuery, setRateSearchQuery] = useState('');
   const [editingRateCode, setEditingRateCode] = useState<string | null>(null);
@@ -1406,15 +1421,21 @@ const App: React.FC = () => {
       } else if (params.get('editId')) {
         const editId = params.get('editId');
         if (editId) {
-          setEditExpenseId(editId);
-          setPrefilledExpenseData(undefined);
-          setShowExpenseForm(true);
+          void refreshHouseholdDataRef.current();
+          const alreadyLoaded = expensesRef.current.some((e) => e.id === editId);
+          if (alreadyLoaded) {
+            setNotifDetailExpenseId(editId);
+            setPendingDeepLinkEditId(null);
+          } else {
+            setPendingDeepLinkEditId(editId);
+          }
 
           // Clean up URL query parameters
           const newUrl = window.location.pathname + window.location.hash;
           window.history.replaceState({}, document.title, newUrl);
         }
       } else if (params.get('openNotifications') === 'true') {
+        void refreshHouseholdDataRef.current();
         setShowNotificationsDrawer(true);
         const newUrl = window.location.pathname + window.location.hash;
         window.history.replaceState({}, document.title, newUrl);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'us-finance-cache-v6';
+const CACHE_NAME = 'us-finance-cache-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -118,9 +118,19 @@ self.addEventListener('push', (e) => {
     renotify: true
   };
 
-  e.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+  e.waitUntil((async () => {
+    await self.registration.showNotification(title, options);
+    try {
+      const openClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of openClients) {
+        if ('postMessage' in client) {
+          client.postMessage({ type: 'honeyly-push-received', notificationType: data.type || 'general' });
+        }
+      }
+    } catch {
+      // Ignore client notification failure
+    }
+  })());
 });
 
 // Notification Click Event Listener (Opens or focuses the app)

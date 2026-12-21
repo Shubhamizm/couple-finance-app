@@ -350,7 +350,7 @@ export async function processNormalizedEmail(
       .eq('household_id', mailbox.household_id),
     supabase
       .from('households')
-      .select('id, primary_currency_code, exchange_rates, mode, income_a, income_b')
+      .select('id, primary_currency_code, exchange_rates, split_mode, income_a, income_b')
       .eq('id', mailbox.household_id)
       .single(),
     supabase
@@ -365,6 +365,10 @@ export async function processNormalizedEmail(
       .limit(300),
   ]);
 
+  if (householdRes.error) {
+    console.warn('Failed to fetch household config:', householdRes.error.message);
+  }
+
   const accounts = (accountsRes.data || []) as HouseholdAccountRow[];
   const categories = (categoriesRes.data || []) as HouseholdCategoryRow[];
   const rules = (rulesRes.data || []) as MerchantRuleRow[];
@@ -374,9 +378,9 @@ export async function processNormalizedEmail(
     id: string;
     primary_currency_code?: string;
     exchange_rates?: Record<string, number>;
-    mode?: string;
-    income_a?: number;
-    income_b?: number;
+    split_mode?: string;
+    income_a?: number | string | null;
+    income_b?: number | string | null;
   } | null;
 
   const primaryCurrency = (householdConfig?.primary_currency_code || 'INR').toUpperCase();
@@ -476,6 +480,9 @@ export async function processNormalizedEmail(
   let splitMethod: 'equal' | 'income' | 'exact' = 'equal';
   let splitDetails = { A: 50, B: 50 };
 
+  const incomeA = Number(householdConfig?.income_a || 0);
+  const incomeB = Number(householdConfig?.income_b || 0);
+
   if (resolvedOwnership === 'mine') {
     splitMethod = 'exact';
     splitDetails = mailbox.member_role === 'A'
@@ -487,12 +494,12 @@ export async function processNormalizedEmail(
       ? { A: 0, B: primaryAmount }
       : { A: primaryAmount, B: 0 };
   } else if (
-    householdConfig?.mode === 'income-based' &&
-    (householdConfig.income_a || 0) > 0 &&
-    (householdConfig.income_b || 0) > 0
+    householdConfig?.split_mode === 'income-based' &&
+    incomeA > 0 &&
+    incomeB > 0
   ) {
-    const totalInc = (householdConfig.income_a || 0) + (householdConfig.income_b || 0);
-    const pctA = Math.round(((householdConfig.income_a || 0) / totalInc) * 100);
+    const totalInc = incomeA + incomeB;
+    const pctA = Math.round((incomeA / totalInc) * 100);
     splitMethod = 'income';
     splitDetails = { A: pctA, B: 100 - pctA };
   }

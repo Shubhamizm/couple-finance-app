@@ -285,6 +285,7 @@ interface AppContextType {
   subscribeToPushNotifications: () => Promise<void>;
   unsubscribeFromPushNotifications: () => Promise<void>;
   updateNotificationPreference: (type: string, value: boolean) => Promise<void>;
+  refreshHouseholdData: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -1978,7 +1979,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .on('postgres_changes', { event: '*', schema: 'public', table: 'accounts', filter: `household_id=eq.${hId}` }, refreshHousehold)
       .subscribe();
 
+    let lastSyncAt = Date.now();
+    const syncOnWake = () => {
+      const now = Date.now();
+      if (now - lastSyncAt < 1200) return;
+      lastSyncAt = now;
+      void refreshHousehold();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncOnWake();
+      }
+    };
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'honeyly-push-received' || event.data?.type === 'honeyly-redirect') {
+        syncOnWake();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', syncOnWake);
+    window.addEventListener('online', syncOnWake);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', syncOnWake);
+      window.removeEventListener('online', syncOnWake);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
       supabase.removeChannel(channel);
     };
   }, [profile?.household_id]);
@@ -4064,6 +4098,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const refreshHouseholdData = async () => {
+    const hId = profile?.household_id;
+    if (!hId) return;
+    await fetchHouseholdData(hId);
+  };
+
   return (
     <AppContext.Provider value={{
       session,
@@ -4201,7 +4241,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       notificationPreferences,
       subscribeToPushNotifications,
       unsubscribeFromPushNotifications,
-      updateNotificationPreference
+      updateNotificationPreference,
+      refreshHouseholdData
     }}>
       {children}
     </AppContext.Provider>
