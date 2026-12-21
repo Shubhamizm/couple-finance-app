@@ -44,8 +44,14 @@ export function stripHtmlToText(html?: string): string {
 }
 
 export function buildCleanEmailBody(email: NormalizedInboundEmail): string {
-  const primary = email.textBody?.trim() ? email.textBody : stripHtmlToText(email.htmlBody);
-  const combined = `${email.subject || ''}\n${primary || ''}`.replace(/\r/g, '\n').replace(/[ \t]+/g, ' ').trim();
+  const htmlStripped = stripHtmlToText(email.htmlBody);
+  const preferText = isGmailForwardingConfirmation(email) || !htmlStripped;
+  const rawPrimary = preferText
+    ? (email.textBody || '')
+        .replace(/<https?:\/\/[^>\s]{45,}>/gi, ' ')
+        .replace(/(\s|^)\*(?=\S)([^*\n]{1,80}?)\*(?=\s|[.,;:!?\n]|$)/g, '$1$2')
+    : htmlStripped;
+  const combined = `${email.subject || ''}\n${rawPrimary || ''}`.replace(/\r/g, '\n').replace(/[ \t]+/g, ' ').trim();
   return combined.slice(0, 6000);
 }
 

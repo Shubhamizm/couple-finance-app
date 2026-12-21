@@ -25,6 +25,17 @@ export function cleanMerchantName(merchant: string): string {
     clean = vpaParen[1].trim();
   }
 
+  // Handle VPA handles like "*********************.rzp@rxairtel" cleanly
+  const maskedVpa = clean.match(/^\*+\.?([A-Za-z0-9._-]+)@([A-Za-z0-9._-]+)\*?$/);
+  if (maskedVpa) {
+    const [, userPart, domainPart] = maskedVpa;
+    const domainLower = domainPart.toLowerCase();
+    if (domainLower.includes('airtel')) clean = 'Airtel';
+    else if (domainLower.includes('jio')) clean = 'Jio';
+    else if (userPart && !/^(rzp|payu|bharatpe|cf)$/i.test(userPart)) clean = userPart;
+    else clean = `${userPart}@${domainPart}`;
+  }
+
   clean = clean
     .replace(/^(VPA\s+|UPI\/[A-Z0-9]+\/|UPI-|POS\s+|ECOM\s+|AT\s+)/i, '')
     .replace(
@@ -111,13 +122,13 @@ function extractLast4(text: string): string {
 }
 
 function extractTxnRef(text: string): string | undefined {
-  const m = text.match(/\b(?:upi\s+transaction\s+reference\s+no\.?|transaction\s+id|txn\s+id|reference\s*(?:id|no\.?)?|utr|rrn|ref\s*(?:no\.?)?)\s*[:#.\-]*\s*([A-Z0-9]{6,24})\b/i);
+  const m = text.match(/\b(?:upi\s+transaction\s+reference\s*(?:number|no\.?)|transaction\s+id|txn\s+id|reference\s*(?:number|id|no\.?)?|utr|rrn|ref\s*(?:no\.?)?)\s*[:#.\-]*\s*([A-Z0-9]{6,24})\b/i);
   return m?.[1];
 }
 
 function extractDateCandidate(text: string): string | undefined {
   const m = text.match(
-    /\bon\s+(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})\b/i
+    /\b(?:on|date\s*:)\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})\b/i
   );
   return m?.[1];
 }
@@ -242,10 +253,11 @@ export function parseTransactionRegex(
       confidence: 'high',
     },
 
-    // 4. HDFC UPI / Bank Account Debit:
+    // 4. HDFC RuPay Credit Card UPI / HDFC Bank Account UPI Debit:
+    // "Rs.2307.00 has been debited from your RuPay Credit Card (ending 3721) Paid to *********************.rzp@rxairtel Date: 03-12-26"
     // "Rs.71.00 is debited from your account ending 9608 towards VPA *********lm8p@pty (Taaza Thindi 2) on 20-12-26."
     {
-      re: /(INR|Rs\.?|₹)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|is\s+)?debited\s+(?:from|with)[^.\n]{0,40}?(?:a\/c|acct|account)\s*(?:no\.?|ending(?:\s+in|\s+with)?|xx+|\*+)?\s*(?:x|\*)*(\d{3,4})[^.\n]{0,40}?(?:(?:to|towards)\s+(?:vpa\s+)?(.+?)(?=\s+on\s+|\s+ref|\s*[,\n;]|\.\s|\.$|$)|info\s*:\s*([^.\n;]+))/i,
+      re: /(INR|Rs\.?|₹)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|is\s+)?debited\s+(?:from|with)[^.\n]{0,45}?(?:card|a\/c|acct|account)\s*\(?(?:no\.?|ending(?:\s+in|\s+with)?|xx+|\*+)?\s*(?:x|\*)*(\d{3,4})\)?[^.\n]{0,40}?(?:paid\s+to\s+|(?:to|towards)\s+(?:vpa\s+)?|info\s*:\s*)([A-Za-z0-9@._&'*\/()-\s]{2,55}?)(?=\s+date\s*:|\s+on\s+|\s+upi|\s+ref|\s*[,\n;]|\.\s|\.$|$)/i,
       currencyIdx: 1,
       amountIdx: 2,
       cardIdx: 3,
