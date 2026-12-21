@@ -81,10 +81,8 @@ import {
   Fingerprint,
   Moon,
   Sparkles,
-  Split,
   User,
   Activity,
-  FileUp,
   Lock,
   Copy,
   Unlink,
@@ -236,7 +234,6 @@ const App: React.FC = () => {
     setIsLocalMode,
     isDemoMode,
     loadDemoData,
-    clearAllLocalData,
     showAlert,
     showConfirm,
     showDatePicker,
@@ -461,7 +458,6 @@ const App: React.FC = () => {
     if (showSettings) {
       if (settingsSubScreen === 'general') return 'General Settings';
       if (settingsSubScreen === 'theme') return 'Theme & Style';
-      if (settingsSubScreen === 'transactions') return 'Transactions';
       if (settingsSubScreen === 'localization') return 'Localization';
       if (settingsSubScreen === 'exchangeRates') return 'Exchange Rates';
       if (settingsSubScreen === 'importExport') return 'Import & Export';
@@ -798,7 +794,7 @@ const App: React.FC = () => {
   const [currency, setCurrency] = useState(household.currency || '₹');
 
   // Settings sub-screen view routing
-  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'transactions' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | 'emailIngest' | 'emailRules' | 'emailActivity' | null>(null);
+  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | 'emailIngest' | 'emailRules' | 'emailActivity' | null>(null);
 
   // Pinned tabs customizer inline state
   const [showSettingsCustomizer, setShowSettingsCustomizer] = useState(false);
@@ -855,16 +851,6 @@ const App: React.FC = () => {
     setEdgeSwipeX(0);
     edgeSwipeActiveRef.current = false;
   };
-
-  const [defaultSplitMethod, setDefaultSplitMethod] = useState<string>(() => {
-    return localStorage.getItem('us_finance_default_split') || 'equal';
-  });
-  const [defaultPayer, setDefaultPayer] = useState<string>(() => {
-    return localStorage.getItem('us_finance_default_payer') || 'A';
-  });
-  const [autoSuggestTags, setAutoSuggestTags] = useState<boolean>(() => {
-    return localStorage.getItem('us_finance_auto_suggest_tags') !== 'false';
-  });
 
   // LocalStorage synchronizers for settings
   useEffect(() => {
@@ -975,18 +961,6 @@ const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('us_finance_haptic_feedback', hapticFeedback.toString());
   }, [hapticFeedback]);
-
-  useEffect(() => {
-    localStorage.setItem('us_finance_default_split', defaultSplitMethod);
-  }, [defaultSplitMethod]);
-
-  useEffect(() => {
-    localStorage.setItem('us_finance_default_payer', defaultPayer);
-  }, [defaultPayer]);
-
-  useEffect(() => {
-    localStorage.setItem('us_finance_auto_suggest_tags', autoSuggestTags.toString());
-  }, [autoSuggestTags]);
 
 
   // Sync state whenever household settings change
@@ -6670,7 +6644,6 @@ const App: React.FC = () => {
               <h3 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-title)', fontWeight: 700, margin: 0, textAlign: 'center', flex: 1 }}>
                 {settingsSubScreen === 'general' && 'General Settings'}
                 {settingsSubScreen === 'theme' && 'Theme & Style'}
-                {settingsSubScreen === 'transactions' && 'Transactions'}
                 {settingsSubScreen === 'localization' && 'Localization'}
                 {settingsSubScreen === 'exchangeRates' && 'Exchange Rates'}
                 {settingsSubScreen === 'importExport' && 'Import & Export'}
@@ -6819,7 +6792,7 @@ const App: React.FC = () => {
                         "General Settings",
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
                         () => setSettingsSubScreen('general'),
-                        "Biometric lock, haptic feedback, data reset options"
+                        "Biometric lock and haptic feedback"
                       ),
                       renderSettingsRow(
                         <Palette size={18} style={{ color: 'var(--primary)' }} />,
@@ -6827,13 +6800,6 @@ const App: React.FC = () => {
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
                         () => setSettingsSubScreen('theme'),
                         "Light/dark mode and bottom navigation"
-                      ),
-                      renderSettingsRow(
-                        <Receipt size={18} style={{ color: 'var(--primary)' }} />,
-                        "Transactions",
-                        <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                        () => setSettingsSubScreen('transactions'),
-                        isSolo ? "Tag auto-suggest, quick actions, analytics" : "Default splits, default payer, quick actions, analytics"
                       ),
                       renderSettingsRow(
                         <Globe size={18} style={{ color: 'var(--primary)' }} />,
@@ -6908,51 +6874,27 @@ const App: React.FC = () => {
                             )
                           ])}
 
-                          {renderSettingsSection("Dangerous Actions", [
+                          {isDemoMode && renderSettingsSection("Demo", [
                             renderSettingsRow(
                               <Trash2 size={18} style={{ color: 'var(--coral)' }} />,
-                              isDemoMode ? "Reset Demo Data" : "Delete Data & Reset App",
+                              "Reset Demo Data",
                               <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
                               async () => {
-                                if (isDemoMode) {
-                                  const proceed = await showConfirm(
-                                    'Reset Demo Data',
-                                    'Restore all demo records & budgets to their initial state?',
-                                    'Reset Demo',
-                                    'Cancel'
-                                  );
-                                  if (proceed) {
-                                    loadDemoData();
-                                    setShowSettings(false);
-                                    setActiveTab('dashboard');
-                                    setActiveSubScreen(null);
-                                    await showAlert('Demo Reset', 'Demo data has been reset to its initial state.');
-                                  }
-                                } else {
-                                  const proceed = await showConfirm(
-                                    'Reset Application',
-                                    'WARNING: This will permanently delete all transactions, budgets, custom spaces, recurring obligations, and settings, reverting the application to default configurations. This action cannot be undone. Continue?',
-                                    'Delete Everything',
-                                    'Cancel',
-                                    true
-                                  );
-                                  if (proceed) {
-                                    clearAllLocalData();
-                                    setNameA('');
-                                    setNameB('');
-                                    setIncomeA('0');
-                                    setIncomeB('0');
-                                    setMode('fully-shared');
-                                    setCurrency('$');
-                                    setDateFormat('MM/DD/YYYY');
-                                    setShowSettings(false);
-                                    setActiveTab('dashboard');
-                                    setActiveSubScreen(null);
-                                    await showAlert('Application Reset', 'All application data has been deleted and configurations reset to defaults.');
-                                  }
+                                const proceed = await showConfirm(
+                                  'Reset Demo Data',
+                                  'Restore all demo records & budgets to their initial state?',
+                                  'Reset Demo',
+                                  'Cancel'
+                                );
+                                if (proceed) {
+                                  loadDemoData();
+                                  setShowSettings(false);
+                                  setActiveTab('dashboard');
+                                  setActiveSubScreen(null);
+                                  await showAlert('Demo Reset', 'Demo data has been reset to its initial state.');
                                 }
                               },
-                              isDemoMode ? "Restore all demo records & budgets to their initial state" : "Permanently delete all transactions, budgets, and configurations to start fresh"
+                              "Restore all demo records & budgets to their initial state"
                             )
                           ])}
                         </div>
@@ -6994,42 +6936,6 @@ const App: React.FC = () => {
                                 setShowSettingsCustomizer(true);
                               },
                               `${pinnedTabs.length} tabs pinned to bottom navigation`
-                            )
-                          ])}
-                        </div>
-                      )}
-
-                      {settingsSubScreen === 'transactions' && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                          {!isSolo && renderSettingsSection("Defaults", [
-                            renderSettingsRow(
-                              <Split size={18} style={{ color: 'var(--primary)' }} />,
-                              "Default Split Method",
-                              renderPillSelect(defaultSplitMethod, setDefaultSplitMethod, [
-                                { value: 'equal', label: 'Equal 50/50' },
-                                { value: 'income', label: 'Income Proportional' },
-                                { value: 'percentage', label: 'Custom %' },
-                                { value: 'exact', label: 'Exact Split' }
-                              ])
-                            ),
-                            renderSettingsRow(
-                              <User size={18} style={{ color: 'var(--primary)' }} />,
-                              "Default Paid By",
-                              renderPillSelect(defaultPayer, setDefaultPayer, [
-                                { value: 'A', label: household.nameA || 'Partner A' },
-                                { value: 'B', label: household.nameB || 'Partner B' },
-                                { value: 'last', label: 'Last Used Payer' }
-                              ])
-                            )
-                          ])}
-
-                          {renderSettingsSection("Preferences", [
-                            renderSettingsRow(
-                              <Tag size={18} style={{ color: 'var(--primary)' }} />,
-                              "Auto-suggest Tags",
-                              renderToggle(autoSuggestTags, () => setAutoSuggestTags(!autoSuggestTags)),
-                              undefined,
-                              "Show labels history inside forms"
                             )
                           ])}
                         </div>
@@ -7362,46 +7268,6 @@ const App: React.FC = () => {
                                 document.body.removeChild(link);
                               },
                               "Backup your categories, spaces, and full history"
-                            )
-                          ])}
-
-                          {renderSettingsSection("Import Backup", [
-                            renderSettingsRow(
-                              <FileUp size={18} style={{ color: 'var(--primary)' }} />,
-                              "Upload Backup JSON File",
-                              <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                              () => {
-                                const fileInput = document.createElement('input');
-                                fileInput.type = 'file';
-                                fileInput.accept = '.json';
-                                fileInput.onchange = (e) => {
-                                  const file = (e.target as HTMLInputElement).files?.[0];
-                                  if (!file) return;
-                                  const reader = new FileReader();
-                                  reader.onload = async (event) => {
-                                    try {
-                                      const imported = JSON.parse(event.target?.result as string);
-                                      if (imported.expenses && imported.categories && imported.household) {
-                                        localStorage.setItem('us_finance_household', JSON.stringify(imported.household));
-                                        localStorage.setItem('us_finance_expenses', JSON.stringify(imported.expenses));
-                                        localStorage.setItem('us_finance_categories', JSON.stringify(imported.categories));
-                                        if (imported.recurringExpenses) localStorage.setItem('us_finance_recurring', JSON.stringify(imported.recurringExpenses));
-                                        if (imported.savingsGoals) localStorage.setItem('us_finance_savings_goals', JSON.stringify(imported.savingsGoals));
-
-                                        await showAlert('Backup Imported', 'Backup imported successfully! The page will now reload.');
-                                        window.location.reload();
-                                      } else {
-                                        await showAlert('Backup Error', 'Invalid backup file structure!');
-                                      }
-                                    } catch (err) {
-                                      await showAlert('Backup Error', 'Error parsing backup file: ' + err);
-                                    }
-                                  };
-                                  reader.readAsText(file);
-                                };
-                                fileInput.click();
-                              },
-                              "Imports will overwrite existing local data"
                             )
                           ])}
                         </div>
