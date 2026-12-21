@@ -1,6 +1,8 @@
 import type {
   AutoTagResult,
+  HistoricalTransactionRow,
   HouseholdAccountRow,
+  HouseholdBucketRow,
   HouseholdCategoryRow,
   InboundMailboxRow,
   IngestPipelineResult,
@@ -15,8 +17,18 @@ import {
   extractGmailVerificationDetails,
   isGmailForwardingConfirmation,
 } from './emailNormalizer.ts';
-import { parseEmailTransaction, cleanMerchantName } from './transactionParser.ts';
-import { applyAutoTagging, matchAccountByLast4 } from './autoTagger.ts';
+import {
+  cleanMerchantName,
+  enrichMerchantAndCategoryWithGemini,
+  parseEmailTransaction,
+} from './transactionParser.ts';
+import {
+  applyAutoTagging,
+  matchAccountByLast4,
+  matchFromTransactionHistory,
+  matchSpaceByCurrencyOrName,
+  resolveCategoryRow,
+} from './autoTagger.ts';
 
 function formatCurrencySymbol(currencyCode: string): string {
   switch (currencyCode.toUpperCase()) {
@@ -43,6 +55,7 @@ function buildPrefillUrl(fields: {
   paidBy?: 'A' | 'B';
   ownership?: 'ours' | 'mine' | 'partner';
   bucketId?: string;
+  rawMerchant?: string;
   notes?: string;
   idempotencyKey?: string;
   originalAmount?: number;
@@ -60,6 +73,7 @@ function buildPrefillUrl(fields: {
   if (fields.paidBy) params.set('paidBy', fields.paidBy);
   if (fields.ownership) params.set('ownership', fields.ownership);
   if (fields.bucketId) params.set('bucketId', fields.bucketId);
+  if (fields.rawMerchant) params.set('rawMerchant', fields.rawMerchant);
   if (fields.notes) params.set('notes', fields.notes);
   if (fields.idempotencyKey) params.set('idempotencyKey', fields.idempotencyKey);
   if (fields.originalAmount !== undefined) params.set('originalAmount', String(fields.originalAmount));
@@ -320,8 +334,8 @@ export async function processNormalizedEmail(
     };
   }
 
-  // 7. Fetch household accounts, categories, merchant rules, and currency config in parallel
-  const [accountsRes, categoriesRes, rulesRes, householdRes] = await Promise.all([
+  // 7. Fetch household accounts, categories, merchant rules, currency config, buckets, and recent transactions in parallel
+  const [accountsRes, categoriesRes, rulesRes, householdRes, bucketsRes, txnsRes] = await Promise.all([
     supabase
       .from('accounts')
       .select('id, name, type, owner, status, last_4, default_for_payer')
@@ -339,11 +353,23 @@ export async function processNormalizedEmail(
       .select('id, primary_currency_code, exchange_rates, mode, income_a, income_b')
       .eq('id', mailbox.household_id)
       .single(),
+    supabase
+      .from('buckets')
+      .select('id, name, status, currency')
+      .eq('household_id', mailbox.household_id),
+    supabase
+      .from('transactions')
+      .select('title, category, tags, ownership, bucket_id')
+      .eq('household_id', mailbox.household_id)
+      .order('date', { ascending: false })
+      .limit(300),
   ]);
 
   const accounts = (accountsRes.data || []) as HouseholdAccountRow[];
   const categories = (categoriesRes.data || []) as HouseholdCategoryRow[];
   const rules = (rulesRes.data || []) as MerchantRuleRow[];
+  const buckets = (bucketsRes.data || []) as HouseholdBucketRow[];
+  const recentTransactions = (txnsRes.data || []) as HistoricalTransactionRow[];
   const householdConfig = householdRes.data as {
     id: string;
     primary_currency_code?: string;
@@ -353,9 +379,13 @@ export async function processNormalizedEmail(
     income_b?: number;
   } | null;
 
+  const primaryCurrency = (householdConfig?.primary_currency_code || 'INR').toUpperCase();
   const matchedAccount = matchAccountByLast4(accounts, parsed.cardLast4, mailbox.member_role);
   const merchantClean = cleanMerchantName(parsed.merchantRaw);
-  const autoTag: AutoTagResult = applyAutoTagging(
+
+  // Tag resolution chain:
+  // 1) merchant_rule -> builtin_rule -> category_hint/fallback
+  let autoTag: AutoTagResult = applyAutoTagging(
     merchantClean,
     parsed.merchantRaw,
     parsed.categoryHint,
@@ -363,8 +393,76 @@ export async function processNormalizedEmail(
     categories
   );
 
+  // 2) Historical transaction matching when still unresolved
+  if (autoTag.matchedBy === 'category_hint' || autoTag.matchedBy === 'fallback') {
+    const historyMatch = matchFromTransactionHistory(
+      merchantClean,
+      parsed.merchantRaw,
+      recentTransactions,
+      categories,
+      mailbox.household_id
+    );
+    if (historyMatch) {
+      autoTag = historyMatch;
+    }
+  }
+
+  // 3) Gemini enrichment for unfamiliar/cryptic merchants when still unresolved
+  if (
+    (autoTag.matchedBy === 'category_hint' || autoTag.matchedBy === 'fallback') &&
+    options?.geminiApiKey
+  ) {
+    const activeCategoryNames = categories
+      .filter((c) => !c.is_archived)
+      .map((c) => c.name);
+    const activeBuckets = buckets
+      .filter((b) => b.status !== 'archived' && b.status !== 'closed')
+      .map((b) => ({ name: b.name, currency: b.currency }));
+
+    const enriched = await enrichMerchantAndCategoryWithGemini({
+      merchantRaw: parsed.merchantRaw,
+      merchantClean,
+      amount: parsed.amount,
+      currency: parsed.currency,
+      subject: email.subject,
+      categories: activeCategoryNames,
+      buckets: activeBuckets,
+      geminiApiKey: options.geminiApiKey,
+      geminiModel: options.geminiModel,
+    });
+
+    if (enriched) {
+      const resolvedCat = enriched.categoryName
+        ? resolveCategoryRow(categories, enriched.categoryName)
+        : null;
+      const suggestedBucket = matchSpaceByCurrencyOrName(
+        buckets,
+        parsed.currency,
+        primaryCurrency,
+        enriched.bucketName
+      );
+      const enrichedTags = (enriched.tags || [])
+        .map((t) => t.toLowerCase().replace(/^#/, '').trim())
+        .filter(Boolean);
+
+      autoTag = {
+        merchantClean: enriched.normalizedMerchant || autoTag.merchantClean,
+        categoryId: resolvedCat?.id || autoTag.categoryId,
+        categoryName: resolvedCat?.name || autoTag.categoryName,
+        tags: enrichedTags.length > 0 ? Array.from(new Set(enrichedTags)) : autoTag.tags,
+        ownership: autoTag.ownership,
+        bucketId: suggestedBucket?.id || autoTag.bucketId,
+        matchedBy: 'ai_enriched',
+      };
+    }
+  }
+
+  const resolvedBucketId =
+    autoTag.bucketId ||
+    matchSpaceByCurrencyOrName(buckets, parsed.currency, primaryCurrency)?.id ||
+    'b-1';
+
   // 8. Currency conversion & split calculation
-  const primaryCurrency = (householdConfig?.primary_currency_code || 'INR').toUpperCase();
   const isForeign = parsed.currency.toUpperCase() !== primaryCurrency;
   const configuredRate = isForeign
     ? Number(householdConfig?.exchange_rates?.[parsed.currency.toUpperCase()] || 0)
@@ -414,9 +512,7 @@ export async function processNormalizedEmail(
   if (shouldAutoLog) {
     // transactions.bucket_id stores household_id for default space ('b-1')
     const dbBucketId =
-      !autoTag.bucketId || autoTag.bucketId === 'b-1'
-        ? mailbox.household_id
-        : autoTag.bucketId;
+      resolvedBucketId === 'b-1' ? mailbox.household_id : resolvedBucketId;
 
     const { data: insertedTxn, error: txnErr } = await supabase
       .from('transactions')
@@ -541,7 +637,7 @@ export async function processNormalizedEmail(
   if (parsed.txnType === 'cc_bill_payment') noteParts.push('Credit card bill payment via email');
   if (parsed.txnRef) noteParts.push(`Ref: ${parsed.txnRef}`);
 
-  const prefillBucketId = autoTag.bucketId || 'b-1';
+  const prefillBucketId = resolvedBucketId;
   const prefillFields = {
     amount: primaryAmount,
     title: autoTag.merchantClean,
@@ -552,6 +648,7 @@ export async function processNormalizedEmail(
     paidBy: mailbox.member_role,
     ownership: resolvedOwnership,
     bucketId: prefillBucketId,
+    rawMerchant: parsed.merchantRaw,
     notes: noteParts.length > 0 ? noteParts.join(' • ') : undefined,
     idempotencyKey,
     ...(isForeign

@@ -67,6 +67,21 @@ export interface HouseholdCategoryRow {
   is_archived: boolean;
 }
 
+export interface HouseholdBucketRow {
+  id: string;
+  name: string;
+  status: string;
+  currency?: string | null;
+}
+
+export interface HistoricalTransactionRow {
+  title: string;
+  category: string;
+  tags?: string[] | null;
+  ownership?: string | null;
+  bucket_id?: string | null;
+}
+
 export interface AutoTagResult {
   merchantClean: string;
   categoryId: string;
@@ -75,7 +90,13 @@ export interface AutoTagResult {
   ownership?: 'ours' | 'mine' | 'partner';
   bucketId?: string;
   matchedRuleId?: string;
-  matchedBy: 'merchant_rule' | 'builtin_rule' | 'category_hint' | 'fallback';
+  matchedBy:
+    | 'merchant_rule'
+    | 'builtin_rule'
+    | 'history_match'
+    | 'ai_enriched'
+    | 'category_hint'
+    | 'fallback';
 }
 
 export interface IngestPipelineResult {

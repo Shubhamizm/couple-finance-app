@@ -12,6 +12,8 @@ import { FoldSwitch } from './FoldSwitch';
 import { FoldReceiptIcon } from './TransactionDetailSheet';
 import { isPdfReceipt, readReceiptFileAsDataUrl, RECEIPT_ACCEPT } from '../utils/receiptHelpers';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from '../utils/pickerHelpers';
+import { supabase } from '../utils/supabaseClient';
+import { upsertLearnedMerchantRule } from '../utils/merchantRuleLearning';
 import { IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from '../utils/nativeHaptics';
 
 /** Leading icon + label cell matching Fold's TransactionDetailSheet rows (0.84rem, 600). */
@@ -134,7 +136,7 @@ const findDefaultAccountIdForPayer = (accounts: Account[], payer: 'A' | 'B', aut
 
 interface ExpenseFormProps {
   expenseId?: string; // If editing
-  prefilledData?: Partial<Expense>; // If creating from template
+  prefilledData?: Partial<Expense> & { emailRawMerchant?: string }; // If creating from template
   onClose: () => void;
   triggerHaptic?: (type?: HapticType, options?: HapticOptions) => void;
   hapticEnabled?: boolean;
@@ -936,6 +938,34 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     } else {
       addExpense(payload);
     }
+
+    const emailRawMerchant = (prefilledData as any)?.emailRawMerchant as string | undefined;
+    const isFromEmailPrefill =
+      !isEditing &&
+      Boolean(emailRawMerchant || (prefilledData as any)?.idempotencyKey?.startsWith('email-'));
+    const isEditingEmailExpense =
+      isEditing && Boolean(editingExpense?.notes?.includes('Auto-logged via email'));
+    const resolvedCategoryName =
+      selectedCategoryObj?.name || categories.find((c) => c.id === category)?.name || '';
+
+    if (
+      (isFromEmailPrefill || isEditingEmailExpense) &&
+      profile?.household_id &&
+      !isLocalMode &&
+      !payload.isSettlement &&
+      resolvedCategoryName
+    ) {
+      void upsertLearnedMerchantRule(supabase, {
+        householdId: profile.household_id,
+        rawMerchant: emailRawMerchant,
+        title: finalTitle,
+        categoryName: resolvedCategoryName,
+        tags,
+        ownership: finalOwnership,
+        bucketId,
+      });
+    }
+
     onClose();
   };
 

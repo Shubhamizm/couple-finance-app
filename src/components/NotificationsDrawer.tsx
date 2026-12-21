@@ -420,6 +420,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
       originalCurrency?: string;
       exchangeRate?: number;
       recurringExpenseId?: string;
+      rawMerchant?: string;
     }) => {
       let notifDate = fields.date;
       if (!notifDate && n.timestamp) {
@@ -445,6 +446,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         exchangeRate: fields.exchangeRate,
         recurringExpenseId: fields.recurringExpenseId,
         isRecurring: !!fields.recurringExpenseId,
+        emailRawMerchant: fields.rawMerchant,
       });
       closeDrawer();
     };
@@ -506,6 +508,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           originalCurrency: urlParams.get('originalCurrency') || undefined,
           exchangeRate: urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined,
           recurringExpenseId: urlParams.get('recurringExpenseId') || undefined,
+          rawMerchant: urlParams.get('rawMerchant') || meta?.rawMerchant || undefined,
         });
         return;
       }
@@ -534,6 +537,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         originalCurrency: meta?.originalCurrency,
         exchangeRate: meta?.exchangeRate,
         recurringExpenseId: meta?.recurringExpenseId,
+        rawMerchant: meta?.rawMerchant || undefined,
       });
       return;
     }

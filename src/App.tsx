@@ -26,6 +26,7 @@ const BucketDetailSheet = lazy(() => import('./components/BucketDetailSheet').th
 const AccountDetailSheet = lazy(() => import('./components/AccountDetailSheet').then(m => ({ default: m.AccountDetailSheet })));
 const TransactionDetailSheet = lazy(() => import('./components/TransactionDetailSheet').then(m => ({ default: m.TransactionDetailSheet })));
 const NotificationsDrawer = lazy(() => import('./components/NotificationsDrawer').then(m => ({ default: m.NotificationsDrawer })));
+const EmailIngestSettings = lazy(() => import('./components/EmailIngestSettings').then(m => ({ default: m.EmailIngestSettings })));
 const AuthScreen = lazy(() => import('./components/AuthOnboardingScreens').then(m => ({ default: m.AuthScreen })));
 const LinkingScreen = lazy(() => import('./components/AuthOnboardingScreens').then(m => ({ default: m.LinkingScreen })));
 import type { RecurringExpense, Account, CardRewardConfig } from './types';
@@ -93,7 +94,8 @@ import {
   Clock,
   Flag,
   Gauge,
-  Layers
+  Layers,
+  Mail
 } from 'lucide-react';
 
 
@@ -450,6 +452,7 @@ const App: React.FC = () => {
       if (settingsSubScreen === 'exchangeRates') return 'Exchange Rates';
       if (settingsSubScreen === 'importExport') return 'Import & Export';
       if (settingsSubScreen === 'notifications') return 'Notifications';
+      if (settingsSubScreen === 'emailIngest') return 'Email Auto-Logging';
       return 'Settings';
     }
     if (showExpenseForm) return editExpenseId ? 'Edit Expense' : 'New Expense';
@@ -777,7 +780,7 @@ const App: React.FC = () => {
   const [currency, setCurrency] = useState(household.currency || '₹');
 
   // Settings sub-screen view routing
-  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'transactions' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | null>(null);
+  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'transactions' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | 'emailIngest' | null>(null);
 
   // Pinned tabs customizer inline state
   const [showSettingsCustomizer, setShowSettingsCustomizer] = useState(false);
@@ -1369,6 +1372,7 @@ const App: React.FC = () => {
         const bucketId = params.get('bucketId') || undefined;
         const notes = params.get('notes') || undefined;
         const idempotencyKey = params.get('idempotencyKey') || undefined;
+        const rawMerchant = params.get('rawMerchant') || undefined;
 
         setPrefilledExpenseData({
           amount,
@@ -1382,6 +1386,7 @@ const App: React.FC = () => {
           bucketId,
           notes,
           idempotencyKey,
+          emailRawMerchant: rawMerchant,
           originalAmount,
           originalCurrency,
           exchangeRate,
@@ -6646,6 +6651,7 @@ const App: React.FC = () => {
                 {settingsSubScreen === 'exchangeRates' && 'Exchange Rates'}
                 {settingsSubScreen === 'importExport' && 'Import & Export'}
                 {settingsSubScreen === 'notifications' && 'Notifications'}
+                {settingsSubScreen === 'emailIngest' && 'Email Auto-Logging'}
                 {settingsSubScreen === null && 'Settings'}
               </h3>
               <div style={{ width: '28px' }} />
@@ -6816,6 +6822,13 @@ const App: React.FC = () => {
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
                         () => setSettingsSubScreen('notifications'),
                         "Push notifications setup and preferences"
+                      ),
+                      !isLocalMode && renderSettingsRow(
+                        <Mail size={18} style={{ color: 'var(--primary)' }} />,
+                        "Email Auto-Logging",
+                        <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
+                        () => setSettingsSubScreen('emailIngest'),
+                        "Forwarding addresses, auto-tag rules, activity"
                       ),
                       renderSettingsRow(
                         <Database size={18} style={{ color: 'var(--primary)' }} />,
@@ -7466,6 +7479,28 @@ const App: React.FC = () => {
                             )
                           ])}
                         </div>
+                      )}
+
+                      {settingsSubScreen === 'emailIngest' && (
+                        <Suspense fallback={null}>
+                          <EmailIngestSettings
+                            householdId={profile?.household_id}
+                            currentUser={currentUser}
+                            profileId={profile?.id}
+                            categories={categories}
+                            buckets={buckets}
+                            expenses={expenses}
+                            isLocalMode={isLocalMode}
+                            hapticEnabled={hapticFeedback}
+                            triggerHaptic={triggerHaptic}
+                            showAlert={showAlert}
+                            showConfirm={showConfirm}
+                            onOpenTransaction={(id) => {
+                              setShowSettings(false);
+                              setNotifDetailExpenseId(id);
+                            }}
+                          />
+                        </Suspense>
                       )}
                     </div>
                   )}

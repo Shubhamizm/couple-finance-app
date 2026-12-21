@@ -27,13 +27,29 @@ export function cleanMerchantName(merchant: string): string {
 
   clean = clean
     .replace(/^(VPA\s+|UPI\/[A-Z0-9]+\/|UPI-|POS\s+|ECOM\s+|AT\s+)/i, '')
-    .replace(/^(?:www\.[A-Za-z0-9.-]+\*[A-Za-z0-9._-]+\s+|(?:PHP|RZP|RAZ|PAYU|PYU|BPP|IND|CF|GPAY|PHPE|OMISE|2C2P|PAYTM)\*\s*)/i, '')
-    .replace(/\((?:mbangkok|bangkok|bkk|singapore|sg|india|in)[^)]*$/i, '')
+    .replace(
+      /^(?:www\.[A-Za-z0-9.-]+\*(?:[A-Za-z0-9._-]+\s+)?|(?:PAYTM|BHARATPE|PINE|OMISE|2C2P|PHP|RZP|RAZ|PAYU|PYU|BPP|IND|CF|GPAY|PHPE)\*\s*)/i,
+      ''
+    )
+    // Strip standalone domain extensions (.co.in / .com / .in) without breaking normal words
+    .replace(/\b(?:www\.)?([A-Za-z0-9-]{2,})\.(?:co\.in|com|in)\b/gi, '$1')
+    // Strip trailing unclosed or closed location/country parens like "(mbangkok Th" or "(th)"
+    .replace(/\((?:m?bangkok|bkk|krabi|phuket|chiang\s*mai|pattaya|singapore|sg|india|in|thailand|th)\b[^)]*\)?$/i, '')
     .replace(/\b(PVT|PRIVATE|LTD|LIMITED|INC|LLP|INDIA|ONLINE|PAYMENTS?|SERVICES?)\b\.?/gi, '')
-    .replace(/\s+(BANGALORE|BENGALURU|MUMBAI|DELHI|NEW DELHI|GURUGRAM|GURGAON|HYDERABAD|CHENNAI|PUNE|KOLKATA|NOIDA|TH|IN)\s*$/i, '')
     .replace(/[|*#]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+  // Strip trailing location/country noise repeatedly (e.g. "Khaothong Hill Krabi Th", "agoda sukcheewa")
+  const trailingNoiseRe =
+    /\s+(?:sukcheewa|krabi|m?bangkok|bkk|phuket|chiang\s*mai|pattaya|thailand|bangalore|bengaluru|mumbai|delhi|new\s+delhi|gurugram|gurgaon|hyderabad|chennai|pune|kolkata|noida|th|in|sg)\s*$/i;
+  while (trailingNoiseRe.test(clean)) {
+    const next = clean.replace(trailingNoiseRe, '').trim();
+    if (!next || next === clean) break;
+    clean = next;
+  }
+
+  clean = clean.replace(/\s+/g, ' ').trim();
 
   if (!clean || clean.length < 2) return 'Card Expense';
 
@@ -414,4 +430,125 @@ export async function parseEmailTransaction(
   }
 
   return { result: null, parseMethod: 'none' };
+}
+
+export async function enrichMerchantAndCategoryWithGemini(params: {
+  merchantRaw: string;
+  merchantClean: string;
+  amount: number;
+  currency: string;
+  subject: string;
+  categories: string[];
+  buckets: { name: string; currency?: string | null }[];
+  geminiApiKey: string;
+  geminiModel?: string;
+}): Promise<{
+  normalizedMerchant?: string;
+  categoryName?: string;
+  tags?: string[];
+  bucketName?: string;
+} | null> {
+  if (!params.geminiApiKey) return null;
+
+  const model = params.geminiModel || 'gemini-2.5-flash';
+  const activeCategories = params.categories.map((c) => c.trim()).filter(Boolean);
+  const bucketList = params.buckets
+    .filter((b) => b.name.trim())
+    .map((b) => (b.currency ? `${b.name} (${b.currency})` : b.name));
+
+  const prompt = `You are a smart financial transaction normalizer and categorizer for a household expense app.
+Given an unfamiliar or raw bank alert merchant string, normalize the merchant name, choose the best matching household category, suggest concise tags, and optionally suggest a space/bucket.
+
+Transaction context:
+- Raw merchant: ${JSON.stringify(params.merchantRaw)}
+- Cleaned merchant: ${JSON.stringify(params.merchantClean)}
+- Amount: ${params.amount} ${params.currency}
+- Email subject: ${JSON.stringify(params.subject)}
+
+Active household categories (MUST choose ONLY from this exact list, or null if unsure):
+${JSON.stringify(activeCategories)}
+
+Active household spaces/buckets (choose ONLY from these exact names if clearly applicable, e.g. matching foreign currency or trip, otherwise null):
+${JSON.stringify(bucketList)}
+
+Rules:
+1. "normalizedMerchant": Clean, human-readable brand/place name (e.g. "OMISE*GOWABI.COM" -> "Gowabi", "Khaothong Hill Krabi Th" -> "Khaothong Hill"). CRITICAL: If the merchant is a cryptic terminal/reference ID like "LKST1494" or "POS12345" that you do not recognize with high confidence, keep ${JSON.stringify(params.merchantClean)} and NEVER invent or hallucinate a fake merchant name.
+2. "categoryName": MUST exactly match one of the strings in Active household categories above, or null. Never invent a category name not in the list.
+3. "tags": 1 to 2 short lowercase single-word or snake_case tags (no leading #), e.g. ["wellness"] or ["cafe"].
+4. "bucketName": Exact name (without the currency suffix) from Active household spaces/buckets if clearly matched (e.g. THB spend -> "Thailand"), else null.
+
+Return strictly valid JSON:
+{
+  "normalizedMerchant": string | null,
+  "categoryName": string | null,
+  "tags": string[],
+  "bucketName": string | null
+}`;
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(params.geminiApiKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      console.warn(`Gemini enrichment request failed with HTTP ${res.status}`);
+      return null;
+    }
+
+    const data = await res.json();
+    const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawJson || typeof rawJson !== 'string') return null;
+
+    const parsed = JSON.parse(rawJson.replace(/```json|```/g, '').trim());
+
+    const normalizedMerchant =
+      typeof parsed.normalizedMerchant === 'string' && parsed.normalizedMerchant.trim()
+        ? parsed.normalizedMerchant.trim().slice(0, 60)
+        : undefined;
+
+    let categoryName: string | undefined;
+    if (typeof parsed.categoryName === 'string' && parsed.categoryName.trim()) {
+      const target = parsed.categoryName.trim().toLowerCase();
+      categoryName = activeCategories.find((c) => c.toLowerCase() === target);
+    }
+
+    let bucketName: string | undefined;
+    if (typeof parsed.bucketName === 'string' && parsed.bucketName.trim()) {
+      const target = parsed.bucketName.trim().toLowerCase();
+      bucketName = params.buckets.find((b) => b.name.trim().toLowerCase() === target)?.name;
+    }
+
+    const tags: string[] | undefined = Array.isArray(parsed.tags)
+      ? Array.from(
+          new Set(
+            (parsed.tags as unknown[])
+              .map((t: unknown): string => String(t || '').toLowerCase().replace(/^#/, '').trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 3)
+      : undefined;
+
+    if (!normalizedMerchant && !categoryName && (!tags || tags.length === 0) && !bucketName) {
+      return null;
+    }
+
+    return {
+      normalizedMerchant,
+      categoryName,
+      tags,
+      bucketName,
+    };
+  } catch (err) {
+    console.warn('Gemini enrichment error:', err);
+    return null;
+  }
 }

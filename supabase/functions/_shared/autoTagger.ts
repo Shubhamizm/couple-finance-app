@@ -1,6 +1,8 @@
 import type {
   AutoTagResult,
+  HistoricalTransactionRow,
   HouseholdAccountRow,
+  HouseholdBucketRow,
   HouseholdCategoryRow,
   MerchantRuleRow,
 } from './types.ts';
@@ -8,56 +10,124 @@ import type {
 interface BuiltinRule {
   keywords: string[];
   normalizedMerchant?: string;
-  category: string;
+  categories: string[];
   tags: string[];
 }
 
 const BUILTIN_MERCHANT_RULES: BuiltinRule[] = [
-  { keywords: ['zepto'], normalizedMerchant: 'Zepto', category: 'Groceries', tags: ['zepto'] },
-  { keywords: ['blinkit', 'grofers'], normalizedMerchant: 'Blinkit', category: 'Groceries', tags: ['blinkit'] },
-  { keywords: ['instamart', 'swiggy instamart'], normalizedMerchant: 'Swiggy Instamart', category: 'Groceries', tags: ['instamart'] },
-  { keywords: ['bigbasket', 'bbnow'], normalizedMerchant: 'BigBasket', category: 'Groceries', tags: ['bigbasket'] },
-  { keywords: ['jiomart'], normalizedMerchant: 'JioMart', category: 'Groceries', tags: ['jiomart'] },
-  { keywords: ['amazon fresh', 'amazon now'], normalizedMerchant: 'Amazon Fresh', category: 'Groceries', tags: ['amazon_now'] },
+  { keywords: ['zepto'], normalizedMerchant: 'Zepto', categories: ['Groceries'], tags: ['zepto'] },
+  { keywords: ['blinkit', 'grofers'], normalizedMerchant: 'Blinkit', categories: ['Groceries'], tags: ['blinkit'] },
+  { keywords: ['instamart', 'swiggy instamart'], normalizedMerchant: 'Swiggy Instamart', categories: ['Groceries'], tags: ['instamart'] },
+  { keywords: ['bigbasket', 'bbnow'], normalizedMerchant: 'BigBasket', categories: ['Groceries'], tags: ['bigbasket'] },
+  { keywords: ['jiomart'], normalizedMerchant: 'JioMart', categories: ['Groceries'], tags: ['jiomart'] },
+  { keywords: ['amazon fresh', 'amazon now'], normalizedMerchant: 'Amazon Fresh', categories: ['Groceries'], tags: ['amazon_now'] },
 
-  { keywords: ['swiggy'], normalizedMerchant: 'Swiggy', category: 'Dining Out', tags: ['swiggy'] },
-  { keywords: ['zomato'], normalizedMerchant: 'Zomato', category: 'Dining Out', tags: ['zomato'] },
-  { keywords: ['starbucks', 'third wave', 'blue tokai'], category: 'Dining Out', tags: ['coffee'] },
-  { keywords: ['mcdonald', 'kfc', 'domino', 'pizza hut', 'burger king', 'subway'], category: 'Dining Out', tags: ['dining'] },
+  { keywords: ['swiggy'], normalizedMerchant: 'Swiggy', categories: ['Dining Out'], tags: ['swiggy'] },
+  { keywords: ['zomato'], normalizedMerchant: 'Zomato', categories: ['Dining Out'], tags: ['zomato'] },
+  { keywords: ['starbucks'], normalizedMerchant: 'Starbucks', categories: ['Dining Out'], tags: ['coffee'] },
+  { keywords: ['third wave'], normalizedMerchant: 'Third Wave Coffee', categories: ['Dining Out'], tags: ['coffee'] },
+  { keywords: ['blue tokai'], normalizedMerchant: 'Blue Tokai', categories: ['Dining Out'], tags: ['coffee'] },
+  { keywords: ['mcdonald', 'kfc', 'domino', 'pizza hut', 'burger king', 'subway'], categories: ['Dining Out'], tags: ['dining'] },
 
-  { keywords: ['uber'], normalizedMerchant: 'Uber', category: 'Transport', tags: ['uber'] },
-  { keywords: ['ola'], normalizedMerchant: 'Ola', category: 'Transport', tags: ['ola'] },
-  { keywords: ['rapido'], normalizedMerchant: 'Rapido', category: 'Transport', tags: ['rapido'] },
-  { keywords: ['bolt'], normalizedMerchant: 'Bolt', category: 'Transport', tags: ['bolt'] },
-  { keywords: ['grab'], normalizedMerchant: 'Grab', category: 'Transport', tags: ['grab'] },
-  { keywords: ['fastag', 'nhai', 'toll'], category: 'Transport', tags: ['fastag'] },
-  { keywords: ['hpcl', 'bpcl', 'indian oil', 'iocl', 'shell', 'petrol', 'fuel'], category: 'Transport', tags: ['fuel'] },
+  { keywords: ['uber'], normalizedMerchant: 'Uber', categories: ['Transport'], tags: ['uber'] },
+  { keywords: ['ola'], normalizedMerchant: 'Ola', categories: ['Transport'], tags: ['ola'] },
+  { keywords: ['rapido'], normalizedMerchant: 'Rapido', categories: ['Transport'], tags: ['rapido'] },
+  { keywords: ['bolt'], normalizedMerchant: 'Bolt', categories: ['Transport'], tags: ['bolt'] },
+  { keywords: ['grab', 'grabtaxi', 'grabfood'], normalizedMerchant: 'Grab', categories: ['Transport'], tags: ['grab'] },
+  { keywords: ['namma yatri'], normalizedMerchant: 'Namma Yatri', categories: ['Transport'], tags: ['namma_yatri'] },
+  { keywords: ['fastag', 'nhai', 'toll'], categories: ['Transport'], tags: ['fastag'] },
+  { keywords: ['hpcl', 'bpcl', 'indian oil', 'iocl', 'shell', 'petrol', 'fuel'], categories: ['Fuel', 'Transport'], tags: ['fuel'] },
 
-  { keywords: ['indigo', '6e'], normalizedMerchant: 'IndiGo', category: 'Travel', tags: ['flight'] },
-  { keywords: ['air india', 'aix', 'vistara', 'akasa', 'spicejet'], category: 'Travel', tags: ['flight'] },
-  { keywords: ['agoda'], normalizedMerchant: 'Agoda', category: 'Travel', tags: ['stay'] },
-  { keywords: ['booking.com', 'klook'], category: 'Travel', tags: ['travel'] },
-  { keywords: ['makemytrip', 'goibibo', 'cleartrip', 'easemytrip', 'ixigo', 'yatra'], category: 'Travel', tags: ['travel'] },
-  { keywords: ['irctc'], normalizedMerchant: 'IRCTC', category: 'Travel', tags: ['train'] },
-  { keywords: ['airbnb'], normalizedMerchant: 'Airbnb', category: 'Travel', tags: ['stay'] },
+  { keywords: ['indigo', '6e'], normalizedMerchant: 'IndiGo', categories: ['Flights', 'Travel'], tags: ['flight'] },
+  { keywords: ['air india', 'aix', 'vistara', 'akasa', 'spicejet'], categories: ['Flights', 'Travel'], tags: ['flight'] },
+  { keywords: ['agoda'], normalizedMerchant: 'Agoda', categories: ['Hotel', 'Travel'], tags: ['stay'] },
+  { keywords: ['booking.com'], normalizedMerchant: 'Booking.com', categories: ['Hotel', 'Travel'], tags: ['stay'] },
+  { keywords: ['klook'], normalizedMerchant: 'Klook', categories: ['Activity', 'Entertainment', 'Travel'], tags: ['travel'] },
+  { keywords: ['airbnb'], normalizedMerchant: 'Airbnb', categories: ['Airbnb', 'Hotel', 'Travel'], tags: ['stay'] },
+  { keywords: ['makemytrip', 'goibibo', 'cleartrip', 'easemytrip', 'ixigo', 'yatra'], categories: ['Travel'], tags: ['travel'] },
+  { keywords: ['irctc'], normalizedMerchant: 'IRCTC', categories: ['Travel', 'Transport'], tags: ['train'] },
 
-  { keywords: ['amazon', 'amzn'], normalizedMerchant: 'Amazon', category: 'Shopping', tags: ['amazon'] },
-  { keywords: ['flipkart'], normalizedMerchant: 'Flipkart', category: 'Shopping', tags: ['flipkart'] },
-  { keywords: ['myntra'], normalizedMerchant: 'Myntra', category: 'Shopping', tags: ['myntra'] },
-  { keywords: ['nykaa'], normalizedMerchant: 'Nykaa', category: 'Shopping', tags: ['nykaa'] },
-  { keywords: ['firstcry'], normalizedMerchant: 'FirstCry', category: 'Shopping', tags: ['first_club'] },
-  { keywords: ['decathlon'], normalizedMerchant: 'Decathlon', category: 'Shopping', tags: ['decathlon'] },
+  { keywords: ['amazon', 'amzn'], normalizedMerchant: 'Amazon', categories: ['Shopping'], tags: ['amazon'] },
+  { keywords: ['flipkart'], normalizedMerchant: 'Flipkart', categories: ['Shopping'], tags: ['flipkart'] },
+  { keywords: ['myntra'], normalizedMerchant: 'Myntra', categories: ['Shopping'], tags: ['myntra'] },
+  { keywords: ['nykaa'], normalizedMerchant: 'Nykaa', categories: ['Shopping'], tags: ['nykaa'] },
+  { keywords: ['zudio'], normalizedMerchant: 'Zudio', categories: ['Shopping'], tags: ['zudio'] },
+  { keywords: ['lenskart'], normalizedMerchant: 'Lenskart', categories: ['Shopping', 'Health'], tags: ['lenskart'] },
+  { keywords: ['firstcry'], normalizedMerchant: 'FirstCry', categories: ['Shopping'], tags: ['first_club'] },
+  { keywords: ['decathlon'], normalizedMerchant: 'Decathlon', categories: ['Shopping'], tags: ['decathlon'] },
 
-  { keywords: ['netflix'], normalizedMerchant: 'Netflix', category: 'Entertain', tags: ['subscription'] },
-  { keywords: ['spotify'], normalizedMerchant: 'Spotify', category: 'Entertain', tags: ['subscription'] },
-  { keywords: ['youtube', 'google play'], normalizedMerchant: 'YouTube', category: 'Entertain', tags: ['subscription'] },
-  { keywords: ['bookmyshow'], normalizedMerchant: 'BookMyShow', category: 'Entertain', tags: ['movies'] },
+  { keywords: ['netflix'], normalizedMerchant: 'Netflix', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
+  { keywords: ['spotify'], normalizedMerchant: 'Spotify', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
+  { keywords: ['hotstar', 'prime video'], categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
+  { keywords: ['youtube', 'google play'], normalizedMerchant: 'YouTube', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
+  { keywords: ['bookmyshow', 'pvr', 'inox'], normalizedMerchant: 'BookMyShow', categories: ['Entertainment', 'Entertain'], tags: ['movies'] },
 
-  { keywords: ['apollo', 'pharmeasy', '1mg', 'tata 1mg', 'netmeds', 'practo'], category: 'Health', tags: ['health'] },
-  { keywords: ['airtel'], normalizedMerchant: 'Airtel', category: 'Utilities', tags: ['airtel'] },
-  { keywords: ['jio'], normalizedMerchant: 'Jio', category: 'Utilities', tags: ['jio'] },
-  { keywords: ['bescom', 'tata power', 'adani electricity', 'electricity', 'broadband', 'act fibernet'], category: 'Utilities', tags: ['bill'] },
+  { keywords: ['cult', 'cult.fit', 'cultfit'], normalizedMerchant: 'Cult.fit', categories: ['Wellness', 'Health'], tags: ['wellness'] },
+  { keywords: ['apollo', 'pharmeasy', '1mg', 'tata 1mg', 'netmeds', 'practo'], categories: ['Health'], tags: ['health'] },
+  { keywords: ['urban company', 'urbanclap'], normalizedMerchant: 'Urban Company', categories: ['Household', 'Utilities'], tags: ['urban_company'] },
+  { keywords: ['airtel'], normalizedMerchant: 'Airtel', categories: ['Phone', 'Utilities'], tags: ['airtel'] },
+  { keywords: ['jio'], normalizedMerchant: 'Jio', categories: ['Phone', 'Utilities'], tags: ['jio'] },
+  { keywords: ['bescom', 'tata power', 'adani electricity', 'electricity', 'broadband', 'act fibernet'], categories: ['Utilities', 'Household'], tags: ['bill'] },
 ];
+
+const GENERIC_HISTORY_TITLES = new Set([
+  'merchant',
+  'card expense',
+  'expense',
+  'upi',
+  'payment',
+  'transfer',
+  'unknown',
+  'card',
+  'misc',
+  'other',
+]);
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesKeyword(haystack: string, keyword: string): boolean {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return false;
+  const escaped = escapeRegex(kw);
+  const pattern =
+    kw.length <= 4
+      ? `(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`
+      : `(?:^|[^a-z0-9])${escaped}`;
+  return new RegExp(pattern, 'i').test(haystack);
+}
+
+function normalizeTitleForMatch(value: string): string {
+  return (value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9@\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isGenericTitle(title: string): boolean {
+  const norm = normalizeTitleForMatch(title);
+  return norm.length < 3 || GENERIC_HISTORY_TITLES.has(norm);
+}
+
+export function extractVpaToken(raw: string): string {
+  const match = (raw || '').match(/([A-Za-z0-9.*_-]+@[A-Za-z0-9.-]+)/);
+  if (!match?.[1]) return '';
+
+  const atIndex = match[1].indexOf('@');
+  if (atIndex <= 0) return '';
+
+  const rawLocal = match[1].slice(0, atIndex);
+  const domain = match[1].slice(atIndex + 1).replace(/[.)\],;]+$/, '');
+  const cleanLocal = rawLocal
+    .replace(/^[*]+/, '')
+    .replace(/^[xX]{3,}/, '')
+    .replace(/^[._-]+/, '');
+
+  if (!cleanLocal || !domain) return '';
+  return `${cleanLocal}@${domain}`.toLowerCase();
+}
 
 export function matchAccountByLast4(
   accounts: HouseholdAccountRow[],
@@ -86,22 +156,27 @@ export function matchAccountByLast4(
   return null;
 }
 
-function resolveCategoryRow(
+export function resolveCategoryRow(
   categories: HouseholdCategoryRow[],
-  preferredName: string
+  preferred: string | string[]
 ): HouseholdCategoryRow | null {
   const active = categories.filter((c) => !c.is_archived);
-  const target = preferredName.trim().toLowerCase();
+  const candidates = (Array.isArray(preferred) ? preferred : [preferred])
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
 
-  const exact = active.find((c) => c.name.trim().toLowerCase() === target);
-  if (exact) return exact;
+  for (const target of candidates) {
+    const exact = active.find((c) => c.name.trim().toLowerCase() === target);
+    if (exact) return exact;
 
-  const partial = active.find(
-    (c) =>
-      c.name.trim().toLowerCase().includes(target) ||
-      target.includes(c.name.trim().toLowerCase())
-  );
-  if (partial) return partial;
+    if (target.length >= 3) {
+      const partial = active.find((c) => {
+        const cName = c.name.trim().toLowerCase();
+        return cName.length >= 3 && (cName.includes(target) || target.includes(cName));
+      });
+      if (partial) return partial;
+    }
+  }
 
   return (
     active.find((c) => c.name.trim().toLowerCase() === 'misc') ||
@@ -109,6 +184,153 @@ function resolveCategoryRow(
     active[0] ||
     null
   );
+}
+
+export function matchSpaceByCurrencyOrName(
+  buckets: HouseholdBucketRow[],
+  currency: string,
+  primaryCurrency: string,
+  suggestedBucketName?: string
+): HouseholdBucketRow | null {
+  const active = buckets.filter(
+    (b) => b.status !== 'archived' && b.status !== 'closed'
+  );
+  if (active.length === 0) return null;
+
+  const suggested = (suggestedBucketName || '').trim().toLowerCase();
+  if (suggested) {
+    const exact = active.find((b) => b.name.trim().toLowerCase() === suggested);
+    if (exact) return exact;
+
+    if (suggested.length >= 3) {
+      const partial = active.find((b) => {
+        const bName = b.name.trim().toLowerCase();
+        return bName.length >= 3 && (bName.includes(suggested) || suggested.includes(bName));
+      });
+      if (partial) return partial;
+    }
+  }
+
+  const normCurrency = (currency || '').trim().toUpperCase();
+  const normPrimary = (primaryCurrency || 'INR').trim().toUpperCase();
+  if (normCurrency && normCurrency !== normPrimary) {
+    const currencyMatch = active.find(
+      (b) => (b.currency || '').trim().toUpperCase() === normCurrency
+    );
+    if (currencyMatch) return currencyMatch;
+  }
+
+  return null;
+}
+
+export function matchFromTransactionHistory(
+  merchantClean: string,
+  merchantRaw: string,
+  transactions: HistoricalTransactionRow[],
+  categories: HouseholdCategoryRow[],
+  householdId: string
+): AutoTagResult | null {
+  if (!transactions || transactions.length === 0) return null;
+
+  const normClean = normalizeTitleForMatch(merchantClean);
+  const normRaw = normalizeTitleForMatch(merchantRaw);
+  const cleanIsGeneric = isGenericTitle(merchantClean);
+  const rawIsGeneric = isGenericTitle(merchantRaw);
+  const vpaToken = extractVpaToken(merchantRaw);
+
+  interface HistoryGroup {
+    count: number;
+    firstIndex: number;
+    sample: HistoricalTransactionRow;
+  }
+  const groups = new Map<string, HistoryGroup>();
+
+  transactions.forEach((txn, idx) => {
+    if (!txn.title || isGenericTitle(txn.title)) return;
+
+    const normTitle = normalizeTitleForMatch(txn.title);
+    let matched = false;
+
+    if (!cleanIsGeneric) {
+      if (normTitle === normClean) {
+        matched = true;
+      } else if (
+        normTitle.length >= 4 &&
+        normClean.length >= 4 &&
+        (normClean.includes(normTitle) || normTitle.includes(normClean))
+      ) {
+        matched = true;
+      }
+    }
+
+    if (!matched && !rawIsGeneric && normRaw.length >= 4 && normTitle === normRaw) {
+      matched = true;
+    }
+
+    if (!matched && vpaToken) {
+      const txnVpa = extractVpaToken(txn.title);
+      if (
+        (txnVpa && txnVpa === vpaToken) ||
+        txn.title.toLowerCase().includes(vpaToken) ||
+        (txn.tags || []).some((tag) => tag.toLowerCase().includes(vpaToken))
+      ) {
+        matched = true;
+      }
+    }
+
+    if (!matched) return;
+
+    const key = `${normTitle}::${txn.category}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      groups.set(key, { count: 1, firstIndex: idx, sample: txn });
+    }
+  });
+
+  if (groups.size === 0) return null;
+
+  const winner = Array.from(groups.values()).sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.firstIndex - b.firstIndex;
+  })[0];
+
+  if (!winner || winner.count < 1) return null;
+
+  const activeCategories = categories.filter((c) => !c.is_archived);
+  const cat =
+    activeCategories.find((c) => c.id === winner.sample.category) ||
+    resolveCategoryRow(categories, winner.sample.category);
+
+  const ownership =
+    winner.sample.ownership === 'ours' ||
+    winner.sample.ownership === 'mine' ||
+    winner.sample.ownership === 'partner'
+      ? winner.sample.ownership
+      : undefined;
+
+  const bucketId = winner.sample.bucket_id
+    ? winner.sample.bucket_id === householdId
+      ? 'b-1'
+      : winner.sample.bucket_id
+    : undefined;
+
+  return {
+    merchantClean: winner.sample.title.trim(),
+    categoryId: cat?.id || '',
+    categoryName: cat?.name || winner.sample.category,
+    tags: Array.from(
+      new Set(
+        (winner.sample.tags || [])
+          .map((t) => t.toLowerCase().replace(/^#/, '').trim())
+          .filter(Boolean)
+      )
+    ),
+    ownership,
+    bucketId,
+    matchedBy: 'history_match',
+  };
 }
 
 export function applyAutoTagging(
@@ -136,7 +358,13 @@ export function applyAutoTagging(
         merchantClean: rule.normalized_merchant || merchantClean,
         categoryId: cat?.id || '',
         categoryName: cat?.name || rule.category_name || categoryHint,
-        tags: Array.from(new Set((rule.default_tags || []).map((t) => t.toLowerCase().replace(/^#/, '').trim()).filter(Boolean))),
+        tags: Array.from(
+          new Set(
+            (rule.default_tags || [])
+              .map((t) => t.toLowerCase().replace(/^#/, '').trim())
+              .filter(Boolean)
+          )
+        ),
         ownership: rule.default_ownership || undefined,
         bucketId: rule.default_bucket_id || undefined,
         matchedRuleId: rule.id,
@@ -145,11 +373,11 @@ export function applyAutoTagging(
     }
   }
 
-  // 2. Built-in Indian merchant rules (longest keyword match first)
+  // 2. Built-in Indian/travel merchant rules (longest keyword match first)
   let bestBuiltin: { rule: BuiltinRule; kwLen: number } | null = null;
   for (const rule of BUILTIN_MERCHANT_RULES) {
     for (const kw of rule.keywords) {
-      if (haystacks.some((h) => h.includes(kw))) {
+      if (haystacks.some((h) => matchesKeyword(h, kw))) {
         if (!bestBuiltin || kw.length > bestBuiltin.kwLen) {
           bestBuiltin = { rule, kwLen: kw.length };
         }
@@ -158,11 +386,11 @@ export function applyAutoTagging(
   }
 
   if (bestBuiltin) {
-    const cat = resolveCategoryRow(categories, bestBuiltin.rule.category);
+    const cat = resolveCategoryRow(categories, bestBuiltin.rule.categories);
     return {
       merchantClean: bestBuiltin.rule.normalizedMerchant || merchantClean,
       categoryId: cat?.id || '',
-      categoryName: cat?.name || bestBuiltin.rule.category,
+      categoryName: cat?.name || bestBuiltin.rule.categories[0],
       tags: bestBuiltin.rule.tags,
       matchedBy: 'builtin_rule',
     };
