@@ -258,7 +258,6 @@ const App: React.FC = () => {
     setBudgetWarningThreshold,
     budgetRolloverEnabled,
     setBudgetRolloverEnabled,
-    deduplicateCloudData,
     isPushSubscribed,
     notificationPreferences,
     subscribeToPushNotifications,
@@ -6864,7 +6863,7 @@ const App: React.FC = () => {
                         () => setSettingsSubScreen('importExport'),
                         "Download CSV, backup/restore full household state"
                       ),
-                      isLocalMode ? renderSettingsRow(
+                      isLocalMode && renderSettingsRow(
                         <Share2 size={18} style={{ color: 'var(--primary)' }} />,
                         "Upgrade to Cloud Sync Mode",
                         <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
@@ -6881,26 +6880,6 @@ const App: React.FC = () => {
                           }
                         },
                         "Enable real-time pairing with a partner's device"
-                      ) : renderSettingsRow(
-                        <Lock size={18} style={{ color: 'var(--coral)' }} />,
-                        "Switch to Device-Only Offline Mode",
-                        <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                        async () => {
-                          const proceed = await showConfirm(
-                            'Switch to Offline Mode',
-                            'WARNING: Switching to Device-Only Offline Mode will sign you out and disconnect cloud sync. Your data will remain stored in local storage on this device, but will no longer sync with your partner. Continue?',
-                            'Switch Offline',
-                            'Cancel',
-                            true
-                          );
-                          if (proceed) {
-                            clearAllLocalData();
-                            setIsLocalMode(true);
-                            setShowSettings(false);
-                            signOut();
-                          }
-                        },
-                        "Disconnect from cloud sync and go 100% offline & private"
                       )
                     ])
                   ) : (
@@ -6926,30 +6905,8 @@ const App: React.FC = () => {
                               }),
                               undefined,
                               "Vibrate on button taps & sliders"
-                            ),
-                            !isLocalMode && renderSettingsRow(
-                              <RefreshCw size={18} style={{ color: 'var(--accent)' }} />,
-                              "Deduplicate Cloud Data",
-                              <ChevronRight size={18} style={{ color: 'var(--text-secondary)' }} />,
-                              async () => {
-                                const proceed = await showConfirm(
-                                  'Deduplicate Cloud Data',
-                                  'This will scan your shared cloud database and safely purge duplicate transactions, milestones, and notifications that were created accidentally. Continue?',
-                                  'Deduplicate',
-                                  'Cancel'
-                                );
-                                if (proceed) {
-                                  try {
-                                    const cleanedCount = await deduplicateCloudData();
-                                    await showAlert('Clean Up Complete', `Successfully cleaned up ${cleanedCount} duplicate items from your cloud database!`);
-                                  } catch (err: any) {
-                                    await showAlert('Clean Up Failed', err.message || 'An error occurred during deduplication.');
-                                  }
-                                }
-                              },
-                              "Safely scan and remove any duplicate transactions or notifications in your cloud sync ledger"
                             )
-                          ].filter(Boolean) as React.ReactNode[])}
+                          ])}
 
                           {renderSettingsSection("Dangerous Actions", [
                             renderSettingsRow(
