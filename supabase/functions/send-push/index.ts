@@ -26,10 +26,26 @@ serve(async (req) => {
       throw new Error("Missing VAPID Public/Private keys in environment variables.");
     }
 
-    // 1. Authenticate Request using Authorization Header
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || authHeader !== `Bearer ${supabaseServiceKey}`) {
-      console.error("Unauthorized request: Authorization token mismatch or missing.");
+    // 1. Authenticate Request: exact SUPABASE_SERVICE_ROLE_KEY match or gateway-verified service_role JWT
+    const authHeader = req.headers.get("Authorization") || "";
+    const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+
+    let isAuthorizedServiceRole = Boolean(bearerToken && bearerToken === supabaseServiceKey);
+    if (!isAuthorizedServiceRole && bearerToken.split(".").length === 3) {
+      try {
+        const b64Payload = bearerToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = b64Payload.padEnd(Math.ceil(b64Payload.length / 4) * 4, "=");
+        const jwtClaims = JSON.parse(atob(padded));
+        if (jwtClaims?.role === "service_role") {
+          isAuthorizedServiceRole = true;
+        }
+      } catch {
+        // Invalid JWT payload; keep unauthorized
+      }
+    }
+
+    if (!isAuthorizedServiceRole) {
+      console.error("Unauthorized request: missing service_role credentials.");
       return new Response(
         JSON.stringify({ success: false, error: "Unauthorized" }),
         { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
