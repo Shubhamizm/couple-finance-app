@@ -132,12 +132,19 @@ serve(async (req) => {
       };
 
       // 3. Encrypt and dispatch the push notification
+      const rawMetaUrl = record.meta?.isExternalVerification
+        ? '/?openNotifications=true'
+        : (record.meta?.url || record.meta?.click_action || (record.meta?.expenseId ? `/?editId=${record.meta.expenseId}` : ''));
+      const normalizedPushUrl = typeof rawMetaUrl === 'string' && rawMetaUrl.startsWith('/expense/new?')
+        ? `/?${rawMetaUrl.slice('/expense/new?'.length)}`
+        : rawMetaUrl;
+
       const payload = JSON.stringify({
         title: title || "Honeyly Update",
         body: message || "",
         tag: `honeyly-${notificationType}`,
         type: notificationType,
-        url: record.meta?.url || record.meta?.click_action || (record.meta?.expenseId ? `/?editId=${record.meta.expenseId}` : "")
+        url: normalizedPushUrl
       });
 
       try {

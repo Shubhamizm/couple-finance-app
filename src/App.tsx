@@ -1405,6 +1405,10 @@ const App: React.FC = () => {
           const newUrl = window.location.pathname + window.location.hash;
           window.history.replaceState({}, document.title, newUrl);
         }
+      } else if (params.get('openNotifications') === 'true') {
+        setShowNotificationsDrawer(true);
+        const newUrl = window.location.pathname + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl);
       }
     };
 

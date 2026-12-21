@@ -65,7 +65,7 @@ function buildPrefillUrl(fields: {
   if (fields.originalAmount !== undefined) params.set('originalAmount', String(fields.originalAmount));
   if (fields.originalCurrency) params.set('originalCurrency', fields.originalCurrency);
   if (fields.exchangeRate !== undefined) params.set('exchangeRate', String(fields.exchangeRate));
-  return `/expense/new?${params.toString()}`;
+  return `/?${params.toString()}`;
 }
 
 async function resolveTargetMailbox(

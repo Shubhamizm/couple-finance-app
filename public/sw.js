@@ -1,4 +1,4 @@
-const CACHE_NAME = 'us-finance-cache-v4';
+const CACHE_NAME = 'us-finance-cache-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -127,11 +127,16 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
 
-  // Resolve target URL to an absolute URL
-  const targetUrl = new URL(e.notification.data?.url || './', self.location.href).href;
+  // Resolve target URL and normalize legacy /expense/new path to root '/' for iOS PWA compatibility
+  const rawUrl = e.notification.data?.url || './';
+  const parsedUrl = new URL(rawUrl, self.location.href);
+  if (parsedUrl.origin === self.location.origin && parsedUrl.pathname === '/expense/new') {
+    parsedUrl.pathname = '/';
+  }
+  const targetUrl = parsedUrl.href;
 
   const handleNotificationClick = async () => {
-    // 1. Store the target redirect URL in the cache to bypass iOS PWA URL-stripping bugs
+    // 1. Store the target redirect URL in Cache Storage to bypass iOS PWA cold-start URL stripping
     try {
       const cache = await caches.open('honeyly-pending-redirect');
       await cache.put('/pending-redirect', new Response(targetUrl));
@@ -139,26 +144,24 @@ self.addEventListener('notificationclick', (e) => {
       console.error('Failed to write redirect cache in SW:', err);
     }
 
-    // 2. Open or focus open windows
+    // 2. Focus an existing same-origin window cleanly without client.navigate() (which breaks iOS PWA)
     const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    
-    // Check if window is already open and focus it
+
     for (const client of clientList) {
       const clientUrl = new URL(client.url, self.location.href);
-      const targetParsed = new URL(targetUrl, self.location.href);
-      if (clientUrl.pathname === targetParsed.pathname && 'focus' in client) {
-        if ('navigate' in client) {
-          await client.navigate(targetUrl);
+      if (clientUrl.origin === parsedUrl.origin && 'focus' in client) {
+        try {
+          if ('postMessage' in client) {
+            client.postMessage({ type: 'honeyly-redirect', url: targetUrl });
+          }
+          return await client.focus();
+        } catch (focusErr) {
+          console.warn('client.focus failed, falling back to openWindow:', focusErr);
         }
-        // Notify client via postMessage to handle immediate updates
-        if ('postMessage' in client) {
-          client.postMessage({ type: 'honeyly-redirect', url: targetUrl });
-        }
-        return client.focus();
       }
     }
-    
-    // Otherwise open a new window
+
+    // 3. Cold-start fallback: open root/target URL directly
     if (clients.openWindow) {
       return clients.openWindow(targetUrl);
     }
