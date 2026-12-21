@@ -409,6 +409,13 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
       title: string;
       category: string;
       date?: string;
+      accountId?: string;
+      tags?: string[];
+      paidBy?: 'A' | 'B';
+      ownership?: 'ours' | 'mine' | 'partner';
+      bucketId?: string;
+      notes?: string;
+      idempotencyKey?: string;
       originalAmount?: number;
       originalCurrency?: string;
       exchangeRate?: number;
@@ -426,6 +433,13 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         title: fields.title,
         category: fields.category,
         date: notifDate,
+        accountId: fields.accountId,
+        tags: fields.tags,
+        paidBy: fields.paidBy,
+        ownership: fields.ownership,
+        bucketId: fields.bucketId,
+        notes: fields.notes,
+        idempotencyKey: fields.idempotencyKey,
         originalAmount: fields.originalAmount,
         originalCurrency: fields.originalCurrency,
         exchangeRate: fields.exchangeRate,
@@ -435,15 +449,59 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
       closeDrawer();
     };
 
+    if (meta?.isExternalVerification || (typeof meta?.url === 'string' && meta.url.startsWith('https://mail.google.com/'))) {
+      const verificationCode = meta?.verificationCode;
+      if (meta?.url) {
+        const shouldOpen = await showConfirm(
+          'Gmail Forwarding Verification',
+          verificationCode
+            ? `Confirmation code: ${verificationCode}\n\nOpen the Gmail confirmation link to verify email forwarding?`
+            : n.message,
+          'Open Link',
+          'Close'
+        );
+        if (shouldOpen) {
+          window.open(meta.url, '_blank', 'noopener,noreferrer');
+        }
+      } else if (verificationCode) {
+        await showAlert(
+          'Gmail Verification Code',
+          `Enter confirmation code ${verificationCode} in Gmail → Settings → Forwarding.`
+        );
+      } else {
+        await showAlert(n.title, n.message);
+      }
+      return;
+    }
+
     if (meta?.url) {
       const resolvedUrl = new URL(meta.url, window.location.href);
       const urlParams = resolvedUrl.searchParams;
       if (urlParams.get('prefill') === 'true') {
+        const rawTags = urlParams.get('tags');
+        const parsedTags = rawTags
+          ? rawTags.split(',').map((t) => t.trim()).filter(Boolean)
+          : (Array.isArray(meta?.tags) ? meta.tags : undefined);
+        const urlPaidBy = urlParams.get('paidBy');
+        const paidBy = urlPaidBy === 'A' || urlPaidBy === 'B' ? urlPaidBy : meta?.paidBy;
+        const urlOwnership = urlParams.get('ownership');
+        const ownership =
+          urlOwnership === 'ours' || urlOwnership === 'mine' || urlOwnership === 'partner'
+            ? urlOwnership
+            : meta?.ownership;
+
         openPrefill({
           amount: parseFloat(urlParams.get('amount') || '0'),
           title: urlParams.get('title') || '',
           category: urlParams.get('category') || '',
           date: urlParams.get('date') || meta?.date,
+          accountId: urlParams.get('accountId') || meta?.accountId,
+          tags: parsedTags,
+          paidBy,
+          ownership,
+          bucketId: urlParams.get('bucketId') || meta?.bucketId,
+          notes: urlParams.get('notes') || meta?.notes,
+          idempotencyKey: urlParams.get('idempotencyKey') || meta?.idempotencyKey,
           originalAmount: urlParams.get('originalAmount') ? parseFloat(urlParams.get('originalAmount') || '0') : undefined,
           originalCurrency: urlParams.get('originalCurrency') || undefined,
           exchangeRate: urlParams.get('exchangeRate') ? parseFloat(urlParams.get('exchangeRate') || '1') : undefined,
@@ -465,6 +523,13 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         title: meta?.title || '',
         category: meta?.category || '',
         date: meta?.date,
+        accountId: meta?.accountId,
+        tags: Array.isArray(meta?.tags) ? meta.tags : undefined,
+        paidBy: meta?.paidBy,
+        ownership: meta?.ownership,
+        bucketId: meta?.bucketId,
+        notes: meta?.notes,
+        idempotencyKey: meta?.idempotencyKey,
         originalAmount: meta?.originalAmount,
         originalCurrency: meta?.originalCurrency,
         exchangeRate: meta?.exchangeRate,

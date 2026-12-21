@@ -1354,12 +1354,34 @@ const App: React.FC = () => {
         const exchangeRate = params.get('exchangeRate') ? parseFloat(params.get('exchangeRate') || '1') : undefined;
         const recurringExpenseId = params.get('recurringExpenseId') || undefined;
         const date = params.get('date') || undefined;
+        const accountId = params.get('accountId') || undefined;
+        const rawTags = params.get('tags');
+        const tags = rawTags
+          ? rawTags.split(',').map((t) => t.trim()).filter(Boolean)
+          : undefined;
+        const paidByParam = params.get('paidBy');
+        const paidBy = paidByParam === 'A' || paidByParam === 'B' ? paidByParam : undefined;
+        const ownershipParam = params.get('ownership');
+        const ownership =
+          ownershipParam === 'ours' || ownershipParam === 'mine' || ownershipParam === 'partner'
+            ? ownershipParam
+            : undefined;
+        const bucketId = params.get('bucketId') || undefined;
+        const notes = params.get('notes') || undefined;
+        const idempotencyKey = params.get('idempotencyKey') || undefined;
 
         setPrefilledExpenseData({
           amount,
           title,
           category,
           date,
+          accountId,
+          tags,
+          paidBy,
+          ownership,
+          bucketId,
+          notes,
+          idempotencyKey,
           originalAmount,
           originalCurrency,
           exchangeRate,

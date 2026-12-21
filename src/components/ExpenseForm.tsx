@@ -608,6 +608,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
         setExpenseCurrency(latestPrimaryCurrency);
       }
       if (prefilledData.title) setTitle(prefilledData.title);
+      if (prefilledData.notes) setNotes(prefilledData.notes);
       setCustomIcon(prefilledData.icon || undefined);
       if (prefilledData.category) {
         const matched = categories.find(c =>
@@ -915,6 +916,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
       accountId: selectedAccountId ? selectedAccountId : undefined,
       tags: tags.length > 0 ? tags : undefined,
       isRecurring: !!selectedRecurringId || (isEditing ? (editingExpense?.isRecurring || false) : (prefilledData?.isRecurring || false)),
+      idempotencyKey: !isEditing ? prefilledData?.idempotencyKey : undefined,
       recurringType: selectedRecurringId ? (recurringExpenses.find(re => re.id === selectedRecurringId)?.type || 'Recurring') : (isEditing ? (editingExpense?.recurringType || undefined) : (prefilledData?.recurringType || undefined)),
       recurringExpenseId: selectedRecurringId || undefined,
       icon: customIcon || undefined,

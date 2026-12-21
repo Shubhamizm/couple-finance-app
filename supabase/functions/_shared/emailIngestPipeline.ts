@@ -1,0 +1,620 @@
+import type {
+  AutoTagResult,
+  HouseholdAccountRow,
+  HouseholdCategoryRow,
+  InboundMailboxRow,
+  IngestPipelineResult,
+  MerchantRuleRow,
+  NormalizedInboundEmail,
+  ParsedTransactionResult,
+} from './types.ts';
+import {
+  buildCleanEmailBody,
+  classifyEmailIntent,
+  extractEmailAddress,
+  extractGmailVerificationDetails,
+  isGmailForwardingConfirmation,
+} from './emailNormalizer.ts';
+import { parseEmailTransaction, cleanMerchantName } from './transactionParser.ts';
+import { applyAutoTagging, matchAccountByLast4 } from './autoTagger.ts';
+
+function formatCurrencySymbol(currencyCode: string): string {
+  switch (currencyCode.toUpperCase()) {
+    case 'INR':
+      return '₹';
+    case 'USD':
+      return '$';
+    case 'EUR':
+      return '€';
+    case 'GBP':
+      return '£';
+    default:
+      return `${currencyCode} `;
+  }
+}
+
+function buildPrefillUrl(fields: {
+  amount: number;
+  title: string;
+  category: string;
+  date: string;
+  accountId?: string;
+  tags?: string[];
+  paidBy?: 'A' | 'B';
+  ownership?: 'ours' | 'mine' | 'partner';
+  bucketId?: string;
+  notes?: string;
+  idempotencyKey?: string;
+  originalAmount?: number;
+  originalCurrency?: string;
+  exchangeRate?: number;
+}): string {
+  const params = new URLSearchParams();
+  params.set('prefill', 'true');
+  params.set('amount', String(fields.amount));
+  params.set('title', fields.title);
+  params.set('category', fields.category);
+  params.set('date', fields.date);
+  if (fields.accountId) params.set('accountId', fields.accountId);
+  if (fields.tags && fields.tags.length > 0) params.set('tags', fields.tags.join(','));
+  if (fields.paidBy) params.set('paidBy', fields.paidBy);
+  if (fields.ownership) params.set('ownership', fields.ownership);
+  if (fields.bucketId) params.set('bucketId', fields.bucketId);
+  if (fields.notes) params.set('notes', fields.notes);
+  if (fields.idempotencyKey) params.set('idempotencyKey', fields.idempotencyKey);
+  if (fields.originalAmount !== undefined) params.set('originalAmount', String(fields.originalAmount));
+  if (fields.originalCurrency) params.set('originalCurrency', fields.originalCurrency);
+  if (fields.exchangeRate !== undefined) params.set('exchangeRate', String(fields.exchangeRate));
+  return `/expense/new?${params.toString()}`;
+}
+
+async function resolveTargetMailbox(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  recipients: string[]
+): Promise<{ mailbox: InboundMailboxRow | null; matchedAddress: string }> {
+  const normalizedRecipients = Array.from(
+    new Set(recipients.map(extractEmailAddress).filter(Boolean))
+  );
+  if (normalizedRecipients.length === 0) {
+    return { mailbox: null, matchedAddress: '' };
+  }
+
+  // Exact lowercase match first, plus ilike fallback for case variations
+  const { data: exactRows } = await supabase
+    .from('inbound_mailboxes')
+    .select('*')
+    .eq('enabled', true)
+    .in('inbox_address', normalizedRecipients);
+
+  if (exactRows && exactRows.length > 0) {
+    return {
+      mailbox: exactRows[0] as InboundMailboxRow,
+      matchedAddress: exactRows[0].inbox_address,
+    };
+  }
+
+  const orFilter = normalizedRecipients
+    .map((addr) => `inbox_address.ilike.${addr}`)
+    .join(',');
+  const { data: ilikeRows } = await supabase
+    .from('inbound_mailboxes')
+    .select('*')
+    .eq('enabled', true)
+    .or(orFilter)
+    .limit(1);
+
+  if (ilikeRows && ilikeRows.length > 0) {
+    return {
+      mailbox: ilikeRows[0] as InboundMailboxRow,
+      matchedAddress: ilikeRows[0].inbox_address,
+    };
+  }
+
+  return { mailbox: null, matchedAddress: normalizedRecipients[0] };
+}
+
+async function recordIngestEvent(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  row: {
+    household_id: string;
+    member_role: 'A' | 'B';
+    provider: string;
+    external_message_id: string;
+    rfc_message_id?: string | null;
+    recipient_address?: string;
+    sender?: string;
+    subject?: string;
+    raw_preview?: string;
+    parsed_json?: unknown;
+    parse_method?: string;
+    status: IngestPipelineResult['status'];
+    error_message?: string;
+    transaction_id?: string | null;
+  }
+) {
+  const { error } = await supabase.from('ingest_events').insert(row);
+  if (error) {
+    console.warn('Failed to insert ingest_events row:', error.message);
+  }
+}
+
+export async function processNormalizedEmail(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  email: NormalizedInboundEmail,
+  options?: { geminiApiKey?: string; geminiModel?: string }
+): Promise<IngestPipelineResult> {
+  // 1. Check provider-level duplicate before doing any heavy work
+  const { data: existingProviderEvent } = await supabase
+    .from('ingest_events')
+    .select('id, status, transaction_id')
+    .eq('provider', email.provider)
+    .eq('external_message_id', email.externalMessageId)
+    .maybeSingle();
+
+  if (existingProviderEvent) {
+    return {
+      status: 'duplicate',
+      transactionId: existingProviderEvent.transaction_id || undefined,
+      reason: 'Already processed external_message_id',
+    };
+  }
+
+  // 2. Resolve household/member mailbox from recipient address(es)
+  const { mailbox, matchedAddress } = await resolveTargetMailbox(supabase, email.to);
+  if (!mailbox) {
+    return {
+      status: 'failed',
+      reason: `No active inbound_mailbox matched recipient: ${matchedAddress || '(none)'}`,
+    };
+  }
+
+  const cleanText = buildCleanEmailBody(email);
+  const rawPreview = cleanText.slice(0, 400);
+
+  // 3. Check RFC Message-ID duplicate across providers/re-forwards
+  if (email.rfcMessageId) {
+    const { data: existingRfc } = await supabase
+      .from('ingest_events')
+      .select('id, transaction_id')
+      .eq('household_id', mailbox.household_id)
+      .eq('rfc_message_id', email.rfcMessageId)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingRfc) {
+      await recordIngestEvent(supabase, {
+        household_id: mailbox.household_id,
+        member_role: mailbox.member_role,
+        provider: email.provider,
+        external_message_id: email.externalMessageId,
+        rfc_message_id: email.rfcMessageId,
+        recipient_address: matchedAddress,
+        sender: email.from,
+        subject: email.subject,
+        raw_preview: rawPreview,
+        parse_method: 'none',
+        status: 'duplicate',
+        error_message: 'Duplicate rfc_message_id',
+        transaction_id: existingRfc.transaction_id || null,
+      });
+      return {
+        status: 'duplicate',
+        transactionId: existingRfc.transaction_id || undefined,
+        reason: 'Duplicate rfc_message_id',
+      };
+    }
+  }
+
+  // 4. Special-case Gmail forwarding verification emails so user can confirm right inside the app
+  if (isGmailForwardingConfirmation(email)) {
+    const verification = extractGmailVerificationDetails(cleanText);
+    const codeText = verification.code ? `Code: ${verification.code}. ` : '';
+    const notifTitle = 'Gmail Forwarding Verification';
+    const notifMessage = `${codeText}Confirm email forwarding to activate automatic bank alert parsing.`;
+
+    const { data: notif, error: notifErr } = await supabase
+      .from('notifications')
+      .insert({
+        household_id: mailbox.household_id,
+        recipient_id: mailbox.member_role,
+        sender_id: 'system',
+        title: notifTitle,
+        message: notifMessage,
+        type: 'system',
+        meta: {
+          url: verification.url || undefined,
+          verificationCode: verification.code || undefined,
+          isExternalVerification: true,
+        },
+        status: 'unread',
+      })
+      .select('id')
+      .single();
+
+    if (notifErr) {
+      console.error('Failed to insert verification notification:', notifErr.message);
+    }
+
+    await recordIngestEvent(supabase, {
+      household_id: mailbox.household_id,
+      member_role: mailbox.member_role,
+      provider: email.provider,
+      external_message_id: email.externalMessageId,
+      rfc_message_id: email.rfcMessageId,
+      recipient_address: matchedAddress,
+      sender: email.from,
+      subject: email.subject,
+      raw_preview: rawPreview,
+      parsed_json: verification,
+      parse_method: 'none',
+      status: 'verification',
+    });
+
+    return {
+      status: 'verification',
+      parseMethod: 'none',
+      notificationId: notif?.id,
+      reason: 'Gmail forwarding confirmation surfaced as notification',
+    };
+  }
+
+  // 5. Filter OTPs, promos, and declined alerts early
+  const noiseClass = classifyEmailIntent(email.subject, cleanText);
+  if (noiseClass !== 'transaction') {
+    await recordIngestEvent(supabase, {
+      household_id: mailbox.household_id,
+      member_role: mailbox.member_role,
+      provider: email.provider,
+      external_message_id: email.externalMessageId,
+      rfc_message_id: email.rfcMessageId,
+      recipient_address: matchedAddress,
+      sender: email.from,
+      subject: email.subject,
+      raw_preview: rawPreview,
+      parse_method: 'none',
+      status: 'skipped',
+      error_message: `Skipped non-transaction email (${noiseClass})`,
+    });
+
+    return {
+      status: 'skipped',
+      parseMethod: 'none',
+      reason: `Skipped (${noiseClass})`,
+    };
+  }
+
+  // 6. Parse transaction (Regex first, Gemini fallback if ambiguous/missed)
+  const { result: parsed, parseMethod } = await parseEmailTransaction(
+    email.subject,
+    cleanText,
+    {
+      geminiApiKey: options?.geminiApiKey,
+      geminiModel: options?.geminiModel,
+      fallbackIso: email.receivedAt,
+    }
+  );
+
+  if (!parsed) {
+    await recordIngestEvent(supabase, {
+      household_id: mailbox.household_id,
+      member_role: mailbox.member_role,
+      provider: email.provider,
+      external_message_id: email.externalMessageId,
+      rfc_message_id: email.rfcMessageId,
+      recipient_address: matchedAddress,
+      sender: email.from,
+      subject: email.subject,
+      raw_preview: rawPreview,
+      parse_method: parseMethod,
+      status: 'skipped',
+      error_message: 'No completed transaction matched email contents',
+    });
+
+    return {
+      status: 'skipped',
+      parseMethod,
+      reason: 'No transaction matched',
+    };
+  }
+
+  // 7. Fetch household accounts, categories, merchant rules, and currency config in parallel
+  const [accountsRes, categoriesRes, rulesRes, householdRes] = await Promise.all([
+    supabase
+      .from('accounts')
+      .select('id, name, type, owner, status, last_4, default_for_payer')
+      .eq('household_id', mailbox.household_id),
+    supabase
+      .from('categories')
+      .select('id, name, is_archived')
+      .eq('household_id', mailbox.household_id),
+    supabase
+      .from('merchant_rules')
+      .select('*')
+      .eq('household_id', mailbox.household_id),
+    supabase
+      .from('households')
+      .select('id, primary_currency_code, exchange_rates, mode, income_a, income_b')
+      .eq('id', mailbox.household_id)
+      .single(),
+  ]);
+
+  const accounts = (accountsRes.data || []) as HouseholdAccountRow[];
+  const categories = (categoriesRes.data || []) as HouseholdCategoryRow[];
+  const rules = (rulesRes.data || []) as MerchantRuleRow[];
+  const householdConfig = householdRes.data as {
+    id: string;
+    primary_currency_code?: string;
+    exchange_rates?: Record<string, number>;
+    mode?: string;
+    income_a?: number;
+    income_b?: number;
+  } | null;
+
+  const matchedAccount = matchAccountByLast4(accounts, parsed.cardLast4, mailbox.member_role);
+  const merchantClean = cleanMerchantName(parsed.merchantRaw);
+  const autoTag: AutoTagResult = applyAutoTagging(
+    merchantClean,
+    parsed.merchantRaw,
+    parsed.categoryHint,
+    rules,
+    categories
+  );
+
+  // 8. Currency conversion & split calculation
+  const primaryCurrency = (householdConfig?.primary_currency_code || 'INR').toUpperCase();
+  const isForeign = parsed.currency.toUpperCase() !== primaryCurrency;
+  const configuredRate = isForeign
+    ? Number(householdConfig?.exchange_rates?.[parsed.currency.toUpperCase()] || 0)
+    : 1;
+  const hasUsableRate = isForeign && configuredRate > 0;
+  const primaryAmount = hasUsableRate
+    ? Math.round((parsed.amount / configuredRate) * 100) / 100
+    : parsed.amount;
+
+  const resolvedOwnership: 'ours' | 'mine' | 'partner' = autoTag.ownership || 'ours';
+  let splitMethod: 'equal' | 'income' | 'exact' = 'equal';
+  let splitDetails = { A: 50, B: 50 };
+
+  if (resolvedOwnership === 'mine') {
+    splitMethod = 'exact';
+    splitDetails = mailbox.member_role === 'A'
+      ? { A: primaryAmount, B: 0 }
+      : { A: 0, B: primaryAmount };
+  } else if (resolvedOwnership === 'partner') {
+    splitMethod = 'exact';
+    splitDetails = mailbox.member_role === 'A'
+      ? { A: 0, B: primaryAmount }
+      : { A: primaryAmount, B: 0 };
+  } else if (
+    householdConfig?.mode === 'income-based' &&
+    (householdConfig.income_a || 0) > 0 &&
+    (householdConfig.income_b || 0) > 0
+  ) {
+    const totalInc = (householdConfig.income_a || 0) + (householdConfig.income_b || 0);
+    const pctA = Math.round(((householdConfig.income_a || 0) / totalInc) * 100);
+    splitMethod = 'income';
+    splitDetails = { A: pctA, B: 100 - pctA };
+  }
+
+  const rawIdempotencySource = email.rfcMessageId || `${email.provider}:${email.externalMessageId}`;
+  const idempotencyKey = `email-${rawIdempotencySource.replace(/[^a-zA-Z0-9._:-]/g, '').slice(0, 120)}`;
+  const currencySymbol = formatCurrencySymbol(parsed.currency);
+  const cardLabel = matchedAccount?.name || (parsed.cardLast4 ? `Card ••${parsed.cardLast4}` : 'Email Alert');
+
+  // 9. Auto-log high-confidence regular debits when mailbox.mode === 'auto_log'
+  const shouldAutoLog =
+    mailbox.mode === 'auto_log' &&
+    parsed.txnType === 'debit' &&
+    parsed.confidence === 'high' &&
+    Boolean(autoTag.categoryId);
+
+  if (shouldAutoLog) {
+    // transactions.bucket_id stores household_id for default space ('b-1')
+    const dbBucketId =
+      !autoTag.bucketId || autoTag.bucketId === 'b-1'
+        ? mailbox.household_id
+        : autoTag.bucketId;
+
+    const { data: insertedTxn, error: txnErr } = await supabase
+      .from('transactions')
+      .insert({
+        household_id: mailbox.household_id,
+        amount: primaryAmount,
+        title: autoTag.merchantClean,
+        category: autoTag.categoryId,
+        date: parsed.date,
+        notes: parsed.txnRef
+          ? `Auto-logged via email (${cardLabel}, Ref: ${parsed.txnRef})`
+          : `Auto-logged via email (${cardLabel})`,
+        paid_by: mailbox.member_role,
+        ownership: resolvedOwnership,
+        visibility: mailbox.default_visibility,
+        split_method: splitMethod,
+        split_details: splitDetails,
+        bucket_id: dbBucketId,
+        account_id: matchedAccount?.id || null,
+        tags: autoTag.tags,
+        is_settlement: false,
+        is_recurring: false,
+        created_by: mailbox.user_id,
+        idempotency_key: idempotencyKey,
+        ...(isForeign
+          ? {
+              original_amount: parsed.amount,
+              original_currency: parsed.currency,
+              exchange_rate: hasUsableRate ? configuredRate : 1,
+            }
+          : {}),
+      })
+      .select('id')
+      .single();
+
+    if (txnErr) {
+      // Handle unique_transaction_idempotency_key cleanly
+      if (txnErr.code === '23505') {
+        await recordIngestEvent(supabase, {
+          household_id: mailbox.household_id,
+          member_role: mailbox.member_role,
+          provider: email.provider,
+          external_message_id: email.externalMessageId,
+          rfc_message_id: email.rfcMessageId,
+          recipient_address: matchedAddress,
+          sender: email.from,
+          subject: email.subject,
+          raw_preview: rawPreview,
+          parsed_json: { parsed, autoTag },
+          parse_method: parseMethod,
+          status: 'duplicate',
+          error_message: 'Duplicate transaction idempotency_key',
+        });
+        return { status: 'duplicate', parseMethod, reason: 'Duplicate transaction idempotency_key' };
+      }
+
+      console.error('Auto-log transaction insert failed, falling back to review alert:', txnErr.message);
+    } else if (insertedTxn?.id) {
+      if (autoTag.matchedRuleId) {
+        const matchedRule = rules.find((r) => r.id === autoTag.matchedRuleId);
+        await supabase
+          .from('merchant_rules')
+          .update({
+            hit_count: (matchedRule?.hit_count || 1) + 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', autoTag.matchedRuleId);
+      }
+
+      const { data: notif, error: notifErr } = await supabase
+        .from('notifications')
+        .insert({
+          household_id: mailbox.household_id,
+          recipient_id: mailbox.member_role,
+          sender_id: 'system',
+          title: `Auto-logged: ${autoTag.merchantClean}`,
+          message: `${currencySymbol}${parsed.amount} via ${cardLabel} → ${autoTag.categoryName}. Tap to inspect or edit.`,
+          type: 'expense',
+          meta: {
+            expenseId: insertedTxn.id,
+            url: `/?editId=${insertedTxn.id}`,
+          },
+          status: 'unread',
+        })
+        .select('id')
+        .single();
+
+      if (notifErr) {
+        console.error('Failed to insert auto-log notification:', notifErr.message);
+      }
+
+      await recordIngestEvent(supabase, {
+        household_id: mailbox.household_id,
+        member_role: mailbox.member_role,
+        provider: email.provider,
+        external_message_id: email.externalMessageId,
+        rfc_message_id: email.rfcMessageId,
+        recipient_address: matchedAddress,
+        sender: email.from,
+        subject: email.subject,
+        raw_preview: rawPreview,
+        parsed_json: { parsed, autoTag, matchedAccountId: matchedAccount?.id || null },
+        parse_method: parseMethod,
+        status: 'auto_logged',
+        transaction_id: insertedTxn.id,
+      });
+
+      return {
+        status: 'auto_logged',
+        parseMethod,
+        transactionId: insertedTxn.id,
+        notificationId: notif?.id,
+        extracted: parsed,
+        autoTag,
+      };
+    }
+  }
+
+  // 10. Review-alert mode (or refund / CC bill payment / medium-low confidence / auto-log insert fallback)
+  const noteParts: string[] = [];
+  if (parsed.txnType === 'refund') noteParts.push('Refund detected via email');
+  if (parsed.txnType === 'cc_bill_payment') noteParts.push('Credit card bill payment via email');
+  if (parsed.txnRef) noteParts.push(`Ref: ${parsed.txnRef}`);
+
+  const prefillBucketId = autoTag.bucketId || 'b-1';
+  const prefillFields = {
+    amount: primaryAmount,
+    title: autoTag.merchantClean,
+    category: autoTag.categoryId || autoTag.categoryName,
+    date: parsed.date,
+    accountId: matchedAccount?.id,
+    tags: autoTag.tags,
+    paidBy: mailbox.member_role,
+    ownership: resolvedOwnership,
+    bucketId: prefillBucketId,
+    notes: noteParts.length > 0 ? noteParts.join(' • ') : undefined,
+    idempotencyKey,
+    ...(isForeign
+      ? {
+          originalAmount: parsed.amount,
+          originalCurrency: parsed.currency,
+          exchangeRate: hasUsableRate ? configuredRate : 1,
+        }
+      : {}),
+  };
+
+  const alertHeadlinePrefix =
+    parsed.txnType === 'refund'
+      ? 'Refund Alert'
+      : parsed.txnType === 'cc_bill_payment'
+      ? 'Card Bill Payment'
+      : 'Spend Alert';
+
+  const { data: reviewNotif, error: notifErr } = await supabase
+    .from('notifications')
+    .insert({
+      household_id: mailbox.household_id,
+      recipient_id: mailbox.member_role,
+      sender_id: 'system',
+      title: `${alertHeadlinePrefix}: ${autoTag.merchantClean}`,
+      message: `${currencySymbol}${parsed.amount} on ${cardLabel} (${autoTag.categoryName}). Tap to review & log.`,
+      type: 'transaction-alert',
+      meta: {
+        prefill: true,
+        ...prefillFields,
+        url: buildPrefillUrl(prefillFields),
+      },
+      status: 'unread',
+    })
+    .select('id')
+    .single();
+
+  if (notifErr) {
+    console.error('Failed to insert review notification:', notifErr.message);
+  }
+
+  await recordIngestEvent(supabase, {
+    household_id: mailbox.household_id,
+    member_role: mailbox.member_role,
+    provider: email.provider,
+    external_message_id: email.externalMessageId,
+    rfc_message_id: email.rfcMessageId,
+    recipient_address: matchedAddress,
+    sender: email.from,
+    subject: email.subject,
+    raw_preview: rawPreview,
+    parsed_json: { parsed, autoTag, matchedAccountId: matchedAccount?.id || null },
+    parse_method: parseMethod,
+    status: 'pending_review',
+  });
+
+  return {
+    status: 'pending_review',
+    parseMethod,
+    notificationId: reviewNotif?.id,
+    extracted: parsed,
+    autoTag,
+  };
+}
+
+export type { ParsedTransactionResult };

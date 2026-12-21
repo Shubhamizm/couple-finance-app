@@ -1,0 +1,89 @@
+export type InboundProvider = 'resend' | 'cloudmailin' | 'cloudflare' | 'gmail_pubsub' | string;
+
+export interface NormalizedInboundEmail {
+  provider: InboundProvider;
+  externalMessageId: string;
+  rfcMessageId?: string | null;
+  from: string;
+  to: string[];
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+  receivedAt?: string;
+}
+
+export type ParsedTxnType = 'debit' | 'refund' | 'cc_bill_payment';
+export type ParseConfidence = 'high' | 'medium' | 'low';
+
+export interface ParsedTransactionResult {
+  amount: number;
+  currency: string;
+  cardLast4: string;
+  merchantRaw: string;
+  date: string; // YYYY-MM-DD
+  txnRef?: string;
+  txnType: ParsedTxnType;
+  categoryHint: string;
+  confidence: ParseConfidence;
+}
+
+export interface InboundMailboxRow {
+  id: string;
+  household_id: string;
+  user_id: string;
+  member_role: 'A' | 'B';
+  provider: string;
+  inbox_address: string;
+  mode: 'auto_log' | 'review_alert';
+  default_visibility: 'shared' | 'private';
+  enabled: boolean;
+}
+
+export interface MerchantRuleRow {
+  id: string;
+  household_id: string;
+  pattern: string;
+  normalized_merchant: string;
+  category_name: string;
+  default_tags: string[];
+  default_ownership: 'ours' | 'mine' | 'partner' | null;
+  default_bucket_id: string | null;
+  hit_count: number;
+}
+
+export interface HouseholdAccountRow {
+  id: string;
+  name: string;
+  type: string;
+  owner: 'A' | 'B' | 'joint';
+  status: string;
+  last_4?: string | null;
+  default_for_payer?: 'A' | 'B' | null;
+}
+
+export interface HouseholdCategoryRow {
+  id: string;
+  name: string;
+  is_archived: boolean;
+}
+
+export interface AutoTagResult {
+  merchantClean: string;
+  categoryId: string;
+  categoryName: string;
+  tags: string[];
+  ownership?: 'ours' | 'mine' | 'partner';
+  bucketId?: string;
+  matchedRuleId?: string;
+  matchedBy: 'merchant_rule' | 'builtin_rule' | 'category_hint' | 'fallback';
+}
+
+export interface IngestPipelineResult {
+  status: 'auto_logged' | 'pending_review' | 'skipped' | 'duplicate' | 'verification' | 'failed';
+  parseMethod?: 'regex' | 'gemini' | 'none';
+  transactionId?: string;
+  notificationId?: string;
+  reason?: string;
+  extracted?: ParsedTransactionResult | null;
+  autoTag?: AutoTagResult | null;
+}
