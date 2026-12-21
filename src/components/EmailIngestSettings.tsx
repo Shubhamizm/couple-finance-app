@@ -540,7 +540,7 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem', fontFamily: 'var(--font-sans)' }}>
       {activeView === 'overview' && (
         <>
           {/* SECTION 1: FORWARDING INBOXES */}
@@ -621,8 +621,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                         </div>
                         <span
                           style={{
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '0.76rem',
+                            fontFamily: 'var(--font-sans)',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
                             color: 'var(--text-primary)',
                             overflow: 'hidden',
@@ -751,6 +751,7 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
               gap: '0.75rem',
               cursor: 'pointer',
               textAlign: 'left',
+              fontFamily: 'var(--font-sans)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
@@ -805,8 +806,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                   border: '1px solid var(--border-color)',
                   borderRadius: '10px',
                   padding: '0.65rem 0.75rem',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.69rem',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: '0.71rem',
                   color: 'var(--text-primary)',
                   lineHeight: 1.45,
                   wordBreak: 'break-word',
@@ -1132,8 +1133,9 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
                           </span>
                           <span
                             style={{
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: '0.69rem',
+                              fontFamily: 'var(--font-sans)',
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
                               color: 'var(--text-muted)',
                               background: 'var(--bg-well)',
                               padding: '0.1rem 0.4rem',

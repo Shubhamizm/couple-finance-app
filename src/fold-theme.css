@@ -470,6 +470,7 @@ html.fold-theme.dark-mode .fold-widget-header {
   color: var(--fold-navy-btn-text);
   border: none;
   border-radius: 9999px;
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.78rem;
   padding: 0.44rem 0.92rem;
@@ -485,6 +486,7 @@ html.fold-theme.dark-mode .fold-widget-header {
   color: var(--text-primary);
   border: none;
   border-radius: 9999px;
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.78rem;
   padding: 0.44rem 0.88rem;
@@ -500,6 +502,7 @@ html.fold-theme.dark-mode .fold-widget-header {
   color: var(--text-primary);
   border: 1px solid var(--fold-tertiary-border);
   border-radius: 12px;
+  font-family: var(--font-sans);
   font-weight: 700;
   font-size: 0.78rem;
   padding: 0.44rem 0.88rem;
