@@ -453,6 +453,8 @@ const App: React.FC = () => {
       if (settingsSubScreen === 'importExport') return 'Import & Export';
       if (settingsSubScreen === 'notifications') return 'Notifications';
       if (settingsSubScreen === 'emailIngest') return 'Email Auto-Logging';
+      if (settingsSubScreen === 'emailRules') return 'Auto-Tagging Rules';
+      if (settingsSubScreen === 'emailActivity') return 'Recent Email Activity';
       return 'Settings';
     }
     if (showExpenseForm) return editExpenseId ? 'Edit Expense' : 'New Expense';
@@ -485,6 +487,8 @@ const App: React.FC = () => {
     if (showSettings) {
       if (settingsSubScreen === 'exchangeRates') {
         setSettingsSubScreen('localization');
+      } else if (settingsSubScreen === 'emailRules' || settingsSubScreen === 'emailActivity') {
+        setSettingsSubScreen('emailIngest');
       } else if (settingsSubScreen !== null) {
         setSettingsSubScreen(null);
       } else {
@@ -780,7 +784,7 @@ const App: React.FC = () => {
   const [currency, setCurrency] = useState(household.currency || '₹');
 
   // Settings sub-screen view routing
-  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'transactions' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | 'emailIngest' | null>(null);
+  const [settingsSubScreen, setSettingsSubScreen] = useState<'general' | 'theme' | 'transactions' | 'localization' | 'exchangeRates' | 'importExport' | 'notifications' | 'emailIngest' | 'emailRules' | 'emailActivity' | null>(null);
 
   // Pinned tabs customizer inline state
   const [showSettingsCustomizer, setShowSettingsCustomizer] = useState(false);
@@ -6652,6 +6656,8 @@ const App: React.FC = () => {
                 {settingsSubScreen === 'importExport' && 'Import & Export'}
                 {settingsSubScreen === 'notifications' && 'Notifications'}
                 {settingsSubScreen === 'emailIngest' && 'Email Auto-Logging'}
+                {settingsSubScreen === 'emailRules' && 'Auto-Tagging Rules'}
+                {settingsSubScreen === 'emailActivity' && 'Recent Email Activity'}
                 {settingsSubScreen === null && 'Settings'}
               </h3>
               <div style={{ width: '28px' }} />
@@ -7481,7 +7487,7 @@ const App: React.FC = () => {
                         </div>
                       )}
 
-                      {settingsSubScreen === 'emailIngest' && (
+                      {(settingsSubScreen === 'emailIngest' || settingsSubScreen === 'emailRules' || settingsSubScreen === 'emailActivity') && (
                         <Suspense fallback={null}>
                           <EmailIngestSettings
                             householdId={profile?.household_id}
@@ -7495,6 +7501,22 @@ const App: React.FC = () => {
                             triggerHaptic={triggerHaptic}
                             showAlert={showAlert}
                             showConfirm={showConfirm}
+                            activeView={
+                              settingsSubScreen === 'emailRules'
+                                ? 'rules'
+                                : settingsSubScreen === 'emailActivity'
+                                ? 'activity'
+                                : 'overview'
+                            }
+                            onNavigateView={(view) => {
+                              setSettingsSubScreen(
+                                view === 'rules'
+                                  ? 'emailRules'
+                                  : view === 'activity'
+                                  ? 'emailActivity'
+                                  : 'emailIngest'
+                              );
+                            }}
                             onOpenTransaction={(id) => {
                               setShowSettings(false);
                               setNotifDetailExpenseId(id);

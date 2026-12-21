@@ -103,6 +103,8 @@ export interface EmailIngestSettingsProps {
     isDangerous?: boolean
   ) => Promise<boolean>;
   onOpenTransaction?: (expenseId: string) => void;
+  activeView?: 'overview' | 'rules' | 'activity';
+  onNavigateView?: (view: 'overview' | 'rules' | 'activity') => void;
 }
 
 const GMAIL_FILTER_QUERY =
@@ -225,6 +227,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
   showAlert,
   showConfirm,
   onOpenTransaction,
+  activeView = 'overview',
+  onNavigateView,
 }) => {
   const [mailboxes, setMailboxes] = useState<InboundMailboxRow[]>([]);
   const [rules, setRules] = useState<MerchantRuleRow[]>([]);
@@ -537,8 +541,10 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
-      {/* SECTION 1: FORWARDING INBOXES */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+      {activeView === 'overview' && (
+        <>
+          {/* SECTION 1: FORWARDING INBOXES */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
           <h4 style={sectionHeadingStyle}>Forwarding Inboxes</h4>
           <button
@@ -825,10 +831,98 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
         </div>
       </div>
 
-      {/* SECTION 2: AUTO-TAGGING RULES */}
+      {/* SECTION 2: NAVIGATION TO RULES & ACTIVITY SUBPAGES */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <h4 style={sectionHeadingStyle}>Auto-Tagging Rules ({rules.length})</h4>
+        <h4 style={sectionHeadingStyle}>Rules & Logs</h4>
+        <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+          <div
+            role="button"
+            tabIndex={0}
+            className="settings-hover-row"
+            onClick={() => {
+              triggerHaptic('light');
+              onNavigateView?.('rules');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerHaptic('light');
+                onNavigateView?.('rules');
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.85rem 0.95rem',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+              <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
+                <Tag size={17} style={{ color: 'var(--primary)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
+                <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>
+                  Auto-Tagging Rules
+                </span>
+                <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                  {rules.length === 0 ? 'No learned rules yet • Manage or learn from history' : `${rules.length} learned ${rules.length === 1 ? 'rule' : 'rules'} • Manage & backfill`}
+                </span>
+              </div>
+            </div>
+            <ChevronRight size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+          </div>
+
+          <div
+            role="button"
+            tabIndex={0}
+            className="settings-hover-row"
+            onClick={() => {
+              triggerHaptic('light');
+              onNavigateView?.('activity');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerHaptic('light');
+                onNavigateView?.('activity');
+              }
+            }}
+            style={{
+              borderTop: '1px solid var(--fold-divider)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0.85rem 0.95rem',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+              <div className="fold-icon-squircle" style={{ width: '34px', height: '34px', flexShrink: 0 }}>
+                <Mail size={17} style={{ color: 'var(--primary)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem', minWidth: 0 }}>
+                <span style={{ fontSize: '0.86rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.25 }}>
+                  Recent Email Activity
+                </span>
+                <span style={{ fontSize: '0.71rem', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+                  {events.length === 0 ? 'No emails processed yet' : `${events.length} recent ${events.length === 1 ? 'email' : 'emails'} • View parse status`}
+                </span>
+              </div>
+            </div>
+            <ChevronRight size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+          </div>
+        </div>
+      </div>
+        </>
+      )}
+
+      {/* SUBPAGE 2: AUTO-TAGGING RULES */}
+      {activeView === 'rules' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <h4 style={sectionHeadingStyle}>Auto-Tagging Rules ({rules.length})</h4>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             <button
               type="button"
@@ -1108,11 +1202,28 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
             })}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
-      {/* SECTION 3: RECENT EMAIL ACTIVITY */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-        <h4 style={sectionHeadingStyle}>Recent Email Activity</h4>
+      {/* SUBPAGE 3: RECENT EMAIL ACTIVITY */}
+      {activeView === 'activity' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <h4 style={sectionHeadingStyle}>Recent Email Activity</h4>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                void loadData(true);
+              }}
+              disabled={isRefreshing || isLoading}
+              className="fold-tag-pill"
+              style={{ cursor: 'pointer', padding: '0.24rem 0.55rem' }}
+            >
+              <RefreshCw size={12} className={isRefreshing ? 'animate-spin' : undefined} />
+              <span>Refresh</span>
+            </button>
+          </div>
 
         {events.length === 0 ? (
           <div className="fold-inner-card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
@@ -1241,7 +1352,8 @@ export const EmailIngestSettings: React.FC<EmailIngestSettingsProps> = ({
             })}
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
