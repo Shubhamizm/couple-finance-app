@@ -61,6 +61,21 @@ export function resolveRewardConfig(account: Account | undefined): CardRewardCon
   if (nameLower.includes('onecard') || nameLower.includes('one card')) {
     return CARD_REWARD_PRESETS.onecard.config;
   }
+  if (nameLower.includes('ixigo') || (nameLower.includes('au') && nameLower.includes('bank'))) {
+    return CARD_REWARD_PRESETS.au_ixigo.config;
+  }
+  if (nameLower.includes('eterna') || nameLower.includes('bob')) {
+    return CARD_REWARD_PRESETS.bob_eterna.config;
+  }
+  if (nameLower.includes('ultimo') || nameLower.includes('phonepe')) {
+    return CARD_REWARD_PRESETS.hdfc_ultimo.config;
+  }
+  if (nameLower.includes('sbi') && nameLower.includes('cashback')) {
+    return CARD_REWARD_PRESETS.sbi_cashback.config;
+  }
+  if (nameLower.includes('scapia')) {
+    return CARD_REWARD_PRESETS.scapia.config;
+  }
 
   // Fallback for generic credit cards without preset configured
   if (account.type === 'credit') {
@@ -119,19 +134,23 @@ function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean 
   const catNameLower = (details.categoryName || '').toLowerCase().trim();
   const catId = details.categoryId;
 
-  // If title contains non-grocery general online shopping (e.g. Amazon, Flipkart, Myntra, etc.),
-  // grocery/dining rules must NOT match unless title explicitly specifies fresh/pantry/grocery/food
-  const isOnlineShoppingMerchant = (titleLower.includes('amazon') && !titleLower.includes('fresh') && !titleLower.includes('pantry')) ||
+  const isOnlineMarketplaceMerchant = (titleLower.includes('amazon') && !titleLower.includes('fresh') && !titleLower.includes('pantry')) ||
     titleLower.includes('flipkart') ||
     titleLower.includes('myntra') ||
     titleLower.includes('nykaa') ||
     titleLower.includes('ajio') ||
     titleLower.includes('croma');
 
-  const isGroceryOrDiningRule = rule.id === 'dining_groceries_10' ||
-    (rule.categoryIds && rule.categoryIds.some(cid => cid.includes('grocer') || cid.includes('dining')));
+  const isHsbcExcludedOnlineRule = rule.id === 'dining_groceries_10';
+  const isGroceryOrDiningOnlyRule =
+    !rule.id.includes('online') &&
+    !rule.id.includes('merchants') &&
+    !rule.id.includes('5x') &&
+    rule.categoryIds &&
+    rule.categoryIds.some(cid => cid.includes('grocer') || cid.includes('dining')) &&
+    !rule.categoryIds.some(cid => cid.includes('shopping'));
 
-  if (isOnlineShoppingMerchant && isGroceryOrDiningRule) {
+  if (isOnlineMarketplaceMerchant && (isHsbcExcludedOnlineRule || isGroceryOrDiningOnlyRule)) {
     return false;
   }
 
@@ -168,6 +187,70 @@ function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean 
   return false;
 }
 
+function isExpenseExcluded(config: CardRewardConfig, details: ExpenseDetails): boolean {
+  if (config.excludedCategoryIds && config.excludedCategoryIds.length > 0 && details.categoryId) {
+    if (config.excludedCategoryIds.includes(details.categoryId)) return true;
+  }
+  const titleLower = (details.title || '').toLowerCase();
+  const notesLower = (details.notes || '').toLowerCase();
+  const catNameLower = (details.categoryName || '').toLowerCase();
+
+  if (config.excludedCategoryIds && catNameLower) {
+    for (const cid of config.excludedCategoryIds) {
+      if (cid.includes('rent') && catNameLower.includes('rent')) return true;
+      if (cid.includes('invest') && catNameLower.includes('invest')) return true;
+      if (cid.includes('utilities') && (catNameLower.includes('util') || catNameLower.includes('bill'))) return true;
+    }
+  }
+
+  if (config.excludedKeywords && config.excludedKeywords.length > 0) {
+    for (const kw of config.excludedKeywords) {
+      const kwLower = kw.toLowerCase().trim();
+      if (!kwLower) continue;
+      if (titleLower.includes(kwLower) || notesLower.includes(kwLower) || catNameLower.includes(kwLower)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function evaluateExpenseRuleAndRate(
+  config: CardRewardConfig,
+  details: ExpenseDetails
+): { ratePercent: number; bestRule: CardRewardRule | null; isExcluded: boolean } {
+  if (isExpenseExcluded(config, details)) {
+    return { ratePercent: 0, bestRule: null, isExcluded: true };
+  }
+
+  const baseRate = config.baseRatePercent || 0;
+  let bestAcceleratedRule: CardRewardRule | null = null;
+  let highestAcceleratedRate = baseRate;
+  let overrideRule: CardRewardRule | null = null;
+
+  if (config.rules && config.rules.length > 0) {
+    for (const rule of config.rules) {
+      if (!isRuleMatching(rule, details)) continue;
+      if (rule.ratePercent > highestAcceleratedRate) {
+        highestAcceleratedRate = rule.ratePercent;
+        bestAcceleratedRule = rule;
+      } else if (rule.overrideBase && !bestAcceleratedRule) {
+        if (!overrideRule || rule.ratePercent < overrideRule.ratePercent) {
+          overrideRule = rule;
+        }
+      }
+    }
+  }
+
+  if (bestAcceleratedRule) {
+    return { ratePercent: highestAcceleratedRate, bestRule: bestAcceleratedRule, isExcluded: false };
+  }
+  if (overrideRule) {
+    return { ratePercent: overrideRule.ratePercent, bestRule: overrideRule, isExcluded: false };
+  }
+  return { ratePercent: baseRate, bestRule: null, isExcluded: false };
+}
+
 /**
  * Calculates the reward points and rupee equivalent for an individual expense on an account.
  */
@@ -197,23 +280,18 @@ export function calculateExpenseReward(
     };
   }
 
-  const baseRate = config.baseRatePercent || 0;
   const pointValue = config.pointValueInInr || 1.0;
   const unitName = config.unitName || 'Points';
+  const { ratePercent: highestRate, bestRule, isExcluded } = evaluateExpenseRuleAndRate(config, details);
 
-  // Find all matching rules and pick the one with highest rate
-  let bestRule: CardRewardRule | null = null;
-  let highestRate = baseRate;
-
-  if (config.rules && config.rules.length > 0) {
-    for (const rule of config.rules) {
-      if (isRuleMatching(rule, details)) {
-        if (rule.ratePercent > highestRate) {
-          highestRate = rule.ratePercent;
-          bestRule = rule;
-        }
-      }
-    }
+  if (isExcluded) {
+    return {
+      points: 0,
+      valueInInr: 0,
+      ratePercent: 0,
+      ruleDescription: 'Excluded category (0% rewards)',
+      unitName
+    };
   }
 
   const evalAmount = details.amount > 0 ? details.amount : 0;
@@ -302,20 +380,8 @@ export function calculateMonthlyAccountRewards(
       notes: exp.notes
     };
 
-    // Find best rule
-    let bestRule: CardRewardRule | null = null;
-    let highestRate = config.baseRatePercent || 0;
-
-    if (config.rules && config.rules.length > 0) {
-      for (const rule of config.rules) {
-        if (isRuleMatching(rule, details)) {
-          if (rule.ratePercent > highestRate) {
-            highestRate = rule.ratePercent;
-            bestRule = rule;
-          }
-        }
-      }
-    }
+    const { ratePercent: highestRate, bestRule, isExcluded } = evaluateExpenseRuleAndRate(config, details);
+    if (isExcluded || highestRate <= 0) continue;
 
     const rawValue = (exp.amount * highestRate) / 100;
     let effectiveValue = rawValue;
@@ -385,6 +451,10 @@ export function getBestCardRecommendation(
     } else if ((titleLower.includes('gpay') || titleLower.includes('google pay') || titleLower.includes('bill')) && cardNameLower.includes('ace')) {
       priorityWeight = 20;
     } else if ((titleLower.includes('zomato') || titleLower.includes('blinkit') || titleLower.includes('zepto')) && cardNameLower.includes('live')) {
+      priorityWeight = 20;
+    } else if (titleLower.includes('scapia') && cardNameLower.includes('scapia')) {
+      priorityWeight = 20;
+    } else if (titleLower.includes('phonepe') && cardNameLower.includes('ultimo')) {
       priorityWeight = 20;
     }
 

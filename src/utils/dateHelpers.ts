@@ -265,3 +265,11 @@ export const getNextRecurringDueInfo = (
   };
 };
 
+export const isPersonalRecurring = (re: { ownership?: string }): boolean =>
+  re.ownership === 'mine' || re.ownership === 'partner';
+
+export const isRecurringVisibleToUser = (
+  re: { ownership?: string; paidBy?: 'A' | 'B' },
+  currentUser: 'A' | 'B'
+): boolean => !isPersonalRecurring(re) || re.paidBy === currentUser;
+

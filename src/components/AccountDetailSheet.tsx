@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { CategoryIcon, resolveItemIcon, isBrandIconKey, resolveAccountIcon, useApp } from '../context/AppContext';
-import { calculateMonthlyAccountRewards } from '../utils/cardRewardEngine';
+import { calculateMonthlyAccountRewards, resolveRewardConfig } from '../utils/cardRewardEngine';
 import { triggerNativeHaptic } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import type { Account, Expense } from '../types';
@@ -99,7 +99,8 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
   const isHighUtil = hasLimit && utilPct >= accountsWarningThreshold;
 
   const categoryNameMap = Object.fromEntries(categories.map((c) => [c.id, c.name]));
-  const reward = account.rewardConfig
+  const effectiveCfg = resolveRewardConfig(account);
+  const reward = effectiveCfg
     ? calculateMonthlyAccountRewards(account, accountMonthlyExpenses, categoryNameMap)
     : null;
 
@@ -340,7 +341,7 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
               </div>
             )}
 
-            {reward && account.rewardConfig && (
+            {reward && effectiveCfg && (
               <div
                 style={{
                   display: 'flex',
@@ -352,16 +353,16 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
                   <Sparkles size={13} style={{ color: 'var(--accent)' }} />
-                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    {account.rewardConfig.unitName} Earned
+                  <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    {effectiveCfg.unitName} Earned
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                  <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
-                    {reward.totalPoints.toLocaleString()} {account.rewardConfig.unitName}
+                  <span className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
+                    {reward.totalPoints.toLocaleString()} {effectiveCfg.unitName}
                   </span>
-                  {account.rewardConfig.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
-                    <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {effectiveCfg.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                       (~{currency}{reward.totalValueInInr.toLocaleString()})
                     </span>
                   )}

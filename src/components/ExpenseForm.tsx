@@ -5,7 +5,7 @@ import { UI_TERMINOLOGY, getCurrencySymbol, AVAILABLE_CURRENCIES } from '../cons
 import { type Account, type Expense, type OwnershipType, type VisibilityType, type SplitMethod } from '../types';
 import { Camera, Save, X, Calendar, Folder, LayoutGrid, Pencil, Repeat, Scale, MessageSquare, Trash2, ArrowLeft, Check, Tag, ChevronDown, ChevronRight, ChevronUp, Loader2, RefreshCw, CreditCard, User, Users, Smile } from 'lucide-react';
 import { formatNumberString } from '../utils/numberHelpers';
-import { getLocalDateString, getYesterdayLocalDateString } from '../utils/dateHelpers';
+import { getLocalDateString, getYesterdayLocalDateString, isRecurringVisibleToUser } from '../utils/dateHelpers';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { FoldSwitch } from './FoldSwitch';
@@ -511,7 +511,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
   const selectedBucketObj = buckets.find(b => b.id === bucketId);
   const isPersonalBucket = selectedBucketObj?.type === 'personal';
   const selectedCategoryObj = categories.find(c => c.id === category);
-  const activeRecurring = recurringExpenses ? recurringExpenses.filter(re => re.isActive) : [];
+  const activeRecurring = recurringExpenses ? recurringExpenses.filter(re => re.isActive && isRecurringVisibleToUser(re, currentUser)) : [];
 
   const bucketCurrency = selectedBucketObj?.currency || primaryCurrency;
   const isBucketForeign = bucketCurrency !== primaryCurrency;

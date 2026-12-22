@@ -12,7 +12,7 @@ import { FoldWidget } from './FoldWidget';
 import { FoldPickerSheet, type FoldPickerItem } from './FoldPickerSheet';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 import { formatNumberString, handleNumberInputChange } from '../utils/numberHelpers';
-import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
+import { getLocalDateString, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
 import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, prepareHapticSelection, isHapticEnabled } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
@@ -944,6 +944,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   // Dynamic Upcoming Bills from recurringExpenses templates
   const upcomingBills = recurringExpenses.filter(re => {
     if (!re.isActive) return false;
+    if (!isRecurringVisibleToUser(re, currentUser)) return false;
     if (selectedMonth && selectedMonth !== 'all' && !isRecurringDueInMonth(re, selectedMonth, expenses)) return false;
     if (re.skippedMonths?.includes(selectedMonth)) return false;
     return !isRecurringPaidForMonth(re, rangeExpenses, '');
@@ -3323,6 +3324,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                                             date: logDate,
                                             paidBy: re.paidBy,
                                             ownership: re.ownership,
+                                            visibility: isPersonalRecurring(re) ? 'private' : 'shared',
                                             splitMethod: re.splitMethod,
                                             splitDetails: re.splitDetails,
                                             bucketId: re.bucketId || 'b-1',

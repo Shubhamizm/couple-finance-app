@@ -11,6 +11,7 @@ import {
   Plus,
   Repeat,
   Scale,
+  Sparkles,
   StickyNote,
   Tag,
   Trash2,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { CategoryIcon, resolveItemIcon, resolveAccountIcon, isBrandIconKey, useApp } from '../context/AppContext';
+import { calculateExpenseReward } from '../utils/cardRewardEngine';
 import { getCurrencySymbol } from '../constants/appConfig';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
@@ -133,6 +135,28 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   const payerName = expense.paidBy === currentUser ? 'You' : partnerName;
   const { hasSplit, userShare } = getExpenseUserShareDetails(expense, household, currentUser, isSolo);
   const splitLabel = getExpenseSplitLabel(expense, currentUser, cSign);
+  const expenseMonthPrefix = (expense.date || '').slice(0, 7);
+  const expenseReward =
+    accountObj && accountObj.type === 'credit' && !expense.isSettlement && expense.amount > 0
+      ? calculateExpenseReward(
+          {
+            amount: expense.amount,
+            title: expense.title,
+            notes: expense.notes,
+            categoryId: expense.category,
+            categoryName: catName,
+          },
+          accountObj,
+          expenses.filter(
+            (e) =>
+              e.id !== expense.id &&
+              e.accountId === accountObj.id &&
+              !e.isSettlement &&
+              (e.date || '').startsWith(expenseMonthPrefix) &&
+              (e.date || '') <= (expense.date || '')
+          )
+        )
+      : null;
 
   const saveExpensePatch = (patch: Partial<Omit<Expense, 'id'>>) => {
     const { id: _id, ...rest } = expense;
@@ -520,6 +544,28 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                     <span>{payerName}</span>
                   )}
                 </div>
+                {expenseReward && expenseReward.points > 0 && (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      marginTop: '0.28rem',
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <Sparkles size={11} />
+                    <span>
+                      +{Math.round(expenseReward.points).toLocaleString('en-IN')} {expenseReward.unitName}
+                      {expenseReward.valueInInr > 0 && Math.abs(expenseReward.valueInInr - expenseReward.points) >= 1
+                        ? ` (~${cSign}${Math.round(expenseReward.valueInInr).toLocaleString('en-IN')})`
+                        : ''}
+                      {expenseReward.ratePercent > 0 ? ` · ${expenseReward.ratePercent}%` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
               <div style={{ padding: '0.78rem 0.95rem' }}>
                 <div

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon, getTagColor, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
-import { getLocalDateString, isRecurringDueInMonth, isRecurringPaidForMonth } from '../utils/dateHelpers';
+import { getLocalDateString, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
 import { 
   ChevronLeft,
   ChevronRight, 
@@ -156,6 +156,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   // Dynamic Upcoming Bills based on unpaid active obligations due in selectedMonth
   const upcomingBills = recurringExpenses.filter(re => {
     if (!re.isActive) return false;
+    if (!isRecurringVisibleToUser(re, currentUser)) return false;
     if (!isRecurringDueInMonth(re, selectedMonth, expenses)) return false;
     if (re.skippedMonths?.includes(selectedMonth)) return false;
     return !isRecurringPaidForMonth(re, expenses, selectedMonth);
@@ -1707,6 +1708,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               date: logDate,
                               paidBy: re.paidBy,
                               ownership: re.ownership,
+                              visibility: isPersonalRecurring(re) ? 'private' : 'shared',
                               splitMethod: re.splitMethod,
                               splitDetails: re.splitDetails,
                               bucketId: re.bucketId || 'b-1',

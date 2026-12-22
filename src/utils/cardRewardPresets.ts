@@ -201,10 +201,11 @@ export const CARD_REWARD_PRESETS: Record<string, CardRewardPresetMetadata> = {
     bank: 'HSBC India',
     icon: '🍽️',
     color: '#db0011',
-    description: '10% on Dining, Food Delivery & Groceries, 1.5% base',
+    description: '10% on Dining, Food Delivery, Groceries, Shopping & Utilities (₹1,200/mo cap), 1.5% base',
     highlights: [
-      '10% accelerated cashback on dining, food delivery & groceries (up to ₹1,000/mo)',
-      '1.5% unlimited cashback on all other spends'
+      '10% accelerated cashback on dining, food delivery, groceries, departmental shopping & utilities (up to ₹1,200/mo)',
+      'Amazon, Flipkart & Myntra earn the 1.5% unlimited base rate',
+      '1.5% unlimited cashback on other eligible spends'
     ],
     config: {
       presetId: 'hsbc_live_plus',
@@ -212,18 +213,217 @@ export const CARD_REWARD_PRESETS: Record<string, CardRewardPresetMetadata> = {
       unitName: 'Cashback',
       pointValueInInr: 1.0,
       baseRatePercent: 1.5,
+      excludedCategoryIds: ['cat-rent', 'cat-invest'],
+      excludedKeywords: ['fuel', 'petrol', 'diesel', 'wallet', 'rent', 'insurance', 'gov', 'tax'],
       rules: [
         {
           id: 'dining_groceries_10',
-          categoryIds: ['cat-dining', 'cat-groceries'],
+          categoryIds: ['cat-dining', 'cat-groceries', 'cat-utilities', 'cat-shopping'],
           keywords: [
-            'swiggy', 'zomato', 'blinkit', 'zepto', 'instamart', 'bigbasket', 
-            'nature basket', 'supermarket', 'dining', 'restaurant', 'cafe', 
-            'starbucks', 'dominos', 'kfc', 'mcdonalds', 'grocery'
+            'swiggy', 'zomato', 'blinkit', 'zepto', 'instamart', 'bigbasket',
+            'nature basket', 'supermarket', 'dining', 'restaurant', 'cafe',
+            'starbucks', 'dominos', 'kfc', 'mcdonalds', 'grocery', 'dmart',
+            'reliance fresh', 'jiomart', 'zudio', 'westside', 'airtel', 'jio', 'electricity'
+          ],
+          ratePercent: 10.0,
+          monthlyCap: 1200,
+          description: '10% on Dining, Groceries, Shopping & Utilities'
+        }
+      ]
+    }
+  },
+
+  au_ixigo: {
+    id: 'au_ixigo',
+    name: 'AU Bank ixigo Credit Card',
+    bank: 'AU Small Finance Bank',
+    icon: '✈️',
+    color: '#0a2d67',
+    description: '5 RP/₹200 (1.25%) general & UPI, 1 RP/₹100 (0.25%) utilities, 0% forex markup',
+    highlights: [
+      '5 Reward Points per ₹200 (1.25% value as ixigo money; 1 RP = ₹0.25) on online, offline & UPI spends',
+      '1 Reward Point per ₹100 (0.25% value) on utility, telecom & insurance spends',
+      '5,000 bonus RP on ₹75,000 quarterly spend; 0% forex markup (intl earns 0 RP)'
+    ],
+    config: {
+      presetId: 'au_ixigo',
+      rewardType: 'points',
+      unitName: 'Points',
+      pointValueInInr: 0.25,
+      baseRatePercent: 1.25,
+      excludedCategoryIds: ['cat-rent', 'cat-invest'],
+      excludedKeywords: ['fuel', 'petrol', 'diesel', 'rent', 'tax', 'government', 'bbps', 'emi'],
+      rules: [
+        {
+          id: 'ixigo_utility_insurance_0_25',
+          categoryIds: ['cat-utilities'],
+          keywords: ['utility', 'electricity', 'water', 'gas', 'broadband', 'telecom', 'airtel', 'jio', 'insurance', 'lic', 'policybazaar'],
+          ratePercent: 0.25,
+          overrideBase: true,
+          description: '1 RP per ₹100 (0.25%) on Utilities, Telecom & Insurance'
+        }
+      ]
+    }
+  },
+
+  bob_eterna: {
+    id: 'bob_eterna',
+    name: 'BOBCARD Eterna Credit Card',
+    bank: 'Bank of Baroda',
+    icon: '🏛️',
+    color: '#ea580c',
+    description: '15 RP/₹100 (3.75%) on Online Shopping, Dining, Travel & Intl; 3 RP/₹100 (0.75%) base',
+    highlights: [
+      '15 Reward Points per ₹100 (3.75% value at ₹0.25/RP) on Online Shopping, Dining, Travel & International (up to 5,000 RP / ₹1,250/mo)',
+      '3 Reward Points per ₹100 (0.75% value) on other eligible spends',
+      'No expiry on points; fuel & EMI excluded'
+    ],
+    config: {
+      presetId: 'bob_eterna',
+      rewardType: 'points',
+      unitName: 'Points',
+      pointValueInInr: 0.25,
+      baseRatePercent: 0.75,
+      excludedCategoryIds: ['cat-rent', 'cat-invest'],
+      excludedKeywords: ['fuel', 'petrol', 'diesel', 'emi', 'wallet'],
+      rules: [
+        {
+          id: 'bob_eterna_5x',
+          categoryIds: ['cat-dining', 'cat-travel', 'cat-shopping'],
+          keywords: [
+            'amazon', 'flipkart', 'myntra', 'nykaa', 'ajio', 'swiggy', 'zomato',
+            'restaurant', 'dining', 'cafe', 'indigo', 'air india', 'makemytrip',
+            'goibibo', 'agoda', 'airbnb', 'booking.com', 'hotel', 'flight', 'klook'
+          ],
+          ratePercent: 3.75,
+          monthlyCap: 1250,
+          description: '5X (15 RP/₹100 = 3.75%) on Online Shopping, Dining, Travel & Intl'
+        }
+      ]
+    }
+  },
+
+  hdfc_ultimo: {
+    id: 'hdfc_ultimo',
+    name: 'PhonePe HDFC Ultimo Credit Card',
+    bank: 'HDFC Bank',
+    icon: '📱',
+    color: '#5f259f',
+    description: '10% on PhonePe Bills/Recharges/Travel, 5% on Amazon/Flipkart/Swiggy/Uber, 1% UPI',
+    highlights: [
+      '10% Reward Points (up to 1,000/mo) on PhonePe Bills, Recharges, Movies, Hotels & Travel (1 RP = ₹1 statement cashback)',
+      '5% Reward Points (up to 500/mo) on Amazon, Flipkart, Myntra, Ajio, Swiggy, Zomato & Uber',
+      '1% Reward Points (up to 500/mo) on UPI Scan & Pay spends'
+    ],
+    config: {
+      presetId: 'hdfc_ultimo',
+      rewardType: 'points',
+      unitName: 'Points',
+      pointValueInInr: 1.0,
+      baseRatePercent: 1.0,
+      excludedCategoryIds: ['cat-rent', 'cat-invest'],
+      excludedKeywords: ['fuel', 'petrol', 'diesel', 'rent', 'insurance', 'wallet', 'gift card', 'jewellery', 'jewelry', 'education', 'emi'],
+      rules: [
+        {
+          id: 'ultimo_phonepe_10',
+          categoryIds: ['cat-utilities', 'cat-travel'],
+          keywords: [
+            'phonepe', 'recharge', 'bill', 'electricity', 'broadband', 'dth', 'fastag',
+            'bookmyshow', 'pvr', 'inox', 'movie', 'hotel', 'flight', 'indigo', 'air india',
+            'irctc', 'makemytrip', 'goibibo', 'pincode'
           ],
           ratePercent: 10.0,
           monthlyCap: 1000,
-          description: '10% on Dining, Food Delivery & Groceries'
+          description: '10% on PhonePe Bills, Recharges, Movies & Travel'
+        },
+        {
+          id: 'ultimo_merchants_5',
+          keywords: ['amazon', 'flipkart', 'myntra', 'ajio', 'swiggy', 'zomato', 'uber'],
+          ratePercent: 5.0,
+          monthlyCap: 500,
+          description: '5% on Amazon, Flipkart, Myntra, Ajio, Swiggy, Zomato & Uber'
+        }
+      ]
+    }
+  },
+
+  sbi_cashback: {
+    id: 'sbi_cashback',
+    name: 'SBI Cashback Credit Card',
+    bank: 'SBI Card',
+    icon: '💳',
+    color: '#0a2d67',
+    description: '5% on online spends (₹2,000/mo cap), 1% offline (₹2,000/mo cap)',
+    highlights: [
+      '5% cashback on online spends across merchants (up to ₹2,000/statement cycle)',
+      '1% cashback on offline POS spends (up to ₹2,000/statement cycle)',
+      'Excludes Utilities, Fuel, Rent, Insurance, Railways, Tolls, Education & Wallet loads'
+    ],
+    config: {
+      presetId: 'sbi_cashback',
+      rewardType: 'cashback',
+      unitName: 'Cashback',
+      pointValueInInr: 1.0,
+      baseRatePercent: 1.0,
+      excludedCategoryIds: ['cat-rent', 'cat-utilities', 'cat-invest'],
+      excludedKeywords: [
+        'fuel', 'petrol', 'diesel', 'rent', 'utility', 'electricity', 'water bill',
+        'gas bill', 'broadband', 'insurance', 'irctc', 'railway', 'fastag', 'toll',
+        'wallet', 'jewellery', 'jewelry', 'school', 'education', 'gov', 'tax', 'emi'
+      ],
+      rules: [
+        {
+          id: 'sbi_online_5',
+          categoryIds: ['cat-shopping', 'cat-ent'],
+          keywords: [
+            'amazon', 'flipkart', 'myntra', 'nykaa', 'ajio', 'zudio', 'swiggy', 'zomato',
+            'zepto', 'blinkit', 'instamart', 'bigbasket', 'jiomart', 'uber', 'ola', 'rapido',
+            'bookmyshow', 'makemytrip', 'goibibo', 'cleartrip', 'indigo', 'air india', 'agoda',
+            'airbnb', 'klook', 'urban company', '1mg', 'pharmeasy', 'lenskart', 'decathlon',
+            'croma', 'apple', 'netflix', 'spotify', 'youtube', 'hotstar', 'prime', 'online',
+            'razorpay', 'cashfree', 'payu', '.in', '.com'
+          ],
+          ratePercent: 5.0,
+          monthlyCap: 2000,
+          description: '5% cashback on online spends (up to ₹2,000/mo)'
+        }
+      ]
+    }
+  },
+
+  scapia: {
+    id: 'scapia',
+    name: 'Scapia Federal Credit Card',
+    bank: 'Federal Bank',
+    icon: '🧭',
+    color: '#4f46e5',
+    description: '4% (20% coins) on Scapia Travel, 2% (10% coins) Visa spends, 1% (5% coins) UPI',
+    highlights: [
+      '20% Scapia Coins (4% value at 5 coins = ₹1) on flights, hotels, trains & buses in Scapia app',
+      '10% Scapia Coins (2% value) on eligible Visa online & offline spends',
+      '5% Scapia Coins (1% value) on RuPay/UPI spends ≥ ₹500; 0% forex markup (intl earns 0 coins)'
+    ],
+    config: {
+      presetId: 'scapia',
+      rewardType: 'points',
+      unitName: 'Scapia Coins',
+      pointValueInInr: 0.2,
+      baseRatePercent: 2.0,
+      excludedCategoryIds: ['cat-rent', 'cat-invest'],
+      excludedKeywords: ['fuel', 'petrol', 'diesel', 'rent', 'wallet', 'education', 'gov', 'tax', 'emi'],
+      rules: [
+        {
+          id: 'scapia_travel_4',
+          keywords: ['scapia'],
+          ratePercent: 4.0,
+          description: '20% Scapia Coins (4% value) on Scapia Travel bookings'
+        },
+        {
+          id: 'scapia_upi_1',
+          keywords: ['upi', 'rupay'],
+          ratePercent: 1.0,
+          overrideBase: true,
+          description: '5% Scapia Coins (1% value) on UPI spends'
         }
       ]
     }

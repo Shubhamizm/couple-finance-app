@@ -152,7 +152,10 @@
         overflow: hidden;
       }
       html.dark-mode, html.dark-mode body {
-        background-color: #08131f;
+        background-color: #09121c;
+      }
+      html.dark-mode.dark-black, html.dark-mode.dark-black body {
+        background-color: #000000;
       }
       @keyframes fade-pulse {
         0%, 100% { opacity: 0.9; transform: scale(0.98); }
@@ -163,9 +166,12 @@
         100% { left: 100%; }
       }
       .dark-mode #pwa-splash {
-        background-color: #08131f !important;
-        background-image: radial-gradient(rgba(130, 150, 178, 0.14) 1px, transparent 1px) !important;
-        background-size: 16px 16px !important;
+        background-color: #09121c !important;
+        background-image: none !important;
+      }
+      .dark-mode.dark-black #pwa-splash {
+        background-color: #000000 !important;
+        background-image: none !important;
       }
       .dark-mode #pwa-splash h1 {
         color: #f3f6fa !important;
@@ -173,11 +179,20 @@
       .dark-mode #pwa-splash p {
         color: #8296b2 !important;
       }
+      .dark-mode.dark-black #pwa-splash p {
+        color: #a1a1aa !important;
+      }
       .dark-mode #pwa-splash .splash-logo-svg .sq-fill {
         fill: #13263a !important;
       }
+      .dark-mode.dark-black #pwa-splash .splash-logo-svg .sq-fill {
+        fill: #141418 !important;
+      }
       .dark-mode #pwa-splash .splash-logo-svg .sq-border {
         stroke: #233b55 !important;
+      }
+      .dark-mode.dark-black #pwa-splash .splash-logo-svg .sq-border {
+        stroke: #24242a !important;
       }
       .dark-mode #pwa-splash .splash-logo-svg .line-ink {
         stroke: #f3f6fa !important;

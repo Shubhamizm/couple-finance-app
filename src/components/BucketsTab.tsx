@@ -11,7 +11,8 @@ import {
   MoreVertical,
   ChevronRight,
   ChevronDown,
-  Layers
+  Layers,
+  Plus
 } from 'lucide-react';
 
 interface BucketsTabProps {
@@ -24,6 +25,7 @@ interface BucketsTabProps {
 
 export const BucketsTab: React.FC<BucketsTabProps> = ({ 
   onSelectBucket, 
+  setIsAdding,
   onBack,
   onOpenSettings
 }) => {
@@ -625,6 +627,26 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
               </div>
             );
           })()}
+
+          <button
+            type="button"
+            className="fold-pill-navy"
+            onClick={() => {
+              triggerNativeHaptic('light', hapticsEnabled);
+              setIsAdding(true);
+            }}
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              borderRadius: '14px',
+              padding: '0.86rem 1rem',
+              fontSize: '0.92rem',
+              gap: '0.45rem',
+            }}
+          >
+            <Plus size={17} />
+            <span>Create New {UI_TERMINOLOGY.bucket}</span>
+          </button>
         </>
       </div>
   );

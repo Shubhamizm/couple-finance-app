@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Calendar, Check, ArrowLeft, MessageSquare, CreditCard, Users, MoreVertical, Target, Star, PiggyBank, ChevronRight } from 'lucide-react';
+import { Calendar, Check, ArrowLeft, MessageSquare, CreditCard, Users, MoreVertical, Target, Star, PiggyBank, ChevronRight, Plus } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { handleNumberInputChange } from '../utils/numberHelpers';
@@ -633,6 +633,26 @@ export const Savings: React.FC<SavingsProps> = ({ onGoalClick, isAddingGoal, set
               })
             )}
           </div>
+
+          <button
+            type="button"
+            className="fold-pill-navy"
+            onClick={() => {
+              triggerNativeHaptic('light', hapticsEnabled);
+              setIsAddingGoal(true);
+            }}
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              borderRadius: '14px',
+              padding: '0.86rem 1rem',
+              fontSize: '0.92rem',
+              gap: '0.45rem',
+            }}
+          >
+            <Plus size={17} />
+            <span>New Savings Goal</span>
+          </button>
         </>
       )}
     </div>

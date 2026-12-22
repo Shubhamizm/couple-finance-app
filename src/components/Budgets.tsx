@@ -2,17 +2,18 @@ import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
-import { ArrowLeft, Calendar, MoreVertical, ChevronDown, PieChart } from 'lucide-react';
+import { ArrowLeft, Calendar, MoreVertical, ChevronDown, PieChart, Plus } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
+  onAddBudget?: () => void;
   onBack?: () => void;
   onOpenSettings?: () => void;
 }
 
-export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOpenSettings }) => {
+export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget, onBack, onOpenSettings }) => {
   const { 
     currentUser, 
     budgets, 
@@ -482,6 +483,28 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onBack, onOp
             );
           })}
         </div>
+      )}
+
+      {onAddBudget && (
+        <button
+          type="button"
+          className="fold-pill-navy"
+          onClick={() => {
+            triggerNativeHaptic('light', hapticsEnabled);
+            onAddBudget();
+          }}
+          style={{
+            width: '100%',
+            justifyContent: 'center',
+            borderRadius: '14px',
+            padding: '0.86rem 1rem',
+            fontSize: '0.92rem',
+            gap: '0.45rem',
+          }}
+        >
+          <Plus size={17} />
+          <span>Set Category Budget</span>
+        </button>
       )}
     </div>
   );

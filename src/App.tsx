@@ -31,7 +31,7 @@ const AuthScreen = lazy(() => import('./components/AuthOnboardingScreens').then(
 const LinkingScreen = lazy(() => import('./components/AuthOnboardingScreens').then(m => ({ default: m.LinkingScreen })));
 import type { RecurringExpense, Account, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
-import { calculateMonthlyAccountRewards } from './utils/cardRewardEngine';
+import { calculateMonthlyAccountRewards, resolveRewardConfig } from './utils/cardRewardEngine';
 import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from './utils/nativeHaptics';
 import { initNativeCapabilities } from './utils/nativeInit';
 import {
@@ -100,7 +100,7 @@ import {
 
 import { EMOJI_CATEGORIES, EMOJI_LIST_WITH_TAGS, OTT_BRAND_ICONS } from './constants/emojis';
 import { CURATED_COLORS, DASHBOARD_WIDGETS_CONFIG, tabMetadata, UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from './constants/appConfig';
-import { getLocalDateString, getNextRecurringDueInfo, isRecurringDueInMonth, isRecurringPaidForMonth } from './utils/dateHelpers';
+import { getLocalDateString, getNextRecurringDueInfo, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from './utils/dateHelpers';
 import { formatNumberString, handleNumberInputChange } from './utils/numberHelpers';
 
 // WebAuthn buffer conversion helpers
@@ -364,7 +364,10 @@ const App: React.FC = () => {
     return (localStorage.getItem('us_finance_dark_style') as 'navy' | 'black') || 'navy';
   });
 
-  const [unpaidExpanded, setUnpaidExpanded] = useState<boolean>(true);
+  const [recViewMode, setRecViewMode] = useState<'calendar' | 'passbook'>('calendar');
+  const [recCalendarMonth, setRecCalendarMonth] = useState<string>(() => new Date().toISOString().substring(0, 7));
+  const [recStatusTab, setRecStatusTab] = useState<'upcoming' | 'overdue' | 'paid'>('upcoming');
+  const [passbookTab, setPassbookTab] = useState<'active' | 'paused'>('active');
 
   const [showDashboardCustomizer, setShowDashboardCustomizer] = useState(false);
   const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
@@ -782,8 +785,7 @@ const App: React.FC = () => {
   const [emojiSearchQuery, setEmojiSearchQuery] = useState('');
   const [emojiCategoryBucket, setEmojiCategoryBucket] = useState<'smileys' | 'food' | 'travel' | 'activities' | 'objects' | 'finance' | 'lifestyle'>('finance');
 
-  const [showCalendarModal, setShowCalendarModal] = useState(false);
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState<number | null>(new Date().getDate());
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState<number | null>(null);
 
   // Settings inputs
   const [nameA, setNameA] = useState(household.nameA);
@@ -1161,10 +1163,10 @@ const App: React.FC = () => {
   });
   const [recDueDate, setRecDueDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [recPaidBy, setRecPaidBy] = useState<'A' | 'B'>('A');
-  const [recSplitMethod, setRecSplitMethod] = useState<'equal' | 'income' | 'percentage'>('equal');
+  const [recOwnership, setRecOwnership] = useState<'ours' | 'mine'>('ours');
+  const [recOwnershipFilter, setRecOwnershipFilter] = useState<'all' | 'shared' | 'personal'>('all');
+  const [recSplitMethod, setRecSplitMethod] = useState<'equal' | 'income' | 'percentage' | 'none'>('equal');
   const [editingRecId, setEditingRecId] = useState<string | null>(null);
-  const [recPeriod, setRecPeriod] = useState<'monthly' | 'yearly'>('monthly');
-  const [recTypeFilter, setRecTypeFilter] = useState<'all' | 'bills' | 'subs'>('all');
   const [recFrequency, setRecFrequency] = useState<'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'>('monthly');
   const [recType, setRecType] = useState<'Recurring' | 'Subscription'>('Subscription');
   const [recTags, setRecTags] = useState<string[]>([]);
@@ -1503,14 +1505,15 @@ const App: React.FC = () => {
       return;
     }
 
+    const isPersonal = isSolo || recOwnership === 'mine';
     let splitDetails = { A: 50, B: 50 };
-    if (isSolo) {
-      splitDetails = { A: 100, B: 0 };
+    if (isPersonal) {
+      splitDetails = (isSolo || currentUser === 'A') ? { A: 100, B: 0 } : { A: 0, B: 100 };
     } else if (recSplitMethod === 'income') {
       const totalIncome = household.incomeA + household.incomeB;
       const pctA = totalIncome > 0 ? Math.round((household.incomeA / totalIncome) * 100) : 50;
       splitDetails = { A: pctA, B: 100 - pctA };
-    } else if (recSplitMethod === 'percentage') {
+    } else if (recSplitMethod === 'percentage' || recSplitMethod === 'none') {
       splitDetails = recPaidBy === 'A' ? { A: 100, B: 0 } : { A: 0, B: 100 };
     }
 
@@ -1521,9 +1524,9 @@ const App: React.FC = () => {
       frequency: recFrequency,
       dueDateDay: day,
       dueDate: recDueDate,
-      paidBy: isSolo ? 'A' : recPaidBy,
-      ownership: isSolo ? ('mine' as const) : ('ours' as const),
-      splitMethod: isSolo ? 'percentage' : recSplitMethod,
+      paidBy: isSolo ? 'A' : isPersonal ? currentUser : recPaidBy,
+      ownership: isPersonal ? ('mine' as const) : ('ours' as const),
+      splitMethod: isPersonal ? ('none' as const) : recSplitMethod,
       splitDetails,
       bucketId: 'b-1', // Default General Household
       type: recType,
@@ -1543,6 +1546,7 @@ const App: React.FC = () => {
     setRecAmount('');
     setRecDueDate(new Date().toISOString().split('T')[0]);
     setRecPaidBy(currentUser);
+    setRecOwnership(isSolo ? 'mine' : 'ours');
     setRecSplitMethod('equal');
     setRecFrequency('monthly');
     setRecType('Subscription');
@@ -1565,6 +1569,7 @@ const App: React.FC = () => {
     const day = String(re.dueDateDay).padStart(2, '0');
     setRecDueDate(re.dueDate || `${year}-${month}-${day}`);
     setRecPaidBy(re.paidBy);
+    setRecOwnership(isSolo || isPersonalRecurring(re) ? 'mine' : 'ours');
     let method = re.splitMethod;
     if (method === 'income' && (household.incomeA === 0 || household.incomeB === 0)) {
       method = 'equal';
@@ -1584,6 +1589,7 @@ const App: React.FC = () => {
     setRecAmount('');
     setRecDueDate(new Date().toISOString().split('T')[0]);
     setRecPaidBy(currentUser);
+    setRecOwnership(isSolo ? 'mine' : 'ours');
     setRecSplitMethod('equal');
     setRecFrequency('monthly');
     setRecType('Subscription');
@@ -1688,6 +1694,11 @@ const App: React.FC = () => {
     setOpenLedgerTrendsDirectly(false);
     setOpenSpendingDetailDirectly(false);
 
+    if (screenName === 'subscriptions') {
+      setRecViewMode('calendar');
+      setSelectedCalendarDay(null);
+    }
+
     if (pinnedTabs.includes(screenName)) {
       setActiveTab(screenName);
       setActiveSubScreen(null);
@@ -1702,846 +1713,903 @@ const App: React.FC = () => {
     handleNavigateToScreen('savings');
   };
 
-  const renderCalendarGrid = () => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonthIdx = now.getMonth(); // 0-indexed
-    const currentMonthStr = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}`;
-    const firstDayIndex = new Date(currentYear, currentMonthIdx, 1).getDay();
-    const totalDays = new Date(currentYear, currentMonthIdx + 1, 0).getDate();
-
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    const monthName = monthNames[currentMonthIdx];
-
-    const isMondayFirst = firstWeekday === 'Monday';
-    const weekdayHeaders = isMondayFirst
-      ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-      : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const offset = isMondayFirst ? (firstDayIndex + 6) % 7 : firstDayIndex;
-
-    const blankDays = Array(offset).fill(null);
-    const monthDays = Array.from({ length: totalDays }, (_, i) => i + 1);
-    const gridDays = [...blankDays, ...monthDays];
-
-    const getBillsForDay = (day: number) => {
-      return recurringExpenses.filter(
-        re => re.isActive && re.dueDateDay === day && isRecurringDueInMonth(re, currentMonthStr, expenses) && !re.skippedMonths?.includes(currentMonthStr)
-      );
-    };
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-        <div style={{ textAlign: 'center', fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-primary)', fontFamily: 'var(--font-title)' }}>
-          {monthName} {currentYear}
-        </div>
-
-        {/* Days of the week header */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.25rem', textAlign: 'center', fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-          {weekdayHeaders.map(d => (
-            <div key={d} style={{ padding: '0.25rem' }}>{d}</div>
-          ))}
-        </div>
-
-        {/* Days Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '0.35rem' }}>
-          {gridDays.map((day, idx) => {
-            if (day === null) {
-              return <div key={`blank-${idx}`} style={{ aspectRatio: '1', padding: '0.25rem' }} />;
-            }
-
-            const dayBills = getBillsForDay(day);
-            const hasBills = dayBills.length > 0;
-            const isToday = new Date().getDate() === day;
-            const isSelected = selectedCalendarDay === day;
-
-            return (
-              <div
-                key={`day-${day}`}
-                onClick={() => setSelectedCalendarDay(isSelected ? null : day)}
-                style={{
-                  aspectRatio: '1',
-                  borderRadius: '12px',
-                  background: isSelected
-                    ? 'var(--fold-navy-btn)'
-                    : isToday
-                      ? 'var(--accent-light)'
-                      : 'var(--bg-card)',
-                  border: isSelected
-                    ? '1px solid var(--fold-navy-btn)'
-                    : isToday
-                      ? '1.5px solid var(--accent)'
-                      : '1px solid var(--border-color)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  position: 'relative',
-                  padding: '0.2rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-                title={hasBills ? dayBills.map(b => `${b.title} (${currency}${b.amount})`).join(', ') : undefined}
-              >
-                {/* Day Number */}
-                <span className="tabular" style={{
-                  fontSize: '0.76rem',
-                  fontWeight: isToday || isSelected ? 800 : 600,
-                  color: isSelected ? '#ffffff' : isToday ? 'var(--accent)' : 'var(--text-primary)'
-                }}>
-                  {day}
-                </span>
-
-                {/* Dot indicators for bills */}
-                {hasBills && (
-                  <div style={{ display: 'flex', gap: '0.15rem', marginTop: '0.15rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-                    {dayBills.slice(0, 3).map(b => (
-                      <div
-                        key={b.id}
-                        style={{
-                          width: '5px',
-                          height: '5px',
-                          borderRadius: '50%',
-                          backgroundColor: isSelected ? '#ffffff' : 'var(--accent)'
-                        }}
-                      />
-                    ))}
-                    {dayBills.length > 3 && (
-                      <span style={{ fontSize: '0.5rem', color: isSelected ? '#ffffff' : 'var(--text-muted)', lineHeight: 1 }}>+</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* List of bills due this month */}
-        <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
-              {selectedCalendarDay !== null
-                ? `Obligations due on ${monthName} ${selectedCalendarDay}`
-                : 'List of Obligations this Month'}
-            </h4>
-            {selectedCalendarDay !== null && (
-              <button
-                type="button"
-                onClick={() => setSelectedCalendarDay(null)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent)',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                Show All
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: '180px', overflowY: 'auto', paddingRight: '0.25rem' }}>
-            {recurringExpenses.filter(re => re.isActive).length === 0 ? (
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '1rem', textAlign: 'center' }}>
-                No active repeating obligations.
-              </div>
-            ) : (() => {
-              const filteredList = [...recurringExpenses]
-                .filter(re => re.isActive && isRecurringDueInMonth(re, currentMonthStr, expenses) && !re.skippedMonths?.includes(currentMonthStr) && (selectedCalendarDay === null || re.dueDateDay === selectedCalendarDay))
-                .sort((a, b) => a.dueDateDay - b.dueDateDay);
-
-              if (filteredList.length === 0) {
-                return (
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '1.25rem', textAlign: 'center', background: 'var(--bg-opacity-01)', border: 'var(--border-weight, 1px) solid var(--border-color)', borderRadius: 'var(--radius-md)' }}>
-                    No recurring bills or subscriptions due on this day.
-                  </div>
-                );
-              }
-
-              return filteredList.map(re => {
-                const isToday = new Date().getDate() === re.dueDateDay;
-                const dueInfo = getNextRecurringDueInfo(re, expenses);
-                return (
-                  <div
-                    key={re.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.55rem 0.75rem',
-                      background: 'var(--bg-opacity-01)',
-                      border: isToday ? 'var(--border-weight, 1px) solid var(--primary)' : 'var(--border-weight, 1px) solid var(--border-color)',
-                      borderRadius: 'var(--radius-md)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                      <div style={{
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '50%',
-                        background: 'var(--bg-opacity-02)',
-                        border: 'var(--border-weight, 1px) solid var(--border-color)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.75rem'
-                      }}>
-                        {(() => {
-                          const catIcon = categories.find(c => c.id === re.category)?.icon;
-                          const resolved = resolveItemIcon(re, catIcon);
-                          return isBrandIconKey(resolved) || re.icon
-                            ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 16 : 14} />
-                            : getCategoryIcon(re.category);
-                        })()}
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{re.title}</div>
-                        <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap' }}>
-                          <span>Due on {dueInfo.formattedDueDate}</span>
-                          <span>•</span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
-                            {re.type === 'Subscription' ? <CreditCard size={10} /> : <Receipt size={10} />}
-                            {re.type === 'Subscription' ? 'Subscription' : 'Bill'}
-                          </span>
-                          {!isSolo && (
-                            <>
-                              <span>•</span>
-                              <span>{re.paidBy === 'A' ? household.nameA : household.nameB} pays</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {currency}{re.amount.toLocaleString()}
-                    </span>
-                  </div>
-                );
-              });
-            })()}
-          </div>
-        </div>
-      </div>
-    );
+  const getRecurringSplitRatioLabel = (re: RecurringExpense): string => {
+    if (re.splitMethod === 'equal') return '50/50';
+    if (re.splitMethod === 'none') return 'No split';
+    if (re.splitMethod === 'income') {
+      const totalInc = household.incomeA + household.incomeB;
+      const pctA = totalInc > 0
+        ? Math.round((household.incomeA / totalInc) * 100)
+        : Math.round(re.splitDetails?.A ?? 50);
+      const myPct = currentUser === 'A' ? pctA : 100 - pctA;
+      return `${myPct}/${100 - myPct}`;
+    }
+    const total = (re.splitDetails?.A ?? 0) + (re.splitDetails?.B ?? 0);
+    if (total > 0) {
+      const pctA = Math.round(((re.splitDetails?.A ?? 0) / total) * 100);
+      if (pctA === 100 || pctA === 0) return 'No split';
+      const myPct = currentUser === 'A' ? pctA : 100 - pctA;
+      return `${myPct}/${100 - myPct}`;
+    }
+    return '50/50';
   };
 
   const renderSubscriptionsManager = () => {
-
-
-    const getNormalizedAmount = (amount: number, frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly') => {
-      if (recPeriod === 'monthly') {
-        if (frequency === 'daily') return amount * (365 / 12);
-        if (frequency === 'weekly') return amount * (52 / 12);
-        if (frequency === 'biweekly') return amount * (26 / 12);
-        if (frequency === 'quarterly') return amount / 3;
-        if (frequency === 'yearly') return amount / 12;
-        return amount; // monthly
-      } else {
-        if (frequency === 'daily') return amount * 365;
-        if (frequency === 'weekly') return amount * 52;
-        if (frequency === 'biweekly') return amount * 26;
-        if (frequency === 'monthly') return amount * 12;
-        if (frequency === 'quarterly') return amount * 4;
-        return amount; // yearly
-      }
-    };
-
-    // Calculate committed totals and splits
-    let totalRecAmount = 0;
-    let recShareA = 0;
-    let recShareB = 0;
-
-    const categorySpentMap: Record<string, number> = {};
-    const categoryCountMap: Record<string, number> = {};
-
-    const activeRecs = recurringExpenses.filter(re => re.isActive);
-    const activeBills = activeRecs.filter(re => re.type && re.type !== 'Subscription');
-    const activeSubs = activeRecs.filter(re => !re.type || re.type === 'Subscription');
-
-    const nowCalc = new Date();
-    const currentMonthStrCalc = `${nowCalc.getFullYear()}-${String(nowCalc.getMonth() + 1).padStart(2, '0')}`;
-    const activeRecsForCalculations = recurringExpenses.filter(re => {
-      if (re.isActive) return true;
-      if (!re.pausedAt) return false;
-      if (re.pausedAt.startsWith(currentMonthStrCalc)) {
-        const pauseDay = parseInt(re.pausedAt.substring(8, 10));
-        return pauseDay > re.dueDateDay;
-      }
-      return false;
-    });
-
-    activeRecsForCalculations.forEach(re => {
-
-      const normAmount = getNormalizedAmount(re.amount, re.frequency);
-      totalRecAmount += normAmount;
-
-      let sharePctA = 50;
-      let sharePctB = 50;
-
-      if (re.splitMethod === 'income') {
-        const totalIncome = household.incomeA + household.incomeB;
-        if (totalIncome > 0) {
-          sharePctA = (household.incomeA / totalIncome) * 100;
-          sharePctB = (household.incomeB / totalIncome) * 100;
-        }
-      } else if (re.splitMethod === 'percentage' && re.splitDetails) {
-        sharePctA = re.splitDetails.A;
-        sharePctB = re.splitDetails.B;
-      }
-
-      recShareA += (normAmount * sharePctA) / 100;
-      recShareB += (normAmount * sharePctB) / 100;
-
-      categorySpentMap[re.category] = (categorySpentMap[re.category] || 0) + normAmount;
-      categoryCountMap[re.category] = (categoryCountMap[re.category] || 0) + 1;
-    });
-
-    const recSharePctA = totalRecAmount > 0 ? Math.round((recShareA / totalRecAmount) * 100) : 50;
-    const recSharePctB = totalRecAmount > 0 ? 100 - recSharePctA : 50;
-
-
-
-
-    // Calculate next due subscription
     const now = new Date();
-    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const pendingRecs = recurringExpenses.filter(re => {
-      if (!re.isActive) return false;
-      if (!isRecurringDueInMonth(re, currentMonthStr, expenses, now)) return false;
-      if (re.skippedMonths?.includes(currentMonthStr)) return false;
-      return !isRecurringPaidForMonth(re, expenses, currentMonthStr);
-    });
-    const currentDay = now.getDate(); // e.g., 9
+    const currentYear = now.getFullYear();
+    const currentMonthIdx = now.getMonth();
+    const currentMonthStr = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}`;
+    const currentDay = now.getDate();
 
-    const formatDaysUntil = (days: number) => {
-      if (days === 0) return 'Today';
-      if (days === 1) return 'Tomorrow';
-      if (days < 0) return `Overdue by ${Math.abs(days)} days`;
-      return `Due in ${days} days`;
-    };
+    const visibleRecs = recurringExpenses.filter(re => isRecurringVisibleToUser(re, currentUser));
+    const scopeFilteredRecs = isSolo || recOwnershipFilter === 'all'
+      ? visibleRecs
+      : visibleRecs.filter(re =>
+          recOwnershipFilter === 'personal' ? isPersonalRecurring(re) : !isPersonalRecurring(re)
+        );
 
+    const activeRecs = scopeFilteredRecs.filter(re => re.isActive);
+    const pausedRecs = scopeFilteredRecs.filter(re => !re.isActive);
 
-    const periodLabel = recPeriod === 'monthly' ? 'Monthly Commitments' : 'Yearly Commitments';
-    const periodSuffix = recPeriod === 'monthly' ? '/mo' : '/yr';
-    const pausedRecs = recurringExpenses.filter(re => !re.isActive);
-
-    const matchesTypeFilter = (re: RecurringExpense) => {
-      if (recTypeFilter === 'all') return true;
-      const isBill = Boolean(re.type && re.type !== 'Subscription');
-      return recTypeFilter === 'bills' ? isBill : !isBill;
-    };
-
-    const filteredBills = activeBills.filter(matchesTypeFilter);
-    const filteredSubs = activeSubs.filter(matchesTypeFilter);
-    const filteredPaused = pausedRecs.filter(matchesTypeFilter);
-
-    const renderRecWidgetHeader = (
-      icon: React.ReactNode,
-      title: string,
-      rightAction?: React.ReactNode,
-      onClickHeader?: () => void
-    ) => (
-      <div
-        className="fold-widget-header"
-        onClick={onClickHeader}
-        style={onClickHeader ? { cursor: 'pointer' } : undefined}
-      >
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.45rem',
-          fontSize: '0.92rem',
-          fontWeight: 600,
-          color: 'var(--text-secondary)',
-          letterSpacing: '-0.01em',
-          fontFamily: 'var(--font-sans)',
-        }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-secondary)', flexShrink: 0 }}>
-            {icon}
-          </span>
-          <span>{title}</span>
-        </span>
-        {rightAction}
-      </div>
-    );
-
-    const renderCommitmentRow = (re: RecurringExpense, isLast: boolean, isPaused = false) => {
-      const isSplit =
-        re.splitMethod === 'equal' ||
-        re.splitMethod === 'income' ||
-        (re.splitMethod === 'percentage' && re.splitDetails && re.splitDetails.A !== 100 && re.splitDetails.B !== 100);
-      const dueLabel = getNextRecurringDueInfo(re, expenses, now).formattedDueDate;
-      const freqLabel = re.frequency.charAt(0).toUpperCase() + re.frequency.slice(1);
-      const splitLabel =
-        re.splitMethod === 'equal' ? '50/50' :
-        re.splitMethod === 'income' ? 'Income' :
-        re.splitMethod === 'none' ? 'No Split' : 'Custom';
-      const payerName = re.paidBy === 'A' ? household.nameA : household.nameB;
-
+    const renderRecScopeFilterBar = () => {
+      if (isSolo || visibleRecs.length === 0) return null;
       return (
-        <div
-          key={re.id}
-          onClick={() => {
-            triggerHaptic('light');
-            setSelectedDetailRec(re);
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.82rem 0',
-            borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
-            gap: '0.75rem',
-            cursor: 'pointer',
-            opacity: isPaused ? 0.68 : 1,
-            fontFamily: 'var(--font-sans)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
-            <div className="fold-icon-squircle" style={{ width: '40px', height: '40px', flexShrink: 0 }}>
-              {(() => {
-                const catIcon = categories.find(c => c.id === re.category)?.icon;
-                const resolved = resolveItemIcon(re, catIcon);
-                return resolved && (isBrandIconKey(resolved) || re.icon)
-                  ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 22 : 18} color={isPaused ? 'var(--text-muted)' : 'var(--text-primary)'} />
-                  : getCategoryIcon(re.category, 18, isPaused ? 'var(--text-muted)' : 'var(--text-primary)');
-              })()}
-            </div>
-
-            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
-              <p
-                style={{
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  color: isPaused ? 'var(--text-muted)' : 'var(--text-primary)',
-                  margin: 0,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  lineHeight: 1.25,
-                  textDecoration: isPaused ? 'line-through' : 'none',
-                  letterSpacing: '-0.01em',
-                  fontFamily: 'var(--font-sans)',
-                }}
-                title={re.title}
-              >
-                {re.title}
-              </p>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
-                <span style={{ fontSize: '0.73rem', fontWeight: 500, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {dueLabel} · {freqLabel}
-                </span>
-                {isPaused && (
-                  <span
-                    className="fold-tag-pill"
-                    style={{
-                      color: 'var(--semantic-negative)',
-                      background: 'var(--semantic-negative-bg)',
-                      borderColor: 'var(--semantic-negative-border)',
-                      fontSize: '0.62rem',
-                      padding: '1px 6px'
-                    }}
-                  >
-                    Paused
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem', flexShrink: 0 }}>
-            <FoldAmount
-              value={re.amount}
-              sign=""
-              overridePrecision={0}
-              fontSize="1rem"
-              color={isPaused ? 'var(--text-muted)' : 'var(--text-primary)'}
-            />
-            {!isSolo && (
-              <span style={{ fontSize: '0.69rem', fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                {payerName}{isSplit ? ` · ${splitLabel}` : ''}
-              </span>
-            )}
-          </div>
-        </div>
-      );
-    };
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', fontFamily: 'var(--font-sans)' }}>
-        {/* Top Period Switcher + Calendar Button + Filter Pills */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
-            <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
-              {(['monthly', 'yearly'] as const).map(p => (
-                <label
-                  key={p}
-                  htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
-                  role="button"
-                  tabIndex={0}
-                  className={`segment-tab ${recPeriod === p ? 'active' : ''}`}
-                  onClick={() => {
-                    triggerHaptic('light', { skipIosSwitch: true });
-                    setRecPeriod(p);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      triggerHaptic('light');
-                      setRecPeriod(p);
-                    }
-                  }}
-                  style={{
-                    textTransform: 'capitalize',
-                    cursor: 'pointer',
-                    touchAction: 'manipulation',
-                    userSelect: 'none',
-                    WebkitUserSelect: 'none',
-                    WebkitTouchCallout: 'none',
-                  }}
-                >
-                  {p}
-                </label>
-              ))}
-            </div>
-
+        <div className="fold-filter-pill-row" role="tablist" aria-label="Recurring scope filter">
+          {([
+            { id: 'all', label: 'All' },
+            { id: 'shared', label: 'Shared' },
+            { id: 'personal', label: 'Personal' },
+          ] as const).map((pill) => (
             <label
+              key={pill.id}
               htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
-              role="button"
+              role="tab"
               tabIndex={0}
+              aria-selected={recOwnershipFilter === pill.id}
               onClick={() => {
                 triggerHaptic('light', { skipIosSwitch: true });
-                setShowCalendarModal(true);
+                setRecOwnershipFilter(pill.id);
+                setSelectedCalendarDay(null);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   triggerHaptic('light');
-                  setShowCalendarModal(true);
+                  setRecOwnershipFilter(pill.id);
+                  setSelectedCalendarDay(null);
                 }
               }}
+              className={`fold-filter-pill ${recOwnershipFilter === pill.id ? 'active' : ''}`}
               style={{
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '9999px',
-                color: 'var(--text-primary)',
-                height: '32px',
-                padding: '0 0.78rem',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                fontFamily: 'var(--font-sans)',
-                flexShrink: 0,
                 touchAction: 'manipulation',
                 userSelect: 'none',
                 WebkitUserSelect: 'none',
                 WebkitTouchCallout: 'none',
               }}
             >
-              <Calendar size={12} style={{ opacity: 0.85, flexShrink: 0 }} />
-              <span>Calendar</span>
+              {pill.label}
             </label>
-          </div>
+          ))}
+        </div>
+      );
+    };
 
-          {recurringExpenses.length > 0 && (
-            <div className="fold-filter-pill-row" role="tablist" aria-label="Recurring type filter">
-              {([
-                { id: 'all', label: `All (${activeRecs.length})` },
-                { id: 'bills', label: `Bills (${activeBills.length})` },
-                { id: 'subs', label: `Subscriptions (${activeSubs.length})` },
-              ] as const).map((pill) => (
+    const openNewRecurringModal = () => {
+      triggerHaptic('light');
+      setEditingRecId(null);
+      setRecTitle('');
+      setRecAmount('');
+      setRecDueDate(new Date().toISOString().split('T')[0]);
+      setRecPaidBy(currentUser);
+      setRecOwnership(isSolo ? 'mine' : recOwnershipFilter === 'personal' ? 'mine' : 'ours');
+      setRecSplitMethod('equal');
+      setRecFrequency('monthly');
+      setRecIcon(undefined);
+      setShowAddRecForm(true);
+    };
+
+    const formatCountdown = (days: number) => {
+      if (days === 0) return 'Due today';
+      if (days === 1) return 'Due tomorrow';
+      if (days < 0) return `Overdue by ${Math.abs(days)}d`;
+      return `Due in ${days} days`;
+    };
+
+    // Manage view (Active | Paused, frequency-grouped with exact cycle totals)
+    if (recViewMode === 'passbook') {
+      const passbookItems = passbookTab === 'active' ? activeRecs : pausedRecs;
+      const frequencyOrder: Array<{ key: RecurringExpense['frequency']; label: string }> = [
+        { key: 'monthly', label: 'Every month' },
+        { key: 'yearly', label: 'Every year' },
+        { key: 'quarterly', label: 'Every quarter' },
+        { key: 'biweekly', label: 'Every 2 weeks' },
+        { key: 'weekly', label: 'Every week' },
+        { key: 'daily', label: 'Every day' },
+      ];
+
+      return (
+        <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.05rem', fontFamily: 'var(--font-sans)' }}>
+          {renderRecScopeFilterBar()}
+
+          {/* Active | Paused Segment Tabs */}
+          <div className="segment-tabs" style={{ marginBottom: 0 }}>
+            {([
+              { id: 'active', label: `Active (${activeRecs.length})` },
+              { id: 'paused', label: `Paused (${pausedRecs.length})` },
+            ] as const).map((tab) => {
+              const isSelected = passbookTab === tab.id;
+              return (
                 <label
-                  key={pill.id}
+                  key={tab.id}
                   htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
                   role="tab"
                   tabIndex={0}
-                  aria-selected={recTypeFilter === pill.id}
+                  aria-selected={isSelected}
+                  className={`segment-tab ${isSelected ? 'active' : ''}`}
                   onClick={() => {
                     triggerHaptic('light', { skipIosSwitch: true });
-                    setRecTypeFilter(pill.id);
+                    setPassbookTab(tab.id);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       triggerHaptic('light');
-                      setRecTypeFilter(pill.id);
+                      setPassbookTab(tab.id);
                     }
                   }}
-                  className={`fold-filter-pill ${recTypeFilter === pill.id ? 'active' : ''}`}
                   style={{
+                    cursor: 'pointer',
                     touchAction: 'manipulation',
                     userSelect: 'none',
                     WebkitUserSelect: 'none',
-                    WebkitTouchCallout: 'none',
                   }}
                 >
-                  {pill.label}
+                  {tab.label}
                 </label>
-              ))}
+              );
+            })}
+          </div>
+
+          {/* Primary Add CTA */}
+          <button
+            type="button"
+            className="fold-pill-navy"
+            onClick={openNewRecurringModal}
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              borderRadius: '14px',
+              padding: '0.86rem 1rem',
+              fontSize: '0.92rem',
+              gap: '0.45rem',
+            }}
+          >
+            <Plus size={17} />
+            <span>Add a new recurring commitment</span>
+          </button>
+
+          {/* Frequency-Grouped Lists with Exact Cycle Totals */}
+          {passbookItems.length === 0 ? (
+            <div className="fold-inner-card" style={{ padding: '2rem 1.25rem', textAlign: 'center', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+              {passbookTab === 'active'
+                ? 'No active recurring commitments yet.'
+                : 'No paused commitments.'}
             </div>
-          )}
-        </div>
+          ) : (
+            frequencyOrder.map((freqGroup) => {
+              const items = passbookItems
+                .filter(re => re.frequency === freqGroup.key)
+                .sort((a, b) => a.dueDateDay - b.dueDateDay);
+              if (items.length === 0) return null;
+              const groupTotal = items.reduce((sum, r) => sum + r.amount, 0);
 
-        {/* Fold Commitments Summary Widget Frame */}
-        {recurringExpenses.length > 0 && (
-          <div className="fold-widget-frame">
-            {renderRecWidgetHeader(
-              <RefreshCw size={15} />,
-              periodLabel,
-              <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
-                {activeRecs.length} active
-              </span>
-            )}
-            <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-              <div style={{ padding: '1.05rem 1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', minWidth: 0 }}>
-                  <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                    Total Scheduled
-                  </span>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                    {activeBills.length} {activeBills.length === 1 ? 'bill' : 'bills'} · {activeSubs.length} {activeSubs.length === 1 ? 'subscription' : 'subscriptions'}
-                  </span>
-                </div>
+              let groupShareA = 0;
+              let groupShareB = 0;
+              items.forEach((re) => {
+                let pctA = 50;
+                if (isPersonalRecurring(re) || re.splitMethod === 'none') {
+                  pctA = re.paidBy === 'A' ? 100 : 0;
+                } else if (re.splitMethod === 'income') {
+                  const totalInc = household.incomeA + household.incomeB;
+                  pctA = totalInc > 0
+                    ? (household.incomeA / totalInc) * 100
+                    : (re.splitDetails?.A ?? 50);
+                } else if (re.splitMethod !== 'equal') {
+                  const totalDet = (re.splitDetails?.A ?? 0) + (re.splitDetails?.B ?? 0);
+                  pctA = totalDet > 0 ? ((re.splitDetails?.A ?? 0) / totalDet) * 100 : 50;
+                }
+                groupShareA += (re.amount * pctA) / 100;
+                groupShareB += (re.amount * (100 - pctA)) / 100;
+              });
+              const groupPctA = groupTotal > 0 ? Math.round((groupShareA / groupTotal) * 100) : 50;
+              const groupPctB = 100 - groupPctA;
+              const showPartnerSplitStrip = !isSolo && passbookTab === 'active' && recOwnershipFilter !== 'personal';
 
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.24rem', flexShrink: 0 }}>
-                  <FoldAmount value={Math.round(totalRecAmount)} sign="" overridePrecision={0} fontSize="1.82rem" color="var(--text-primary)" />
-                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-muted)' }}>{periodSuffix}</span>
-                </div>
-              </div>
-
-              {!isSolo && (
-                <div
-                  className="tabular"
-                  style={{
-                    borderTop: '1px solid var(--fold-divider)',
-                    padding: '0.76rem 1.1rem',
+              return (
+                <div key={freqGroup.key} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <div style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
-                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)', flexShrink: 0 }} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      {household.nameA} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(recShareA).toLocaleString()}</strong> ({recSharePctA}%)
+                    gap: '0.5rem',
+                    padding: '0 0.25rem 0.35rem 0.25rem',
+                    borderBottom: '1px solid var(--fold-divider)',
+                  }}>
+                    <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      {freqGroup.label}{' '}
+                      <span className="tabular" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                        ({items.length})
+                      </span>
                     </span>
+                    <FoldAmount value={Math.round(groupTotal)} sign="" overridePrecision={0} fontSize="0.96rem" color="var(--text-primary)" />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.38rem', minWidth: 0 }}>
-                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      {household.nameB} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(recShareB).toLocaleString()}</strong> ({recSharePctB}%)
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* NEXT DUE & OVERDUE OBLIGATIONS */}
-        {pendingRecs.length > 0 && (
-          <div className="fold-widget-frame animate-fade-in">
-            {renderRecWidgetHeader(
-              <CircleAlert size={15} style={{ color: 'var(--semantic-negative)' }} />,
-              'Unpaid Due',
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span
-                  className="fold-tag-pill tabular"
-                  style={{
-                    color: 'var(--semantic-negative)',
-                    background: 'var(--semantic-negative-bg)',
-                    borderColor: 'var(--semantic-negative-border)',
-                    fontSize: '0.68rem',
-                  }}
-                >
-                  {pendingRecs.length}
-                </span>
-                <ChevronDown
-                  size={15}
-                  style={{
-                    color: 'var(--text-muted)',
-                    transform: unpaidExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
-              </div>,
-              () => {
-                triggerHaptic('light');
-                setUnpaidExpanded(!unpaidExpanded);
-              }
-            )}
-
-            {unpaidExpanded && (
-              <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
-                {[...pendingRecs]
-                  .sort((a, b) => a.dueDateDay - b.dueDateDay)
-                  .map((re, index, arr) => {
-                    const itemDaysUntil = re.dueDateDay - currentDay;
-                    const isOverdue = itemDaysUntil < 0;
-                    const isLast = index === arr.length - 1;
-                    const monthShort = new Date(currentMonthStr + '-01T00:00:00').toLocaleDateString('en-US', { month: 'short' });
-                    return (
-                      <div
-                        key={re.id}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          setSelectedDetailRec(re);
-                        }}
-                        style={{
+                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+                    {showPartnerSplitStrip && (
+                      <div style={{
+                        background: 'var(--bg-well)',
+                        padding: '0.78rem 1rem',
+                        borderBottom: '1px solid var(--fold-divider)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.45rem',
+                      }}>
+                        <div style={{
+                          height: '4px',
+                          borderRadius: '9999px',
+                          background: 'var(--fold-tray-bg)',
+                          overflow: 'hidden',
+                          width: '100%',
+                        }}>
+                          <div style={{
+                            width: `${groupPctA}%`,
+                            height: '100%',
+                            background: 'var(--accent)',
+                            borderRadius: '9999px',
+                            transition: 'width 0.3s ease',
+                          }} />
+                        </div>
+                        <div className="tabular" style={{
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          padding: '0.8rem 0',
-                          borderBottom: isLast ? 'none' : '1px solid var(--fold-divider)',
-                          cursor: 'pointer',
-                          gap: '0.75rem'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
-                          <div className="fold-date-badge">
-                            <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                              {String(re.dueDateDay).padStart(2, '0')}
+                          gap: '0.6rem',
+                          fontSize: '0.78rem',
+                          color: 'var(--text-secondary)',
+                        }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {household.nameA} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareA).toLocaleString()}</strong>{' '}
+                              <span style={{ color: 'var(--text-muted)' }}>({groupPctA}%)</span>
                             </span>
-                            <span style={{ fontSize: '0.56rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                              {monthShort}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {household.nameB} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareB).toLocaleString()}</strong>{' '}
+                              <span style={{ color: 'var(--text-muted)' }}>({groupPctB}%)</span>
                             </span>
-                          </div>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    {items.map((re, idx) => {
+                      const dueInfo = getNextRecurringDueInfo(re, expenses, now);
+                      const catIcon = categories.find(c => c.id === re.category)?.icon;
+                      const resolved = resolveItemIcon(re, catIcon);
+                      const payerLabel = re.paidBy === currentUser ? 'You' : (re.paidBy === 'A' ? household.nameA : household.nameB);
 
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.38rem', fontFamily: 'var(--font-sans)' }}>
-                              {(() => {
-                                const catIcon = categories.find(c => c.id === re.category)?.icon;
-                                const resolved = resolveItemIcon(re, catIcon);
-                                return resolved && (isBrandIconKey(resolved) || re.icon)
-                                  ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 16 : 14} color="var(--text-secondary)" />
-                                  : getCategoryIcon(re.category, 14, 'var(--text-secondary)');
-                              })()}
-                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{re.title}</span>
-                            </p>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
-                              <span
-                                className="fold-tag-pill"
-                                style={{
-                                  color: isOverdue ? 'var(--semantic-negative)' : 'var(--text-secondary)',
-                                  background: isOverdue ? 'var(--semantic-negative-bg)' : 'var(--bg-well)',
-                                  borderColor: isOverdue ? 'var(--semantic-negative-border)' : 'var(--border-color)',
-                                }}
-                              >
-                                {formatDaysUntil(itemDaysUntil)}
+                      return (
+                        <div
+                          key={re.id}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setSelectedDetailRec(re);
+                          }}
+                          style={{
+                            borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                            padding: '0.92rem 1rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.8rem',
+                            cursor: 'pointer',
+                            opacity: re.isActive ? 1 : 0.7,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
+                            <div className="fold-icon-squircle" style={{ width: '42px', height: '42px', flexShrink: 0 }}>
+                              {resolved && (isBrandIconKey(resolved) || re.icon)
+                                ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 23 : 19} color="var(--text-primary)" />
+                                : getCategoryIcon(re.category, 19, 'var(--text-primary)')}
+                            </div>
+
+                            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
+                              <span style={{
+                                fontFamily: 'var(--font-title)',
+                                fontSize: '0.96rem',
+                                fontWeight: 600,
+                                color: 'var(--text-primary)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {re.title}
                               </span>
-                              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                                {getNextRecurringDueInfo(re, expenses, now).formattedDueDate}
+                              <span className="tabular" style={{
+                                fontSize: '0.8rem',
+                                color: 'var(--text-muted)',
+                                fontWeight: 500,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {currency}{re.amount.toLocaleString()}
+                                {re.isActive ? ` · ${formatCountdown(dueInfo.daysUntil)}` : ' · Paused'}
+                                {!isSolo ? (isPersonalRecurring(re) ? ' · Personal' : ` · ${payerLabel}`) : ''}
                               </span>
                             </div>
                           </div>
-                        </div>
 
-                        <div style={{ flexShrink: 0 }}>
-                          <FoldAmount value={re.amount} sign="" overridePrecision={0} fontSize="1rem" />
+                          <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      );
+    }
+
+    // Main View: Calendar-First Bills & Commitments Screen
+    const [calYear, calMonth1] = recCalendarMonth.split('-').map(Number);
+    const calMonth0 = calMonth1 - 1;
+    const firstDayIndex = new Date(calYear, calMonth0, 1).getDay();
+    const totalDays = new Date(calYear, calMonth0 + 1, 0).getDate();
+    const isCurrentMonthSelected = recCalendarMonth === currentMonthStr;
+    const isPastMonthSelected = recCalendarMonth < currentMonthStr;
+
+    const monthOptions: Array<{ value: string; label: string }> = [];
+    for (let offset = -5; offset <= 4; offset++) {
+      const d = new Date(currentYear, currentMonthIdx + offset, 1);
+      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const lbl = d.toLocaleDateString('en-US', { month: 'long', year: '2-digit' }).replace(' ', " '");
+      monthOptions.push({ value: val, label: lbl });
+    }
+    const selectedCalMonthLabel = monthOptions.find(o => o.value === recCalendarMonth)?.label ||
+      new Date(calYear, calMonth0, 1).toLocaleDateString('en-US', { month: 'long', year: '2-digit' }).replace(' ', " '");
+    const monthBadgeShort = new Date(calYear, calMonth0, 1).toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+
+    const isMondayFirst = firstWeekday === 'Monday';
+    const weekdayHeaders = isMondayFirst
+      ? ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+      : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const gridOffset = isMondayFirst ? (firstDayIndex + 6) % 7 : firstDayIndex;
+    const gridCells: Array<number | null> = [
+      ...Array(gridOffset).fill(null),
+      ...Array.from({ length: totalDays }, (_, i) => i + 1),
+    ];
+
+    const monthScheduledRecs = scopeFilteredRecs.filter(
+      re => re.isActive && isRecurringDueInMonth(re, recCalendarMonth, expenses, now) && !re.skippedMonths?.includes(recCalendarMonth)
+    );
+
+    const getEffectiveDayInMonth = (dueDay: number) => Math.max(1, Math.min(dueDay || 1, totalDays));
+
+    const classifyItemStatus = (re: RecurringExpense): 'paid' | 'overdue' | 'upcoming' => {
+      if (isRecurringPaidForMonth(re, expenses, recCalendarMonth)) return 'paid';
+      const effDay = getEffectiveDayInMonth(re.dueDateDay);
+      if (isPastMonthSelected || (isCurrentMonthSelected && effDay < currentDay)) {
+        return 'overdue';
+      }
+      return 'upcoming';
+    };
+
+    const upcomingItems = monthScheduledRecs.filter(re => classifyItemStatus(re) === 'upcoming').sort((a, b) => a.dueDateDay - b.dueDateDay);
+    const overdueItems = monthScheduledRecs.filter(re => classifyItemStatus(re) === 'overdue').sort((a, b) => a.dueDateDay - b.dueDateDay);
+    const paidItems = monthScheduledRecs.filter(re => classifyItemStatus(re) === 'paid').sort((a, b) => a.dueDateDay - b.dueDateDay);
+
+    const upcomingTotal = upcomingItems.reduce((s, r) => s + r.amount, 0);
+    const overdueTotal = overdueItems.reduce((s, r) => s + r.amount, 0);
+    const paidTotal = paidItems.reduce((s, r) => s + r.amount, 0);
+
+    const clearedCount = paidItems.length;
+    const totalDueCount = monthScheduledRecs.length;
+    const clearedPct = totalDueCount > 0 ? Math.min(100, (clearedCount / totalDueCount) * 100) : 0;
+
+    const activeStatusList =
+      recStatusTab === 'upcoming'
+        ? upcomingItems
+        : recStatusTab === 'overdue'
+          ? overdueItems
+          : paidItems;
+
+    const displayedStatusList = selectedCalendarDay !== null
+      ? activeStatusList.filter(re => getEffectiveDayInMonth(re.dueDateDay) === selectedCalendarDay)
+      : activeStatusList;
+
+    return (
+      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.05rem', fontFamily: 'var(--font-sans)' }}>
+        {renderRecScopeFilterBar()}
+
+        {/* HERO CALENDAR CARD */}
+        <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
+          {/* Month Selector + Cleared Progress */}
+          <div style={{
+            padding: '1rem 1.05rem 0.7rem 1.05rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.65rem',
+          }}>
+            <div style={{
+              position: 'relative',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              cursor: 'pointer',
+            }}>
+              <span style={{
+                fontFamily: 'var(--font-title)',
+                fontSize: '1.04rem',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                letterSpacing: '-0.015em',
+              }}>
+                {selectedCalMonthLabel}
+              </span>
+              <ChevronDown size={15} style={{ color: 'var(--text-secondary)' }} />
+              <select
+                value={recCalendarMonth}
+                onChange={(e) => {
+                  triggerHaptic('light');
+                  setRecCalendarMonth(e.target.value);
+                  setSelectedCalendarDay(null);
+                }}
+                aria-label="Select bills month"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: 0,
+                  width: '100%',
+                  height: '100%',
+                  cursor: 'pointer',
+                }}
+              >
+                {monthOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
+                <circle cx="12" cy="12" r="9" fill="none" stroke="var(--bg-well)" strokeWidth="3" />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="9"
+                  fill="none"
+                  stroke={clearedPct >= 100 && totalDueCount > 0 ? 'var(--semantic-positive)' : 'var(--accent)'}
+                  strokeWidth="3"
+                  strokeDasharray={2 * Math.PI * 9}
+                  strokeDashoffset={(2 * Math.PI * 9) * (1 - clearedPct / 100)}
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="tabular" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Cleared {clearedCount} / {totalDueCount}
+              </span>
+            </div>
+          </div>
+
+          {/* Weekday Headers */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, 1fr)',
+            gap: '0.22rem',
+            padding: '0 0.75rem 0.25rem 0.75rem',
+            textAlign: 'center',
+          }}>
+            {weekdayHeaders.map((wd, idx) => (
+              <span key={`${wd}-${idx}`} style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', padding: '0.2rem 0' }}>
+                {wd}
+              </span>
+            ))}
+          </div>
+
+          {/* Calendar Day Grid with Inline Bill Icons + Status Dots */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(7, 1fr)',
+            gap: '0.28rem 0.22rem',
+            padding: '0.15rem 0.75rem 0.9rem 0.75rem',
+          }}>
+            {gridCells.map((day, idx) => {
+              if (day === null) {
+                return <div key={`empty-${idx}`} style={{ height: '42px' }} />;
+              }
+
+              const dayItems = monthScheduledRecs.filter(re => getEffectiveDayInMonth(re.dueDateDay) === day);
+              const isToday = isCurrentMonthSelected && currentDay === day;
+              const isSelected = selectedCalendarDay === day;
+
+              if (dayItems.length > 0) {
+                const firstItem = dayItems[0];
+                const hasOverdue = dayItems.some(i => classifyItemStatus(i) === 'overdue');
+                const hasUpcoming = dayItems.some(i => classifyItemStatus(i) === 'upcoming');
+                const dotColor = hasOverdue
+                  ? 'var(--semantic-negative)'
+                  : hasUpcoming
+                    ? 'var(--accent)'
+                    : 'var(--semantic-positive)';
+                const catIcon = categories.find(c => c.id === firstItem.category)?.icon;
+                const resolved = resolveItemIcon(firstItem, catIcon);
+
+                return (
+                  <div
+                    key={`day-${day}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      const nextDay = isSelected ? null : day;
+                      setSelectedCalendarDay(nextDay);
+                      if (nextDay !== null) {
+                        const statuses = dayItems.map(classifyItemStatus);
+                        if (!statuses.includes(recStatusTab)) {
+                          setRecStatusTab(statuses[0]);
+                        }
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        triggerHaptic('light');
+                        setSelectedCalendarDay(isSelected ? null : day);
+                      }
+                    }}
+                    style={{
+                      height: '42px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      position: 'relative',
+                      cursor: 'pointer',
+                    }}
+                    title={dayItems.map(i => `${i.title} (${currency}${i.amount})`).join(', ')}
+                  >
+                    <div
+                      className="fold-icon-squircle"
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '11px',
+                        borderColor: isSelected ? 'var(--fold-focus-border)' : isToday ? 'var(--accent)' : 'var(--border-color)',
+                        borderWidth: isSelected || isToday ? '2px' : '1px',
+                        background: isSelected ? 'var(--accent-light)' : undefined,
+                      }}
+                    >
+                      {resolved && (isBrandIconKey(resolved) || firstItem.icon)
+                        ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 19 : 16} color="var(--text-primary)" />
+                        : getCategoryIcon(firstItem.category, 16, 'var(--text-primary)')}
+                    </div>
+
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '0px',
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '50%',
+                        background: dotColor,
+                        border: '1.5px solid var(--bg-card)',
+                      }}
+                    />
+
+                    {dayItems.length > 1 && (
+                      <span
+                        className="tabular"
+                        style={{
+                          position: 'absolute',
+                          top: '-1px',
+                          right: '2px',
+                          minWidth: '14px',
+                          height: '14px',
+                          borderRadius: '9999px',
+                          background: 'var(--fold-navy-btn)',
+                          color: 'var(--fold-navy-btn-text)',
+                          fontSize: '0.58rem',
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '0 3px',
+                        }}
+                      >
+                        {dayItems.length}
+                      </span>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={`day-${day}`}
+                  onClick={() => {
+                    if (selectedCalendarDay !== null) {
+                      triggerHaptic('light');
+                      setSelectedCalendarDay(null);
+                    }
+                  }}
+                  style={{
+                    height: '42px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: selectedCalendarDay !== null ? 'pointer' : 'default',
+                  }}
+                >
+                  <span
+                    className="tabular"
+                    style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '0.88rem',
+                      fontWeight: isToday ? 800 : 600,
+                      color: isToday ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      border: isToday ? '1.5px solid var(--fold-focus-border)' : '1px solid transparent',
+                      background: isToday ? 'var(--bg-well)' : 'transparent',
+                    }}
+                  >
+                    {day}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 3-Column Upcoming / Overdue / Paid Strip */}
+          <div style={{
+            borderTop: '1px solid var(--fold-divider)',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            padding: '0.88rem 0.9rem',
+            gap: '0.45rem',
+          }}>
+            {([
+              { key: 'upcoming', label: 'Upcoming', total: upcomingTotal, dot: 'var(--accent)', amtColor: 'var(--text-primary)' },
+              { key: 'overdue', label: 'Overdue', total: overdueTotal, dot: 'var(--semantic-negative)', amtColor: overdueTotal > 0 ? 'var(--semantic-negative)' : 'var(--text-primary)' },
+              { key: 'paid', label: 'Paid', total: paidTotal, dot: 'var(--semantic-positive)', amtColor: paidTotal > 0 ? 'var(--semantic-positive)' : 'var(--text-primary)' },
+            ] as const).map((col) => (
+              <div
+                key={col.key}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setRecStatusTab(col.key);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setRecStatusTab(col.key);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.2rem',
+                  cursor: 'pointer',
+                  padding: '0.2rem 0.25rem',
+                  borderRadius: '10px',
+                  background: recStatusTab === col.key ? 'var(--bg-well)' : 'transparent',
+                  transition: 'background 0.15s ease',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: col.dot, flexShrink: 0 }} />
+                  <span>{col.label}</span>
+                </span>
+                <div style={{ paddingLeft: '0.62rem' }}>
+                  <FoldAmount value={Math.round(col.total)} sign="" overridePrecision={0} fontSize="1.05rem" color={col.amtColor} />
+                </div>
               </div>
-            )}
+            ))}
+          </div>
+        </div>
+
+        {/* UPCOMING | OVERDUE | PAID SEGMENT TABS */}
+        <div className="segment-tabs" style={{ marginBottom: 0 }}>
+          {([
+            { id: 'upcoming', label: `Upcoming${upcomingItems.length > 0 ? ` (${upcomingItems.length})` : ''}` },
+            { id: 'overdue', label: `Overdue${overdueItems.length > 0 ? ` (${overdueItems.length})` : ''}` },
+            { id: 'paid', label: `Paid${paidItems.length > 0 ? ` (${paidItems.length})` : ''}` },
+          ] as const).map((tab) => {
+            const isSelected = recStatusTab === tab.id;
+            return (
+              <label
+                key={tab.id}
+                htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                role="tab"
+                tabIndex={0}
+                aria-selected={isSelected}
+                className={`segment-tab ${isSelected ? 'active' : ''}`}
+                onClick={() => {
+                  triggerHaptic('light', { skipIosSwitch: true });
+                  setRecStatusTab(tab.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('light');
+                    setRecStatusTab(tab.id);
+                  }
+                }}
+                style={{
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                }}
+              >
+                {tab.label}
+              </label>
+            );
+          })}
+        </div>
+
+        {/* Day filter chip when tapped on calendar */}
+        {selectedCalendarDay !== null && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.2rem' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Showing {monthBadgeShort} {selectedCalendarDay}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setSelectedCalendarDay(null);
+              }}
+              className="fold-tag-pill"
+              style={{ cursor: 'pointer' }}
+            >
+              Show all days
+            </button>
           </div>
         )}
 
-        {/* ACTIVE COMMITMENTS - Bills & Subscriptions */}
+        {/* COMMITMENT CARDS FOR SELECTED STATUS TAB */}
         {activeRecs.length === 0 ? (
-          <div className="fold-widget-frame">
-            {renderRecWidgetHeader(<CalendarDays size={15} />, 'Commitments')}
-            <div className="fold-inner-card" style={{ padding: '1.85rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
-              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                No active commitments yet. Tap + below to track bills or subscriptions.
-              </div>
-              <button
-                type="button"
-                className="fold-pill-navy"
-                onClick={() => {
-                  setEditingRecId(null);
-                  setRecTitle('');
-                  setRecAmount('');
-                  setRecDueDate(new Date().toISOString().split('T')[0]);
-                  setRecPaidBy(currentUser);
-                  setRecSplitMethod('equal');
-                  setRecFrequency('monthly');
-                  setRecIcon(undefined);
-                  setShowAddRecForm(true);
-                }}
-                style={{ padding: '0.58rem 1.15rem', fontSize: '0.78rem' }}
-              >
-                <Plus size={14} />
-                <span>Add Recurring Commitment</span>
-              </button>
+          <div className="fold-inner-card" style={{ padding: '1.85rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
+            <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+              No recurring bills or subscriptions tracked yet.
             </div>
+            <button
+              type="button"
+              className="fold-pill-navy"
+              onClick={openNewRecurringModal}
+              style={{ padding: '0.62rem 1.2rem', fontSize: '0.84rem' }}
+            >
+              <Plus size={15} />
+              <span>Add Recurring Commitment</span>
+            </button>
+          </div>
+        ) : displayedStatusList.length === 0 ? (
+          <div className="fold-inner-card" style={{ padding: '1.65rem 1.25rem', textAlign: 'center', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+            {selectedCalendarDay !== null
+              ? `No ${recStatusTab} items on ${monthBadgeShort} ${selectedCalendarDay}.`
+              : recStatusTab === 'overdue'
+                ? 'All caught up — no overdue bills this month.'
+                : recStatusTab === 'paid'
+                  ? 'No bills or subscriptions marked paid yet this month.'
+                  : 'No upcoming items remaining for this month.'}
           </div>
         ) : (
-          <>
-            {filteredBills.length > 0 && (
-              <div className="fold-widget-frame">
-                {renderRecWidgetHeader(
-                  <Receipt size={15} />,
-                  'Recurring Bills',
-                  <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
-                    {filteredBills.length}
-                  </span>
-                )}
-                <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
-                  {filteredBills.map((re, idx) => renderCommitmentRow(re, idx === filteredBills.length - 1))}
-                </div>
-              </div>
-            )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {displayedStatusList.map((re) => {
+              const effDay = getEffectiveDayInMonth(re.dueDateDay);
+              const dueDateObj = new Date(calYear, calMonth0, effDay);
+              const startToday = new Date(currentYear, currentMonthIdx, currentDay);
+              const diffDays = Math.ceil((dueDateObj.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24));
+              const catIcon = categories.find(c => c.id === re.category)?.icon;
+              const resolved = resolveItemIcon(re, catIcon);
+              const payerLabel = re.paidBy === currentUser ? 'You' : (re.paidBy === 'A' ? household.nameA : household.nameB);
+              const statusSubtext =
+                recStatusTab === 'paid'
+                  ? `Paid · ${currency}${re.amount.toLocaleString()}`
+                  : `${formatCountdown(diffDays)} · ${currency}${re.amount.toLocaleString()}`;
+              const badgeHeaderColor = recStatusTab === 'paid' ? 'var(--semantic-positive)' : 'var(--semantic-negative)';
 
-            {filteredSubs.length > 0 && (
-              <div className="fold-widget-frame">
-                {renderRecWidgetHeader(
-                  <CreditCard size={15} />,
-                  'Subscriptions',
-                  <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
-                    {filteredSubs.length}
-                  </span>
-                )}
-                <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
-                  {filteredSubs.map((re, idx) => renderCommitmentRow(re, idx === filteredSubs.length - 1))}
-                </div>
-              </div>
-            )}
+              return (
+                <div
+                  key={re.id}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setSelectedDetailRec(re);
+                  }}
+                  className="fold-inner-card clickable"
+                  style={{
+                    padding: '0.92rem 1rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.8rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
+                    <div className="fold-icon-squircle" style={{ width: '42px', height: '42px', flexShrink: 0 }}>
+                      {resolved && (isBrandIconKey(resolved) || re.icon)
+                        ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 23 : 19} color="var(--text-primary)" />
+                        : getCategoryIcon(re.category, 19, 'var(--text-primary)')}
+                    </div>
 
-            {filteredBills.length === 0 && filteredSubs.length === 0 && (
-              <div className="fold-widget-frame">
-                <div className="fold-inner-card" style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  No {recTypeFilter === 'bills' ? 'recurring bills' : 'subscriptions'} found.
-                </div>
-              </div>
-            )}
-          </>
-        )}
+                    <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
+                      <span style={{
+                        fontFamily: 'var(--font-title)',
+                        fontSize: '0.96rem',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}>
+                        {re.title}
+                      </span>
+                      <span
+                        className="tabular"
+                        style={{
+                          fontSize: '0.8rem',
+                          fontWeight: recStatusTab === 'overdue' ? 600 : 500,
+                          color: recStatusTab === 'overdue' ? 'var(--semantic-negative)' : 'var(--text-muted)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {statusSubtext}{!isSolo ? (isPersonalRecurring(re) ? ' · Personal' : ` · ${payerLabel}`) : ''}
+                      </span>
+                    </div>
+                  </div>
 
-        {/* PAUSED ITEMS */}
-        {filteredPaused.length > 0 && (
-          <div className="fold-widget-frame">
-            {renderRecWidgetHeader(
-              <Clock size={15} />,
-              'Paused Items',
-              <span className="fold-tag-pill tabular" style={{ background: 'var(--bg-card)', fontSize: '0.68rem' }}>
-                {filteredPaused.length}
-              </span>
-            )}
-            <div className="fold-inner-card" style={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}>
-              {filteredPaused.map((re, idx) => renderCommitmentRow(re, idx === filteredPaused.length - 1, true))}
-            </div>
+                  {/* Fold Calendar Date Badge (Red/Green top strip + Day + Month) */}
+                  <div
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '11px',
+                      overflow: 'hidden',
+                      background: 'var(--bg-app)',
+                      border: '1px solid var(--border-color)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div style={{ height: '8px', background: badgeHeaderColor, flexShrink: 0 }} />
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.05 }}>
+                      <span className="tabular" style={{ fontFamily: 'var(--font-title)', fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        {String(effDay).padStart(2, '0')}
+                      </span>
+                      <span style={{ fontSize: '0.56rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.03em' }}>
+                        {monthBadgeShort}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -4660,32 +4728,46 @@ const App: React.FC = () => {
 
                           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
                             {/* Top Total Summary Header */}
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '0.75rem',
-                                padding: '1.08rem 1.1rem',
-                                background: 'var(--bg-well)',
-                              }}
-                            >
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
-                                <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                                  Total used this month
-                                </span>
-                                <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                                  {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
-                                </span>
-                              </div>
-                              <FoldAmount
-                                value={Math.round(totalCreditSpent)}
-                                sign=""
-                                overridePrecision={0}
-                                fontSize="1.42rem"
-                                color="var(--text-primary)"
-                              />
-                            </div>
+                            {(() => {
+                              const totalCreditRewardsValue = creditAccounts.reduce((sum, acc) => {
+                                const cfg = resolveRewardConfig(acc);
+                                if (!cfg) return sum;
+                                return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap).totalValueInInr;
+                              }, 0);
+                              return (
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.75rem',
+                                    padding: '1.08rem 1.1rem',
+                                    background: 'var(--bg-well)',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
+                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                      Total used this month
+                                    </span>
+                                    <span className="tabular" style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                                      {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
+                                      {totalCreditRewardsValue > 0 && (
+                                        <span style={{ color: 'var(--semantic-positive)', fontWeight: 700 }}>
+                                          {' · '}~{currency}{totalCreditRewardsValue.toLocaleString()} rewards
+                                        </span>
+                                      )}
+                                    </span>
+                                  </div>
+                                  <FoldAmount
+                                    value={Math.round(totalCreditSpent)}
+                                    sign=""
+                                    overridePrecision={0}
+                                    fontSize="1.42rem"
+                                    color="var(--text-primary)"
+                                  />
+                                </div>
+                              );
+                            })()}
 
                             {creditAccounts.map((acc) => {
                               const limit = acc.limit || 0;
@@ -4700,7 +4782,8 @@ const App: React.FC = () => {
                                   : acc.owner === currentUser
                                     ? 'You'
                                     : partnerName;
-                              const reward = acc.rewardConfig
+                              const resolvedCfg = resolveRewardConfig(acc);
+                              const reward = resolvedCfg
                                 ? calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap)
                                 : null;
                               const accDisplayIcon = resolveAccountIcon(acc, '💳');
@@ -4817,7 +4900,7 @@ const App: React.FC = () => {
                                     </div>
                                   </div>
 
-                                  {acc.rewardConfig && reward && (
+                                  {resolvedCfg && reward && (
                                     <div
                                       style={{
                                         display: 'flex',
@@ -4828,17 +4911,22 @@ const App: React.FC = () => {
                                         borderRadius: '8px',
                                         background: 'var(--semantic-positive-bg)',
                                         color: 'var(--semantic-positive)',
-                                        fontSize: '0.73rem',
+                                        fontSize: '0.76rem',
                                         fontWeight: 700,
                                       }}
                                     >
                                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                                         <Check size={13} strokeWidth={2.5} />
-                                        <span>Rewards enabled</span>
+                                        <span>Rewards tracked</span>
                                       </span>
                                       {reward.totalPoints > 0 && (
                                         <span className="tabular">
-                                          +{reward.totalPoints.toLocaleString()} {acc.rewardConfig.unitName}
+                                          +{reward.totalPoints.toLocaleString()} {resolvedCfg.unitName}
+                                          {resolvedCfg.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
+                                            <span style={{ opacity: 0.85, fontWeight: 600 }}>
+                                              {' '}(~{currency}{reward.totalValueInInr.toLocaleString()})
+                                            </span>
+                                          )}
                                         </span>
                                       )}
                                     </div>
@@ -6307,8 +6395,39 @@ const App: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Paid By Row */}
+                    {/* Scope Row (Shared vs Personal) */}
                     {!isSolo && (
+                      <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
+                          Scope
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.4rem', flex: 1 }}>
+                          {([
+                            { id: 'ours', label: 'Shared', Icon: Users },
+                            { id: 'mine', label: 'Personal', Icon: Lock }
+                          ] as const).map(opt => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setRecOwnership(opt.id);
+                                if (opt.id === 'mine') {
+                                  setRecPaidBy(currentUser);
+                                }
+                              }}
+                              style={{ ...appChipStyle(recOwnership === opt.id), flex: 1 }}
+                            >
+                              {recOwnership === opt.id && <Check size={12} />}
+                              <opt.Icon size={12} />
+                              <span>{opt.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Paid By Row (Shared only) */}
+                    {!isSolo && recOwnership === 'ours' && (
                       <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                           Paid by
@@ -6406,8 +6525,8 @@ const App: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Split Method Row */}
-                    {!isSolo && (
+                    {/* Split Method Row (Shared only) */}
+                    {!isSolo && recOwnership === 'ours' && (
                       <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, minWidth: '58px', flexShrink: 0 }}>
                           Split
@@ -7414,17 +7533,60 @@ const App: React.FC = () => {
             )}
 
             {activeTab === 'subscriptions' && (
-              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                  <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowRecConfigSheet(true)}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
-                    aria-label="Recurring settings"
-                  >
-                    <MoreVertical size={20} />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    {recViewMode === 'passbook' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setRecViewMode('calendar');
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--text-primary)',
+                          cursor: 'pointer',
+                          padding: '0.25rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: '50%'
+                        }}
+                        aria-label="Back to Recurring Calendar"
+                      >
+                        <ArrowLeft size={20} />
+                      </button>
+                    )}
+                    <h2 style={{ fontSize: recViewMode === 'passbook' ? '1.35rem' : '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+                      {recViewMode === 'passbook' ? 'Manage Recurring' : 'Recurring'}
+                    </h2>
+                  </div>
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    {recViewMode === 'calendar' && (
+                      <button
+                        type="button"
+                        className="fold-pill-slate"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setRecViewMode('passbook');
+                        }}
+                        style={{ padding: '0.36rem 0.85rem', fontSize: '0.78rem' }}
+                      >
+                        Manage
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowRecConfigSheet(true)}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+                      aria-label="Recurring settings"
+                    >
+                      <MoreVertical size={20} />
+                    </button>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   {renderSubscriptionsManager()}
@@ -7444,6 +7606,7 @@ const App: React.FC = () => {
                   setBudgetFormMonth(month);
                   setIsAddingBudget(true);
                 }}
+                onAddBudget={() => setIsAddingBudget(true)}
                 onOpenSettings={() => setShowBudgetsSettingsSheet(true)}
               />
             )}
@@ -7493,6 +7656,8 @@ const App: React.FC = () => {
                       setIsAddingCategory(false);
                     }}
                     onOpenSubscriptions={() => {
+                      setRecViewMode('calendar');
+                      setSelectedCalendarDay(null);
                       if (pinnedTabs.includes('subscriptions')) {
                         setActiveTab('subscriptions');
                         setActiveSubScreen(null);
@@ -7531,12 +7696,19 @@ const App: React.FC = () => {
                       />
                     )}
                     {activeSubScreen === 'subscriptions' && (
-                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                      <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <button
                               type="button"
-                              onClick={() => setActiveSubScreen(null)}
+                              onClick={() => {
+                                triggerHaptic('light');
+                                if (recViewMode === 'passbook') {
+                                  setRecViewMode('calendar');
+                                } else {
+                                  setActiveSubScreen(null);
+                                }
+                              }}
                               style={{
                                 background: 'none',
                                 border: 'none',
@@ -7551,16 +7723,33 @@ const App: React.FC = () => {
                             >
                               <ArrowLeft size={20} />
                             </button>
-                            <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Recurring</h2>
+                            <h2 style={{ fontSize: recViewMode === 'passbook' ? '1.35rem' : '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>
+                              {recViewMode === 'passbook' ? 'Manage Recurring' : 'Recurring'}
+                            </h2>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowRecConfigSheet(true)}
-                            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
-                            aria-label="Recurring settings"
-                          >
-                            <MoreVertical size={20} />
-                          </button>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                            {recViewMode === 'calendar' && (
+                              <button
+                                type="button"
+                                className="fold-pill-slate"
+                                onClick={() => {
+                                  triggerHaptic('light');
+                                  setRecViewMode('passbook');
+                                }}
+                                style={{ padding: '0.36rem 0.85rem', fontSize: '0.78rem' }}
+                              >
+                                Manage
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setShowRecConfigSheet(true)}
+                              style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '0.25rem' }}
+                              aria-label="Recurring settings"
+                            >
+                              <MoreVertical size={20} />
+                            </button>
+                          </div>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                           {renderSubscriptionsManager()}
@@ -7599,6 +7788,7 @@ const App: React.FC = () => {
                           setBudgetFormMonth(month);
                           setIsAddingBudget(true);
                         }}
+                        onAddBudget={() => setIsAddingBudget(true)}
                         onBack={() => setActiveSubScreen(null)}
                         onOpenSettings={() => setShowBudgetsSettingsSheet(true)}
                       />
@@ -7745,8 +7935,8 @@ const App: React.FC = () => {
         </Suspense>
       </div>
 
-      {/* FLOATING ACTION BUTTON */}
-      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && !isAddingCategory && !isAddingMilestone && !showDashboardCustomizer && !showNotificationsDrawer && !notifDetailExpenseId && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger', 'subscriptions', 'savings', 'budgets', 'buckets', 'timeline', 'categories'].includes(activeSubScreen || activeTab) && (
+      {/* FLOATING ACTION BUTTON (Quick expense logging on Home & Summary) */}
+      {!showSettings && !showExpenseForm && !showAccountForm && !showAddRecForm && !isAddingBudget && !isAddingSavingsGoal && !isAddingBucket && editingBucketId === null && selectedDetailBucketId === null && !isAddingCategory && !isAddingMilestone && !showDashboardCustomizer && !showNotificationsDrawer && !notifDetailExpenseId && !showFabActionsSheet && !showRecConfigSheet && !showSettingsCustomizer && !selectedGoal && !selectedDetailRec && !showAccountsSettingsSheet && !showSpacesSettingsSheet && !showSavingsSettingsSheet && !showBudgetsSettingsSheet && ['dashboard', 'ledger'].includes(activeSubScreen || activeTab) && (
         <div
           className={`fab-container ${isFabScrollHidden ? 'is-scroll-hidden' : ''}`}
           style={{
@@ -8812,17 +9002,31 @@ const App: React.FC = () => {
 
                 {!isSolo && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0', borderTop: '1px solid var(--fold-divider)' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Split Method</span>
-                    <span style={{ fontWeight: 700, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                      <GitFork size={12} />
-                      {selectedDetailRec.splitMethod === 'equal' ? 'Equal' :
-                        selectedDetailRec.splitMethod === 'income' ? 'Income-Based' :
-                        selectedDetailRec.splitMethod === 'none' ? 'No Split' : 'Custom'}
+                    <span style={{ color: 'var(--text-muted)' }}>Scope</span>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      {isPersonalRecurring(selectedDetailRec) ? <Lock size={13} /> : <Users size={13} />}
+                      <span>{isPersonalRecurring(selectedDetailRec) ? 'Personal (Only you)' : 'Shared'}</span>
                     </span>
                   </div>
                 )}
 
-                {!isSolo && (
+                {!isSolo && !isPersonalRecurring(selectedDetailRec) && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0', borderTop: '1px solid var(--fold-divider)' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Split Method</span>
+                    <span className="tabular" style={{ fontWeight: 700, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <GitFork size={12} />
+                      {selectedDetailRec.splitMethod === 'equal'
+                        ? 'Equal (50/50)'
+                        : selectedDetailRec.splitMethod === 'income'
+                          ? `Income (${getRecurringSplitRatioLabel(selectedDetailRec)})`
+                          : selectedDetailRec.splitMethod === 'none'
+                            ? 'No Split'
+                            : `Custom (${getRecurringSplitRatioLabel(selectedDetailRec)})`}
+                    </span>
+                  </div>
+                )}
+
+                {!isSolo && !isPersonalRecurring(selectedDetailRec) && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', padding: '0.75rem 0', borderTop: '1px solid var(--fold-divider)' }}>
                     <span style={{ color: 'var(--text-muted)' }}>Who Pays</span>
                     <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -8849,10 +9053,46 @@ const App: React.FC = () => {
 
             {/* Sticky Thumb-Zone Actions Row */}
             <div className="fold-sheet-sticky-footer">
+              {/* Log Payment button when not yet paid in selected month */}
+              {selectedDetailRec.isActive && !isRecurringPaidForMonth(selectedDetailRec, expenses, recCalendarMonth) && (
+                <button
+                  type="button"
+                  className="fold-pill-navy"
+                  onClick={() => {
+                    const targetRec = selectedDetailRec;
+                    const effDay = Math.max(1, Math.min(targetRec.dueDateDay || 1, new Date(parseInt(recCalendarMonth.split('-')[0], 10), parseInt(recCalendarMonth.split('-')[1], 10), 0).getDate()));
+                    const logDate = `${recCalendarMonth}-${String(effDay).padStart(2, '0')}`;
+                    setSelectedDetailRec(null);
+                    triggerPrefilledExpense({
+                      title: targetRec.title,
+                      amount: targetRec.amount,
+                      category: targetRec.category,
+                      date: logDate,
+                      paidBy: targetRec.paidBy,
+                      ownership: targetRec.ownership,
+                      visibility: isPersonalRecurring(targetRec) ? 'private' : 'shared',
+                      splitMethod: targetRec.splitMethod,
+                      splitDetails: targetRec.splitDetails,
+                      bucketId: targetRec.bucketId || 'b-1',
+                      accountId: targetRec.accountId,
+                      tags: targetRec.tags,
+                      isRecurring: true,
+                      recurringType: targetRec.type || 'Recurring',
+                      recurringExpenseId: targetRec.id,
+                      icon: targetRec.icon,
+                    });
+                  }}
+                  style={{ flex: 1, padding: '0.74rem 1rem', fontSize: '0.82rem', justifyContent: 'center', gap: '0.4rem' }}
+                >
+                  <Check size={14} />
+                  <span>Log Paid</span>
+                </button>
+              )}
+
               {/* Edit button */}
               <button
                 type="button"
-                className="fold-pill-navy"
+                className={selectedDetailRec.isActive && !isRecurringPaidForMonth(selectedDetailRec, expenses, recCalendarMonth) ? 'fold-pill-slate' : 'fold-pill-navy'}
                 onClick={() => {
                   handleStartEditRecurring(selectedDetailRec);
                   setSelectedDetailRec(null);
@@ -8860,7 +9100,7 @@ const App: React.FC = () => {
                 style={{ flex: 1, padding: '0.74rem 1rem', fontSize: '0.82rem', justifyContent: 'center', gap: '0.4rem' }}
               >
                 <Edit2 size={14} />
-                <span>Edit Item</span>
+                <span>Edit</span>
               </button>
 
               {/* Pause/Resume button */}
@@ -8919,35 +9159,6 @@ const App: React.FC = () => {
         );
       })()}
     </div>
-
-      {/* BILLS CALENDAR BOTTOM SHEET */}
-      <div
-        className={`bottom-sheet-backdrop ${showCalendarModal ? 'show' : ''}`}
-        onClick={() => setShowCalendarModal(false)}
-      />
-      <div className={`bottom-sheet-panel ${showCalendarModal ? 'show' : ''}`} style={{ maxHeight: '90%', paddingBottom: '2rem' }}>
-        <div className="bottom-sheet-grab" />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '0.5rem 0.25rem' }}>
-          <div className="fold-sheet-header" style={{ marginBottom: '0.15rem' }}>
-            <button
-              type="button"
-              onClick={() => setShowCalendarModal(false)}
-              aria-label="Close bills calendar"
-              className="fold-circle-close-btn"
-            >
-              <X size={16} />
-            </button>
-            <div className="fold-sheet-title-wrap">
-              <h3 className="fold-sheet-title">Bills Calendar</h3>
-              <p className="fold-sheet-subtitle">Due dates for active commitments</p>
-            </div>
-            <span style={{ width: '36px' }} />
-          </div>
-
-          {/* Calendar Grid */}
-          {renderCalendarGrid()}
-        </div>
-      </div>
 
       {/* CASHEW SLIDING BOTTOM SHEET FOR DASHBOARD CUSTOMIZER */}
       <div

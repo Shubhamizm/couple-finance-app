@@ -4,7 +4,7 @@ import { UI_TERMINOLOGY } from '../constants/appConfig';
 import { supabase } from '../utils/supabaseClient';
 import { generateUUID } from '../utils/uuid';
 import { CARD_REWARD_PRESETS } from '../utils/cardRewardPresets';
-import { isRecurringDueInMonth } from '../utils/dateHelpers';
+import { isPersonalRecurring, isRecurringDueInMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
 import { 
   getPushSubscription, 
   subscribeToPush, 
@@ -2088,6 +2088,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     recurringExpenses.forEach((re, index) => {
       if (!re.isActive) return;
+      if (!isRecurringVisibleToUser(re, currentUser)) return;
       if (autoPaidRef.current.has(re.id)) return; // Already processed in this session
       if (!isRecurringDueInMonth(re, currentMonthStr, expenses, now)) return;
 
@@ -2108,6 +2109,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (!isPaid && !isSkipped) {
           autoPaidRef.current.add(re.id); // Block duplicates immediately
+          const isPersonal = isPersonalRecurring(re);
           let paidDate = '';
           if (recurringPaidDateType === 'due') {
             paidDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(re.dueDateDay).padStart(2, '0')}`;
@@ -2123,7 +2125,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             date: paidDate,
             paidBy: re.paidBy,
             ownership: re.ownership,
-            visibility: 'shared',
+            visibility: isPersonal ? 'private' : 'shared',
             splitMethod: re.splitMethod,
             splitDetails: re.splitDetails,
             bucketId: re.bucketId || 'b-1',
@@ -2143,11 +2145,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const callbacks = latestContextCallbacksRef.current;
         if (!callbacks) return;
         await callbacks.addExpense(expense);
-        callbacks.logActivity('create', 'expense', expense.id, `Automatically paid recurring: ${expense.title}`, expense.amount);
-        
         const catName = categories.find(c => c.id === expense.category)?.name || 'expenses';
 
         if (expense.visibility === 'shared') {
+          callbacks.logActivity('create', 'expense', expense.id, `Automatically paid recurring: ${expense.title}`, expense.amount);
           const senderName = currentUser === 'A' ? household.nameA : household.nameB;
           callbacks.addNotification(
             'Recurring Paid Automatically 🐝',
@@ -3355,7 +3356,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       setRecurringExpenses(prev => [...prev, { ...expense, id: newId, isActive: true, skippedMonths: [] }]);
     }
-    logActivity('create', 'recurring', newId, `Created recurring plan: ${expense.title}`, expense.amount);
+    if (!isPersonalRecurring(expense)) {
+      logActivity('create', 'recurring', newId, `Created recurring plan: ${expense.title}`, expense.amount);
+    }
   };
 
   const deleteRecurringExpense = async (id: string) => {
@@ -3373,7 +3376,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       setRecurringExpenses(prev => prev.filter(re => re.id !== id));
     }
-    if (oldRE) logActivity('delete', 'recurring', id, `Deleted recurring plan: ${oldRE.title}`, oldRE.amount);
+    if (oldRE && !isPersonalRecurring(oldRE)) {
+      logActivity('delete', 'recurring', id, `Deleted recurring plan: ${oldRE.title}`, oldRE.amount);
+    }
   };
 
   const editRecurringExpense = async (id: string, updated: Partial<Omit<RecurringExpense, 'id'>>) => {
@@ -3417,7 +3422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRecurringExpenses(prev => prev.map(re => re.id === id ? { ...re, ...updated } : re));
     }
 
-    if (oldRE) {
+    if (oldRE && !isPersonalRecurring({ ownership: updated.ownership || oldRE.ownership })) {
       const changes: string[] = [];
       if (updated.title && updated.title !== oldRE.title) changes.push(`title: "${oldRE.title}" ➔ "${updated.title}"`);
       if (updated.amount && updated.amount !== oldRE.amount) changes.push(`amount: ${household.currency}${oldRE.amount.toLocaleString()} ➔ ${household.currency}${updated.amount.toLocaleString()}`);
@@ -3492,7 +3497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       date: customDate || new Date().toISOString().split('T')[0],
       paidBy: re.paidBy,
       ownership: re.ownership,
-      visibility: 'shared',
+      visibility: isPersonalRecurring(re) ? 'private' : 'shared',
       splitMethod: re.splitMethod,
       splitDetails: re.splitDetails,
       bucketId: re.bucketId || 'b-1',
