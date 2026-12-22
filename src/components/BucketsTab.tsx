@@ -114,10 +114,8 @@ export const BucketsTab: React.FC<BucketsTabProps> = ({
 
   // Helper: calculate total spent in a bucket (optionally month-filtered, excluding settlements)
   const getBucketTotalSpent = (bucketId: string, month: string) => {
-    const bucket = buckets.find(b => b.id === bucketId);
-    const isPersonal = bucket?.type === 'personal';
     return visibleExpenses
-      .filter(e => e.bucketId === bucketId && (isPersonal ? true : e.visibility === 'shared') && !e.isSettlement && (month === 'all' || e.date.startsWith(month)))
+      .filter(e => e.bucketId === bucketId && !e.isSettlement && (month === 'all' || e.date.startsWith(month)))
       .reduce((sum, e) => sum + e.amount, 0);
   };
 

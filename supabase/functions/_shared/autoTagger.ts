@@ -20,7 +20,19 @@ const BUILTIN_MERCHANT_RULES: BuiltinRule[] = [
   { keywords: ['instamart', 'swiggy instamart'], normalizedMerchant: 'Swiggy Instamart', categories: ['Groceries'], tags: ['instamart'] },
   { keywords: ['bigbasket', 'bbnow'], normalizedMerchant: 'BigBasket', categories: ['Groceries'], tags: ['bigbasket'] },
   { keywords: ['jiomart'], normalizedMerchant: 'JioMart', categories: ['Groceries'], tags: ['jiomart'] },
-  { keywords: ['amazon fresh', 'amazon now'], normalizedMerchant: 'Amazon Fresh', categories: ['Groceries'], tags: ['amazon_now'] },
+  { keywords: ['amazon fresh'], normalizedMerchant: 'Amazon Fresh', categories: ['Groceries'], tags: ['amazon_fresh', 'groceries'] },
+  {
+    keywords: [
+      'amazon pay in grocery',
+      'amazon pay india grocery',
+      'amazon pay grocery',
+      'amazon grocery',
+      'amazon now',
+    ],
+    normalizedMerchant: 'Amazon Now',
+    categories: ['Groceries'],
+    tags: ['amazon_now', 'groceries'],
+  },
 
   { keywords: ['swiggy'], normalizedMerchant: 'Swiggy', categories: ['Dining Out'], tags: ['swiggy'] },
   { keywords: ['zomato'], normalizedMerchant: 'Zomato', categories: ['Dining Out'], tags: ['zomato'] },
@@ -386,11 +398,20 @@ export function applyAutoTagging(
   }
 
   if (bestBuiltin) {
-    const cat = resolveCategoryRow(categories, bestBuiltin.rule.categories);
+    // Avoid letting a broad marketplace rule (e.g. generic "amazon" -> Shopping)
+    // override an explicit Groceries hint from the parser/subject/body.
+    const effectiveCategories =
+      bestBuiltin.rule.categories[0] === 'Shopping' &&
+      bestBuiltin.kwLen <= 8 &&
+      categoryHint === 'Groceries'
+        ? ['Groceries']
+        : bestBuiltin.rule.categories;
+
+    const cat = resolveCategoryRow(categories, effectiveCategories);
     return {
       merchantClean: bestBuiltin.rule.normalizedMerchant || merchantClean,
       categoryId: cat?.id || '',
-      categoryName: cat?.name || bestBuiltin.rule.categories[0],
+      categoryName: cat?.name || effectiveCategories[0],
       tags: bestBuiltin.rule.tags,
       matchedBy: 'builtin_rule',
     };

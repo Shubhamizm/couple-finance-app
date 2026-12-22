@@ -74,7 +74,7 @@ export function cleanMerchantName(merchant: string): string {
 
 function deduceCategoryHint(merchantRaw: string, subject: string, body: string): string {
   const hay = `${merchantRaw} ${subject} ${body}`.toLowerCase();
-  if (/\b(zepto|blinkit|grofers|instamart|bigbasket|bbnow|jiomart|dmart|grocery|supermarket|fresh)\b/.test(hay)) return 'Groceries';
+  if (/\b(zepto|blinkit|grofers|instamart|bigbasket|bbnow|jiomart|dmart|amazon\s+now|grocer(?:y|ies)|supermarket|fresh)\b/.test(hay)) return 'Groceries';
   if (/\b(swiggy|zomato|restaurant|cafe|coffee|starbucks|third wave|blue tokai|mcdonald|kfc|domino|pizza|dining|eats)\b/.test(hay)) return 'Dining Out';
   if (/\b(uber|ola|rapido|bolt|grab|gojek|indrive|metro|petrol|fuel|hpcl|bpcl|iocl|fastag|toll|cab)\b/.test(hay)) return 'Transport';
   if (/\b(indigo|air india|vistara|akasa|spicejet|makemytrip|goibibo|cleartrip|ixigo|agoda|booking\.com|klook|airbnb|irctc|flight|airline|hotel|travel)\b/.test(hay)) return 'Travel';

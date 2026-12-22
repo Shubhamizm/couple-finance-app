@@ -356,10 +356,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Helper to calculate total spent in a bucket for the selected month
   const getBucketTotalSpent = (bucketId: string) => {
-    const bucket = buckets.find(b => b.id === bucketId);
-    const isPersonal = bucket?.type === 'personal';
     return visibleExpenses
-      .filter(e => e.bucketId === bucketId && (isPersonal ? true : e.visibility === 'shared') && e.date.startsWith(selectedMonth))
+      .filter(e => e.bucketId === bucketId && e.date.startsWith(selectedMonth))
       .reduce((sum, e) => sum + e.amount, 0);
   };
 

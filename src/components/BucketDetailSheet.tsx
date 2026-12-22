@@ -78,13 +78,13 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   });
 
   const detailBucket = bucketId ? buckets.find(b => b.id === bucketId) : null;
-  const isPersonal = detailBucket?.type === 'personal';
 
   // Extract all unique months from expenses scoped to this bucket (excluding settlements)
+  // visibleExpenses already hides partner's private/gift transactions while preserving user's own
   const uniqueMonths = Array.from(
     new Set(
       visibleExpenses
-        .filter(e => e.bucketId === bucketId && !e.isSettlement && e.date && (isPersonal ? true : e.visibility === 'shared'))
+        .filter(e => e.bucketId === bucketId && !e.isSettlement && e.date)
         .map(e => e.date.substring(0, 7))
     )
   ).sort((a, b) => b.localeCompare(a));
@@ -122,7 +122,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
 
   // Scoped expenses for this bucket (excluding settlements), newest first
   const detailExpenses = (bucketId 
-    ? visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared') && (selectedMonth === 'all' || e.date.startsWith(selectedMonth)))
+    ? visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (selectedMonth === 'all' || e.date.startsWith(selectedMonth)))
     : [])
     .slice()
     .sort((a, b) => {
@@ -180,7 +180,10 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     let expShareRatioA = 0.5;
     let expShareRatioB = 0.5;
 
-    if (e.splitMethod === 'equal') {
+    if (e.ownership === 'mine' || e.splitMethod === 'none') {
+      expShareRatioA = e.paidBy === 'A' ? 1 : 0;
+      expShareRatioB = e.paidBy === 'B' ? 1 : 0;
+    } else if (e.splitMethod === 'equal') {
       expShareRatioA = 0.5;
       expShareRatioB = 0.5;
     } else if (e.splitMethod === 'income') {
@@ -206,14 +209,6 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
       } else {
         expShareRatioA = 0.5;
         expShareRatioB = 0.5;
-      }
-    } else if (e.splitMethod === 'none') {
-      if (e.paidBy === 'A') {
-        expShareRatioA = 1;
-        expShareRatioB = 0;
-      } else {
-        expShareRatioA = 0;
-        expShareRatioB = 1;
       }
     } else {
       if (household.mode === 'fully-shared') {
@@ -310,7 +305,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                     {detailBucket.status === 'active' ? `Active ${UI_TERMINOLOGY.bucket}` : 'Closed'}
                   </span>
                   {(() => {
-                    const totalCount = visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement && (isPersonal ? true : e.visibility === 'shared')).length;
+                    const totalCount = visibleExpenses.filter(e => e.bucketId === bucketId && !e.isSettlement).length;
                     return (
                       <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                         {totalCount} {totalCount === 1 ? 'tx' : 'txs'}
