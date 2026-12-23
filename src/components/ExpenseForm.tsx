@@ -1080,6 +1080,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ expenseId, prefilledDa
     label: cat.name,
     icon: cat.icon,
     keywords: cat.name,
+    parentId: cat.parentId,
   }));
 
   const filteredBuckets = buckets.filter(b => {

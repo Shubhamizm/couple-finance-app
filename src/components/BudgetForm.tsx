@@ -22,11 +22,11 @@ export const BudgetForm: React.FC<BudgetFormProps> = ({ onClose, selectedMonth, 
   const isSolo = profile?.status === 'solo';
   const hapticsEnabled = isHapticEnabled();
   const cSign = household.currency || '₹';
-  const activeCategories = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
+  const activeCategories = [...categories.filter(c => !c.isArchived && (!c.parentId || c.id === config?.category))].sort((x, y) => x.name.localeCompare(y.name));
 
   // Form states
   const [selectedCategory, setSelectedCategory] = useState(() => {
-    const activeCats = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
+    const activeCats = [...categories.filter(c => !c.isArchived && !c.parentId)].sort((x, y) => x.name.localeCompare(y.name));
     return activeCats[0]?.id || '';
   });
   const [budgetType, setBudgetType] = useState<'shared' | 'personal'>('shared');

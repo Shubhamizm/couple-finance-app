@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon, getTagColor, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { getLocalDateString, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
+import { getRootCategoryId, isCategoryOrDescendant } from '../utils/categoryHelpers';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
 import { 
   ChevronLeft,
   ChevronRight, 
@@ -224,11 +226,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     let spent = 0;
     if (b.type === 'shared') {
       spent = visibleExpenses
-        .filter(e => e.category === b.category && e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
+        .filter(e => isCategoryOrDescendant(e.category, b.category, categories) && e.date.startsWith(currentMonthStr) && e.visibility === 'shared')
         .reduce((sum, e) => sum + e.amount, 0);
     } else {
       spent = visibleExpenses
-        .filter(e => e.category === b.category && e.date.startsWith(currentMonthStr) && e.visibility !== 'shared' && e.paidBy === currentUser)
+        .filter(e => isCategoryOrDescendant(e.category, b.category, categories) && e.date.startsWith(currentMonthStr) && e.visibility !== 'shared' && e.paidBy === currentUser)
         .reduce((sum, e) => sum + e.amount, 0);
     }
     const percent = b.limit > 0 ? (spent / b.limit) * 100 : 0;
@@ -284,13 +286,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const pctA = totalSpentBoth > 0 ? (spentA_clamped / totalSpentBoth) * 100 : 50;
   const pctB = totalSpentBoth > 0 ? (spentB_clamped / totalSpentBoth) * 100 : 50;
 
+  const [drillCategoryId, setDrillCategoryId] = useState<string | null>(null);
+
   const categorySpentMap: Record<string, number> = {};
   const categoryCountMap: Record<string, number> = {};
   monthExpenses
     .filter(e => !e.isSettlement)
     .forEach((e) => {
-      categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
-      categoryCountMap[e.category] = (categoryCountMap[e.category] || 0) + 1;
+      const rootId = getRootCategoryId(e.category, categories);
+      categorySpentMap[rootId] = (categorySpentMap[rootId] || 0) + e.amount;
+      categoryCountMap[rootId] = (categoryCountMap[rootId] || 0) + 1;
     });
 
   const categoryData = Object.entries(categorySpentMap)
@@ -1566,6 +1571,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <CashewDonutChart
                       key={`${selectedMonth}-outgoing`}
                       data={categoryData.map(item => ({
+                        id: item.category,
                         category: getCategoryName(item.category),
                         amount: item.amount,
                         percentage: item.percentage,
@@ -1577,6 +1583,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       totalCount={monthExpenses.filter(e => !e.isSettlement).length}
                       type="outgoing"
                       cSign={cSign}
+                      onCategoryClick={(catId) => setDrillCategoryId(catId)}
                     />
                   )}
                 </div>
@@ -1809,6 +1816,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
       });
       })()}
+
+      <CategoryDetailSheet
+        categoryId={drillCategoryId}
+        expenses={monthExpenses}
+        titleSuffix={formatMonth(selectedMonth)}
+        onClose={() => setDrillCategoryId(null)}
+      />
     </div>
   );
 };

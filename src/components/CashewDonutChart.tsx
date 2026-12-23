@@ -25,6 +25,7 @@ const OTHERS_SWATCH: FoldChartSwatch = {
 };
 
 export interface ChartDataPoint {
+  id?: string;
   category: string;
   amount: number;
   percentage: number;
@@ -44,6 +45,7 @@ interface CashewDonutChartProps {
   totalCount: number;
   type: 'outgoing' | 'incoming';
   cSign: string;
+  onCategoryClick?: (categoryId: string, categoryName: string) => void;
 }
 
 export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
@@ -51,7 +53,8 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
   totalAmount,
   totalCount,
   type,
-  cSign: _cSign
+  cSign: _cSign,
+  onCategoryClick
 }) => {
   const sortedData = [...data].sort((a, b) => b.amount - a.amount);
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -365,7 +368,22 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
               </div>
             </div>
 
-            <div className="fold-ear-col">
+            <div
+              className="fold-ear-col"
+              onClick={
+                onCategoryClick && !selectedDetails.isOthers
+                  ? (e) => {
+                      e.stopPropagation();
+                      triggerNativeHaptic('light', hapticsEnabled);
+                      onCategoryClick(selectedDetails.id || selectedDetails.category, selectedDetails.category);
+                    }
+                  : undefined
+              }
+              style={{
+                cursor: onCategoryClick && !selectedDetails.isOthers ? 'pointer' : 'default',
+              }}
+              title={onCategoryClick && !selectedDetails.isOthers ? `View ${selectedDetails.category} breakdown` : undefined}
+            >
               <span
                 className="fold-ear-tab"
                 style={{
@@ -377,7 +395,7 @@ export const CashewDonutChart: React.FC<CashewDonutChartProps> = ({
                   textOverflow: 'ellipsis',
                 }}
               >
-                Share
+                {onCategoryClick && !selectedDetails.isOthers ? 'Details ›' : 'Share'}
               </span>
               <div
                 className="fold-ear-body"

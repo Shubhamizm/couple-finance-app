@@ -5,6 +5,7 @@ import { supabase } from '../utils/supabaseClient';
 import { generateUUID } from '../utils/uuid';
 import { CARD_REWARD_PRESETS } from '../utils/cardRewardPresets';
 import { isPersonalRecurring, isRecurringDueInMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
+import { getRootCategoryId, isCategoryOrDescendant } from '../utils/categoryHelpers';
 import { 
   getPushSubscription, 
   subscribeToPush, 
@@ -128,7 +129,7 @@ interface AppContextType {
   deleteExpense: (id: string) => void;
   bulkDeleteExpenses: (ids: string[]) => Promise<void>;
   categories: Category[];
-  addCategory: (category: { name: string; icon: string; color: string }) => void;
+  addCategory: (category: { name: string; icon: string; color: string; parentId?: string }) => void;
   editCategory: (id: string, updated: Partial<Category>) => void;
   toggleArchiveCategory: (id: string) => void;
   
@@ -1282,7 +1283,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           name: c.name,
           icon: c.icon,
           color: c.color,
-          isArchived: c.is_archived
+          isArchived: c.is_archived,
+          parentId: c.parent_id || undefined,
         })));
       }
 
@@ -2260,15 +2262,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const checkBudgetAlerts = (updatedExpenses: Expense[], categoryId: string, date: string, expenseId?: string) => {
     const currentMonth = date.substring(0, 7);
-    const categoryBudget = budgets.find(b => b.category === categoryId && b.type === 'shared' && (!b.endMonth || currentMonth <= b.endMonth));
+    const rootCatId = getRootCategoryId(categoryId, categories);
+    const targetBudgetCatId =
+      budgets.some(b => b.category === categoryId && b.type === 'shared' && (!b.endMonth || currentMonth <= b.endMonth))
+        ? categoryId
+        : rootCatId;
+    const categoryBudget = budgets.find(b => b.category === targetBudgetCatId && b.type === 'shared' && (!b.endMonth || currentMonth <= b.endMonth));
     if (categoryBudget) {
       const spent = updatedExpenses
-        .filter(e => e.category === categoryId && e.date.startsWith(currentMonth) && e.visibility === 'shared')
+        .filter(e => isCategoryOrDescendant(e.category, targetBudgetCatId, categories) && e.date.startsWith(currentMonth) && e.visibility === 'shared')
         .reduce((sum, e) => sum + e.amount, 0);
       const limit = categoryBudget.limit;
       const percentage = (spent / limit) * 100;
       if (percentage >= 80) {
-        const catName = categories.find(c => c.id === categoryId)?.name || 'Category';
+        const catName = categories.find(c => c.id === targetBudgetCatId)?.name || 'Category';
         addNotification(
           `Budget Alert: ${catName} ⚠️`,
           `Monthly spent has reached ${Math.round(percentage)}% of the limit (${formatMoney(spent)} / ${formatMoney(limit)}).`,
@@ -2761,7 +2768,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const addCategory = async (category: { name: string; icon: string; color: string }) => {
+  const addCategory = async (category: { name: string; icon: string; color: string; parentId?: string }) => {
     const newId = generateUUID();
     if (profile?.household_id) {
       await supabase.from('categories').insert({
@@ -2770,7 +2777,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         name: category.name,
         icon: category.icon,
         color: category.color,
-        is_archived: false
+        is_archived: false,
+        ...(category.parentId ? { parent_id: category.parentId } : {}),
       });
       await fetchHouseholdData(profile.household_id);
     } else {
@@ -2781,10 +2789,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const editCategory = async (id: string, updated: Partial<Category>) => {
     if (profile?.household_id) {
-      const payload: any = {};
+      const payload: Record<string, unknown> = {};
       if (updated.name) payload.name = updated.name;
       if (updated.icon) payload.icon = updated.icon;
       if (updated.color) payload.color = updated.color;
+      if ('parentId' in updated) payload.parent_id = updated.parentId || null;
       await supabase.from('categories').update(payload).eq('id', id);
       await fetchHouseholdData(profile.household_id);
     } else {

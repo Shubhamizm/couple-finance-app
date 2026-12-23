@@ -32,6 +32,7 @@ const LinkingScreen = lazy(() => import('./components/AuthOnboardingScreens').th
 import type { RecurringExpense, Account, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards, resolveRewardConfig } from './utils/cardRewardEngine';
+import { getParentCategories, getSubcategories } from './utils/categoryHelpers';
 import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, type HapticType, type HapticOptions } from './utils/nativeHaptics';
 import { initNativeCapabilities } from './utils/nativeInit';
 import {
@@ -1130,6 +1131,7 @@ const App: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editIcon, setEditIcon] = useState('🏠');
   const [editColor, setEditColor] = useState('#10b981');
+  const [editParentId, setEditParentId] = useState<string>('');
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [archiveWarningCategoryId, setArchiveWarningCategoryId] = useState<string | null>(null);
@@ -1140,6 +1142,7 @@ const App: React.FC = () => {
     setEditName('');
     setEditIcon('🏠');
     setEditColor('#10b981');
+    setEditParentId('');
     setEditingCategoryId(null);
     setIsAddingCategory(false);
     setCategorySearchQuery('');
@@ -2633,14 +2636,16 @@ const App: React.FC = () => {
         editCategory(editingCategoryId!, {
           name: editName.trim(),
           icon: editIcon,
-          color: editColor
+          color: editColor,
+          parentId: editParentId || undefined,
         });
       } else {
         const autoColor = CURATED_COLORS[categories.length % CURATED_COLORS.length] || editColor;
         addCategory({
           name: editName.trim(),
           icon: editIcon,
-          color: autoColor
+          color: autoColor,
+          parentId: editParentId || undefined,
         });
       }
 
@@ -2777,6 +2782,47 @@ const App: React.FC = () => {
                 />
               </div>
             </div>
+
+            {/* Parent Category Selector (optional 2-level nesting) */}
+            {(() => {
+              const hasChildren = isEditMode && categories.some(c => c.parentId === editingCategoryId && !c.isArchived);
+              const parentOptions = getParentCategories(categories)
+                .filter(c => c.id !== editingCategoryId)
+                .sort((a, b) => a.name.localeCompare(b.name));
+              return (
+                <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.72rem 0.95rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', flexShrink: 0 }}>
+                    Parent Category
+                  </span>
+                  {hasChildren ? (
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      Top-level (has subcategories)
+                    </span>
+                  ) : (
+                    <select
+                      value={editParentId}
+                      onChange={(e) => setEditParentId(e.target.value)}
+                      style={{
+                        background: 'var(--bg-well)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '10px',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        padding: '0.36rem 0.6rem',
+                        maxWidth: '58%',
+                        fontFamily: 'var(--font-sans)',
+                      }}
+                    >
+                      <option value="">None (Top-level)</option>
+                      {parentOptions.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Inline Icon Picker Widget */}
@@ -2941,6 +2987,7 @@ const App: React.FC = () => {
 
   const renderCategoriesScreen = () => {
     const activeCats = [...categories.filter(c => !c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
+    const parentCats = getParentCategories(categories).sort((x, y) => x.name.localeCompare(y.name));
     const archivedCats = [...categories.filter(c => c.isArchived)].sort((x, y) => x.name.localeCompare(y.name));
 
     return (
@@ -2955,6 +3002,7 @@ const App: React.FC = () => {
             setEditName('');
             setEditIcon('🏠');
             setEditColor('#10b981');
+            setEditParentId('');
             setIsAddingCategory(true);
             setCategorySearchQuery('');
             setShowEmojiPicker(false);
@@ -2987,46 +3035,132 @@ const App: React.FC = () => {
           }
           bodyStyle={{ padding: '0.15rem 1rem', display: 'flex', flexDirection: 'column' }}
         >
-          {activeCats.length === 0 ? (
+          {parentCats.length === 0 ? (
             <div style={{ padding: '1.5rem 0.5rem', textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               No active categories.
             </div>
           ) : (
-            activeCats.map((cat, idx) => (
-              <div
-                key={cat.id}
-                onClick={() => {
-                  triggerHaptic('light');
-                  setEditingCategoryId(cat.id);
-                  setEditName(cat.name);
-                  setEditIcon(cat.icon);
-                  setEditColor(cat.color);
-                  setIsAddingCategory(true);
-                  setCategorySearchQuery('');
-                  setShowEmojiPicker(false);
-                }}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.75rem 0',
-                  borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                  cursor: 'pointer',
-                  gap: '0.75rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
-                  <div className="fold-icon-squircle" style={{ width: '38px', height: '38px', flexShrink: 0 }}>
-                    <CategoryIcon icon={cat.icon} size={18} color="var(--text-primary)" />
-                  </div>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {cat.name}
-                  </span>
-                </div>
+            parentCats.map((cat, idx) => {
+              const subs = getSubcategories(cat.id, categories);
+              return (
+                <div
+                  key={cat.id}
+                  style={{
+                    padding: '0.78rem 0',
+                    borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.55rem',
+                  }}
+                >
+                  <div
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setEditingCategoryId(cat.id);
+                      setEditName(cat.name);
+                      setEditIcon(cat.icon);
+                      setEditColor(cat.color);
+                      setEditParentId(cat.parentId || '');
+                      setIsAddingCategory(true);
+                      setCategorySearchQuery('');
+                      setShowEmojiPicker(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                      <div className="fold-icon-squircle" style={{ width: '38px', height: '38px', flexShrink: 0 }}>
+                        <CategoryIcon icon={cat.icon} size={18} color="var(--text-primary)" />
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {cat.name}
+                        </div>
+                        {subs.length > 0 && (
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                            {subs.length} subcategor{subs.length === 1 ? 'y' : 'ies'}
+                          </div>
+                        )}
+                      </div>
+                    </div>
 
-                <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-              </div>
-            ))
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerHaptic('light');
+                        setEditingCategoryId(null);
+                        setEditName('');
+                        setEditIcon(cat.icon);
+                        setEditColor(cat.color);
+                        setEditParentId(cat.id);
+                        setIsAddingCategory(true);
+                        setCategorySearchQuery('');
+                        setShowEmojiPicker(false);
+                      }}
+                      className="fold-tag-pill"
+                      style={{
+                        background: 'var(--bg-well)',
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-secondary)',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '0.22rem 0.5rem',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                      title={`Add subcategory under ${cat.name}`}
+                    >
+                      + Sub
+                    </button>
+                    <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                  </div>
+
+                  {subs.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem', paddingLeft: '3.15rem' }}>
+                      {subs.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setEditingCategoryId(sub.id);
+                            setEditName(sub.name);
+                            setEditIcon(sub.icon);
+                            setEditColor(sub.color);
+                            setEditParentId(sub.parentId || '');
+                            setIsAddingCategory(true);
+                            setCategorySearchQuery('');
+                            setShowEmojiPicker(false);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            padding: '0.26rem 0.55rem',
+                            borderRadius: '999px',
+                            background: 'var(--bg-well)',
+                            border: '1px solid var(--border-color)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <CategoryIcon icon={sub.icon} size={12} color="var(--text-secondary)" />
+                          <span>{sub.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </FoldWidget>
 
@@ -4732,7 +4866,7 @@ const App: React.FC = () => {
                               const totalCreditRewardsValue = creditAccounts.reduce((sum, acc) => {
                                 const cfg = resolveRewardConfig(acc);
                                 if (!cfg) return sum;
-                                return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap).totalValueInInr;
+                                return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories).totalValueInInr;
                               }, 0);
                               return (
                                 <div
@@ -4784,7 +4918,7 @@ const App: React.FC = () => {
                                     : partnerName;
                               const resolvedCfg = resolveRewardConfig(acc);
                               const reward = resolvedCfg
-                                ? calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap)
+                                ? calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories)
                                 : null;
                               const accDisplayIcon = resolveAccountIcon(acc, '💳');
 
@@ -6006,6 +6140,7 @@ const App: React.FC = () => {
               label: cat.name,
               icon: cat.icon,
               keywords: cat.name,
+              parentId: cat.parentId,
             }));
 
             const activeRecAccounts = accounts.filter(a => a.status !== 'archived');

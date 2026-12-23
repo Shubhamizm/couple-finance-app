@@ -145,6 +145,8 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
             notes: expense.notes,
             categoryId: expense.category,
             categoryName: catName,
+            parentCategoryId: catObj?.parentId,
+            parentCategoryName: catObj?.parentId ? categories.find(c => c.id === catObj.parentId)?.name : undefined,
           },
           accountObj,
           expenses.filter(
@@ -272,6 +274,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     label: cat.name,
     icon: cat.icon,
     keywords: cat.name,
+    parentId: cat.parentId,
   }));
 
   const eligibleSpaces = buckets.filter((b) => {

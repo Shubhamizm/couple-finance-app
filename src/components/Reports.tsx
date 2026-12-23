@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
+import { getRootCategoryId } from '../utils/categoryHelpers';
 import { BarChart, PieChart, TrendingUp, Tag } from 'lucide-react';
 import { Fairness } from './Fairness';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
@@ -30,6 +32,7 @@ export const Reports: React.FC = () => {
   const currentMonthNameOnly = dateObjForLabel.toLocaleDateString('en-US', { month: 'long' });
   const cSign = household.currency || '₹';
   const [selectedTrendBar, setSelectedTrendBar] = useState<number>(3);
+  const [drillCategoryId, setDrillCategoryId] = useState<string | null>(null);
   
   // 1. FILTER AND GROUP SHARED EXPENSES BY CATEGORY FOR JUNE 2026
   const juneExpenses = expenses.filter(
@@ -38,10 +41,11 @@ export const Reports: React.FC = () => {
   
   const totalJuneSharedSpent = juneExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  // Group by category
+  // Group by parent category
   const categorySpentMap: Record<string, number> = {};
   juneExpenses.forEach((e) => {
-    categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
+    const rootId = getRootCategoryId(e.category, categories);
+    categorySpentMap[rootId] = (categorySpentMap[rootId] || 0) + e.amount;
   });
 
   const categoryData = Object.entries(categorySpentMap)
@@ -118,20 +122,6 @@ export const Reports: React.FC = () => {
 
 
 
-  const categoryCountMap: Record<string, number> = {};
-  juneExpenses.forEach((e) => {
-    categoryCountMap[e.category] = (categoryCountMap[e.category] || 0) + 1;
-  });
-
-  const chartPoints = categoryData.map(item => ({
-    category: getCategoryName(item.category),
-    amount: item.amount,
-    percentage: item.percentage,
-    count: categoryCountMap[item.category] || 0,
-    color: getCategoryColor(item.category),
-    emoji: getCategoryIcon(item.category)
-  }));
-
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       
@@ -175,12 +165,27 @@ export const Reports: React.FC = () => {
         ) : (
           <div onClick={(e) => e.stopPropagation()}>
             <CategoryProgressList
-              data={chartPoints}
+              data={categoryData.map((item) => ({
+                id: item.category,
+                category: getCategoryName(item.category),
+                amount: item.amount,
+                percentage: item.percentage,
+                color: getCategoryColor(item.category),
+                emoji: getCategoryIcon(item.category),
+              }))}
               cSign={cSign}
+              onItemClick={(item) => item.id && setDrillCategoryId(item.id)}
             />
           </div>
         )}
       </FoldWidget>
+
+      <CategoryDetailSheet
+        categoryId={drillCategoryId}
+        expenses={juneExpenses}
+        titleSuffix={currentMonthLabel}
+        onClose={() => setDrillCategoryId(null)}
+      />
 
       {/* Spending by Labels */}
       <FoldWidget

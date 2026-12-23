@@ -1,4 +1,4 @@
-import type { Account, CardRewardConfig, CardRewardRule, Expense } from '../types';
+import type { Account, CardRewardConfig, CardRewardRule, Category, Expense } from '../types';
 import { CARD_REWARD_PRESETS } from './cardRewardPresets';
 
 export interface ExpenseRewardResult {
@@ -25,6 +25,8 @@ interface ExpenseDetails {
   amount: number;
   categoryId?: string;
   categoryName?: string;
+  parentCategoryId?: string;
+  parentCategoryName?: string;
   title?: string;
   notes?: string;
 }
@@ -168,8 +170,11 @@ function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean 
     }
   }
 
-  // 2. Check category matching (only if merchant title does not contradict)
-  if (matchesCategory(rule, catId, details.categoryName)) {
+  // 2. Check category matching (including parent category inheritance)
+  if (
+    matchesCategory(rule, catId, details.categoryName) ||
+    matchesCategory(rule, details.parentCategoryId, details.parentCategoryName)
+  ) {
     return true;
   }
 
@@ -188,12 +193,13 @@ function isRuleMatching(rule: CardRewardRule, details: ExpenseDetails): boolean 
 }
 
 function isExpenseExcluded(config: CardRewardConfig, details: ExpenseDetails): boolean {
-  if (config.excludedCategoryIds && config.excludedCategoryIds.length > 0 && details.categoryId) {
-    if (config.excludedCategoryIds.includes(details.categoryId)) return true;
+  if (config.excludedCategoryIds && config.excludedCategoryIds.length > 0) {
+    if (details.categoryId && config.excludedCategoryIds.includes(details.categoryId)) return true;
+    if (details.parentCategoryId && config.excludedCategoryIds.includes(details.parentCategoryId)) return true;
   }
   const titleLower = (details.title || '').toLowerCase();
   const notesLower = (details.notes || '').toLowerCase();
-  const catNameLower = (details.categoryName || '').toLowerCase();
+  const catNameLower = `${details.categoryName || ''} ${details.parentCategoryName || ''}`.trim().toLowerCase();
 
   if (config.excludedCategoryIds && catNameLower) {
     for (const cid of config.excludedCategoryIds) {
@@ -337,7 +343,8 @@ export function calculateExpenseReward(
 export function calculateMonthlyAccountRewards(
   account: Account,
   monthlyExpenses: Expense[],
-  categoryMap?: Record<string, string>
+  categoryMap?: Record<string, string>,
+  categoriesList?: Category[]
 ): MonthlyRewardSummary {
   const config = resolveRewardConfig(account);
   if (!account || !config) {
@@ -372,10 +379,14 @@ export function calculateMonthlyAccountRewards(
   let totalValueInInr = 0;
 
   for (const exp of accountExpenses) {
+    const catObj = categoriesList?.find(c => c.id === exp.category);
+    const parentCatObj = catObj?.parentId ? categoriesList?.find(c => c.id === catObj.parentId) : undefined;
     const details: ExpenseDetails = {
       amount: exp.amount,
       categoryId: exp.category,
-      categoryName: categoryMap ? categoryMap[exp.category] : undefined,
+      categoryName: categoryMap ? categoryMap[exp.category] : catObj?.name,
+      parentCategoryId: parentCatObj?.id || catObj?.parentId,
+      parentCategoryName: parentCatObj?.name || (catObj?.parentId && categoryMap ? categoryMap[catObj.parentId] : undefined),
       title: exp.title,
       notes: exp.notes
     };

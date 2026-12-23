@@ -18,6 +18,8 @@ import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import type { Account, Expense } from '../types';
 import { CategoryProgressList } from './CategoryProgressList';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
+import { getRootCategoryId } from '../utils/categoryHelpers';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -61,6 +63,7 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
   } = useApp();
 
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
+  const [drillCategoryId, setDrillCategoryId] = useState<string | null>(null);
   const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
   const { dragHandlers, dragStyle } = useSwipeToDismiss({ isOpen: !!account, onClose });
@@ -101,15 +104,16 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
   const categoryNameMap = Object.fromEntries(categories.map((c) => [c.id, c.name]));
   const effectiveCfg = resolveRewardConfig(account);
   const reward = effectiveCfg
-    ? calculateMonthlyAccountRewards(account, accountMonthlyExpenses, categoryNameMap)
+    ? calculateMonthlyAccountRewards(account, accountMonthlyExpenses, categoryNameMap, categories)
     : null;
 
-  // Category breakdown
+  // Category breakdown (rolled up to parent categories)
   const catTotals: Record<string, number> = {};
   const catCounts: Record<string, number> = {};
   for (const exp of accountMonthlyExpenses) {
-    catTotals[exp.category] = (catTotals[exp.category] || 0) + exp.amount;
-    catCounts[exp.category] = (catCounts[exp.category] || 0) + 1;
+    const rootId = getRootCategoryId(exp.category, categories);
+    catTotals[rootId] = (catTotals[rootId] || 0) + exp.amount;
+    catCounts[rootId] = (catCounts[rootId] || 0) + 1;
   }
   const categoryData = Object.entries(catTotals)
     .map(([catId, amount]) => {
@@ -382,7 +386,11 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
             >
               <CategorySegmentedBar data={categoryData} totalAmount={totalSpent} cSign={currency} />
               <div className="fold-hairline" />
-              <CategoryProgressList data={categoryData} cSign={currency} />
+              <CategoryProgressList
+                data={categoryData}
+                cSign={currency}
+                onItemClick={(item) => item.id && setDrillCategoryId(item.id)}
+              />
             </FoldWidget>
           </div>
         )}
@@ -508,6 +516,18 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
         imageUrl={previewReceiptUrl}
         onClose={() => setPreviewReceiptUrl(null)}
         title={previewReceiptTitle}
+      />
+
+      <CategoryDetailSheet
+        categoryId={drillCategoryId}
+        expenses={accountMonthlyExpenses}
+        titleSuffix={monthLabel}
+        onClose={() => setDrillCategoryId(null)}
+        onEditExpense={(id) => {
+          setDrillCategoryId(null);
+          onClose();
+          onEditExpense(id);
+        }}
       />
     </>
   );

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useApp, CategoryIcon } from '../context/AppContext';
 import { getLocalDateString } from '../utils/dateHelpers';
+import { isCategoryOrDescendant } from '../utils/categoryHelpers';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 import { ArrowLeft, Calendar, MoreVertical, ChevronDown, PieChart, Plus } from 'lucide-react';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
 
 interface BudgetsProps {
   onOpenBudgetForm: (category: string, type: 'shared' | 'personal', limit: string, month: string) => void;
@@ -98,10 +100,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget,
 
       const spent = type === 'shared'
         ? expenses
-            .filter((e) => e.category === catId && isDateInBudgetMonth(e.date, m, billingCycleStartDay) && e.visibility === 'shared')
+            .filter((e) => isCategoryOrDescendant(e.category, catId, categories) && isDateInBudgetMonth(e.date, m, billingCycleStartDay) && e.visibility === 'shared')
             .reduce((sum, e) => sum + e.amount, 0)
         : expenses
-            .filter((e) => e.category === catId && isDateInBudgetMonth(e.date, m, billingCycleStartDay) && e.visibility !== 'shared' && e.paidBy === currentUser)
+            .filter((e) => isCategoryOrDescendant(e.category, catId, categories) && isDateInBudgetMonth(e.date, m, billingCycleStartDay) && e.visibility !== 'shared' && e.paidBy === currentUser)
             .reduce((sum, e) => sum + e.amount, 0);
 
       const budgetLimitInMonth = budget.limit + accumulatedRollover;
@@ -110,6 +112,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget,
 
     return accumulatedRollover;
   };
+
+  const [drillBudget, setDrillBudget] = useState<{ categoryId: string; type: 'shared' | 'personal' } | null>(null);
 
   // Calculate actual spending per budgeted category
   const budgetedCategories = [...filteredBudgets].sort((x, y) => {
@@ -124,10 +128,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget,
 
     const actualSpent = b.type === 'shared'
       ? expenses
-          .filter((e) => e.category === b.category && isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) && e.visibility === 'shared')
+          .filter((e) => isCategoryOrDescendant(e.category, b.category, categories) && isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) && e.visibility === 'shared')
           .reduce((sum, e) => sum + e.amount, 0)
       : expenses
-          .filter((e) => e.category === b.category && isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) && e.visibility !== 'shared' && e.paidBy === currentUser)
+          .filter((e) => isCategoryOrDescendant(e.category, b.category, categories) && isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) && e.visibility !== 'shared' && e.paidBy === currentUser)
           .reduce((sum, e) => sum + e.amount, 0);
 
     const remaining = effectiveLimit - actualSpent;
@@ -465,19 +469,43 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget,
                   />
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.52rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.52rem', gap: '0.5rem' }}>
                   <span className="tabular" style={{ color: statusColor, fontWeight: 700, fontSize: '0.78rem' }}>
                     {Math.round(b.percent)}% used
                   </span>
-                  {b.remaining >= 0 ? (
-                    <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.78rem' }}>
-                      {cSign}{Math.round(b.remaining).toLocaleString()} left
-                    </span>
-                  ) : (
-                    <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.78rem' }}>
-                      {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
-                    </span>
-                  )}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
+                    {b.actualSpent > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          setDrillBudget({ categoryId: b.category, type: b.type || 'shared' });
+                        }}
+                        className="fold-tag-pill"
+                        style={{
+                          background: 'var(--bg-well)',
+                          border: '1px solid var(--border-color)',
+                          color: 'var(--text-secondary)',
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '0.18rem 0.5rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Breakdown ›
+                      </button>
+                    )}
+                    {b.remaining >= 0 ? (
+                      <span className="tabular" style={{ color: 'var(--semantic-positive)', fontWeight: 700, fontSize: '0.78rem' }}>
+                        {cSign}{Math.round(b.remaining).toLocaleString()} left
+                      </span>
+                    ) : (
+                      <span className="tabular" style={{ color: 'var(--semantic-negative)', fontWeight: 700, fontSize: '0.78rem' }}>
+                        {cSign}{Math.round(Math.abs(b.remaining)).toLocaleString()} over limit
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -506,6 +534,17 @@ export const Budgets: React.FC<BudgetsProps> = ({ onOpenBudgetForm, onAddBudget,
           <span>Set Category Budget</span>
         </button>
       )}
+      <CategoryDetailSheet
+        categoryId={drillBudget?.categoryId || null}
+        expenses={expenses.filter((e) =>
+          isDateInBudgetMonth(e.date, selectedMonth, billingCycleStartDay) &&
+          (drillBudget?.type === 'shared'
+            ? e.visibility === 'shared'
+            : e.visibility !== 'shared' && e.paidBy === currentUser)
+        )}
+        titleSuffix={new Date(parseInt(selectedMonth.split('-')[0], 10), parseInt(selectedMonth.split('-')[1], 10) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+        onClose={() => setDrillBudget(null)}
+      />
     </div>
   );
 };

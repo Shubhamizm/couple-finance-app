@@ -1,9 +1,10 @@
 export interface Category {
   id: string;
   name: string;
-  icon: string;       // Emoji character (e.g., '🏠')
+  icon: string;       // Emoji character or Lucide icon key
   color: string;      // Hex color (e.g., '#10b981')
   isArchived: boolean;
+  parentId?: string;  // Optional parent Category.id (max 2 levels)
 }
 
 export interface Contribution {

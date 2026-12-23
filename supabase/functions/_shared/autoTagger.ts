@@ -15,12 +15,13 @@ interface BuiltinRule {
 }
 
 const BUILTIN_MERCHANT_RULES: BuiltinRule[] = [
-  { keywords: ['zepto'], normalizedMerchant: 'Zepto', categories: ['Groceries'], tags: ['zepto'] },
-  { keywords: ['blinkit', 'grofers'], normalizedMerchant: 'Blinkit', categories: ['Groceries'], tags: ['blinkit'] },
-  { keywords: ['instamart', 'swiggy instamart'], normalizedMerchant: 'Swiggy Instamart', categories: ['Groceries'], tags: ['instamart'] },
-  { keywords: ['bigbasket', 'bbnow'], normalizedMerchant: 'BigBasket', categories: ['Groceries'], tags: ['bigbasket'] },
-  { keywords: ['jiomart'], normalizedMerchant: 'JioMart', categories: ['Groceries'], tags: ['jiomart'] },
-  { keywords: ['amazon fresh'], normalizedMerchant: 'Amazon Fresh', categories: ['Groceries'], tags: ['amazon_fresh', 'groceries'] },
+  { keywords: ['zepto'], normalizedMerchant: 'Zepto', categories: ['Instant', 'Groceries'], tags: ['zepto'] },
+  { keywords: ['blinkit', 'grofers'], normalizedMerchant: 'Blinkit', categories: ['Instant', 'Groceries'], tags: ['blinkit'] },
+  { keywords: ['instamart', 'swiggy instamart'], normalizedMerchant: 'Swiggy Instamart', categories: ['Instant', 'Groceries'], tags: ['instamart'] },
+  { keywords: ['bigbasket', 'bbnow'], normalizedMerchant: 'BigBasket', categories: ['Instant', 'Groceries'], tags: ['bigbasket'] },
+  { keywords: ['jiomart'], normalizedMerchant: 'JioMart', categories: ['Supermarket', 'Groceries'], tags: ['jiomart'] },
+  { keywords: ['dmart', 'reliance fresh', 'more supermarket', 'nature basket'], categories: ['Supermarket', 'Groceries'], tags: ['groceries'] },
+  { keywords: ['amazon fresh'], normalizedMerchant: 'Amazon Fresh', categories: ['Supermarket', 'Groceries'], tags: ['amazon_fresh', 'groceries'] },
   {
     keywords: [
       'amazon pay in grocery',
@@ -30,24 +31,24 @@ const BUILTIN_MERCHANT_RULES: BuiltinRule[] = [
       'amazon now',
     ],
     normalizedMerchant: 'Amazon Now',
-    categories: ['Groceries'],
+    categories: ['Instant', 'Groceries'],
     tags: ['amazon_now', 'groceries'],
   },
 
-  { keywords: ['swiggy'], normalizedMerchant: 'Swiggy', categories: ['Dining Out'], tags: ['swiggy'] },
-  { keywords: ['zomato'], normalizedMerchant: 'Zomato', categories: ['Dining Out'], tags: ['zomato'] },
-  { keywords: ['starbucks'], normalizedMerchant: 'Starbucks', categories: ['Dining Out'], tags: ['coffee'] },
-  { keywords: ['third wave'], normalizedMerchant: 'Third Wave Coffee', categories: ['Dining Out'], tags: ['coffee'] },
-  { keywords: ['blue tokai'], normalizedMerchant: 'Blue Tokai', categories: ['Dining Out'], tags: ['coffee'] },
-  { keywords: ['mcdonald', 'kfc', 'domino', 'pizza hut', 'burger king', 'subway'], categories: ['Dining Out'], tags: ['dining'] },
+  { keywords: ['swiggy'], normalizedMerchant: 'Swiggy', categories: ['Delivery', 'Dining Out'], tags: ['swiggy'] },
+  { keywords: ['zomato'], normalizedMerchant: 'Zomato', categories: ['Delivery', 'Dining Out'], tags: ['zomato'] },
+  { keywords: ['starbucks'], normalizedMerchant: 'Starbucks', categories: ['Cafés', 'Dining Out'], tags: ['coffee'] },
+  { keywords: ['third wave'], normalizedMerchant: 'Third Wave Coffee', categories: ['Cafés', 'Dining Out'], tags: ['coffee'] },
+  { keywords: ['blue tokai'], normalizedMerchant: 'Blue Tokai', categories: ['Cafés', 'Dining Out'], tags: ['coffee'] },
+  { keywords: ['mcdonald', 'kfc', 'domino', 'pizza hut', 'burger king', 'subway'], categories: ['Restaurants', 'Dining Out'], tags: ['dining'] },
 
-  { keywords: ['uber'], normalizedMerchant: 'Uber', categories: ['Transport'], tags: ['uber'] },
-  { keywords: ['ola'], normalizedMerchant: 'Ola', categories: ['Transport'], tags: ['ola'] },
-  { keywords: ['rapido'], normalizedMerchant: 'Rapido', categories: ['Transport'], tags: ['rapido'] },
-  { keywords: ['bolt'], normalizedMerchant: 'Bolt', categories: ['Transport'], tags: ['bolt'] },
-  { keywords: ['grab', 'grabtaxi', 'grabfood'], normalizedMerchant: 'Grab', categories: ['Transport'], tags: ['grab'] },
-  { keywords: ['namma yatri'], normalizedMerchant: 'Namma Yatri', categories: ['Transport'], tags: ['namma_yatri'] },
-  { keywords: ['fastag', 'nhai', 'toll'], categories: ['Transport'], tags: ['fastag'] },
+  { keywords: ['uber'], normalizedMerchant: 'Uber', categories: ['Cabs', 'Transport'], tags: ['uber'] },
+  { keywords: ['ola'], normalizedMerchant: 'Ola', categories: ['Cabs', 'Transport'], tags: ['ola'] },
+  { keywords: ['rapido'], normalizedMerchant: 'Rapido', categories: ['Cabs', 'Transport'], tags: ['rapido'] },
+  { keywords: ['bolt'], normalizedMerchant: 'Bolt', categories: ['Cabs', 'Transport'], tags: ['bolt'] },
+  { keywords: ['grab', 'grabtaxi', 'grabfood'], normalizedMerchant: 'Grab', categories: ['Cabs', 'Transport'], tags: ['grab'] },
+  { keywords: ['namma yatri'], normalizedMerchant: 'Namma Yatri', categories: ['Cabs', 'Transport'], tags: ['namma_yatri'] },
+  { keywords: ['fastag', 'nhai', 'toll'], categories: ['Tolls', 'Transport'], tags: ['fastag'] },
   { keywords: ['hpcl', 'bpcl', 'indian oil', 'iocl', 'shell', 'petrol', 'fuel'], categories: ['Fuel', 'Transport'], tags: ['fuel'] },
 
   { keywords: ['indigo', '6e'], normalizedMerchant: 'IndiGo', categories: ['Flights', 'Travel'], tags: ['flight'] },
@@ -56,30 +57,37 @@ const BUILTIN_MERCHANT_RULES: BuiltinRule[] = [
   { keywords: ['booking.com'], normalizedMerchant: 'Booking.com', categories: ['Hotel', 'Travel'], tags: ['stay'] },
   { keywords: ['klook'], normalizedMerchant: 'Klook', categories: ['Activity', 'Entertainment', 'Travel'], tags: ['travel'] },
   { keywords: ['airbnb'], normalizedMerchant: 'Airbnb', categories: ['Airbnb', 'Hotel', 'Travel'], tags: ['stay'] },
-  { keywords: ['makemytrip', 'goibibo', 'cleartrip', 'easemytrip', 'ixigo', 'yatra'], categories: ['Travel'], tags: ['travel'] },
+  { keywords: ['makemytrip', 'goibibo', 'cleartrip', 'easemytrip', 'ixigo', 'yatra'], categories: ['Packages', 'Travel'], tags: ['travel'] },
   { keywords: ['irctc'], normalizedMerchant: 'IRCTC', categories: ['Travel', 'Transport'], tags: ['train'] },
 
   { keywords: ['amazon', 'amzn'], normalizedMerchant: 'Amazon', categories: ['Shopping'], tags: ['amazon'] },
   { keywords: ['flipkart'], normalizedMerchant: 'Flipkart', categories: ['Shopping'], tags: ['flipkart'] },
-  { keywords: ['myntra'], normalizedMerchant: 'Myntra', categories: ['Shopping'], tags: ['myntra'] },
-  { keywords: ['nykaa'], normalizedMerchant: 'Nykaa', categories: ['Shopping'], tags: ['nykaa'] },
-  { keywords: ['zudio'], normalizedMerchant: 'Zudio', categories: ['Shopping'], tags: ['zudio'] },
+  { keywords: ['myntra'], normalizedMerchant: 'Myntra', categories: ['Apparel', 'Shopping'], tags: ['myntra'] },
+  { keywords: ['nykaa'], normalizedMerchant: 'Nykaa', categories: ['Skincare', 'Shopping'], tags: ['nykaa'] },
+  { keywords: ['zudio'], normalizedMerchant: 'Zudio', categories: ['Apparel', 'Shopping'], tags: ['zudio'] },
+  { keywords: ['ajio'], normalizedMerchant: 'Ajio', categories: ['Apparel', 'Shopping'], tags: ['ajio'] },
+  { keywords: ['croma', 'apple store', 'apple.com'], categories: ['Electronics', 'Shopping'], tags: ['electronics'] },
+  { keywords: ['ikea', 'pepperfry', 'urban ladder'], categories: ['Home', 'Shopping'], tags: ['home'] },
   { keywords: ['lenskart'], normalizedMerchant: 'Lenskart', categories: ['Shopping', 'Health'], tags: ['lenskart'] },
   { keywords: ['firstcry'], normalizedMerchant: 'FirstCry', categories: ['Shopping'], tags: ['first_club'] },
-  { keywords: ['decathlon'], normalizedMerchant: 'Decathlon', categories: ['Shopping'], tags: ['decathlon'] },
+  { keywords: ['decathlon'], normalizedMerchant: 'Decathlon', categories: ['Fitness', 'Shopping'], tags: ['decathlon'] },
 
   { keywords: ['netflix'], normalizedMerchant: 'Netflix', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
   { keywords: ['spotify'], normalizedMerchant: 'Spotify', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
   { keywords: ['hotstar', 'prime video'], categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
   { keywords: ['youtube', 'google play'], normalizedMerchant: 'YouTube', categories: ['OTT', 'Entertainment', 'Entertain'], tags: ['subscription'] },
-  { keywords: ['bookmyshow', 'pvr', 'inox'], normalizedMerchant: 'BookMyShow', categories: ['Entertainment', 'Entertain'], tags: ['movies'] },
+  { keywords: ['bookmyshow', 'pvr', 'inox'], normalizedMerchant: 'BookMyShow', categories: ['Movies', 'Entertainment', 'Entertain'], tags: ['movies'] },
+  { keywords: ['steam', 'playstation', 'xbox', 'nintendo'], categories: ['Games', 'Entertainment', 'Entertain'], tags: ['games'] },
 
-  { keywords: ['cult', 'cult.fit', 'cultfit'], normalizedMerchant: 'Cult.fit', categories: ['Wellness', 'Health'], tags: ['wellness'] },
-  { keywords: ['apollo', 'pharmeasy', '1mg', 'tata 1mg', 'netmeds', 'practo'], categories: ['Health'], tags: ['health'] },
-  { keywords: ['urban company', 'urbanclap'], normalizedMerchant: 'Urban Company', categories: ['Household', 'Utilities'], tags: ['urban_company'] },
+  { keywords: ['cult', 'cult.fit', 'cultfit'], normalizedMerchant: 'Cult.fit', categories: ['Fitness', 'Wellness', 'Health'], tags: ['wellness'] },
+  { keywords: ['apollo', 'pharmeasy', '1mg', 'tata 1mg', 'netmeds', 'practo'], categories: ['Medical', 'Health'], tags: ['health'] },
+  { keywords: ['urban company', 'urbanclap'], normalizedMerchant: 'Urban Company', categories: ['Upkeep', 'Household'], tags: ['urban_company'] },
   { keywords: ['airtel'], normalizedMerchant: 'Airtel', categories: ['Phone', 'Utilities'], tags: ['airtel'] },
   { keywords: ['jio'], normalizedMerchant: 'Jio', categories: ['Phone', 'Utilities'], tags: ['jio'] },
-  { keywords: ['bescom', 'tata power', 'adani electricity', 'electricity', 'broadband', 'act fibernet'], categories: ['Utilities', 'Household'], tags: ['bill'] },
+  { keywords: ['act fibernet', 'broadband', 'hathway', 'wifi'], categories: ['WiFi', 'Utilities'], tags: ['bill'] },
+  { keywords: ['bescom', 'tata power', 'adani electricity', 'electricity'], categories: ['Electricity', 'Utilities'], tags: ['bill'] },
+  { keywords: ['indane', 'bharat gas', 'hp gas', 'piped gas'], categories: ['Gas', 'Utilities'], tags: ['bill'] },
+  { keywords: ['water bill', 'bwssb'], categories: ['Water', 'Utilities'], tags: ['bill'] },
 ];
 
 const GENERIC_HISTORY_TITLES = new Set([
@@ -404,7 +412,7 @@ export function applyAutoTagging(
       bestBuiltin.rule.categories[0] === 'Shopping' &&
       bestBuiltin.kwLen <= 8 &&
       categoryHint === 'Groceries'
-        ? ['Groceries']
+        ? ['Instant', 'Groceries']
         : bestBuiltin.rule.categories;
 
     const cat = resolveCategoryRow(categories, effectiveCategories);

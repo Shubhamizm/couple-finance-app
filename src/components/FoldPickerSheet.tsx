@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Search, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { CategoryIcon } from '../context/AppContext';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
@@ -15,6 +15,7 @@ export interface FoldPickerItem {
   badge?: string;
   dotColor?: string;
   keywords?: string;
+  parentId?: string;
 }
 
 export interface FoldPickerSheetProps {
@@ -48,16 +49,47 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
   onClear,
 }) => {
   const [query, setQuery] = useState('');
+  const [activeParentId, setActiveParentId] = useState<string | null>(null);
   const { dragHandlers, dragStyle } = useSwipeToDismiss({ onClose });
   const normalized = query.trim().toLowerCase();
   const hapticsEnabled = isHapticEnabled();
 
+  const hasHierarchy = items.some((item) => !!item.parentId);
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const childrenByParent = new Map<string, FoldPickerItem[]>();
+  if (hasHierarchy) {
+    for (const item of items) {
+      if (!item.parentId) continue;
+      const list = childrenByParent.get(item.parentId) || [];
+      list.push(item);
+      childrenByParent.set(item.parentId, list);
+    }
+    for (const [pId, list] of childrenByParent.entries()) {
+      list.sort((a, b) => {
+        const aOthers = a.label.trim().toLowerCase() === 'others';
+        const bOthers = b.label.trim().toLowerCase() === 'others';
+        if (aOthers && !bOthers) return 1;
+        if (!aOthers && bOthers) return -1;
+        return 0;
+      });
+      childrenByParent.set(pId, list);
+    }
+  }
+
+  const selectedItem = selectedId ? itemById.get(selectedId) : undefined;
+  const activeParentItem = activeParentId ? itemById.get(activeParentId) : undefined;
+
   const filtered = normalized
     ? items.filter((item) => {
-        const haystack = `${item.label} ${item.subtitle || ''} ${item.keywords || ''}`.toLowerCase();
+        const parentLabel = item.parentId ? itemById.get(item.parentId)?.label || '' : '';
+        const haystack = `${item.label} ${item.subtitle || ''} ${item.keywords || ''} ${parentLabel}`.toLowerCase();
         return haystack.includes(normalized);
       })
-    : items;
+    : hasHierarchy
+      ? activeParentId
+        ? childrenByParent.get(activeParentId) || []
+        : items.filter((item) => !item.parentId)
+      : items;
 
   const handlePick = (id: string) => {
     onSelect(id);
@@ -209,6 +241,53 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
             </label>
           )}
 
+          {hasHierarchy && !normalized && activeParentItem && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                marginBottom: '0.65rem',
+                padding: '0.45rem 0.65rem',
+                borderRadius: '14px',
+                background: 'var(--bg-well)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  triggerNativeHaptic('light', hapticsEnabled);
+                  setActiveParentId(null);
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '999px',
+                  padding: '0.28rem 0.62rem 0.28rem 0.42rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <ChevronLeft size={14} />
+                <span>All</span>
+              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                <CategoryIcon icon={activeParentItem.icon} size={15} color="var(--text-primary)" />
+                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {activeParentItem.label}
+                </span>
+              </div>
+              <span style={{ width: '44px' }} />
+            </div>
+          )}
+
           {filtered.length === 0 ? (
             <div
               className="fold-inner-card"
@@ -231,7 +310,10 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
               }}
             >
               {filtered.map((item) => {
-                const isSelected = item.id === selectedId;
+                const childCount = !normalized && !activeParentId ? (childrenByParent.get(item.id)?.length || 0) : 0;
+                const isParentOfSelected = !normalized && !activeParentId && selectedItem?.parentId === item.id;
+                const isSelected = item.id === selectedId || isParentOfSelected;
+                const parentLabel = normalized && item.parentId ? itemById.get(item.parentId)?.label : undefined;
                 return (
                   <label
                     key={item.id}
@@ -240,13 +322,21 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                     tabIndex={0}
                     onClick={() => {
                       triggerNativeHaptic('selection', hapticsEnabled, { skipIosSwitch: true });
-                      handlePick(item.id);
+                      if (childCount > 0) {
+                        setActiveParentId(item.id);
+                      } else {
+                        handlePick(item.id);
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         triggerNativeHaptic('selection', hapticsEnabled);
-                        handlePick(item.id);
+                        if (childCount > 0) {
+                          setActiveParentId(item.id);
+                        } else {
+                          handlePick(item.id);
+                        }
                       }
                     }}
                     className="fold-inner-card"
@@ -288,6 +378,21 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                         <Check size={10} strokeWidth={3} />
                       </span>
                     )}
+                    {!isSelected && childCount > 0 && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: '6px',
+                          right: '6px',
+                          color: 'var(--text-muted)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <ChevronRight size={12} />
+                      </span>
+                    )}
                     <div
                       className="fold-icon-squircle"
                       style={{
@@ -314,6 +419,24 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
                     >
                       {item.label}
                     </span>
+                    {(parentLabel || (isParentOfSelected && selectedItem)) && (
+                      <span
+                        style={{
+                          fontSize: '0.62rem',
+                          fontWeight: 600,
+                          color: isParentOfSelected ? 'var(--accent)' : 'var(--text-muted)',
+                          textAlign: 'center',
+                          lineHeight: 1.1,
+                          maxWidth: '100%',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          marginTop: '-0.2rem',
+                        }}
+                      >
+                        {isParentOfSelected && selectedItem ? selectedItem.label : `in ${parentLabel}`}
+                      </span>
+                    )}
                   </label>
                 );
               })}

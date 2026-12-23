@@ -5,6 +5,7 @@ import { getCurrencySymbol, UI_TERMINOLOGY } from '../constants/appConfig';
 import { Search, ArrowRightLeft, Calendar, Filter, FileText, X, ChevronLeft, ArrowLeft, ChevronRight, Receipt, CreditCard, ChevronUp, ChevronDown, User, CheckCircle2, Zap, Archive, Check, PieChart, Layers, Users, LayoutGrid, Folder, Scale, Trash2 } from 'lucide-react';
 import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryProgressList } from './CategoryProgressList';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { FoldAmount } from './FoldAmount';
 import { FoldSwitch } from './FoldSwitch';
@@ -16,8 +17,9 @@ import { getLocalDateString, isPersonalRecurring, isRecurringDueInMonth, isRecur
 import { triggerNativeHaptic, IOS_HAPTIC_SWITCH_ID, prepareHapticSelection, isHapticEnabled } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
+import { getRootCategoryId } from '../utils/categoryHelpers';
 import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
-import type { OwnershipType } from '../types';
+import type { Expense, OwnershipType } from '../types';
 
 
 interface LedgerProps {
@@ -96,6 +98,11 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [selectedPaidBys, setSelectedPaidBys] = useState<string[]>(['all']);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
+  const [needsSubcategoryOnly, setNeedsSubcategoryOnly] = useState<boolean>(false);
+
+  const parentCategoriesWithChildren = new Set(
+    categories.filter(c => !c.isArchived && c.parentId).map(c => c.parentId as string)
+  );
 
   // Multi-select & Bulk Actions States
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -624,9 +631,13 @@ export const Ledger: React.FC<LedgerProps> = ({
       setShowSpendingDetail(true);
     }
   }, [initialShowSpendingDetail]);
-  const [spendingDetailType, setSpendingDetailType] = useState<'monthly' | 'yearly'>('monthly');
+  const [spendingDetailType, setSpendingDetailType] = useState<'monthly' | 'yearly' | 'range'>('monthly');
   const [detailTab, setDetailTab] = useState<'all' | 'shared' | 'personal'>('all');
-  const [expandedDetailCategoryId, setExpandedDetailCategoryId] = useState<string | null>(null);
+  const [drillCategoryContext, setDrillCategoryContext] = useState<{
+    categoryId: string;
+    expenses: Expense[];
+    titleSuffix: string;
+  } | null>(null);
   const [expandedUpcomingBills, setExpandedUpcomingBills] = useState<boolean>(false);
   const [expandedLedgerMonths, setExpandedLedgerMonths] = useState<Set<string>>(new Set());
   const [previewReceiptUrl, setPreviewReceiptUrl] = useState<string | null>(null);
@@ -870,6 +881,13 @@ export const Ledger: React.FC<LedgerProps> = ({
     }
     if (!matchesAccount) return false;
 
+    // 9. Needs Subcategory triage filter
+    if (needsSubcategoryOnly) {
+      if (expense.isSettlement || !parentCategoriesWithChildren.has(expense.category)) {
+        return false;
+      }
+    }
+
     return true;
   });
 
@@ -923,7 +941,8 @@ export const Ledger: React.FC<LedgerProps> = ({
     !selectedOwnerships.includes('all') ||
     !selectedPaidBys.includes('all') ||
     selectedTags.length > 0 ||
-    selectedAccountIds.length > 0;
+    selectedAccountIds.length > 0 ||
+    needsSubcategoryOnly;
 
   const hasActiveFilters =
     search !== '' ||
@@ -1273,7 +1292,11 @@ export const Ledger: React.FC<LedgerProps> = ({
             <h2 style={{ fontSize: '1.55rem', fontFamily: 'var(--font-title)', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Spending Details</h2>
           </div>
           <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '-0.5rem 0 0 0', paddingLeft: '2.45rem' }}>
-            {spendingDetailType === 'yearly' ? `${selectedYear} (Annual Outflows)` : formatMonth(selectedMonth)}
+            {spendingDetailType === 'yearly'
+              ? `${selectedYear} (Annual Outflows)`
+              : spendingDetailType === 'range'
+                ? (isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`)
+                : formatMonth(selectedMonth)}
             {hasActiveFilters && ' • Filtered View'}
           </p>
 
@@ -1311,10 +1334,12 @@ export const Ledger: React.FC<LedgerProps> = ({
 
           {/* Render detail view content based on active tab */}
           {(() => {
-            // Filter expenses for this selected period and active bucket ID
-            const detailExpenses = filteredExpenses.filter(e => {
+            // Use visibleExpenses so active & closed trip spaces are always included in Spending Detail
+            const detailExpenses = visibleExpenses.filter(e => {
               if (spendingDetailType === 'yearly') {
                 if (e.date && !e.date.startsWith(selectedYear)) return false;
+              } else if (spendingDetailType === 'range') {
+                if (!isAllTime && (!e.date || e.date < startDate || e.date > endDate)) return false;
               } else {
                 if (e.date && !e.date.startsWith(selectedMonth)) return false;
               }
@@ -1340,10 +1365,11 @@ export const Ledger: React.FC<LedgerProps> = ({
 
             const totalAmount = filteredDetailExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-            // Group by category for chart
+            // Group by parent category for chart
             const categorySpentMap: Record<string, number> = {};
             filteredDetailExpenses.forEach((e) => {
-              categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
+              const rootId = getRootCategoryId(e.category, categories);
+              categorySpentMap[rootId] = (categorySpentMap[rootId] || 0) + e.amount;
             });
 
             const categoryData = Object.entries(categorySpentMap)
@@ -1372,6 +1398,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 const bucketObj = buckets.find(b => b.id === bId);
                 const percentage = totalAmount > 0 ? (amount / totalAmount) * 100 : 0;
                 return {
+                  id: bId,
                   category: bucketObj ? bucketObj.name : 'Unassigned',
                   amount,
                   percentage,
@@ -1442,155 +1469,21 @@ export const Ledger: React.FC<LedgerProps> = ({
                       <CategoryProgressList
                         data={categoryData}
                         cSign={cSign}
-                        expandedKey={expandedDetailCategoryId}
                         onItemClick={(item) => {
                           triggerNativeHaptic('light');
-                          const key = item.id || item.category;
-                          setExpandedDetailCategoryId(prev => (prev === key ? null : key));
-                        }}
-                        renderExpanded={(item) => {
                           const catId = item.id || item.category;
-                          const catExps = filteredDetailExpenses.filter(e => e.category === catId);
-                          const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
-                          const labelMap: Record<string, { amount: number; count: number }> = {};
-
-                          catExps.forEach(e => {
-                            const cleanTitle = (e.title || item.category).trim();
-                            const titleKey = cleanTitle.toLowerCase();
-                            if (!merchantMap[titleKey]) {
-                              merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
-                            }
-                            merchantMap[titleKey].amount += e.amount;
-                              merchantMap[titleKey].count += 1;
-
-                              (e.tags || []).forEach(tag => {
-                                if (!tag) return;
-                                if (!labelMap[tag]) labelMap[tag] = { amount: 0, count: 0 };
-                                labelMap[tag].amount += e.amount;
-                                labelMap[tag].count += 1;
-                              });
-                            });
-
-                            const topMerchants = Object.values(merchantMap)
-                              .sort((a, b) => b.amount - a.amount)
-                              .slice(0, 6);
-                            const topLabels = Object.entries(labelMap)
-                              .sort((a, b) => b[1].amount - a[1].amount)
-                              .slice(0, 5);
-
-                            const applyDrilldownFilter = (opts: { searchTitle?: string; tag?: string }) => {
-                              const range = spendingDetailType === 'yearly'
-                                ? { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-31` }
-                                : getMonthRange(selectedMonth);
-                              setIsAllTime(false);
-                              setStartDate(range.start);
-                              setEndDate(range.end);
-                              setTempStartDate(range.start);
-                              setTempEndDate(range.end);
-                              setSelectedCategories([catId]);
-                              setSelectedTags(opts.tag ? [opts.tag] : []);
-                              setSearch(opts.searchTitle || '');
-                              setActiveMode('current');
-                              setShowSpendingDetail(false);
-                            };
-
-                            return (
-                              <div
-                                style={{
-                                  marginTop: '0.25rem',
-                                  padding: '0.65rem 0.8rem',
-                                  borderRadius: '14px',
-                                  background: 'var(--bg-well)',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  gap: '0.45rem'
-                                }}
-                              >
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                    Merchants in {item.category}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => applyDrilldownFilter({})}
-                                    style={{
-                                      background: 'none',
-                                      border: 'none',
-                                      padding: 0,
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      color: 'var(--accent)',
-                                      cursor: 'pointer'
-                                    }}
-                                  >
-                                    View all {catExps.length} txs →
-                                  </button>
-                                </div>
-
-                                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                  {topMerchants.map((m, idx) => {
-                                    const sharePct = item.amount > 0 ? Math.round((m.amount / item.amount) * 100) : 0;
-                                    return (
-                                      <button
-                                        key={m.label.toLowerCase()}
-                                        type="button"
-                                        onClick={() => applyDrilldownFilter({ searchTitle: m.label })}
-                                        style={{
-                                          display: 'flex',
-                                          justifyContent: 'space-between',
-                                          alignItems: 'center',
-                                          background: 'transparent',
-                                          border: 'none',
-                                          borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                                          padding: '0.46rem 0.1rem',
-                                          cursor: 'pointer',
-                                          textAlign: 'left',
-                                          gap: '0.5rem'
-                                        }}
-                                      >
-                                        <div style={{ minWidth: 0, flex: 1 }}>
-                                          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                            {m.label}
-                                          </div>
-                                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                                            {m.count} {m.count === 1 ? 'tx' : 'txs'} · {sharePct}% of {item.category}
-                                          </div>
-                                        </div>
-                                        <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', flexShrink: 0 }}>
-                                          {cSign}{Math.round(m.amount).toLocaleString()}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {topLabels.length > 0 && (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', paddingTop: '0.35rem', borderTop: '1px solid var(--fold-divider)' }}>
-                                    <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                      By Labels
-                                    </span>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                                      {topLabels.map(([tag, info]) => (
-                                        <button
-                                          key={tag}
-                                          type="button"
-                                          onClick={() => applyDrilldownFilter({ tag })}
-                                          className="fold-tag-pill"
-                                          style={{ background: 'var(--bg-card)', cursor: 'pointer', fontSize: '0.71rem', padding: '0.24rem 0.6rem' }}
-                                        >
-                                          <span>#{tag}</span>
-                                          <span className="tabular" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
-                                            {cSign}{Math.round(info.amount).toLocaleString()}
-                                          </span>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          }}
-                        />
+                          setDrillCategoryContext({
+                            categoryId: catId,
+                            expenses: filteredDetailExpenses,
+                            titleSuffix:
+                              spendingDetailType === 'yearly'
+                                ? selectedYear
+                                : spendingDetailType === 'range'
+                                  ? (isAllTime ? 'All Time' : `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`)
+                                  : formatMonth(selectedMonth),
+                          });
+                        }}
+                      />
                     </>
                   )}
                 </FoldWidget>
@@ -1617,6 +1510,22 @@ export const Ledger: React.FC<LedgerProps> = ({
                         data={bucketData}
                         cSign={cSign}
                         itemType={UI_TERMINOLOGY.bucketPluralLower}
+                        onItemClick={(item) => {
+                          if (!item.id || item.id === 'unassigned') return;
+                          triggerNativeHaptic('light');
+                          if (spendingDetailType === 'yearly') {
+                            setIsAllTime(false);
+                            setStartDate(`${selectedYear}-01-01`);
+                            setEndDate(`${selectedYear}-12-31`);
+                            setTempStartDate(`${selectedYear}-01-01`);
+                            setTempEndDate(`${selectedYear}-12-31`);
+                          }
+                          setSelectedCategories(['All']);
+                          setSelectedBucketIds([item.id]);
+                          setShowArchivedSpacesInFilter(true);
+                          setActiveMode('current');
+                          setShowSpendingDetail(false);
+                        }}
                       />
                     </>
                   )}
@@ -2721,6 +2630,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                       setSelectedPaidBys(['all']);
                       setSelectedTags([]);
                       setSelectedAccountIds([]);
+                      setNeedsSubcategoryOnly(false);
                       setIsAllTime(false);
                       const range = getMonthRange(selectedMonth);
                       setStartDate(range.start);
@@ -3127,7 +3037,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                           onClick={() => {
                             triggerNativeHaptic('light');
                             setShowSpendingDetail(true);
-                            setSpendingDetailType('monthly');
+                            setSpendingDetailType(isAllTime || isCustomDateRange ? 'range' : 'monthly');
                           }}
                           style={{
                             display: 'flex',
@@ -4234,7 +4144,8 @@ export const Ledger: React.FC<LedgerProps> = ({
 
               {/* Yearly Breakdown & Merchants Drill-Down (shown directly beneath chart in Trends -> Yearly) */}
               {trendRangeMode === 'yearly' && (() => {
-                const yearlyExpenses = filteredExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
+                // Use visibleExpenses so active & closed trip spaces are always included in yearly charts
+                const yearlyExpenses = visibleExpenses.filter(e => e.date && e.date.startsWith(selectedYear));
 
                 const yearlyOutflows = yearlyExpenses
                   .filter(e => !e.isSettlement)
@@ -4260,7 +4171,8 @@ export const Ledger: React.FC<LedgerProps> = ({
                 const categoryTotals: Record<string, number> = {};
                 yearlyExpenses.forEach(e => {
                   if (e.isSettlement) return;
-                  categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
+                  const rootId = getRootCategoryId(e.category, categories);
+                  categoryTotals[rootId] = (categoryTotals[rootId] || 0) + e.amount;
                 });
 
                 const yearlyCategories = Object.entries(categoryTotals)
@@ -4356,150 +4268,14 @@ export const Ledger: React.FC<LedgerProps> = ({
                             <CategoryProgressList
                               data={yearlyChartData}
                               cSign={cSign}
-                              expandedKey={expandedDetailCategoryId}
                               onItemClick={(item) => {
                                 triggerNativeHaptic('light');
-                                const key = item.id || item.category;
-                                setExpandedDetailCategoryId(prev => (prev === key ? null : key));
-                              }}
-                              renderExpanded={(item) => {
                                 const catId = item.id || item.category;
-                                const catExps = yearlyExpenses.filter(e => !e.isSettlement && e.category === catId);
-                                const merchantMap: Record<string, { label: string; amount: number; count: number }> = {};
-                                const labelMap: Record<string, { amount: number; count: number }> = {};
-
-                                catExps.forEach(e => {
-                                  const cleanTitle = (e.title || item.category).trim();
-                                  const titleKey = cleanTitle.toLowerCase();
-                                  if (!merchantMap[titleKey]) {
-                                    merchantMap[titleKey] = { label: cleanTitle, amount: 0, count: 0 };
-                                  }
-                                  merchantMap[titleKey].amount += e.amount;
-                                  merchantMap[titleKey].count += 1;
-
-                                  (e.tags || []).forEach(tag => {
-                                    if (!tag) return;
-                                    if (!labelMap[tag]) labelMap[tag] = { amount: 0, count: 0 };
-                                    labelMap[tag].amount += e.amount;
-                                    labelMap[tag].count += 1;
-                                  });
+                                setDrillCategoryContext({
+                                  categoryId: catId,
+                                  expenses: yearlyExpenses,
+                                  titleSuffix: selectedYear,
                                 });
-
-                                const topMerchants = Object.values(merchantMap)
-                                  .sort((a, b) => b.amount - a.amount)
-                                  .slice(0, 6);
-                                const topLabels = Object.entries(labelMap)
-                                  .sort((a, b) => b[1].amount - a[1].amount)
-                                  .slice(0, 5);
-
-                                const applyYearlyDrilldown = (opts: { searchTitle?: string; tag?: string }) => {
-                                  const range = { start: `${selectedYear}-01-01`, end: `${selectedYear}-12-31` };
-                                  setIsAllTime(false);
-                                  setStartDate(range.start);
-                                  setEndDate(range.end);
-                                  setTempStartDate(range.start);
-                                  setTempEndDate(range.end);
-                                  setSelectedCategories([catId]);
-                                  setSelectedTags(opts.tag ? [opts.tag] : []);
-                                  setSearch(opts.searchTitle || '');
-                                  setActiveMode('current');
-                                };
-
-                                return (
-                                  <div
-                                    style={{
-                                      marginTop: '0.25rem',
-                                      padding: '0.65rem 0.8rem',
-                                      borderRadius: '14px',
-                                      background: 'var(--bg-well)',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      gap: '0.45rem'
-                                    }}
-                                  >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                        {selectedYear} Merchants in {item.category}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => applyYearlyDrilldown({})}
-                                        style={{
-                                          background: 'none',
-                                          border: 'none',
-                                          padding: 0,
-                                          fontSize: '0.72rem',
-                                          fontWeight: 700,
-                                          color: 'var(--accent)',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        View all {catExps.length} txs →
-                                      </button>
-                                    </div>
-
-                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                      {topMerchants.map((m, idx) => {
-                                        const sharePct = item.amount > 0 ? Math.round((m.amount / item.amount) * 100) : 0;
-                                        return (
-                                          <button
-                                            key={m.label.toLowerCase()}
-                                            type="button"
-                                            onClick={() => applyYearlyDrilldown({ searchTitle: m.label })}
-                                            style={{
-                                              display: 'flex',
-                                              justifyContent: 'space-between',
-                                              alignItems: 'center',
-                                              background: 'transparent',
-                                              border: 'none',
-                                              borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                                              padding: '0.46rem 0.1rem',
-                                              cursor: 'pointer',
-                                              textAlign: 'left',
-                                              gap: '0.5rem'
-                                            }}
-                                          >
-                                            <div style={{ minWidth: 0, flex: 1 }}>
-                                              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                {m.label}
-                                              </div>
-                                              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                                                {m.count} {m.count === 1 ? 'tx' : 'txs'} · {sharePct}% of {item.category}
-                                              </div>
-                                            </div>
-                                            <span className="tabular" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', flexShrink: 0 }}>
-                                              {cSign}{Math.round(m.amount).toLocaleString()}
-                                            </span>
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-
-                                    {topLabels.length > 0 && (
-                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem', paddingTop: '0.35rem', borderTop: '1px solid var(--fold-divider)' }}>
-                                        <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
-                                          By Labels
-                                        </span>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                                          {topLabels.map(([tag, info]) => (
-                                            <button
-                                              key={tag}
-                                              type="button"
-                                              onClick={() => applyYearlyDrilldown({ tag })}
-                                              className="fold-tag-pill"
-                                              style={{ background: 'var(--bg-card)', cursor: 'pointer', fontSize: '0.71rem', padding: '0.24rem 0.6rem' }}
-                                            >
-                                              <span>#{tag}</span>
-                                              <span className="tabular" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
-                                                {cSign}{Math.round(info.amount).toLocaleString()}
-                                              </span>
-                                            </button>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
                               }}
                             />
                           </>
@@ -4861,6 +4637,13 @@ export const Ledger: React.FC<LedgerProps> = ({
                 <div className="filter-option-section">
                   <span className="form-label" style={{ fontSize: '0.65rem' }}>Category</span>
                   <div className="filter-chips-deck">
+                    <button
+                      type="button"
+                      onClick={() => setNeedsSubcategoryOnly(prev => !prev)}
+                      className={`filter-chip-item ${needsSubcategoryOnly ? 'active' : ''}`}
+                    >
+                      Needs Subcategory
+                    </button>
                     {uniqueCategories.map((cat) => {
                       const isActive = selectedCategories.includes(cat);
                       return (
@@ -5076,6 +4859,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                     setSelectedPaidBys(['all']);
                     setSelectedTags([]);
                     setSelectedAccountIds([]);
+                    setNeedsSubcategoryOnly(false);
                   }}
                   className="fold-pill-slate"
                   style={{ flex: 1, padding: '0.68rem', fontSize: '0.78rem', justifyContent: 'center' }}
@@ -5322,6 +5106,7 @@ export const Ledger: React.FC<LedgerProps> = ({
                 label: cat.name,
                 icon: cat.icon,
                 keywords: cat.name,
+                parentId: cat.parentId,
               }));
 
               const spaceFreqMap = buildFrequencyMap(expenses, e => e.bucketId);
@@ -5898,6 +5683,13 @@ export const Ledger: React.FC<LedgerProps> = ({
         )
       ) : null}
 
+      <CategoryDetailSheet
+        categoryId={drillCategoryContext?.categoryId || null}
+        expenses={drillCategoryContext?.expenses || []}
+        titleSuffix={drillCategoryContext?.titleSuffix}
+        onClose={() => setDrillCategoryContext(null)}
+        onEditExpense={onEditExpense}
+      />
     </div>
   );
 };

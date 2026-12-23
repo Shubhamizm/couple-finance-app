@@ -131,9 +131,11 @@ export const CategoryProgressList: React.FC<CategoryProgressListProps> = ({
                     <span className="tabular" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                       ({percentageRounded}%)
                     </span>
-                    {isItemExpanded
-                      ? <ChevronUp size={14} style={{ color: 'var(--text-muted)' }} />
-                      : <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />}
+                    {renderExpanded && (
+                      isItemExpanded
+                        ? <ChevronUp size={14} style={{ color: 'var(--text-muted)' }} />
+                        : <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
+                    )}
                   </div>
                 </label>
               ) : (

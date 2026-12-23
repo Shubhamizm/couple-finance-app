@@ -10,6 +10,8 @@ import {
   Receipt
 } from 'lucide-react';
 import { CategoryProgressList } from './CategoryProgressList';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
+import { getRootCategoryId } from '../utils/categoryHelpers';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
@@ -61,6 +63,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_SPACE_TX_COUNT);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
+  const [drillCategoryId, setDrillCategoryId] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -231,18 +234,20 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
     }
   });
 
-  // Scoped category breakdown chart calculation
+  // Scoped category breakdown chart calculation (rolled up to parent categories)
   const getCategoryChartPoints = () => {
     const categorySpentMap: Record<string, number> = {};
     const categoryCountMap: Record<string, number> = {};
     
     detailExpenses.forEach((e) => {
-      categorySpentMap[e.category] = (categorySpentMap[e.category] || 0) + e.amount;
-      categoryCountMap[e.category] = (categoryCountMap[e.category] || 0) + 1;
+      const rootId = getRootCategoryId(e.category, categories);
+      categorySpentMap[rootId] = (categorySpentMap[rootId] || 0) + e.amount;
+      categoryCountMap[rootId] = (categoryCountMap[rootId] || 0) + 1;
     });
 
     return Object.entries(categorySpentMap)
       .map(([category, amount]) => ({
+        id: category,
         category: getCategoryName(category),
         amount,
         percentage: totalDetailSpent > 0 ? (amount / totalDetailSpent) * 100 : 0,
@@ -604,6 +609,7 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
                     key={`${selectedMonth}-${bucketId}`}
                     data={chartPoints}
                     cSign={cSign}
+                    onItemClick={(item) => item.id && setDrillCategoryId(item.id)}
                   />
                 </div>
               </FoldWidget>
@@ -812,6 +818,14 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
           imageUrl={previewReceiptUrl}
           onClose={() => setPreviewReceiptUrl(null)}
           title={previewReceiptTitle}
+        />
+
+        <CategoryDetailSheet
+          categoryId={drillCategoryId}
+          expenses={detailExpenses}
+          titleSuffix={formatMonth(selectedMonth)}
+          onClose={() => setDrillCategoryId(null)}
+          onEditExpense={onEditExpense}
         />
     </div>
   );
