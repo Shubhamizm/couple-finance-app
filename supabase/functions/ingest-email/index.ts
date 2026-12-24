@@ -8,7 +8,7 @@
 // only adding a sibling adapter that produces NormalizedInboundEmail and calls processNormalizedEmail().
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import type { NormalizedInboundEmail } from '../_shared/types.ts';
+import type { InboundAttachment, NormalizedInboundEmail } from '../_shared/types.ts';
 import { processNormalizedEmail } from '../_shared/emailIngestPipeline.ts';
 
 const corsHeaders = {
@@ -102,6 +102,43 @@ interface ResendReceivedEmailPayload {
   created_at?: string;
   message_id?: string;
   headers?: Record<string, string>;
+  attachments?: Array<{
+    id?: string;
+    filename?: string;
+    content_type?: string;
+    download_url?: string;
+  }>;
+}
+
+async function fetchResendAttachments(
+  emailId: string,
+  resendApiKey: string
+): Promise<InboundAttachment[]> {
+  try {
+    const res = await fetch(
+      `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}/attachments`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${resendApiKey}` },
+      }
+    );
+    if (!res.ok) return [];
+    const payload = await res.json();
+    const list = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [];
+    return list
+      .filter((item: { filename?: string; content_type?: string }) => {
+        const fn = (item.filename || '').toLowerCase();
+        const ct = (item.content_type || '').toLowerCase();
+        return fn.endsWith('.pdf') || ct.includes('pdf');
+      })
+      .map((item: { filename?: string; content_type?: string; download_url?: string }) => ({
+        filename: String(item.filename || 'statement.pdf'),
+        contentType: String(item.content_type || 'application/pdf'),
+        downloadUrl: item.download_url ? String(item.download_url) : undefined,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 async function fetchResendReceivedEmail(
@@ -126,7 +163,8 @@ async function fetchResendReceivedEmail(
 
 function adaptResendToNormalizedEmail(
   eventData: ResendReceivedEmailPayload,
-  fullEmail: ResendReceivedEmailPayload | null
+  fullEmail: ResendReceivedEmailPayload | null,
+  attachments: InboundAttachment[]
 ): NormalizedInboundEmail {
   const source = fullEmail || eventData;
   const rawTo = source.to ?? eventData.to ?? [];
@@ -148,6 +186,7 @@ function adaptResendToNormalizedEmail(
     textBody: String(source.text || eventData.text || ''),
     htmlBody: source.html || eventData.html || undefined,
     receivedAt: source.created_at || eventData.created_at || new Date().toISOString(),
+    attachments: attachments.length > 0 ? attachments : undefined,
   };
 }
 
@@ -216,7 +255,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    const normalized = adaptResendToNormalizedEmail(event.data, fullEmail);
+    const attachments =
+      emailId && resendApiKey ? await fetchResendAttachments(emailId, resendApiKey) : [];
+
+    const normalized = adaptResendToNormalizedEmail(event.data, fullEmail, attachments);
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     const result = await processNormalizedEmail(supabase, normalized, {
       geminiApiKey: geminiApiKey || undefined,

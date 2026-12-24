@@ -1,5 +1,12 @@
 export type InboundProvider = 'resend' | 'cloudmailin' | 'cloudflare' | 'gmail_pubsub' | string;
 
+export interface InboundAttachment {
+  filename: string;
+  contentType: string;
+  downloadUrl?: string;
+  bytesBase64?: string;
+}
+
 export interface NormalizedInboundEmail {
   provider: InboundProvider;
   externalMessageId: string;
@@ -10,6 +17,21 @@ export interface NormalizedInboundEmail {
   textBody: string;
   htmlBody?: string;
   receivedAt?: string;
+  attachments?: InboundAttachment[];
+}
+
+export interface ParsedStatementSummary {
+  cardLast4: string;
+  bankHint?: string;
+  statementMonth: string; // YYYY-MM
+  statementDate?: string; // YYYY-MM-DD
+  dueDate?: string; // YYYY-MM-DD
+  totalDue: number;
+  minDue: number;
+  creditLimit?: number;
+  rewardsCredited?: number;
+  rewardsUnit?: string;
+  confidence: ParseConfidence;
 }
 
 export type ParsedTxnType = 'debit' | 'refund' | 'cc_bill_payment';
@@ -59,6 +81,8 @@ export interface HouseholdAccountRow {
   status: string;
   last_4?: string | null;
   default_for_payer?: 'A' | 'B' | null;
+  statement_pdf_password?: string | null;
+  limit_amount?: number | null;
 }
 
 export interface HouseholdCategoryRow {

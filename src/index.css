@@ -462,6 +462,15 @@ button:active,
   visibility: visible;
 }
 
+.bottom-sheet-panel.pdf-viewer-sheet {
+  padding: 0.65rem 0 0 0 !important;
+  overflow: hidden !important;
+}
+
+.bottom-sheet-panel.pdf-viewer-sheet .bottom-sheet-grab {
+  margin: 0 auto 0.2rem auto;
+}
+
 .bottom-sheet-grab {
   width: 48px;
   height: 4px;

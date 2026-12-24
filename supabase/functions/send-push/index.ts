@@ -150,7 +150,15 @@ serve(async (req) => {
       // 3. Encrypt and dispatch the push notification
       const rawMetaUrl = record.meta?.isExternalVerification
         ? '/?openNotifications=true'
-        : (record.meta?.url || record.meta?.click_action || (record.meta?.expenseId ? `/?editId=${record.meta.expenseId}` : ''));
+        : (
+            record.meta?.url ||
+            record.meta?.click_action ||
+            (record.meta?.expenseId
+              ? `/?editId=${record.meta.expenseId}`
+              : record.meta?.accountId
+                ? `/?accountId=${record.meta.accountId}`
+                : '')
+          );
       const normalizedPushUrl = typeof rawMetaUrl === 'string' && rawMetaUrl.startsWith('/expense/new?')
         ? `/?${rawMetaUrl.slice('/expense/new?'.length)}`
         : rawMetaUrl;

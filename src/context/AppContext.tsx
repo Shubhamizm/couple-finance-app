@@ -30,7 +30,8 @@ import type {
   Category,
   ActivityLogEntry,
   AppNotification,
-  Account
+  Account,
+  CardStatement
 } from '../types';
 
 const isValidUUID = (str?: string): boolean => {
@@ -145,6 +146,15 @@ interface AppContextType {
   addAccount: (account: Omit<Account, 'id'>) => void;
   editAccount: (id: string, updated: Partial<Account>) => void;
   archiveAccount: (id: string) => void;
+
+  // Card Statements
+  cardStatements: CardStatement[];
+  markStatementPaid: (statementId: string) => Promise<void>;
+  updateCardStatementDetails: (
+    statementId: string,
+    patch: Partial<Pick<CardStatement, 'statementDate' | 'dueDate' | 'totalDue' | 'minDue' | 'status' | 'rewardsCredited' | 'rewardsUnit'>>
+  ) => Promise<void>;
+  getStatementPdfBytes: (pdfPath: string) => Promise<ArrayBuffer | null>;
   
   // Budgets
   budgets: Budget[];
@@ -877,6 +887,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return [];
   });
 
+  const [cardStatements, setCardStatements] = useState<CardStatement[]>([]);
+  const seededAccountsRef = useRef<Set<string>>(new Set());
+  const seededCategoriesRef = useRef<Set<string>>(new Set());
+  const seededBucketsRef = useRef<Set<string>>(new Set());
+
   const inviteCode = profile?.invite_code || 'US-000000';
 
   // Localization States
@@ -1184,7 +1199,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mlsRes,
         logsRes,
         notifsRes,
-        accsRes
+        accsRes,
+        stmtsRes
       ] = await Promise.all([
         supabase.from('households').select('*').eq('id', hId).single(),
         membersList ? Promise.resolve({ data: membersList }) : supabase.from('profiles').select('*').eq('household_id', hId),
@@ -1197,7 +1213,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         supabase.from('milestones').select('*').eq('household_id', hId),
         supabase.from('activity_logs').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(100),
         supabase.from('notifications').select('*').eq('household_id', hId).order('timestamp', { ascending: false }).limit(50),
-        supabase.from('accounts').select('*').eq('household_id', hId)
+        supabase.from('accounts').select('*').eq('household_id', hId),
+        supabase.from('card_statements').select('*').eq('household_id', hId).order('statement_month', { ascending: false })
       ]);
 
       if (hhRes.error) {
@@ -1265,7 +1282,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // 2. Categories
       let cats = catsRes.data;
-      if (!cats || cats.length === 0) {
+      if (!catsRes.error && Array.isArray(catsRes.data) && catsRes.data.length === 0 && !seededCategoriesRef.current.has(hId)) {
+        seededCategoriesRef.current.add(hId);
         const seedCategories = INITIAL_CATEGORIES.map(c => ({
           household_id: hId,
           name: c.name,
@@ -1290,7 +1308,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // 3. Buckets
       let bcks = bcksRes.data;
-      if (!bcks || bcks.length === 0) {
+      if (!bcksRes.error && Array.isArray(bcksRes.data) && bcksRes.data.length === 0 && !seededBucketsRef.current.has(hId)) {
+        seededBucketsRef.current.add(hId);
         const defaultSpace = {
           id: hId,
           household_id: hId,
@@ -1346,8 +1365,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // 3.5. Accounts
       let dbAccs = accsRes.data || [];
 
-      // If no accounts exist in cloud yet, seed INITIAL_ACCOUNTS (the 6 credit cards + UPI + Cash)
-      if (!dbAccs || dbAccs.length === 0) {
+      // Only seed INITIAL_ACCOUNTS when the query succeeded and the household genuinely has 0 accounts
+      if (!accsRes.error && Array.isArray(accsRes.data) && accsRes.data.length === 0 && !seededAccountsRef.current.has(hId)) {
+        seededAccountsRef.current.add(hId);
         const seedPayload = INITIAL_ACCOUNTS.map(a => ({
           household_id: hId,
           name: a.name,
@@ -1410,11 +1430,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           icon: a.icon,
           status: a.status as any,
           defaultForPayer: (a.default_for_payer !== undefined ? a.default_for_payer : a.defaultForPayer) as any,
-          rewardConfig: rewardConfig || undefined
+          rewardConfig: rewardConfig || undefined,
+          statementPdfPassword: a.statement_pdf_password || undefined,
         };
       });
 
       setAccounts(finalAccs);
+
+      if (stmtsRes?.data) {
+        setCardStatements(
+          stmtsRes.data.map((s: any) => ({
+            id: s.id,
+            accountId: s.account_id,
+            statementMonth: s.statement_month,
+            statementDate: s.statement_date || undefined,
+            dueDate: s.due_date || undefined,
+            totalDue: parseFloat(s.total_due) || 0,
+            minDue: parseFloat(s.min_due) || 0,
+            paidAmount: parseFloat(s.paid_amount) || 0,
+            paidAt: s.paid_at || undefined,
+            status: (s.status || 'unpaid') as 'unpaid' | 'partial' | 'paid',
+            pdfPath: s.pdf_path || undefined,
+            rewardsCredited: s.rewards_credited ? parseFloat(s.rewards_credited) : 0,
+            rewardsUnit: s.rewards_unit || undefined,
+          }))
+        );
+      }
 
       const itemIconsMap = readLocalStringMap(ITEM_ICON_STORAGE_KEY);
       const recurringDatesMap = readLocalStringMap(RECURRING_DATES_STORAGE_KEY);
@@ -2975,6 +3016,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (account.last4) {
         payload.last_4 = account.last4;
       }
+      if (account.statementPdfPassword) {
+        payload.statement_pdf_password = account.statementPdfPassword;
+      }
 
       let { error } = await supabase.from('accounts').insert(payload);
       for (let attempt = 0; attempt < 2 && error; attempt++) {
@@ -3038,6 +3082,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (updated.status !== undefined) payload.status = updated.status;
       if (updated.defaultForPayer !== undefined) payload.default_for_payer = updated.defaultForPayer;
       if (updated.rewardConfig !== undefined) payload.reward_config = updated.rewardConfig;
+      if ('statementPdfPassword' in updated) payload.statement_pdf_password = updated.statementPdfPassword || null;
 
       let { error } = await supabase
         .from('accounts')
@@ -3079,6 +3124,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAccounts(updatedAccounts.map(a => a.id === id ? { ...a, ...updated } : a));
     }
     logActivity('update', 'household', id, `Updated payment account: ${updated.name || accounts.find(x => x.id === id)?.name}`);
+  };
+
+  const markStatementPaid = async (statementId: string) => {
+    const stmt = cardStatements.find(s => s.id === statementId);
+    if (!stmt) return;
+    const paidAt = new Date().toISOString();
+    setCardStatements(prev =>
+      prev.map(s =>
+        s.id === statementId
+          ? { ...s, status: 'paid', paidAmount: s.totalDue, paidAt }
+          : s
+      )
+    );
+    if (profile?.household_id) {
+      await supabase
+        .from('card_statements')
+        .update({
+          status: 'paid',
+          paid_amount: stmt.totalDue,
+          paid_at: paidAt,
+          updated_at: paidAt,
+        })
+        .eq('id', statementId);
+    }
+    const accName = accounts.find(a => a.id === stmt.accountId)?.name || 'Credit Card';
+    logActivity('update', 'household', stmt.accountId, `Marked ${accName} (${stmt.statementMonth}) statement as paid`);
+  };
+
+  const updateCardStatementDetails = async (
+    statementId: string,
+    patch: Partial<Pick<CardStatement, 'statementDate' | 'dueDate' | 'totalDue' | 'minDue' | 'status' | 'rewardsCredited' | 'rewardsUnit'>>
+  ) => {
+    setCardStatements(prev =>
+      prev.map(s => (s.id === statementId ? { ...s, ...patch } : s))
+    );
+    if (profile?.household_id) {
+      const dbPatch: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (patch.statementDate !== undefined) dbPatch.statement_date = patch.statementDate || null;
+      if (patch.dueDate !== undefined) dbPatch.due_date = patch.dueDate || null;
+      if (patch.totalDue !== undefined) dbPatch.total_due = patch.totalDue;
+      if (patch.minDue !== undefined) dbPatch.min_due = patch.minDue;
+      if (patch.status !== undefined) dbPatch.status = patch.status;
+      if (patch.rewardsCredited !== undefined) dbPatch.rewards_credited = patch.rewardsCredited;
+      if (patch.rewardsUnit !== undefined) dbPatch.rewards_unit = patch.rewardsUnit || null;
+      await supabase.from('card_statements').update(dbPatch).eq('id', statementId);
+    }
+  };
+
+  const getStatementPdfBytes = async (pdfPath: string): Promise<ArrayBuffer | null> => {
+    if (!pdfPath) return null;
+    try {
+      const { data, error } = await supabase.storage.from('statements').download(pdfPath);
+      if (error || !data) {
+        console.warn('Statement PDF download failed:', error?.message);
+        return null;
+      }
+      return await data.arrayBuffer();
+    } catch (err) {
+      console.warn('Statement PDF download exception:', err);
+      return null;
+    }
   };
 
   const archiveAccount = async (id: string) => {
@@ -4188,6 +4294,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addAccount,
       editAccount,
       archiveAccount,
+      cardStatements,
+      markStatementPaid,
+      updateCardStatementDetails,
+      getStatementPdfBytes,
       dateFormat,
       setDateFormat,
       useCollapsibleLayout,

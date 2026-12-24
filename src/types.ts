@@ -205,4 +205,21 @@ export interface Account {
   status: 'active' | 'archived';
   defaultForPayer?: 'A' | 'B' | null; // Indicates if it is the default card for A or B
   rewardConfig?: CardRewardConfig;
+  statementPdfPassword?: string;
+}
+
+export interface CardStatement {
+  id: string;
+  accountId: string;
+  statementMonth: string; // YYYY-MM
+  statementDate?: string;
+  dueDate?: string;
+  totalDue: number;
+  minDue: number;
+  paidAmount: number;
+  paidAt?: string;
+  status: 'unpaid' | 'partial' | 'paid';
+  pdfPath?: string;
+  rewardsCredited?: number;
+  rewardsUnit?: string;
 }

@@ -85,6 +85,8 @@ import {
   User,
   Activity,
   Lock,
+  Eye,
+  EyeOff,
   Copy,
   Unlink,
   Landmark,
@@ -242,6 +244,7 @@ const App: React.FC = () => {
     addAccount,
     editAccount,
     archiveAccount,
+    cardStatements,
     accountsWarningThreshold,
     setAccountsWarningThreshold,
     accountsAutoSelect,
@@ -301,6 +304,8 @@ const App: React.FC = () => {
   const [accOwner, setAccOwner] = useState<'A' | 'B' | 'joint'>('A');
   const [accLimit, setAccLimit] = useState('');
   const [accLast4, setAccLast4] = useState('');
+  const [accStatementPdfPassword, setAccStatementPdfPassword] = useState('');
+  const [showAccPdfPassword, setShowAccPdfPassword] = useState(false);
   const [accColor, setAccColor] = useState('#4f46e5');
   const [accIcon, setAccIcon] = useState('🏦');
   const [accDefaultForPayer, setAccDefaultForPayer] = useState<'A' | 'B' | null>(null);
@@ -1409,6 +1414,17 @@ const App: React.FC = () => {
           }
 
           // Clean up URL query parameters
+          const newUrl = window.location.pathname + window.location.hash;
+          window.history.replaceState({}, document.title, newUrl);
+        }
+      } else if (params.get('accountId')) {
+        const accountId = params.get('accountId');
+        if (accountId) {
+          void refreshHouseholdDataRef.current();
+          setActiveTab('more');
+          setActiveSubScreen('accounts');
+          setDetailAccountId(accountId);
+
           const newUrl = window.location.pathname + window.location.hash;
           window.history.replaceState({}, document.title, newUrl);
         }
@@ -4022,6 +4038,7 @@ const App: React.FC = () => {
         owner: isSolo ? 'A' : accOwner,
         limit: parsedLimit,
         last4: cleanLast4 || undefined,
+        statementPdfPassword: accType === 'credit' ? (accStatementPdfPassword.trim() || undefined) : undefined,
         color: accColor,
         icon: accIcon,
         status: 'active' as const,
@@ -4043,6 +4060,8 @@ const App: React.FC = () => {
       setAccOwner('A');
       setAccLimit('');
       setAccLast4('');
+      setAccStatementPdfPassword('');
+      setShowAccPdfPassword(false);
       setAccColor('#0a2d67');
       setAccIcon('🏦');
       setAccDefaultForPayer(null);
@@ -4058,6 +4077,8 @@ const App: React.FC = () => {
       setAccOwner(currentUser);
       setAccLimit('');
       setAccLast4('');
+      setAccStatementPdfPassword('');
+      setShowAccPdfPassword(false);
       setAccColor('#0a2d67');
       setAccIcon('🏦');
       setAccDefaultForPayer(null);
@@ -4074,6 +4095,8 @@ const App: React.FC = () => {
       setAccOwner(acc.owner);
       setAccLimit(acc.limit ? acc.limit.toLocaleString() : '');
       setAccLast4(acc.last4 || '');
+      setAccStatementPdfPassword(acc.statementPdfPassword || '');
+      setShowAccPdfPassword(false);
       setAccColor(acc.color);
       setAccIcon(resolveAccountIcon(acc, '🏦'));
       setAccDefaultForPayer(acc.defaultForPayer || null);
@@ -4506,6 +4529,49 @@ const App: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {/* Statement PDF Password (Optional, for auto-unlocking & parsing credit card PDFs) */}
+              {accType === 'credit' && (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<Lock size={16} />, 'Statement PDF Password')}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem', flex: 1, minWidth: 0 }}>
+                    <input
+                      type={showAccPdfPassword ? 'text' : 'password'}
+                      placeholder="Optional"
+                      value={accStatementPdfPassword}
+                      onChange={(e) => setAccStatementPdfPassword(e.target.value)}
+                      style={{
+                        width: '120px',
+                        background: 'none',
+                        border: 'none',
+                        outline: 'none',
+                        padding: 0,
+                        textAlign: 'right',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        fontFamily: 'var(--font-sans)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAccPdfPassword((v) => !v)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: '0.15rem',
+                        color: 'var(--text-muted)',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                      aria-label={showAccPdfPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showAccPdfPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* ── Card 3: Defaults & Rewards ── */}
@@ -4921,6 +4987,9 @@ const App: React.FC = () => {
                                 ? calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories)
                                 : null;
                               const accDisplayIcon = resolveAccountIcon(acc, '💳');
+                              const unpaidStmt = cardStatements.find(
+                                s => s.accountId === acc.id && s.status !== 'paid' && s.totalDue > 0
+                              );
 
                               return (
                                 <label
@@ -5003,6 +5072,17 @@ const App: React.FC = () => {
                                                 }}
                                               >
                                                 {pct}% used
+                                              </span>
+                                            </>
+                                          )}
+                                          {unpaidStmt && (
+                                            <>
+                                              <span>·</span>
+                                              <span className="tabular" style={{ color: 'var(--amber)', fontWeight: 700 }}>
+                                                Due {currency}{Math.round(unpaidStmt.totalDue).toLocaleString()}
+                                                {unpaidStmt.dueDate
+                                                  ? ` (${new Date(`${unpaidStmt.dueDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`
+                                                  : ''}
                                               </span>
                                             </>
                                           )}
@@ -10444,6 +10524,11 @@ const App: React.FC = () => {
               setActiveTab('savings');
               setActiveSubScreen(null);
               setSelectedSavingsGoalId(goalId);
+            }}
+            onOpenAccount={(accountId) => {
+              setActiveTab('more');
+              setActiveSubScreen('accounts');
+              setDetailAccountId(accountId);
             }}
             onOpenPrefillExpense={(data) => {
               setPrefilledExpenseData(data);

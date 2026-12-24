@@ -29,7 +29,7 @@ const parseNotificationMeta = (rawMeta: AppNotification['meta']): Record<string,
 const hasNotificationAction = (n: AppNotification): boolean => {
   const meta = parseNotificationMeta(n.meta);
   if (!meta) return false;
-  return Boolean(meta.expenseId || meta.goalId || meta.url || meta.prefill || meta.amount);
+  return Boolean(meta.expenseId || meta.goalId || meta.accountId || meta.url || meta.prefill || meta.amount);
 };
 
 const formatRelativeNotificationTime = (timestamp?: string): string => {
@@ -336,6 +336,7 @@ export interface NotificationsDrawerProps {
   triggerHaptic: (type?: HapticType, options?: HapticOptions) => void;
   onOpenExpenseDetail: (expenseId: string) => void;
   onOpenGoal: (goalId: string) => void;
+  onOpenAccount?: (accountId: string) => void;
   onOpenPrefillExpense: (data: any) => void;
 }
 
@@ -355,6 +356,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   triggerHaptic,
   onOpenExpenseDetail,
   onOpenGoal,
+  onOpenAccount,
   onOpenPrefillExpense,
 }) => {
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread'>('all');
@@ -401,6 +403,12 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
     if (meta?.goalId) {
       closeDrawer();
       onOpenGoal(meta.goalId);
+      return;
+    }
+
+    if (meta?.accountId && !meta?.amount && !meta?.prefill) {
+      closeDrawer();
+      onOpenAccount?.(meta.accountId);
       return;
     }
 

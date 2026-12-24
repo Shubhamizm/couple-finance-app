@@ -29,6 +29,12 @@ import {
   matchSpaceByCurrencyOrName,
   resolveCategoryRow,
 } from './autoTagger.ts';
+import {
+  extractPdfText,
+  isStatementEmail,
+  parseStatementWithGemini,
+  parseStatementWithRegex,
+} from './statementParser.ts';
 
 function formatCurrencySymbol(currencyCode: string): string {
   switch (currencyCode.toUpperCase()) {
@@ -275,7 +281,266 @@ export async function processNormalizedEmail(
     };
   }
 
-  // 5. Filter OTPs, promos, and declined alerts early
+  // 5. Check for Credit Card Monthly Statement emails (summary + PDF vault) BEFORE noise/transaction filters
+  if (isStatementEmail(email.subject, cleanText, email.attachments)) {
+    let stmtSummary = parseStatementWithRegex(email.from, email.subject, cleanText, email.receivedAt);
+    let stmtParseMethod: 'regex' | 'gemini' | 'none' = stmtSummary ? 'regex' : 'none';
+
+    if ((!stmtSummary || (stmtSummary.totalDue <= 0 && !stmtSummary.dueDate)) && options?.geminiApiKey) {
+      const gemStmt = await parseStatementWithGemini(email.from, email.subject, cleanText, {
+        apiKey: options.geminiApiKey,
+        model: options.geminiModel,
+        fallbackIso: email.receivedAt,
+      });
+      if (gemStmt) {
+        stmtSummary = {
+          ...gemStmt,
+          statementMonth: stmtSummary?.statementMonth || gemStmt.statementMonth,
+          bankHint: gemStmt.bankHint || stmtSummary?.bankHint,
+        };
+        stmtParseMethod = 'gemini';
+      }
+    }
+
+    if (stmtSummary) {
+      const { data: accRows } = await supabase
+        .from('accounts')
+        .select('id, name, type, owner, status, last_4, default_for_payer, statement_pdf_password, limit_amount')
+        .eq('household_id', mailbox.household_id);
+
+      const accountsList = (accRows || []) as HouseholdAccountRow[];
+      const creditCards = accountsList.filter(
+        (a) => a.status !== 'archived' && a.type === 'credit'
+      );
+
+      let matchedCard = stmtSummary.cardLast4
+        ? matchAccountByLast4(accountsList, stmtSummary.cardLast4, mailbox.member_role)
+        : null;
+
+      // Match by explicit card name in subject/body using word boundaries (e.g. "Swiggy HDFC", "HDFC Ultimo")
+      if (!matchedCard) {
+        const hay = `${email.subject}\n${cleanText}`.toLowerCase();
+        const hasWord = (text: string, word: string) =>
+          new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text);
+
+        matchedCard =
+          creditCards.find((a) => hasWord(hay, a.name.toLowerCase())) ||
+          creditCards.find((a) => {
+            const tokens = a.name.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+            return tokens.length > 0 && tokens.every((t) => hasWord(hay, t));
+          }) ||
+          creditCards.find((a) => {
+            // Partial match when card has a distinctive non-bank token like "ultimo", "swiggy", "scapia", "ixigo", "eterna"
+            const bankWords = new Set(['hdfc', 'icici', 'axis', 'sbi', 'bob', 'bank', 'card', 'credit', 'live', 'plus', 'one']);
+            const distinctive = a.name
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((t) => t.length >= 4 && !bankWords.has(t));
+            return distinctive.length > 0 && distinctive.some((t) => hasWord(hay, t));
+          }) ||
+          null;
+      }
+
+      if (!matchedCard && stmtSummary.bankHint) {
+        matchedCard =
+          creditCards.find(
+            (a) =>
+              a.owner === mailbox.member_role &&
+              a.name.toLowerCase().includes(stmtSummary!.bankHint!)
+          ) ||
+          creditCards.find((a) => a.name.toLowerCase().includes(stmtSummary!.bankHint!)) ||
+          null;
+      }
+
+      let pdfPath: string | null = null;
+      let pdfBytes: Uint8Array | null = null;
+      const pdfAttachments = (email.attachments || []).filter(
+        (a) =>
+          a.contentType?.toLowerCase().includes('pdf') ||
+          a.filename?.toLowerCase().endsWith('.pdf')
+      );
+      const isBoilerplatePdf = (name?: string) =>
+        /(key[\s_-]*fact|\bkfs\b|most[\s_-]*important[\s_-]*terms|\bmitc\b|terms[\s_-]*(and|&)[\s_-]*conditions|schedule[\s_-]*of[\s_-]*charges)/i.test(
+          name || ''
+        );
+      const nonBoilerplatePdfs = pdfAttachments.filter((a) => !isBoilerplatePdf(a.filename));
+      const pdfPool = nonBoilerplatePdfs.length > 0 ? nonBoilerplatePdfs : pdfAttachments;
+      const pdfAttachment =
+        pdfPool.find((a) => /statement|estatement|bill/i.test(a.filename || '')) ||
+        pdfPool[0];
+
+      if (pdfAttachment && matchedCard) {
+        try {
+          if (pdfAttachment.downloadUrl) {
+            const dl = await fetch(pdfAttachment.downloadUrl);
+            if (dl.ok) {
+              pdfBytes = new Uint8Array(await dl.arrayBuffer());
+            }
+          }
+          if (pdfBytes && pdfBytes.byteLength > 0) {
+            const targetPath = `${mailbox.household_id}/${matchedCard.id}/${stmtSummary.statementMonth}.pdf`;
+            const { error: uploadErr } = await supabase.storage
+              .from('statements')
+              .upload(targetPath, pdfBytes, {
+                contentType: 'application/pdf',
+                upsert: true,
+              });
+            if (!uploadErr) {
+              pdfPath = targetPath;
+            }
+          }
+        } catch (err) {
+          console.warn('Statement PDF upload failed:', err);
+        }
+      }
+
+      // Extract due date, due amount, and credit limit from the PDF (using saved password if needed)
+      if (pdfBytes && pdfBytes.byteLength > 0) {
+        const pdfText = await extractPdfText(
+          pdfBytes,
+          matchedCard?.statement_pdf_password || undefined
+        );
+        if (pdfText) {
+          const pdfRegex = parseStatementWithRegex(
+            email.from,
+            email.subject,
+            `${cleanText}\n${pdfText}`,
+            email.receivedAt
+          );
+          if (pdfRegex) {
+            stmtSummary = {
+              ...stmtSummary,
+              statementDate: stmtSummary.statementDate || pdfRegex.statementDate,
+              dueDate: stmtSummary.dueDate || pdfRegex.dueDate,
+              totalDue: stmtSummary.totalDue > 0 ? stmtSummary.totalDue : pdfRegex.totalDue,
+              minDue: stmtSummary.minDue > 0 ? stmtSummary.minDue : pdfRegex.minDue,
+              creditLimit: stmtSummary.creditLimit || pdfRegex.creditLimit,
+              rewardsCredited: stmtSummary.rewardsCredited || pdfRegex.rewardsCredited,
+              rewardsUnit: stmtSummary.rewardsUnit || pdfRegex.rewardsUnit,
+            };
+          }
+          if (
+            (!stmtSummary.dueDate || stmtSummary.totalDue <= 0 || !stmtSummary.creditLimit || !stmtSummary.rewardsCredited) &&
+            options?.geminiApiKey
+          ) {
+            const gemPdf = await parseStatementWithGemini(
+              email.from,
+              email.subject,
+              `Email:\n${cleanText.slice(0, 1500)}\n\nStatement PDF:\n${pdfText.slice(0, 4500)}`,
+              {
+                apiKey: options.geminiApiKey,
+                model: options.geminiModel,
+                fallbackIso: email.receivedAt,
+              }
+            );
+            if (gemPdf) {
+              stmtSummary = {
+                ...stmtSummary,
+                statementDate: stmtSummary.statementDate || gemPdf.statementDate,
+                dueDate: stmtSummary.dueDate || gemPdf.dueDate,
+                totalDue: stmtSummary.totalDue > 0 ? stmtSummary.totalDue : gemPdf.totalDue,
+                minDue: stmtSummary.minDue > 0 ? stmtSummary.minDue : gemPdf.minDue,
+                creditLimit: stmtSummary.creditLimit || gemPdf.creditLimit,
+                rewardsCredited: stmtSummary.rewardsCredited || gemPdf.rewardsCredited,
+                rewardsUnit: stmtSummary.rewardsUnit || gemPdf.rewardsUnit,
+              };
+              stmtParseMethod = 'gemini';
+            }
+          }
+        }
+      }
+
+      const ingestEventRow = await recordIngestEvent(supabase, {
+        household_id: mailbox.household_id,
+        member_role: mailbox.member_role,
+        provider: email.provider,
+        external_message_id: email.externalMessageId,
+        rfc_message_id: email.rfcMessageId,
+        recipient_address: matchedAddress,
+        sender: email.from,
+        subject: email.subject,
+        raw_preview: rawPreview,
+        parsed_json: {
+          statement: stmtSummary,
+          matchedAccountId: matchedCard?.id || null,
+          pdfPath,
+        },
+        parse_method: stmtParseMethod,
+        status: 'auto_logged',
+      });
+
+      if (matchedCard) {
+        if (
+          stmtSummary.creditLimit &&
+          stmtSummary.creditLimit > 0 &&
+          matchedCard.limit_amount !== stmtSummary.creditLimit
+        ) {
+          await supabase
+            .from('accounts')
+            .update({ limit_amount: stmtSummary.creditLimit })
+            .eq('id', matchedCard.id);
+        }
+
+        await supabase.from('card_statements').upsert(
+          {
+            household_id: mailbox.household_id,
+            account_id: matchedCard.id,
+            statement_month: stmtSummary.statementMonth,
+            statement_date: stmtSummary.statementDate || null,
+            due_date: stmtSummary.dueDate || null,
+            total_due: stmtSummary.totalDue,
+            min_due: stmtSummary.minDue,
+            ...(stmtSummary.rewardsCredited ? { rewards_credited: stmtSummary.rewardsCredited } : {}),
+            ...(stmtSummary.rewardsUnit ? { rewards_unit: stmtSummary.rewardsUnit } : {}),
+            status: stmtSummary.totalDue <= 0 ? 'paid' : 'unpaid',
+            ...(pdfPath ? { pdf_path: pdfPath } : {}),
+            ...(ingestEventRow?.id ? { source_ingest_event_id: ingestEventRow.id } : {}),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'account_id,statement_month' }
+        );
+
+        const formattedDueDate = stmtSummary.dueDate
+          ? new Date(`${stmtSummary.dueDate}T00:00:00Z`).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'UTC',
+            })
+          : '';
+        const last4Suffix = matchedCard.last_4 ? ` (•••• ${matchedCard.last_4})` : '';
+        const formattedDueAmt = stmtSummary.totalDue.toLocaleString('en-IN', {
+          maximumFractionDigits: 2,
+        });
+        const notifBody =
+          stmtSummary.totalDue > 0
+            ? `₹${formattedDueAmt} is due for your ${matchedCard.name}${last4Suffix}${formattedDueDate ? `, to be paid by ${formattedDueDate}` : ''}.`
+            : `Statement arrived for your ${matchedCard.name}${last4Suffix}${formattedDueDate ? `, to be paid by ${formattedDueDate}` : ''}.`;
+        await supabase.from('notifications').insert({
+          household_id: mailbox.household_id,
+          recipient_id: mailbox.member_role,
+          sender_id: 'system',
+          title: 'Your credit card statement is here!',
+          message: notifBody,
+          type: 'system',
+          meta: {
+            accountId: matchedCard.id,
+            statementMonth: stmtSummary.statementMonth,
+          },
+          status: 'unread',
+        });
+      }
+
+      return {
+        status: 'auto_logged',
+        parseMethod: stmtParseMethod,
+        reason: matchedCard
+          ? `Statement saved for ${matchedCard.name} (${stmtSummary.statementMonth})`
+          : 'Statement parsed (unmatched card)',
+      };
+    }
+  }
+
+  // 5b. Filter OTPs, promos, and declined alerts early
   const noiseClass = classifyEmailIntent(email.subject, cleanText);
   if (noiseClass !== 'transaction') {
     await recordIngestEvent(supabase, {
@@ -589,14 +854,33 @@ export async function processNormalizedEmail(
           .eq('id', autoTag.matchedRuleId);
       }
 
+      const formattedSpendAmt = parsed.amount.toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      const accountWithLast4 = matchedAccount
+        ? `${matchedAccount.name}${matchedAccount.last_4 ? ` (•••• ${matchedAccount.last_4})` : ''}`
+        : parsed.cardLast4
+          ? `card (•••• ${parsed.cardLast4})`
+          : cardLabel;
+      const isRefund = parsed.txnType === 'refund';
+      const spendTitle = isRefund
+        ? `${currencySymbol}${formattedSpendAmt} refunded from ${autoTag.merchantClean}`
+        : `${currencySymbol}${formattedSpendAmt} spent at ${autoTag.merchantClean}`;
+      const spendMessage = isRefund
+        ? `Refunded to your ${accountWithLast4}.`
+        : matchedAccount?.type === 'credit'
+          ? `Charged to your ${accountWithLast4}.`
+          : `Debited from your ${accountWithLast4}.`;
+
       const { data: notif, error: notifErr } = await supabase
         .from('notifications')
         .insert({
           household_id: mailbox.household_id,
           recipient_id: mailbox.member_role,
           sender_id: 'system',
-          title: `Auto-logged: ${autoTag.merchantClean}`,
-          message: `${currencySymbol}${parsed.amount} via ${cardLabel} → ${autoTag.categoryName}. Tap to inspect or edit.`,
+          title: spendTitle,
+          message: spendMessage,
           type: 'expense',
           meta: {
             expenseId: insertedTxn.id,
@@ -635,6 +919,32 @@ export async function processNormalizedEmail(
         extracted: parsed,
         autoTag,
       };
+    }
+  }
+
+  if (parsed.txnType === 'cc_bill_payment' && matchedAccount) {
+    const { data: openStmts } = await supabase
+      .from('card_statements')
+      .select('id, total_due, paid_amount')
+      .eq('account_id', matchedAccount.id)
+      .in('status', ['unpaid', 'partial'])
+      .order('statement_month', { ascending: false })
+      .limit(1);
+
+    const openStmt = openStmts?.[0];
+    if (openStmt) {
+      const nextPaid = (Number(openStmt.paid_amount) || 0) + parsed.amount;
+      const totalDue = Number(openStmt.total_due) || 0;
+      const nextStatus = totalDue > 0 && nextPaid + 1 < totalDue ? 'partial' : 'paid';
+      await supabase
+        .from('card_statements')
+        .update({
+          paid_amount: nextPaid,
+          paid_at: new Date().toISOString(),
+          status: nextStatus,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', openStmt.id);
     }
   }
 
