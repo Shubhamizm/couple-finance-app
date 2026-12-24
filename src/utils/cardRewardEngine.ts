@@ -360,9 +360,16 @@ export function calculateMonthlyAccountRewards(
   const unitName = config.unitName || 'Points';
   const rewardType = config.rewardType || 'cashback';
 
+  const isZeroForexNoRewardCard =
+    config.presetId === 'scapia' || config.presetId === 'au_ixigo';
+
   // Filter to non-settlement expenses charged to this card
   const accountExpenses = monthlyExpenses.filter(
-    e => e.accountId === account.id && !e.isSettlement && e.amount > 0
+    e =>
+      e.accountId === account.id &&
+      !e.isSettlement &&
+      e.amount > 0 &&
+      !(isZeroForexNoRewardCard && e.originalCurrency && e.originalCurrency !== 'INR')
   );
 
   if (accountExpenses.length === 0) {

@@ -4519,7 +4519,7 @@ const EMOJI_TO_LUCIDE: Record<string, string> = {
   '🌨️': 'Snowflake', '❄️': 'Snowflake', '☃️': 'Snowflake', '🌪️': 'Tornado', '🌫️': 'Wind', '🌬️': 'Wind', '🌊': 'Waves',
 
   // Safety & Misc
-  '🛡️': 'Shield', '🛡': 'Shield', '❓': 'HelpCircle', '#': 'Hash'
+  '🐛': 'Bug', '🪲': 'Bug', '🛡️': 'Shield', '🛡': 'Shield', '❓': 'HelpCircle', '#': 'Hash'
 };
 
 export function getMappedLucideIconName(icon: string): string {

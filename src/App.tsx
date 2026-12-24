@@ -4805,13 +4805,6 @@ const App: React.FC = () => {
                 .filter(a => a.type !== 'credit')
                 .sort((x, y) => x.name.localeCompare(y.name));
 
-              const totalCreditSpent = creditAccounts.reduce((sum, acc) => {
-                const spent = monthlyExpensesForSelectedMonth
-                  .filter(e => e.accountId === acc.id)
-                  .reduce((s, e) => s + e.amount, 0);
-                return sum + spent;
-              }, 0);
-
               const detailAccount = detailAccountId ? accounts.find(a => a.id === detailAccountId) || null : null;
               const shellEl = typeof document !== 'undefined' ? (document.querySelector('.mobile-shell') || document.body) : null;
 
@@ -4927,44 +4920,140 @@ const App: React.FC = () => {
                           </div>
 
                           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
-                            {/* Top Total Summary Header */}
+                            {/* Top Total Summary Header: Total outstanding + Overdue / Due / Unbilled */}
                             {(() => {
+                              const todayIso = new Date().toISOString().slice(0, 10);
+                              let totalOverdue = 0;
+                              let totalDue = 0;
+                              let totalUnbilled = 0;
+
+                              for (const acc of creditAccounts) {
+                                const accStmts = cardStatements
+                                  .filter((s) => s.accountId === acc.id)
+                                  .sort((a, b) => b.statementMonth.localeCompare(a.statementMonth));
+                                const latestStmt = accStmts[0];
+                                const unpaidStmts = accStmts.filter((s) => s.status !== 'paid' && s.totalDue > 0);
+                                for (const s of unpaidStmts) {
+                                  totalDue += s.totalDue;
+                                  if (s.dueDate && s.dueDate < todayIso) {
+                                    totalOverdue += s.totalDue;
+                                  }
+                                }
+                                if (latestStmt) {
+                                  const cutoffDate = latestStmt.statementDate || `${latestStmt.statementMonth}-31`;
+                                  const accUnbilled = expenses
+                                    .filter(
+                                      (e) =>
+                                        e.accountId === acc.id &&
+                                        !e.isSettlement &&
+                                        e.amount > 0 &&
+                                        (e.date || '') > cutoffDate
+                                    )
+                                    .reduce((sum, e) => sum + e.amount, 0);
+                                  totalUnbilled += accUnbilled;
+                                } else {
+                                  const accMonthSpent = monthlyExpensesForSelectedMonth
+                                    .filter((e) => e.accountId === acc.id && !e.isSettlement && e.amount > 0)
+                                    .reduce((sum, e) => sum + e.amount, 0);
+                                  totalUnbilled += accMonthSpent;
+                                }
+                              }
+
+                              const totalOutstanding = totalDue + totalUnbilled;
                               const totalCreditRewardsValue = creditAccounts.reduce((sum, acc) => {
                                 const cfg = resolveRewardConfig(acc);
                                 if (!cfg) return sum;
                                 return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories).totalValueInInr;
                               }, 0);
+
                               return (
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    gap: '0.75rem',
-                                    padding: '1.08rem 1.1rem',
-                                    background: 'var(--bg-well)',
-                                  }}
-                                >
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
-                                    <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                                      Total used this month
-                                    </span>
-                                    <span className="tabular" style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                                      {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
-                                      {totalCreditRewardsValue > 0 && (
-                                        <span style={{ color: 'var(--semantic-positive)', fontWeight: 700 }}>
-                                          {' · '}~{currency}{totalCreditRewardsValue.toLocaleString()} rewards
-                                        </span>
-                                      )}
-                                    </span>
+                                <div style={{ background: 'var(--bg-well)' }}>
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
+                                      gap: '0.75rem',
+                                      padding: '1.05rem 1.1rem 0.85rem 1.1rem',
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                      <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                        Total outstanding
+                                      </span>
+                                      <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                                        {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
+                                        {totalCreditRewardsValue > 0 && (
+                                          <span style={{ color: 'var(--semantic-positive)', fontWeight: 700 }}>
+                                            {' · '}~{currency}{totalCreditRewardsValue.toLocaleString()} rewards
+                                          </span>
+                                        )}
+                                      </span>
+                                    </div>
+                                    <FoldAmount
+                                      value={Math.round(totalOutstanding)}
+                                      sign=""
+                                      overridePrecision={0}
+                                      fontSize="1.42rem"
+                                      color="var(--text-primary)"
+                                    />
                                   </div>
-                                  <FoldAmount
-                                    value={Math.round(totalCreditSpent)}
-                                    sign=""
-                                    overridePrecision={0}
-                                    fontSize="1.42rem"
-                                    color="var(--text-primary)"
-                                  />
+
+                                  <div
+                                    style={{
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                                      borderTop: '1px solid var(--fold-divider)',
+                                      padding: '0.68rem 1.1rem 0.82rem 1.1rem',
+                                      gap: '0.5rem',
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                        Overdue
+                                      </span>
+                                      <span
+                                        className="tabular"
+                                        style={{
+                                          fontSize: '0.9rem',
+                                          fontWeight: 700,
+                                          color: totalOverdue > 0 ? 'var(--semantic-negative)' : 'var(--text-muted)',
+                                        }}
+                                      >
+                                        {currency}{Math.round(totalOverdue).toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                        Due
+                                      </span>
+                                      <span
+                                        className="tabular"
+                                        style={{
+                                          fontSize: '0.9rem',
+                                          fontWeight: 700,
+                                          color: 'var(--text-primary)',
+                                        }}
+                                      >
+                                        {currency}{Math.round(totalDue).toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', textAlign: 'right' }}>
+                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                        Unbilled
+                                      </span>
+                                      <span
+                                        className="tabular"
+                                        style={{
+                                          fontSize: '0.9rem',
+                                          fontWeight: 700,
+                                          color: 'var(--text-primary)',
+                                        }}
+                                      >
+                                        {currency}{Math.round(totalUnbilled).toLocaleString('en-IN')}
+                                      </span>
+                                    </div>
+                                  </div>
                                 </div>
                               );
                             })()}

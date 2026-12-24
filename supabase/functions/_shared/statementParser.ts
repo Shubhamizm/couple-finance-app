@@ -58,7 +58,7 @@ function extractCardLast4(combined: string): string {
 function extractLabeledAmount(combined: string, labels: string[]): number {
   for (const label of labels) {
     const re = new RegExp(
-      `(?:${label})[^\\d\\n]{0,30}(?:INR|Rs\\.?|₹)?\\s*([0-9,]+(?:\\.\\d{1,2})?)`,
+      `(?:${label})[^\\d\\n]{0,30}(?:INR|Rs\\.?|₹|C\\b)?\\s*([0-9,]+(?:\\.\\d{1,2})?)`,
       'i'
     );
     const m = combined.match(re);
@@ -92,9 +92,9 @@ function inferBankHint(from: string, combined: string): string | undefined {
   if (hay.includes('sbi')) return 'sbi';
   if (hay.includes('axis')) return 'axis';
   if (hay.includes('aubank') || hay.includes('au small') || hay.includes('ixigo')) return 'au';
+  if (hay.includes('onecard') || hay.includes('getonecard') || hay.includes('one credit card')) return 'onecard';
   if (hay.includes('bobcard') || hay.includes('bank of baroda') || hay.includes('eterna')) return 'bob';
   if (hay.includes('scapia') || hay.includes('federal')) return 'scapia';
-  if (hay.includes('onecard') || hay.includes('getonecard')) return 'onecard';
   return undefined;
 }
 
@@ -108,7 +108,7 @@ export function parseStatementWithRegex(
   const cardLast4 = extractCardLast4(combined);
   const bankHint = inferBankHint(from, combined);
 
-  const totalDue = extractLabeledAmount(combined, [
+  let totalDue = extractLabeledAmount(combined, [
     'total amount due',
     'total payment due',
     'total due',
@@ -116,14 +116,17 @@ export function parseStatementWithRegex(
     'new balance',
     'current balance',
   ]);
-  const minDue = extractLabeledAmount(combined, [
+  let minDue = extractLabeledAmount(combined, [
     'minimum amount due',
     'minimum payment due',
+    'minimum due',
     'min\\.? amount due',
     'min\\.? due',
   ]);
-  const creditLimit = extractLabeledAmount(combined, [
+  let creditLimit = extractLabeledAmount(combined, [
+    'sanctioned credit limit',
     'total credit limit',
+    'total limit',
     'credit limit',
     'card limit',
     'sanctioned limit',
@@ -144,8 +147,8 @@ export function parseStatementWithRegex(
           'points\\s+earned(?:\\s+in\\s+this\\s+statement)?',
           'opening\\s+balance\\s+[0-9,]+\\s+earned',
         ]);
-  const rewardsCredited = cashbackCredited > 0 ? cashbackCredited : pointsEarned;
-  const rewardsUnit =
+  let rewardsCredited = cashbackCredited > 0 ? cashbackCredited : pointsEarned;
+  let rewardsUnit =
     cashbackCredited > 0
       ? 'Cashback'
       : pointsEarned > 0
@@ -156,16 +159,137 @@ export function parseStatementWithRegex(
             : 'Points'
         : undefined;
 
-  const dueDate = extractLabeledDate(
+  let dueDate = extractLabeledDate(
     combined,
     ['payment due date', 'due date', 'due by', 'pay by'],
     fallbackIso
   );
-  const statementDate = extractLabeledDate(
+  let statementDate = extractLabeledDate(
     combined,
     ['statement date', 'bill date', 'statement generated on', 'statement period ending'],
     fallbackIso
   );
+
+  // Bank-specific extractors tuned to real statement PDF layouts
+  if (bankHint === 'hdfc') {
+    const hdfcSummary = combined.match(
+      /TOTAL AMOUNT DUE\s+(?:C|₹|Rs\.?)?\s*([0-9,]+(?:\.\d{1,2})?)\s+MINIMUM DUE\s+(?:C|₹|Rs\.?)?\s*([0-9,]+(?:\.\d{1,2})?)/i
+    );
+    if (hdfcSummary) {
+      totalDue = parseAmount(hdfcSummary[1]);
+      minDue = parseAmount(hdfcSummary[2]);
+    }
+    const tataNeu = combined.match(
+      /Opening NeuCoins with Bank\s+NeuCoins Earned\s*\(Base\+Bonus\)\s+NeuCoins Transferred to Tata Neu\s+Adjusted\/Lapsed\s+[0-9,]+\s+([0-9,]+)/i
+    );
+    const tataNeuSummary = combined.match(
+      /Bonus NeuCoins Summary[\s\S]{0,180}?Total\s+([0-9,]+)/i
+    );
+    const hdfcPts = combined.match(
+      /Opening Balance\s+Earned\s+Disbursed\s+Adjusted\/Lapsed\s+\d+\s+([0-9,]+)/i
+    );
+    const hdfcProgTotal = combined.match(/Rewards Program Points Summary[\s\S]{0,120}?Total\s+([0-9,]+)\s*pts/i);
+    if (tataNeu?.[1] || tataNeuSummary?.[1]) {
+      rewardsCredited = parseAmount(tataNeu?.[1] || tataNeuSummary?.[1] || '0');
+      rewardsUnit = 'NeuCoins';
+    } else if (hdfcPts?.[1] || hdfcProgTotal?.[1]) {
+      rewardsCredited = parseAmount(hdfcPts?.[1] || hdfcProgTotal?.[1] || '0');
+      rewardsUnit = /\bneucoin/i.test(combined) ? 'NeuCoins' : 'CashPoints';
+    } else if (/swiggy\s+cashback/i.test(combined)) {
+      const cbLines = [...combined.matchAll(/Swiggy\s+CashBack\s*\+\s*(?:C|₹|Rs\.?)?\s*([0-9,]+(?:\.\d{1,2})?)/gi)];
+      if (cbLines.length > 0) {
+        const sumCb = cbLines.reduce((acc, m) => acc + parseAmount(m[1]), 0);
+        if (sumCb > 0) {
+          rewardsCredited = Math.round(sumCb * 100) / 100;
+          rewardsUnit = 'Cashback';
+        }
+      }
+    }
+  } else if (bankHint === 'bob') {
+    // BOB Eterna: "Pay Now 200.00 ₹ 7,268.10DR" and "01/01/2027 Pay Now"
+    const bobPayNow = combined.match(
+      /(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+Pay Now\s+([0-9,]+(?:\.\d{1,2})?)\s+₹\s*([0-9,]+(?:\.\d{1,2})?)(?:DR|CR)?/i
+    );
+    if (bobPayNow) {
+      dueDate = normalizeDateString(bobPayNow[1], fallbackIso);
+      minDue = parseAmount(bobPayNow[2]);
+      totalDue = parseAmount(bobPayNow[3]);
+    }
+    const bobRew = combined.match(
+      /Opening Balance[\s\S]{0,40}?Earned[\s\S]{0,40}?Redeemed\/Expired[\s\S]{0,40}?Balance\s+\d+\s+([0-9,]+)/i
+    );
+    if (bobRew?.[1]) {
+      rewardsCredited = parseAmount(bobRew[1]);
+      rewardsUnit = 'Points';
+    }
+  } else if (bankHint === 'au') {
+    const auRew = combined.match(
+      /Opening balance\s+[0-9,]+\s+Earned\s+([0-9,]+)\s+Bonus Points\s+([0-9,]+)/i
+    );
+    if (auRew) {
+      const earned = parseAmount(auRew[1]) + parseAmount(auRew[2]);
+      if (earned > 0) {
+        rewardsCredited = earned;
+        rewardsUnit = 'Points';
+      }
+    }
+  } else if (bankHint === 'scapia') {
+    const scapiaRew = combined.match(/Rewards earned on transactions\s+([0-9,]+)/i);
+    if (scapiaRew?.[1]) {
+      rewardsCredited = parseAmount(scapiaRew[1]);
+      rewardsUnit = 'Scapia Coins';
+    }
+  } else if (bankHint === 'hsbc') {
+    const hsbcBlock = combined.match(
+      /(\d{1,2}\s+[A-Z]{3}\s+\d{4})\s+([0-9,]+\.\d{2})\s+\d{1,2}\s+[A-Z]{3}\s+\d{4}\s+To\s+(\d{1,2}\s+[A-Z]{3}\s+\d{4})\s+([0-9,]+\.\d{2})\s+([0-9,]+\.\d{2})/i
+    );
+    if (hsbcBlock) {
+      dueDate = normalizeDateString(hsbcBlock[1], fallbackIso);
+      minDue = parseAmount(hsbcBlock[2]);
+      statementDate = normalizeDateString(hsbcBlock[3], fallbackIso);
+      totalDue = parseAmount(hsbcBlock[4]);
+      creditLimit = parseAmount(hsbcBlock[5]);
+    } else if (!dueDate) {
+      const hsbcDue = combined.match(/ACCOUNT SUMMARY[\s\S]{0,350}?(\d{1,2}\s+[A-Z]{3}\s+\d{4})/i);
+      if (hsbcDue?.[1]) {
+        dueDate = normalizeDateString(hsbcDue[1], fallbackIso);
+      }
+    }
+    if (creditLimit <= 0) {
+      const hsbcAvail = combined.match(/Available Credit Limit\s+([0-9,]+(?:\.\d{1,2})?)/i);
+      if (hsbcAvail?.[1] && totalDue > 0) {
+        creditLimit = Math.round(parseAmount(hsbcAvail[1]) + totalDue);
+      }
+    }
+  } else if (bankHint === 'icici') {
+    const iciciAmz = combined.match(
+      /Earnings\s+transfer{1,2}ed\s+to\s+Amazon\s+Pay\s+balance\*?\s+([0-9,]+(?:\.\d{1,2})?)/i
+    );
+    if (iciciAmz?.[1]) {
+      rewardsCredited = parseAmount(iciciAmz[1]);
+      rewardsUnit = 'Cashback';
+    }
+    const iciciDuePair = combined.match(
+      /EARNINGS[\s\S]{0,200}?`\s*([0-9,]+\.\d{2})\s+`\s*([0-9,]+\.\d{2})/i
+    );
+    if (iciciDuePair) {
+      const a = parseAmount(iciciDuePair[1]);
+      const b = parseAmount(iciciDuePair[2]);
+      if (a > 0 && b > 0) {
+        minDue = Math.min(a, b);
+        totalDue = Math.max(a, b);
+      }
+    }
+  } else if (bankHint === 'onecard') {
+    const oneCardBlock = combined.match(
+      /Total\s+amount\s+due[\s\S]{0,40}?Minimum\s+amount\s+due[\s\S]{0,40}?Payment\s+due\s+date[\s\S]{0,60}?(?:₹|Rs\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)\s+(?:₹|Rs\.?|INR)?\s*([0-9,]+(?:\.\d{1,2})?)\s+(\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/i
+    );
+    if (oneCardBlock) {
+      totalDue = parseAmount(oneCardBlock[1]);
+      minDue = parseAmount(oneCardBlock[2]);
+      dueDate = normalizeDateString(oneCardBlock[3], fallbackIso);
+    }
+  }
 
   const refDate = statementDate || normalizeDateString(undefined, fallbackIso);
   let statementMonth = refDate.slice(0, 7);
@@ -199,7 +323,8 @@ export async function extractPdfText(
   password?: string
 ): Promise<string> {
   try {
-    const pdfjsLib: any = await import('npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs');
+    const pdfModuleUrl = 'npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs';
+    const pdfjsLib: any = await import(/* @vite-ignore */ pdfModuleUrl);
     const loadingTask = pdfjsLib.getDocument({
       data: pdfBytes.slice(0),
       password: password || undefined,

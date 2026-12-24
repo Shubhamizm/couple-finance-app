@@ -278,19 +278,24 @@ export const StatementTimelineSheet: React.FC<StatementTimelineSheetProps> = ({
                           </span>
                         </div>
 
-                        {(stmt.rewardsCredited || 0) > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-                            <span className="tabular" style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
-                              {!stmt.rewardsUnit || stmt.rewardsUnit === 'Cashback'
-                                ? `+${currency}${stmt.rewardsCredited!.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-                                : `+${stmt.rewardsCredited!.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${stmt.rewardsUnit}`}
-                            </span>
-                            <div style={{ flex: 1, borderBottom: '1px dotted var(--border-color)', marginBottom: '0.25rem' }} />
-                            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                              {stmt.rewardsUnit || 'Cashback'} credited
-                            </span>
-                          </div>
-                        )}
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+                          <span
+                            className="tabular"
+                            style={{
+                              fontSize: '0.96rem',
+                              fontWeight: 800,
+                              color: (stmt.rewardsCredited || 0) > 0 ? 'var(--semantic-positive)' : 'var(--text-muted)',
+                            }}
+                          >
+                            {!stmt.rewardsUnit || stmt.rewardsUnit === 'Cashback'
+                              ? `${(stmt.rewardsCredited || 0) > 0 ? '+' : ''}${currency}${(stmt.rewardsCredited || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                              : `${(stmt.rewardsCredited || 0) > 0 ? '+' : ''}${(stmt.rewardsCredited || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${stmt.rewardsUnit}`}
+                          </span>
+                          <div style={{ flex: 1, borderBottom: '1px dotted var(--border-color)', marginBottom: '0.25rem' }} />
+                          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {stmt.rewardsUnit || 'Rewards'} credited
+                          </span>
+                        </div>
                       </div>
 
                       <div style={{ display: 'flex', gap: '0.55rem' }}>

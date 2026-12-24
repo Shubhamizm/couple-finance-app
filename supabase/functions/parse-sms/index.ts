@@ -55,7 +55,7 @@ function parseViaRegex(message: string): any | null {
 
   // 4. AU Bank Card
   // Format: INR 229.00 spent at CAS*SWIGGY on AU Bank Credit Card x6035 21-06-2026
-  const auPattern = /INR\s+([\d.]+)\s+spent\s+at\s+(.+?)\s+on\s+AU\s+Bank\s+Credit\s+Card\s+x(\d+)\s+([\d\-]+)/i;
+  const auPattern = /INR\s+([\d.]+)\s+spent\s+at\s+(.+?)\s+on\s+AU\s+Bank\s+Credit\s+Card\s+x(\d+)\s+([\d-]+)/i;
   const matchAu = text.match(auPattern);
   if (matchAu) {
     return {
@@ -69,7 +69,7 @@ function parseViaRegex(message: string): any | null {
 
   // 5. HDFC Card / UPI Txn (new multiline format)
   // Format: Txn Rs.2000.00 On HDFC Bank Card 3721 At paytmqr281005050101ikqtof by UPI 110190311992 On 10-07
-  const hdfcTxnPattern = /Txn Rs\.([\d.]+) On HDFC Bank Card (\d+) At (.+?) by UPI ([\d]+) On ([\d\-]+)/i;
+  const hdfcTxnPattern = /Txn Rs\.([\d.]+) On HDFC Bank Card (\d+) At (.+?) by UPI ([\d]+) On ([\d-]+)/i;
   const matchTxn = text.match(hdfcTxnPattern);
   if (matchTxn) {
     return {

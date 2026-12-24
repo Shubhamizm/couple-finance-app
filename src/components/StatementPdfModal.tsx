@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import type { Account, CardStatement } from '../types';
 import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
+import { parseStatementWithRegex } from '../../supabase/functions/_shared/statementParser';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -16,117 +17,6 @@ interface StatementPdfModalProps {
   statement: CardStatement | null;
   account: Account | null;
   onClose: () => void;
-}
-
-const MONTHS: Record<string, string> = {
-  jan: '01', january: '01',
-  feb: '02', february: '02',
-  mar: '03', march: '03',
-  apr: '04', april: '04',
-  may: '05',
-  jun: '06', june: '06',
-  jul: '07', july: '07',
-  aug: '08', august: '08',
-  sep: '09', sept: '09', september: '09',
-  oct: '10', october: '10',
-  nov: '11', november: '11',
-  dec: '12', december: '12',
-};
-
-function parseStatementDateToken(raw: string): string | undefined {
-  const s = raw.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
-  if (dmy) {
-    const year = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
-    return `${year}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  }
-  const dMonY = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(\d{2,4})$/);
-  if (dMonY) {
-    const mon = MONTHS[dMonY[2].toLowerCase()];
-    if (mon) {
-      const year = dMonY[3].length === 2 ? `20${dMonY[3]}` : dMonY[3];
-      return `${year}-${mon}-${dMonY[1].padStart(2, '0')}`;
-    }
-  }
-  const monDY = s.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$/);
-  if (monDY) {
-    const mon = MONTHS[monDY[1].toLowerCase()];
-    if (mon) return `${monDY[3]}-${mon}-${monDY[2].padStart(2, '0')}`;
-  }
-  return undefined;
-}
-
-function extractPdfSummary(text: string): {
-  dueDate?: string;
-  totalDue?: number;
-  minDue?: number;
-  creditLimit?: number;
-  rewardsCredited?: number;
-  rewardsUnit?: string;
-} {
-  const pickAmount = (labels: string[]): number | undefined => {
-    for (const label of labels) {
-      const re = new RegExp(`(?:${label})[^\\d\\n]{0,35}(?:INR|Rs\\.?|₹)?\\s*([0-9,]+(?:\\.\\d{1,2})?)`, 'i');
-      const m = text.match(re);
-      if (m?.[1]) {
-        const val = parseFloat(m[1].replace(/,/g, ''));
-        if (Number.isFinite(val) && val >= 0) return val;
-      }
-    }
-    return undefined;
-  };
-  const pickDate = (labels: string[]): string | undefined => {
-    for (const label of labels) {
-      const re = new RegExp(
-        `(?:${label})[^\\dA-Za-z\\n]{0,25}(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]{3,9},?\\s+\\d{2,4}|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})`,
-        'i'
-      );
-      const m = text.match(re);
-      if (m?.[1]) {
-        const iso = parseStatementDateToken(m[1]);
-        if (iso) return iso;
-      }
-    }
-    return undefined;
-  };
-
-  const cashbackCredited = pickAmount([
-    'cashback\\s+credit(?:ed)?',
-    'total\\s+cashback(?:\\s+earned)?',
-    'cashback\\s+earned',
-    'cashback\\s+for\\s+this\\s+statement',
-  ]);
-  const pointsEarned =
-    cashbackCredited && cashbackCredited > 0
-      ? undefined
-      : pickAmount([
-          'neucoins\\s+earned',
-          'cashpoints\\s+earned',
-          'reward\\s+points\\s+earned',
-          'points\\s+earned(?:\\s+in\\s+this\\s+statement)?',
-          'opening\\s+balance\\s+[0-9,]+\\s+earned',
-        ]);
-  const rewardsCredited = cashbackCredited && cashbackCredited > 0 ? cashbackCredited : pointsEarned;
-  const rewardsUnit =
-    cashbackCredited && cashbackCredited > 0
-      ? 'Cashback'
-      : pointsEarned && pointsEarned > 0
-        ? /\bneucoin/i.test(text)
-          ? 'NeuCoins'
-          : /\bcashpoint/i.test(text)
-            ? 'CashPoints'
-            : 'Points'
-        : undefined;
-
-  return {
-    dueDate: pickDate(['payment due date', 'due date', 'due by', 'pay by']),
-    totalDue: pickAmount(['total amount due', 'total payment due', 'total due', 'amount payable']),
-    minDue: pickAmount(['minimum amount due', 'minimum payment due', 'min\\.? amount due', 'min\\.? due']),
-    creditLimit: pickAmount(['total credit limit', 'credit limit', 'card limit', 'sanctioned limit']),
-    rewardsCredited,
-    rewardsUnit,
-  };
 }
 
 export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
@@ -154,6 +44,8 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
   const objectUrlsRef = useRef<string[]>([]);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const renderTokenRef = useRef(0);
+  const rerenderVisibleAtZoomRef = useRef<((z: number) => void) | null>(null);
+  const scrollZoomTimerRef = useRef<number | null>(null);
   const hapticsEnabled = isHapticEnabled();
   const sheetSwipe = useSwipeToDismiss({
     isOpen: Boolean(statement && account),
@@ -162,6 +54,11 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
 
   const cleanupRenderedPages = () => {
     renderTokenRef.current += 1;
+    rerenderVisibleAtZoomRef.current = null;
+    if (scrollZoomTimerRef.current !== null) {
+      window.clearTimeout(scrollZoomTimerRef.current);
+      scrollZoomTimerRef.current = null;
+    }
     if (observerRef.current) {
       observerRef.current.disconnect();
       observerRef.current = null;
@@ -191,6 +88,8 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
     });
     if (clamped === 1 && scrollViewportRef.current) {
       scrollViewportRef.current.scrollLeft = 0;
+    } else if (clamped > 1.25) {
+      rerenderVisibleAtZoomRef.current?.(clamped);
     }
   };
 
@@ -223,25 +122,32 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
                   .join(' ')
               );
             }
-            const parsed = extractPdfSummary(parts.join('\n'));
+            const parsed = parseStatementWithRegex(
+              '',
+              `${account.name} statement`,
+              parts.join('\n'),
+              `${statement.statementMonth}-15`
+            );
             const stmtPatch: Record<string, any> = {};
-            if (!statement.dueDate && parsed.dueDate) stmtPatch.dueDate = parsed.dueDate;
-            if (statement.totalDue <= 0 && parsed.totalDue && parsed.totalDue > 0) {
-              stmtPatch.totalDue = parsed.totalDue;
-              stmtPatch.status = 'unpaid';
-            }
-            if (statement.minDue <= 0 && parsed.minDue && parsed.minDue > 0) {
-              stmtPatch.minDue = parsed.minDue;
-            }
-            if ((!statement.rewardsCredited || statement.rewardsCredited <= 0) && parsed.rewardsCredited && parsed.rewardsCredited > 0) {
-              stmtPatch.rewardsCredited = parsed.rewardsCredited;
-              if (parsed.rewardsUnit) stmtPatch.rewardsUnit = parsed.rewardsUnit;
-            }
-            if (Object.keys(stmtPatch).length > 0) {
-              await updateCardStatementDetails(statement.id, stmtPatch);
-            }
-            if (parsed.creditLimit && parsed.creditLimit > 0 && account.limit !== parsed.creditLimit) {
-              editAccount(account.id, { limit: parsed.creditLimit });
+            if (parsed) {
+              if (!statement.dueDate && parsed.dueDate) stmtPatch.dueDate = parsed.dueDate;
+              if ((statement.totalDue <= 0 || (statement.totalDue < 10 && parsed.totalDue >= 10)) && parsed.totalDue > 0) {
+                stmtPatch.totalDue = parsed.totalDue;
+                stmtPatch.status = 'unpaid';
+              }
+              if ((statement.minDue <= 0 || (statement.minDue < 10 && parsed.minDue >= 10)) && parsed.minDue > 0) {
+                stmtPatch.minDue = parsed.minDue;
+              }
+              if ((!statement.rewardsCredited || statement.rewardsCredited <= 0) && parsed.rewardsCredited && parsed.rewardsCredited > 0) {
+                stmtPatch.rewardsCredited = parsed.rewardsCredited;
+                if (parsed.rewardsUnit) stmtPatch.rewardsUnit = parsed.rewardsUnit;
+              }
+              if (Object.keys(stmtPatch).length > 0) {
+                await updateCardStatementDetails(statement.id, stmtPatch);
+              }
+              if (parsed.creditLimit && parsed.creditLimit > 0 && account.limit !== parsed.creditLimit) {
+                editAccount(account.id, { limit: parsed.creditLimit });
+              }
             }
           } catch {
             // Non-blocking enrichment
@@ -266,21 +172,28 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
 
       const scratchCanvas = document.createElement('canvas');
       const scratchCtx = scratchCanvas.getContext('2d');
-      const renderedPages = new Set<number>();
       let renderChain = Promise.resolve();
 
-      const enqueuePageRender = (pageNum: number, imgEl: HTMLImageElement) => {
-        if (renderedPages.has(pageNum)) return;
-        renderedPages.add(pageNum);
+      const enqueuePageRender = (pageNum: number, imgEl: HTMLImageElement, targetOutputScale = outputScale) => {
+        const alreadyScale = Number(imgEl.dataset.renderedScale || 0);
+        const queuedScale = Number(imgEl.dataset.queuedScale || 0);
+        if (alreadyScale >= targetOutputScale || queuedScale >= targetOutputScale) return;
+        imgEl.dataset.queuedScale = String(targetOutputScale);
+
         renderChain = renderChain.then(async () => {
           if (renderTokenRef.current !== myToken || !scratchCtx) return;
           try {
             const page = pageNum === 1 ? page1 : await pdf.getPage(pageNum);
             const unscaled = page.getViewport({ scale: 1 });
-            const scale = containerWidth / unscaled.width;
-            const vp = page.getViewport({ scale: scale * outputScale });
+            const baseScale = containerWidth / unscaled.width;
+            // Cap canvas dimensions at 4096px for iOS WebKit safety
+            const maxScaleByW = 4096 / (unscaled.width * baseScale);
+            const maxScaleByH = 4096 / (unscaled.height * baseScale);
+            const safeOutputScale = Math.min(targetOutputScale, maxScaleByW, maxScaleByH);
+            const vp = page.getViewport({ scale: baseScale * safeOutputScale });
+
             const baseW = Math.floor(containerWidth);
-            const baseH = Math.floor(vp.height / outputScale);
+            const baseH = Math.floor((unscaled.height / unscaled.width) * containerWidth);
             imgEl.dataset.baseW = String(baseW);
             imgEl.dataset.baseH = String(baseH);
             const currentZoom = zoomRef.current;
@@ -299,8 +212,21 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
             const url = URL.createObjectURL(blob);
             objectUrlsRef.current.push(url);
             imgEl.src = url;
+            imgEl.dataset.renderedScale = String(targetOutputScale);
           } catch {
             // Skip failed page render without blocking remaining pages
+          }
+        });
+      };
+
+      rerenderVisibleAtZoomRef.current = (z: number) => {
+        if (renderTokenRef.current !== myToken || !viewportEl) return;
+        const desiredScale = Math.min(7.5, Math.max(outputScale, Math.ceil(outputScale * z)));
+        const vpRect = viewportEl.getBoundingClientRect();
+        imgEls.forEach((imgEl, idx) => {
+          const r = imgEl.getBoundingClientRect();
+          if (r.bottom >= vpRect.top - 250 && r.top <= vpRect.bottom + 250) {
+            enqueuePageRender(idx + 1, imgEl, desiredScale);
           }
         });
       };
@@ -570,6 +496,17 @@ export const StatementPdfModal: React.FC<StatementPdfModalProps> = ({
         <div
           ref={scrollViewportRef}
           className="no-scrollbar"
+          onScroll={() => {
+            if (zoomRef.current <= 1.25 || !rerenderVisibleAtZoomRef.current) return;
+            if (scrollZoomTimerRef.current !== null) {
+              window.clearTimeout(scrollZoomTimerRef.current);
+            }
+            scrollZoomTimerRef.current = window.setTimeout(() => {
+              if (zoomRef.current > 1.25) {
+                rerenderVisibleAtZoomRef.current?.(zoomRef.current);
+              }
+            }, 140);
+          }}
           onTouchStart={(e) => {
             if (e.touches.length === 2) {
               const dx = e.touches[0].clientX - e.touches[1].clientX;

@@ -417,8 +417,8 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
             </div>
           )}
 
-          {/* Rewards Earned (prefers actual statement-credited rewards when available) */}
-          {((latestStmt?.rewardsCredited || 0) > 0 || (reward && effectiveCfg)) && (
+          {/* Rewards Earned (always shows actual statement-credited rewards when statement exists, even if 0) */}
+          {(Boolean(latestStmt) || (reward && effectiveCfg)) && (
             <div
               style={{
                 display: 'flex',
@@ -431,17 +431,25 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                 <Sparkles size={13} style={{ color: 'var(--accent)' }} />
                 <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  {(latestStmt?.rewardsCredited || 0) > 0
-                    ? `${latestStmt?.rewardsUnit || effectiveCfg?.unitName || 'Cashback'} Credited (${monthLabel})`
+                  {latestStmt
+                    ? `${latestStmt.rewardsUnit || effectiveCfg?.unitName || 'Cashback'} Credited (${formatShortMonth(latestStmt.statementMonth)})`
                     : `${effectiveCfg?.unitName} Earned (${monthLabel})`}
                 </span>
               </div>
-              {(latestStmt?.rewardsCredited || 0) > 0 ? (
+              {latestStmt ? (
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
-                  <span className="tabular" style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--semantic-positive)' }}>
-                    {!latestStmt?.rewardsUnit || latestStmt.rewardsUnit === 'Cashback'
-                      ? `${currency}${latestStmt!.rewardsCredited!.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
-                      : `${latestStmt!.rewardsCredited!.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${latestStmt.rewardsUnit}`}
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: '0.86rem',
+                      fontWeight: 800,
+                      color: (latestStmt.rewardsCredited || 0) > 0 ? 'var(--semantic-positive)' : 'var(--text-muted)',
+                    }}
+                  >
+                    {(!latestStmt.rewardsUnit && (!effectiveCfg || effectiveCfg.unitName === 'Cashback')) ||
+                    latestStmt.rewardsUnit === 'Cashback'
+                      ? `${currency}${(latestStmt.rewardsCredited || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                      : `${(latestStmt.rewardsCredited || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${latestStmt.rewardsUnit || effectiveCfg?.unitName || 'Points'}`}
                   </span>
                   {reward && reward.totalPoints > 0 && (
                     <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>

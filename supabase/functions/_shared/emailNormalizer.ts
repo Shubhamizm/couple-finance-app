@@ -114,7 +114,7 @@ export function isGmailForwardingConfirmation(email: NormalizedInboundEmail): bo
 }
 
 export function extractGmailVerificationDetails(text: string): { code?: string; url?: string } {
-  const codeMatch = text.match(/confirmation\s+code\s*[:\-]?\s*(\d{6,12})/i) || text.match(/\b(\d{9})\b/);
+  const codeMatch = text.match(/confirmation\s+code\s*[:-]?\s*(\d{6,12})/i) || text.match(/\b(\d{9})\b/);
   const urlMatch = text.match(/https:\/\/mail\.google\.com\/mail\/[^\s<>"]+/i);
   return {
     code: codeMatch?.[1],

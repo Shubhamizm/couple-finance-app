@@ -110,8 +110,8 @@ function classifyTxnType(subject: string, text: string): ParsedTxnType {
 
 function extractLast4(text: string): string {
   const patterns = [
-    /(?:credit|debit)?\s*card\s*(?:ending(?:\s+with|\s+in)?|no\.?|number|xx+|\*+)\s*[:\-]?\s*(?:x|\*)*(\d{4})\b/i,
-    /(?:a\/c|acct|account)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)\s*[:\-]?\s*(?:x|\*)*(\d{4})\b/i,
+    /(?:credit|debit)?\s*card\s*(?:ending(?:\s+with|\s+in)?|no\.?|number|xx+|\*+)\s*[:-]?\s*(?:x|\*)*(\d{4})\b/i,
+    /(?:a\/c|acct|account)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)\s*[:-]?\s*(?:x|\*)*(\d{4})\b/i,
     /\b(?:xx+|x{2,}|\*{2,})(\d{4})\b/i,
   ];
   for (const re of patterns) {
@@ -122,7 +122,7 @@ function extractLast4(text: string): string {
 }
 
 function extractTxnRef(text: string): string | undefined {
-  const m = text.match(/\b(?:upi\s+transaction\s+reference\s*(?:number|no\.?)|transaction\s+id|txn\s+id|reference\s*(?:number|id|no\.?)?|utr|rrn|ref\s*(?:no\.?)?)\s*[:#.\-]*\s*([A-Z0-9]{6,24})\b/i);
+  const m = text.match(/\b(?:upi\s+transaction\s+reference\s*(?:number|no\.?)|transaction\s+id|txn\s+id|reference\s*(?:number|id|no\.?)?|utr|rrn|ref\s*(?:no\.?)?)\s*[:#.-]*\s*([A-Z0-9]{6,24})\b/i);
   return m?.[1];
 }
 
@@ -135,9 +135,9 @@ function extractDateCandidate(text: string): string | undefined {
 
 function extractMerchantFallback(text: string): string {
   const patterns = [
-    /\b(?:at|to)\s+([A-Za-z0-9@._&'*\/-][A-Za-z0-9@._&'*\/\-\s]{1,50}?)(?=\s+(?:on\s+\d|for\s+(?:rs|inr|₹)|via|using|if\s+not|ref|utr|avbl|avail|available|bal)|\s*[.,;\n]|$)/i,
+    /\b(?:at|to)\s+([A-Za-z0-9@._&'*/-][A-Za-z0-9@._&'*/\s-]{1,50}?)(?=\s+(?:on\s+\d|for\s+(?:rs|inr|₹)|via|using|if\s+not|ref|utr|avbl|avail|available|bal)|\s*[.,;\n]|$)/i,
     /\binfo\s*:\s*([^.\n;]+)/i,
-    /\bmerchant\s*(?:name)?\s*[:\-]\s*([^.\n;]+)/i,
+    /\bmerchant\s*(?:name)?\s*[:-]\s*([^.\n;]+)/i,
   ];
   for (const re of patterns) {
     const m = text.match(re);
@@ -172,7 +172,7 @@ export function parseTransactionRegex(
     // 0a. Axis Bank structured alert:
     // "Transaction Amount: INR 2000 Merchant Name: LKST1494 Axis Bank Credit Card No. XX6969 Date & Time: 02-12-2026"
     {
-      re: /Transaction Amount:\s*([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+Merchant Name:\s*([A-Za-z0-9@._&'*\/()-\s]{2,55}?)\s+(?:Axis Bank\s+)?(?:Credit|Debit)\s+Card\s+No\.?\s*(?:x|\*)*(\d{4})\s+Date\s*&?\s*Time:\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i,
+      re: /Transaction Amount:\s*([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+Merchant Name:\s*([A-Za-z0-9@._&'*/()-\s]{2,55}?)\s+(?:Axis Bank\s+)?(?:Credit|Debit)\s+Card\s+No\.?\s*(?:x|\*)*(\d{4})\s+Date\s*&?\s*Time:\s*(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})/i,
       currencyIdx: 1,
       amountIdx: 2,
       merchantIdx: 3,
@@ -208,7 +208,7 @@ export function parseTransactionRegex(
     // 1. HDFC / BOBCARD / Axis / HSBC / AU / IndusInd / Scapia:
     // "Thank you for using your BOBCARD **4880 for a transaction of INR 7,266.10 at agoda.com sukcheewa on 23-11-2026."
     {
-      re: /(?:credit|debit)?\s*(?:card|bobcard|onecard)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)?\s*(?:x|\*)*(\d{4})[^.\n]{0,45}?\bfor\s+(?:a\s+transaction\s+of\s+)?([A-Z]{3}|Rs\.?|₹|\$|€|£)?\s*([0-9,]+\.?\d*)\s+at\s+([A-Za-z0-9@._&'*\/\-\s]{2,55}?)(?=\s+on\s+|\s+ref|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
+      re: /(?:credit|debit)?\s*(?:card|bobcard|onecard)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)?\s*(?:x|\*)*(\d{4})[^.\n]{0,45}?\bfor\s+(?:a\s+transaction\s+of\s+)?([A-Z]{3}|Rs\.?|₹|\$|€|£)?\s*([0-9,]+\.?\d*)\s+at\s+([A-Za-z0-9@._&'*/\s-]{2,55}?)(?=\s+on\s+|\s+ref|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
       cardIdx: 1,
       currencyIdx: 2,
       amountIdx: 3,
@@ -221,7 +221,7 @@ export function parseTransactionRegex(
     // "THB 980.00 were spent on your AU Credit Card xx6035 at OMISE*GOWABI.COM on 06-12-2026 at 10:21:24 pm."
     // "INR 1,250.00 spent on HDFC Bank Credit Card xx1234 at ZEPTO on 20-12-2026"
     {
-      re: /([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|have\s+been\s+|was\s+|were\s+|is\s+)?(?:spent|debited|charged|used|paid)\s+(?:on|from|using)\s+(?:your\s+)?(?:[A-Za-z\s]{0,35}?(?:card|onecard|bobcard|acct|a\/c|account).*?(?:ending(?:\s+with|\s+in)?|xx+|\*+)\s*[:\-]?\s*(?:x|\*)*(\d{4}))\s+(?:at|to|towards)\s+([A-Za-z0-9@._&'*\/\-\s]{2,55}?)(?=\s+on\s+|\s+via|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
+      re: /([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|have\s+been\s+|was\s+|were\s+|is\s+)?(?:spent|debited|charged|used|paid)\s+(?:on|from|using)\s+(?:your\s+)?(?:[A-Za-z\s]{0,35}?(?:card|onecard|bobcard|acct|a\/c|account).*?(?:ending(?:\s+with|\s+in)?|xx+|\*+)\s*[:-]?\s*(?:x|\*)*(\d{4}))\s+(?:at|to|towards)\s+([A-Za-z0-9@._&'*/\s-]{2,55}?)(?=\s+on\s+|\s+via|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
       currencyIdx: 1,
       amountIdx: 2,
       cardIdx: 3,
@@ -232,7 +232,7 @@ export function parseTransactionRegex(
 
     // 3a. Card BEFORE "transaction of <currency> <amt> at <merchant> on <date>" (HSBC India):
     {
-      re: /(?:card|onecard|bobcard)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)\s*[:\-]?\s*(?:x|\*)*(\d{4})[^.\n]{0,60}?(?:transaction|purchase|spend)\s+of\s+([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)(?:\s+on\s+([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}))?\s+\bat\s+([A-Za-z0-9@._&'*\/\-\s]{2,55}?)(?=\s+on\s+|\s+for\s+|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
+      re: /(?:card|onecard|bobcard)\s*(?:ending(?:\s+with|\s+in)?|no\.?|xx+|\*+)\s*[:-]?\s*(?:x|\*)*(\d{4})[^.\n]{0,60}?(?:transaction|purchase|spend)\s+of\s+([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)(?:\s+on\s+([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}))?\s+\bat\s+([A-Za-z0-9@._&'*/\s-]{2,55}?)(?=\s+on\s+|\s+for\s+|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)(?:\s+on\s+(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[\s,-]+[A-Za-z]{3,9}[\s,-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}))?/i,
       cardIdx: 1,
       currencyIdx: 2,
       amountIdx: 3,
@@ -244,7 +244,7 @@ export function parseTransactionRegex(
 
     // 3b. Transaction BEFORE card
     {
-      re: /(?:transaction|purchase|spend)\s+of\s+([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+made\s+|was\s+made\s+|done\s+)?(?:on\s+([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+)?(?:at|on|via)?\s*(?:your\s+)?(?:[A-Za-z\s]{0,35}?(?:card|onecard|bobcard)[^.\n]{0,30}?(?:ending(?:\s+with|\s+in)?|xx+|\*+)\s*[:\-]?\s*(?:x|\*)*(\d{4}))\s+\bat\s+([A-Za-z0-9@._&'*\/\-\s]{2,55}?)(?=\s+on\s+|\s+for\s+|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)/i,
+      re: /(?:transaction|purchase|spend)\s+of\s+([A-Z]{3}|Rs\.?|₹|\$|€|£)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+made\s+|was\s+made\s+|done\s+)?(?:on\s+([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+)?(?:at|on|via)?\s*(?:your\s+)?(?:[A-Za-z\s]{0,35}?(?:card|onecard|bobcard)[^.\n]{0,30}?(?:ending(?:\s+with|\s+in)?|xx+|\*+)\s*[:-]?\s*(?:x|\*)*(\d{4}))\s+\bat\s+([A-Za-z0-9@._&'*/\s-]{2,55}?)(?=\s+on\s+|\s+for\s+|\s+if\s+not|\s*[,\n;]|\.\s|\.$|$)/i,
       currencyIdx: 1,
       amountIdx: 2,
       dateIdx: 3,
@@ -257,7 +257,7 @@ export function parseTransactionRegex(
     // "Rs.2307.00 has been debited from your RuPay Credit Card (ending 3721) Paid to *********************.rzp@rxairtel Date: 03-12-26"
     // "Rs.71.00 is debited from your account ending 9608 towards VPA *********lm8p@pty (Taaza Thindi 2) on 20-12-26."
     {
-      re: /(INR|Rs\.?|₹)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|is\s+)?debited\s+(?:from|with)[^.\n]{0,45}?(?:card|a\/c|acct|account)\s*\(?(?:no\.?|ending(?:\s+in|\s+with)?|xx+|\*+)?\s*(?:x|\*)*(\d{3,4})\)?[^.\n]{0,40}?(?:paid\s+to\s+|(?:to|towards)\s+(?:vpa\s+)?|info\s*:\s*)([A-Za-z0-9@._&'*\/()-\s]{2,55}?)(?=\s+date\s*:|\s+on\s+|\s+upi|\s+ref|\s*[,\n;]|\.\s|\.$|$)/i,
+      re: /(INR|Rs\.?|₹)\s*([0-9,]+\.?\d*)\s+(?:has\s+been\s+|is\s+)?debited\s+(?:from|with)[^.\n]{0,45}?(?:card|a\/c|acct|account)\s*\(?(?:no\.?|ending(?:\s+in|\s+with)?|xx+|\*+)?\s*(?:x|\*)*(\d{3,4})\)?[^.\n]{0,40}?(?:paid\s+to\s+|(?:to|towards)\s+(?:vpa\s+)?|info\s*:\s*)([A-Za-z0-9@._&'*/()-\s]{2,55}?)(?=\s+date\s*:|\s+on\s+|\s+upi|\s+ref|\s*[,\n;]|\.\s|\.$|$)/i,
       currencyIdx: 1,
       amountIdx: 2,
       cardIdx: 3,
