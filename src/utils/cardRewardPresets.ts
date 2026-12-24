@@ -1,4 +1,4 @@
-import type { CardRewardConfig } from '../types';
+import type { Account, CardNetwork, CardRewardConfig } from '../types';
 
 export interface CardRewardPresetMetadata {
   id: string;
@@ -484,4 +484,60 @@ export const CARD_REWARD_PRESETS_LIST: CardRewardPresetMetadata[] = Object.value
 
 export const getCardRewardPreset = (id: string): CardRewardPresetMetadata | undefined => {
   return CARD_REWARD_PRESETS[id];
+};
+
+const PRESET_CARD_NETWORK: Record<string, CardNetwork> = {
+  swiggy_hdfc: 'Mastercard',
+  tata_neu_infinity: 'RuPay',
+  tata_neu_plus: 'RuPay',
+  hdfc_ultimo: 'RuPay',
+  amazon_pay_icici: 'VISA',
+  axis_ace: 'VISA',
+  hsbc_live_plus: 'VISA',
+  au_ixigo: 'VISA',
+  bob_eterna: 'Mastercard',
+  sbi_cashback: 'VISA',
+  scapia: 'VISA',
+  onecard: 'VISA',
+};
+
+/**
+ * Resolves the payment network (VISA, Mastercard, RuPay, Amex, Diners) for a credit card
+ * from an explicit override, account name keywords, or reward preset.
+ */
+export const resolveCardNetwork = (account: Pick<Account, 'name' | 'cardNetwork' | 'rewardConfig'>): string => {
+  if (account.cardNetwork) return account.cardNetwork;
+
+  const lowerName = account.name.toLowerCase();
+  if (lowerName.includes('rupay')) return 'RuPay';
+  if (lowerName.includes('visa')) return 'VISA';
+  if (lowerName.includes('mastercard') || lowerName.includes('master card')) return 'Mastercard';
+  if (lowerName.includes('amex') || lowerName.includes('american express')) return 'Amex';
+  if (lowerName.includes('diners')) return 'Diners';
+
+  const presetId = account.rewardConfig?.presetId;
+  if (presetId && PRESET_CARD_NETWORK[presetId]) {
+    return PRESET_CARD_NETWORK[presetId];
+  }
+
+  if (lowerName.includes('tata neu') || lowerName.includes('neu') || lowerName.includes('ultimo') || lowerName.includes('upi')) {
+    return 'RuPay';
+  }
+  if (lowerName.includes('swiggy') || lowerName.includes('eterna')) {
+    return 'Mastercard';
+  }
+  if (
+    lowerName.includes('hsbc live') ||
+    lowerName.includes('amazon') ||
+    lowerName.includes('axis ace') ||
+    lowerName.includes('scapia') ||
+    lowerName.includes('ixigo') ||
+    lowerName.includes('one card') ||
+    lowerName.includes('onecard') ||
+    lowerName.includes('sbi cashback')
+  ) {
+    return 'VISA';
+  }
+
+  return 'CARD';
 };

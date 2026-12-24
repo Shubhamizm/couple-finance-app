@@ -218,6 +218,62 @@ Deno.serve(async (req) => {
     }
 
     const rawBody = await req.text();
+    const authHeader = req.headers.get('authorization') || req.headers.get('Authorization') || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+    const replayKeyHeader = req.headers.get('x-replay-key')?.trim() || '';
+    let isServiceRoleReplay =
+      (bearerToken && timingSafeEqual(bearerToken, supabaseServiceKey)) ||
+      (replayKeyHeader && timingSafeEqual(replayKeyHeader, supabaseServiceKey));
+
+    if (!isServiceRoleReplay && bearerToken && !req.headers.get('svix-signature')) {
+      const adminCheck = await fetch(`${supabaseUrl}/auth/v1/admin/users?per_page=1`, {
+        headers: { apikey: bearerToken, Authorization: `Bearer ${bearerToken}` },
+      });
+      isServiceRoleReplay = adminCheck.ok;
+    }
+
+    if (isServiceRoleReplay) {
+      const replayPayload = JSON.parse(rawBody) as {
+        replayResendEmailId?: string;
+        force?: boolean;
+      };
+      if (!replayPayload.replayResendEmailId) {
+        return new Response(JSON.stringify({ error: 'Missing replayResendEmailId' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!resendApiKey) {
+        throw new Error('Missing RESEND_API_KEY to fetch received email');
+      }
+      const emailId = replayPayload.replayResendEmailId;
+      const fullEmail = await fetchResendReceivedEmail(emailId, resendApiKey);
+      if (!fullEmail) {
+        return new Response(
+          JSON.stringify({ error: 'Failed to retrieve email from Resend Receiving API' }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const attachments = await fetchResendAttachments(emailId, resendApiKey);
+      const normalized = adaptResendToNormalizedEmail({ email_id: emailId }, fullEmail, attachments);
+      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      if (replayPayload.force) {
+        await supabase
+          .from('ingest_events')
+          .delete()
+          .eq('provider', 'resend')
+          .eq('external_message_id', emailId);
+      }
+      const result = await processNormalizedEmail(supabase, normalized, {
+        geminiApiKey: geminiApiKey || undefined,
+        geminiModel: geminiModel || undefined,
+      });
+      return new Response(JSON.stringify({ ok: true, replay: true, result }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const isValidSignature = await verifyResendSvixSignature(req, rawBody, resendWebhookSecret);
     if (!isValidSignature) {
       return new Response(JSON.stringify({ error: 'Invalid webhook signature' }), {

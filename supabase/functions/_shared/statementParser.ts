@@ -73,7 +73,7 @@ function extractLabeledAmount(combined: string, labels: string[]): number {
 function extractLabeledDate(combined: string, labels: string[], fallbackIso?: string): string | undefined {
   for (const label of labels) {
     const re = new RegExp(
-      `(?:${label})[^\\dA-Za-z\\n]{0,25}(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]{3,9},?\\s+\\d{2,4}|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})`,
+      `(?:${label})[^\\dA-Za-z\\n]{0,25}(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{1,2}[\\s,-]+[A-Za-z]{3,9}[\\s,-]+\\d{2,4}|[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2})`,
       'i'
     );
     const m = combined.match(re);
@@ -95,6 +95,7 @@ function inferBankHint(from: string, combined: string): string | undefined {
   if (hay.includes('onecard') || hay.includes('getonecard') || hay.includes('one credit card')) return 'onecard';
   if (hay.includes('bobcard') || hay.includes('bank of baroda') || hay.includes('eterna')) return 'bob';
   if (hay.includes('scapia') || hay.includes('federal')) return 'scapia';
+  if (hay.includes('indusind') || hay.includes('indusland')) return 'indusind';
   return undefined;
 }
 

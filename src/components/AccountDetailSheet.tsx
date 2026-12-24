@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CategoryIcon, resolveItemIcon, isBrandIconKey, resolveAccountIcon, useApp } from '../context/AppContext';
 import { calculateMonthlyAccountRewards, resolveRewardConfig } from '../utils/cardRewardEngine';
+import { resolveCardNetwork } from '../utils/cardRewardPresets';
 import { getRootCategoryId } from '../utils/categoryHelpers';
 import { triggerNativeHaptic, isHapticEnabled } from '../utils/nativeHaptics';
 import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
@@ -25,6 +26,7 @@ import { CategorySegmentedBar } from './CategorySegmentedBar';
 import { CategoryDetailSheet } from './CategoryDetailSheet';
 import { FoldAmount } from './FoldAmount';
 import { FoldWidget } from './FoldWidget';
+import { CardNetworkLogo } from './CardNetworkLogo';
 import { ReceiptPreviewModal } from './ReceiptPreviewModal';
 import { StatementPdfModal } from './StatementPdfModal';
 import { StatementTimelineSheet } from './StatementTimelineSheet';
@@ -350,9 +352,13 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <CategoryIcon icon={resolvedAccIcon} size={isBrandIconKey(resolvedAccIcon) ? 20 : 17} color="var(--text-primary)" />
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
-                  {account.type === 'credit' ? 'CARD' : account.type.toUpperCase()}
-                </span>
+                {account.type === 'credit' ? (
+                  <CardNetworkLogo network={resolveCardNetwork(account)} height={16} />
+                ) : (
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: '0.02em' }}>
+                    {account.type.toUpperCase()}
+                  </span>
+                )}
               </div>
               {account.last4 && (
                 <span className="tabular" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-secondary)' }}>

@@ -193,6 +193,8 @@ export interface CardRewardConfig {
   rules: CardRewardRule[];
 }
 
+export type CardNetwork = 'VISA' | 'Mastercard' | 'RuPay' | 'Amex' | 'Diners';
+
 export interface Account {
   id: string;
   name: string;
@@ -200,6 +202,7 @@ export interface Account {
   owner: 'A' | 'B' | 'joint';
   limit?: number; // spending limit
   last4?: string; // optional last 4 digits of card or bank account
+  cardNetwork?: CardNetwork; // optional explicit card network override
   color: string; // for UI matching
   icon: string; // Emoji character, e.g. "💳"
   status: 'active' | 'archived';

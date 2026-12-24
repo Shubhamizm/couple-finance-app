@@ -314,6 +314,9 @@ const App: React.FC = () => {
   const [accRewardConfig, setAccRewardConfig] = useState<CardRewardConfig | undefined>(undefined);
   const [accountOwnerFilter, setAccountOwnerFilter] = useState<string>('all');
   const [creditSummaryFilter, setCreditSummaryFilter] = useState<'all' | 'due' | 'unbilled' | 'overdue'>('all');
+  const [bankSummaryFilter, setBankSummaryFilter] = useState<'all' | 'upi' | 'bank' | 'cash'>('all');
+  const [accountsPagerIndex, setAccountsPagerIndex] = useState<0 | 1>(0);
+  const accountsPagerRef = useRef<HTMLDivElement | null>(null);
   const [accountMonthFilter, setAccountMonthFilter] = useState<string>(() => new Date().toISOString().substring(0, 7));
 
   const [pinnedTabs, setPinnedTabs] = useState<string[]>(() => {
@@ -4071,10 +4074,10 @@ const App: React.FC = () => {
       setAccRewardConfig(undefined);
     };
 
-    const openNewAccountForm = () => {
+    const openNewAccountForm = (defaultType: 'credit' | 'debit' | 'cash' | 'upi' | 'other' = 'debit') => {
       setEditingAccountId(null);
       setAccName('');
-      setAccType('debit');
+      setAccType(defaultType);
       setAccOwner(currentUser);
       setAccLimit('');
       setAccLast4('');
@@ -4910,7 +4913,98 @@ const App: React.FC = () => {
                     </div>
                   ) : (
                     <>
-                      {/* Credit Cards Grouped Card */}
+                      {/* Pager Header: Credit cards · Bank & cash + dots + Month Picker */}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                          {creditAccounts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('light');
+                                setAccountsPagerIndex(0);
+                                accountsPagerRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+                              }}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                fontSize: '0.88rem',
+                                fontWeight: accountsPagerIndex === 0 || bankAndWalletAccounts.length === 0 ? 700 : 500,
+                                letterSpacing: '-0.01em',
+                                color: accountsPagerIndex === 0 || bankAndWalletAccounts.length === 0 ? 'var(--text-primary)' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Credit cards
+                            </button>
+                          )}
+                          {creditAccounts.length > 0 && bankAndWalletAccounts.length > 0 && (
+                            <span style={{ color: 'var(--border-color)', fontSize: '0.8rem' }}>·</span>
+                          )}
+                          {bankAndWalletAccounts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('light');
+                                const targetIdx = creditAccounts.length > 0 ? 1 : 0;
+                                setAccountsPagerIndex(targetIdx as 0 | 1);
+                                const el = accountsPagerRef.current;
+                                if (el) el.scrollTo({ left: targetIdx * el.clientWidth, behavior: 'smooth' });
+                              }}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                fontSize: '0.88rem',
+                                fontWeight: (creditAccounts.length === 0 || accountsPagerIndex === 1) ? 700 : 500,
+                                letterSpacing: '-0.01em',
+                                color: (creditAccounts.length === 0 || accountsPagerIndex === 1) ? 'var(--text-primary)' : 'var(--text-muted)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Bank &amp; cash
+                            </button>
+                          )}
+                          {creditAccounts.length > 0 && bankAndWalletAccounts.length > 0 && (
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '0.15rem' }}>
+                              {[0, 1].map((dotIdx) => (
+                                <span
+                                  key={dotIdx}
+                                  style={{
+                                    width: accountsPagerIndex === dotIdx ? '12px' : '5px',
+                                    height: '5px',
+                                    borderRadius: '999px',
+                                    background: accountsPagerIndex === dotIdx ? 'var(--accent)' : 'var(--border-color)',
+                                    transition: 'width 0.2s ease, background 0.2s ease',
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {monthPickerControl}
+                      </div>
+
+                      {/* Horizontal Swipeable 2-Page Pager */}
+                      <div
+                        ref={accountsPagerRef}
+                        className="no-scrollbar"
+                        onScroll={(e) => {
+                          const el = e.currentTarget;
+                          if (el.clientWidth > 0) {
+                            const nextIdx: 0 | 1 = el.scrollLeft / el.clientWidth >= 0.5 ? 1 : 0;
+                            if (nextIdx !== accountsPagerIndex) setAccountsPagerIndex(nextIdx);
+                          }
+                        }}
+                        style={{
+                          display: 'flex',
+                          overflowX: 'auto',
+                          scrollSnapType: 'x mandatory',
+                          WebkitOverflowScrolling: 'touch',
+                          alignItems: 'flex-start',
+                        }}
+                      >
+                      {/* Page 1: Credit Cards */}
                       {creditAccounts.length > 0 && (() => {
                         const todayIso = new Date().toISOString().slice(0, 10);
                         let totalOverdue = 0;
@@ -4978,13 +5072,7 @@ const App: React.FC = () => {
                         };
 
                         return (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-                            <span style={{ fontSize: '0.88rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>
-                              Credit cards
-                            </span>
-                            {monthPickerControl}
-                          </div>
+                        <div style={{ minWidth: '100%', width: '100%', flexShrink: 0, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
 
                           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
                             {/* Top Total Summary Header: Total outstanding + Overdue / Due / Unbilled */}
@@ -5011,7 +5099,6 @@ const App: React.FC = () => {
                                       </span>
                                       <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                                         {displayedCreditAccounts.length} {displayedCreditAccounts.length === 1 ? 'card' : 'cards'}
-                                        {creditSummaryFilter !== 'all' && ` (${creditSummaryFilter})`}
                                         {totalCreditRewardsValue > 0 && (
                                           <span style={{ color: 'var(--semantic-positive)', fontWeight: 700 }}>
                                             {' · '}~{currency}{totalCreditRewardsValue.toLocaleString()} rewards
@@ -5086,11 +5173,13 @@ const App: React.FC = () => {
                                     })}
                                   </div>
                                 </div>
+                          </div>
 
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                             {displayedCreditAccounts.length === 0 ? (
                               <div
+                                className="fold-inner-card"
                                 style={{
-                                  borderTop: '1px solid var(--fold-divider)',
                                   padding: '1.25rem 1rem',
                                   textAlign: 'center',
                                   fontSize: '0.8rem',
@@ -5125,7 +5214,7 @@ const App: React.FC = () => {
                                 <label
                                   key={acc.id}
                                   htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
-                                  className="clickable"
+                                  className="fold-inner-card clickable"
                                   role="button"
                                   tabIndex={0}
                                   onClick={() => {
@@ -5140,7 +5229,6 @@ const App: React.FC = () => {
                                     }
                                   }}
                                   style={{
-                                    borderTop: '1px solid var(--fold-divider)',
                                     padding: '0.94rem 1.05rem',
                                     display: 'flex',
                                     flexDirection: 'column',
@@ -5279,29 +5367,175 @@ const App: React.FC = () => {
                               );
                             })}
                           </div>
+
+                          <label
+                            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              triggerHaptic('light', { skipIosSwitch: true });
+                              openNewAccountForm('credit');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                triggerHaptic('light');
+                                openNewAccountForm('credit');
+                              }
+                            }}
+                            className="fold-pill-navy"
+                            style={{
+                              width: '100%',
+                              padding: '0.86rem 1rem',
+                              fontSize: '0.88rem',
+                              fontWeight: 700,
+                              justifyContent: 'center',
+                              gap: '0.4rem',
+                              marginTop: '0.15rem',
+                              touchAction: 'manipulation',
+                              userSelect: 'none',
+                              WebkitUserSelect: 'none',
+                            }}
+                          >
+                            <Plus size={16} />
+                            <span>Add credit card</span>
+                          </label>
                         </div>
                         );
                       })()}
 
-                      {/* Bank, UPI & Cash Grouped Card */}
-                      {bankAndWalletAccounts.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
-                            <span style={{ fontSize: '0.88rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>
-                              Bank &amp; cash
-                            </span>
-                            {creditAccounts.length === 0 ? (
-                              monthPickerControl
-                            ) : (
-                              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                                {bankAndWalletAccounts.length}{' '}
-                                {bankAndWalletAccounts.length === 1 ? 'account' : 'accounts'}
-                              </span>
-                            )}
+                      {/* Page 2: Bank, UPI & Cash */}
+                      {bankAndWalletAccounts.length > 0 && (() => {
+                        let totalUpiSpent = 0;
+                        let totalBankSpent = 0;
+                        let totalCashSpent = 0;
+                        let totalBankTxCount = 0;
+
+                        for (const acc of bankAndWalletAccounts) {
+                          const accExps = monthlyExpensesForSelectedMonth.filter(
+                            (e) => e.accountId === acc.id && !e.isSettlement && e.amount > 0
+                          );
+                          const accSpent = accExps.reduce((sum, e) => sum + e.amount, 0);
+                          totalBankTxCount += accExps.length;
+                          if (acc.type === 'upi') totalUpiSpent += accSpent;
+                          else if (acc.type === 'cash') totalCashSpent += accSpent;
+                          else totalBankSpent += accSpent;
+                        }
+
+                        const totalBankAndWalletSpent = totalUpiSpent + totalBankSpent + totalCashSpent;
+                        const displayedBankAccounts = bankAndWalletAccounts.filter((acc) => {
+                          if (bankSummaryFilter === 'all') return true;
+                          if (bankSummaryFilter === 'upi') return acc.type === 'upi';
+                          if (bankSummaryFilter === 'cash') return acc.type === 'cash';
+                          return acc.type !== 'upi' && acc.type !== 'cash';
+                        });
+
+                        const toggleBankFilter = (next: 'upi' | 'bank' | 'cash') => {
+                          triggerHaptic('light');
+                          setBankSummaryFilter((prev) => (prev === next ? 'all' : next));
+                        };
+
+                        return (
+                        <div style={{ minWidth: '100%', width: '100%', flexShrink: 0, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
+                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                            <div style={{ background: 'var(--bg-well)' }}>
+                              <div
+                                onClick={() => {
+                                  if (bankSummaryFilter !== 'all') {
+                                    triggerHaptic('light');
+                                    setBankSummaryFilter('all');
+                                  }
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '0.75rem',
+                                  padding: '1.05rem 1.1rem 0.85rem 1.1rem',
+                                  cursor: bankSummaryFilter !== 'all' ? 'pointer' : 'default',
+                                }}
+                              >
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                  <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.96rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Spent in {selectedMonthLabel}
+                                  </span>
+                                  <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+                                    {displayedBankAccounts.length} {displayedBankAccounts.length === 1 ? 'account' : 'accounts'}
+                                    {bankSummaryFilter !== 'all' && ` (${bankSummaryFilter})`}
+                                    {totalBankTxCount > 0 && ` · ${totalBankTxCount} txs`}
+                                  </span>
+                                </div>
+                                <FoldAmount
+                                  value={Math.round(totalBankAndWalletSpent)}
+                                  sign=""
+                                  overridePrecision={0}
+                                  fontSize="1.42rem"
+                                  color="var(--text-primary)"
+                                />
+                              </div>
+
+                              <div
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                                  borderTop: '1px solid var(--fold-divider)',
+                                  padding: '0.5rem 0.7rem 0.65rem 0.7rem',
+                                  gap: '0.4rem',
+                                }}
+                              >
+                                {(
+                                  [
+                                    { id: 'upi', label: 'UPI', val: totalUpiSpent, align: 'left' },
+                                    { id: 'bank', label: 'Bank', val: totalBankSpent, align: 'left' },
+                                    { id: 'cash', label: 'Cash', val: totalCashSpent, align: 'right' },
+                                  ] as const
+                                ).map((col) => {
+                                  const isActive = bankSummaryFilter === col.id;
+                                  return (
+                                    <button
+                                      key={col.id}
+                                      type="button"
+                                      onClick={() => toggleBankFilter(col.id)}
+                                      style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.15rem',
+                                        alignItems: col.align === 'right' ? 'flex-end' : 'flex-start',
+                                        padding: '0.32rem 0.45rem',
+                                        borderRadius: '10px',
+                                        background: isActive ? 'var(--bg-card)' : 'transparent',
+                                        border: isActive ? '1px solid var(--accent)' : '1px solid transparent',
+                                        cursor: 'pointer',
+                                        textAlign: col.align,
+                                      }}
+                                    >
+                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}>
+                                        {col.label}
+                                      </span>
+                                      <span className="tabular" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                        {currency}{Math.round(col.val).toLocaleString('en-IN')}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
-                            {bankAndWalletAccounts.map((acc, idx) => {
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                            {displayedBankAccounts.length === 0 ? (
+                              <div
+                                className="fold-inner-card"
+                                style={{
+                                  padding: '1.25rem 1rem',
+                                  textAlign: 'center',
+                                  fontSize: '0.8rem',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                No {bankSummaryFilter} accounts found.
+                              </div>
+                            ) : displayedBankAccounts.map((acc) => {
                               const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
                               const spent = accExpenses.reduce((sum, e) => sum + e.amount, 0);
                               const ownerLabel =
@@ -5336,7 +5570,7 @@ const App: React.FC = () => {
                                 <label
                                   key={acc.id}
                                   htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
-                                  className="clickable"
+                                  className="fold-inner-card clickable"
                                   role="button"
                                   tabIndex={0}
                                   onClick={() => {
@@ -5351,7 +5585,6 @@ const App: React.FC = () => {
                                     }
                                   }}
                                   style={{
-                                    borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
                                     padding: '0.88rem 1rem',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -5415,44 +5648,93 @@ const App: React.FC = () => {
                               );
                             })}
                           </div>
+
+                          <label
+                            htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              triggerHaptic('light', { skipIosSwitch: true });
+                              openNewAccountForm(
+                                bankSummaryFilter === 'upi'
+                                  ? 'upi'
+                                  : bankSummaryFilter === 'cash'
+                                    ? 'cash'
+                                    : 'debit'
+                              );
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                triggerHaptic('light');
+                                openNewAccountForm(
+                                  bankSummaryFilter === 'upi'
+                                    ? 'upi'
+                                    : bankSummaryFilter === 'cash'
+                                      ? 'cash'
+                                      : 'debit'
+                                );
+                              }
+                            }}
+                            className="fold-pill-navy"
+                            style={{
+                              width: '100%',
+                              padding: '0.86rem 1rem',
+                              fontSize: '0.88rem',
+                              fontWeight: 700,
+                              justifyContent: 'center',
+                              gap: '0.4rem',
+                              marginTop: '0.15rem',
+                              touchAction: 'manipulation',
+                              userSelect: 'none',
+                              WebkitUserSelect: 'none',
+                            }}
+                          >
+                            <Plus size={16} />
+                            <span>Add bank or cash account</span>
+                          </label>
                         </div>
-                      )}
+                        );
+                      })()}
+                      </div>
                     </>
                   )}
 
-                  {/* Bottom Primary CTA */}
-                  <label
-                    htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      triggerHaptic('light', { skipIosSwitch: true });
-                      openNewAccountForm();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        triggerHaptic('light');
-                        openNewAccountForm();
-                      }
-                    }}
-                    className="fold-pill-navy"
-                    style={{
-                      width: '100%',
-                      padding: '0.86rem 1rem',
-                      fontSize: '0.88rem',
-                      fontWeight: 700,
-                      justifyContent: 'center',
-                      gap: '0.4rem',
-                      marginTop: '0.15rem',
-                      touchAction: 'manipulation',
-                      userSelect: 'none',
-                      WebkitUserSelect: 'none',
-                    }}
-                  >
-                    <Plus size={16} />
-                    <span>Add payment account</span>
-                  </label>
+                  {/* Fallback CTA when no accounts match filter */}
+                  {filteredAccounts.length === 0 && (
+                    <label
+                      htmlFor={hapticFeedback ? IOS_HAPTIC_SWITCH_ID : undefined}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        triggerHaptic('light', { skipIosSwitch: true });
+                        openNewAccountForm('debit');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerHaptic('light');
+                          openNewAccountForm('debit');
+                        }
+                      }}
+                      className="fold-pill-navy"
+                      style={{
+                        width: '100%',
+                        padding: '0.86rem 1rem',
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
+                        justifyContent: 'center',
+                        gap: '0.4rem',
+                        marginTop: '0.15rem',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none',
+                      }}
+                    >
+                      <Plus size={16} />
+                      <span>Add account</span>
+                    </label>
+                  )}
 
                   {/* Read-First Account Detail Sheet */}
                   {detailAccount && (
