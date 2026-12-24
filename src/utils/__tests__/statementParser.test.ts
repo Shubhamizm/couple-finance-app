@@ -146,4 +146,22 @@ describe('statementParser', () => {
     expect(onecard?.minDue).toBe(100);
     expect(onecard?.dueDate).toBe('2027-01-04');
   });
+
+  it('extracts Axis Ace summary block, credit limit, and cashback', () => {
+    const axis = parseStatementWithRegex(
+      'statements@axisbank.com',
+      'Your Axis Bank Ace Credit Card Statement ending XX69 - December 2026',
+      'PAYMENT SUMMARY Total Payment Due Minimum Payment Due Statement Period Payment Due Date Statement Generation Date 14/11/2026 - 12/12/2026 01/01/2027 12/12/2026 7,492.67 Dr 384.00 Dr Credit Card Number Credit Limit Available Credit Limit Available Cash Limit 470011******6969 230,000.00 222,507.33 69,000.00 CASHBACK DETAILS Cashback Earned Cashback Credited 116.00 0.00',
+      '2026-12-24T15:54:47Z'
+    );
+    expect(axis?.bankHint).toBe('axis');
+    expect(axis?.cardLast4).toBe('6969');
+    expect(axis?.dueDate).toBe('2027-01-01');
+    expect(axis?.statementDate).toBe('2026-12-12');
+    expect(axis?.totalDue).toBe(7492.67);
+    expect(axis?.minDue).toBe(384);
+    expect(axis?.creditLimit).toBe(230000);
+    expect(axis?.rewardsCredited).toBe(116);
+    expect(axis?.rewardsUnit).toBe('Cashback');
+  });
 });

@@ -313,6 +313,7 @@ const App: React.FC = () => {
   const [accRewardPreset, setAccRewardPreset] = useState<string>('custom');
   const [accRewardConfig, setAccRewardConfig] = useState<CardRewardConfig | undefined>(undefined);
   const [accountOwnerFilter, setAccountOwnerFilter] = useState<string>('all');
+  const [creditSummaryFilter, setCreditSummaryFilter] = useState<'all' | 'due' | 'unbilled' | 'overdue'>('all');
   const [accountMonthFilter, setAccountMonthFilter] = useState<string>(() => new Date().toISOString().substring(0, 7));
 
   const [pinnedTabs, setPinnedTabs] = useState<string[]>(() => {
@@ -4239,7 +4240,7 @@ const App: React.FC = () => {
                   color: 'var(--text-primary)',
                 }}
               >
-                Payment Accounts
+                Accounts
               </h2>
             </div>
 
@@ -4910,7 +4911,73 @@ const App: React.FC = () => {
                   ) : (
                     <>
                       {/* Credit Cards Grouped Card */}
-                      {creditAccounts.length > 0 && (
+                      {creditAccounts.length > 0 && (() => {
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        let totalOverdue = 0;
+                        let totalDue = 0;
+                        let totalUnbilled = 0;
+                        const cardBreakdown = new Map<string, { overdue: number; due: number; unbilled: number }>();
+
+                        for (const acc of creditAccounts) {
+                          const accStmts = cardStatements
+                            .filter((s) => s.accountId === acc.id)
+                            .sort((a, b) => b.statementMonth.localeCompare(a.statementMonth));
+                          const latestStmt = accStmts[0];
+                          const unpaidStmts = accStmts.filter((s) => s.status !== 'paid' && s.totalDue > 0);
+                          let accDue = 0;
+                          let accOverdue = 0;
+                          for (const s of unpaidStmts) {
+                            accDue += s.totalDue;
+                            if (s.dueDate && s.dueDate < todayIso) {
+                              accOverdue += s.totalDue;
+                            }
+                          }
+                          let accUnbilled = 0;
+                          if (latestStmt) {
+                            const cutoffDate = latestStmt.statementDate || `${latestStmt.statementMonth}-31`;
+                            accUnbilled = expenses
+                              .filter(
+                                (e) =>
+                                  e.accountId === acc.id &&
+                                  !e.isSettlement &&
+                                  e.amount > 0 &&
+                                  (e.date || '') > cutoffDate
+                              )
+                              .reduce((sum, e) => sum + e.amount, 0);
+                          } else {
+                            accUnbilled = monthlyExpensesForSelectedMonth
+                              .filter((e) => e.accountId === acc.id && !e.isSettlement && e.amount > 0)
+                              .reduce((sum, e) => sum + e.amount, 0);
+                          }
+                          totalDue += accDue;
+                          totalOverdue += accOverdue;
+                          totalUnbilled += accUnbilled;
+                          cardBreakdown.set(acc.id, { overdue: accOverdue, due: accDue, unbilled: accUnbilled });
+                        }
+
+                        const totalOutstanding = totalDue + totalUnbilled;
+                        const totalCreditRewardsValue = creditAccounts.reduce((sum, acc) => {
+                          const cfg = resolveRewardConfig(acc);
+                          if (!cfg) return sum;
+                          return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories).totalValueInInr;
+                        }, 0);
+
+                        const displayedCreditAccounts = creditAccounts.filter((acc) => {
+                          if (creditSummaryFilter === 'all') return true;
+                          const bd = cardBreakdown.get(acc.id);
+                          if (!bd) return false;
+                          if (creditSummaryFilter === 'overdue') return bd.overdue > 0;
+                          if (creditSummaryFilter === 'due') return bd.due > 0;
+                          if (creditSummaryFilter === 'unbilled') return bd.unbilled > 0;
+                          return true;
+                        });
+
+                        const toggleCreditFilter = (next: 'overdue' | 'due' | 'unbilled') => {
+                          triggerHaptic('light');
+                          setCreditSummaryFilter((prev) => (prev === next ? 'all' : next));
+                        };
+
+                        return (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 0.25rem' }}>
                             <span style={{ fontSize: '0.88rem', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>
@@ -4921,60 +4988,21 @@ const App: React.FC = () => {
 
                           <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
                             {/* Top Total Summary Header: Total outstanding + Overdue / Due / Unbilled */}
-                            {(() => {
-                              const todayIso = new Date().toISOString().slice(0, 10);
-                              let totalOverdue = 0;
-                              let totalDue = 0;
-                              let totalUnbilled = 0;
-
-                              for (const acc of creditAccounts) {
-                                const accStmts = cardStatements
-                                  .filter((s) => s.accountId === acc.id)
-                                  .sort((a, b) => b.statementMonth.localeCompare(a.statementMonth));
-                                const latestStmt = accStmts[0];
-                                const unpaidStmts = accStmts.filter((s) => s.status !== 'paid' && s.totalDue > 0);
-                                for (const s of unpaidStmts) {
-                                  totalDue += s.totalDue;
-                                  if (s.dueDate && s.dueDate < todayIso) {
-                                    totalOverdue += s.totalDue;
-                                  }
-                                }
-                                if (latestStmt) {
-                                  const cutoffDate = latestStmt.statementDate || `${latestStmt.statementMonth}-31`;
-                                  const accUnbilled = expenses
-                                    .filter(
-                                      (e) =>
-                                        e.accountId === acc.id &&
-                                        !e.isSettlement &&
-                                        e.amount > 0 &&
-                                        (e.date || '') > cutoffDate
-                                    )
-                                    .reduce((sum, e) => sum + e.amount, 0);
-                                  totalUnbilled += accUnbilled;
-                                } else {
-                                  const accMonthSpent = monthlyExpensesForSelectedMonth
-                                    .filter((e) => e.accountId === acc.id && !e.isSettlement && e.amount > 0)
-                                    .reduce((sum, e) => sum + e.amount, 0);
-                                  totalUnbilled += accMonthSpent;
-                                }
-                              }
-
-                              const totalOutstanding = totalDue + totalUnbilled;
-                              const totalCreditRewardsValue = creditAccounts.reduce((sum, acc) => {
-                                const cfg = resolveRewardConfig(acc);
-                                if (!cfg) return sum;
-                                return sum + calculateMonthlyAccountRewards(acc, monthlyExpensesForSelectedMonth, categoryNameMap, categories).totalValueInInr;
-                              }, 0);
-
-                              return (
                                 <div style={{ background: 'var(--bg-well)' }}>
                                   <div
+                                    onClick={() => {
+                                      if (creditSummaryFilter !== 'all') {
+                                        triggerHaptic('light');
+                                        setCreditSummaryFilter('all');
+                                      }
+                                    }}
                                     style={{
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'space-between',
                                       gap: '0.75rem',
                                       padding: '1.05rem 1.1rem 0.85rem 1.1rem',
+                                      cursor: creditSummaryFilter !== 'all' ? 'pointer' : 'default',
                                     }}
                                   >
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
@@ -4982,7 +5010,8 @@ const App: React.FC = () => {
                                         Total outstanding
                                       </span>
                                       <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                                        {creditAccounts.length} {creditAccounts.length === 1 ? 'card' : 'cards'}
+                                        {displayedCreditAccounts.length} {displayedCreditAccounts.length === 1 ? 'card' : 'cards'}
+                                        {creditSummaryFilter !== 'all' && ` (${creditSummaryFilter})`}
                                         {totalCreditRewardsValue > 0 && (
                                           <span style={{ color: 'var(--semantic-positive)', fontWeight: 700 }}>
                                             {' · '}~{currency}{totalCreditRewardsValue.toLocaleString()} rewards
@@ -5004,61 +5033,73 @@ const App: React.FC = () => {
                                       display: 'grid',
                                       gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                                       borderTop: '1px solid var(--fold-divider)',
-                                      padding: '0.68rem 1.1rem 0.82rem 1.1rem',
-                                      gap: '0.5rem',
+                                      padding: '0.5rem 0.7rem 0.65rem 0.7rem',
+                                      gap: '0.4rem',
                                     }}
                                   >
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                                        Overdue
-                                      </span>
-                                      <span
-                                        className="tabular"
-                                        style={{
-                                          fontSize: '0.9rem',
-                                          fontWeight: 700,
-                                          color: totalOverdue > 0 ? 'var(--semantic-negative)' : 'var(--text-muted)',
-                                        }}
-                                      >
-                                        {currency}{Math.round(totalOverdue).toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                                        Due
-                                      </span>
-                                      <span
-                                        className="tabular"
-                                        style={{
-                                          fontSize: '0.9rem',
-                                          fontWeight: 700,
-                                          color: 'var(--text-primary)',
-                                        }}
-                                      >
-                                        {currency}{Math.round(totalDue).toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', textAlign: 'right' }}>
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                                        Unbilled
-                                      </span>
-                                      <span
-                                        className="tabular"
-                                        style={{
-                                          fontSize: '0.9rem',
-                                          fontWeight: 700,
-                                          color: 'var(--text-primary)',
-                                        }}
-                                      >
-                                        {currency}{Math.round(totalUnbilled).toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
+                                    {(
+                                      [
+                                        { id: 'overdue', label: 'Overdue', val: totalOverdue, align: 'left' },
+                                        { id: 'due', label: 'Due', val: totalDue, align: 'left' },
+                                        { id: 'unbilled', label: 'Unbilled', val: totalUnbilled, align: 'right' },
+                                      ] as const
+                                    ).map((col) => {
+                                      const isActive = creditSummaryFilter === col.id;
+                                      return (
+                                        <button
+                                          key={col.id}
+                                          type="button"
+                                          onClick={() => toggleCreditFilter(col.id)}
+                                          style={{
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '0.15rem',
+                                            alignItems: col.align === 'right' ? 'flex-end' : 'flex-start',
+                                            padding: '0.32rem 0.45rem',
+                                            borderRadius: '10px',
+                                            background: isActive ? 'var(--bg-card)' : 'transparent',
+                                            border: isActive ? '1px solid var(--accent)' : '1px solid transparent',
+                                            cursor: 'pointer',
+                                            textAlign: col.align,
+                                          }}
+                                        >
+                                          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}>
+                                            {col.label}
+                                          </span>
+                                          <span
+                                            className="tabular"
+                                            style={{
+                                              fontSize: '0.9rem',
+                                              fontWeight: 700,
+                                              color:
+                                                col.id === 'overdue'
+                                                  ? col.val > 0
+                                                    ? 'var(--semantic-negative)'
+                                                    : 'var(--text-muted)'
+                                                  : 'var(--text-primary)',
+                                            }}
+                                          >
+                                            {currency}{Math.round(col.val).toLocaleString('en-IN')}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
                                   </div>
                                 </div>
-                              );
-                            })()}
 
-                            {creditAccounts.map((acc) => {
+                            {displayedCreditAccounts.length === 0 ? (
+                              <div
+                                style={{
+                                  borderTop: '1px solid var(--fold-divider)',
+                                  padding: '1.25rem 1rem',
+                                  textAlign: 'center',
+                                  fontSize: '0.8rem',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                No cards with {creditSummaryFilter} balance.
+                              </div>
+                            ) : displayedCreditAccounts.map((acc) => {
                               const limit = acc.limit || 0;
                               const hasLimit = limit > 0;
                               const accExpenses = monthlyExpensesForSelectedMonth.filter(e => e.accountId === acc.id);
@@ -5239,7 +5280,8 @@ const App: React.FC = () => {
                             })}
                           </div>
                         </div>
-                      )}
+                        );
+                      })()}
 
                       {/* Bank, UPI & Cash Grouped Card */}
                       {bankAndWalletAccounts.length > 0 && (

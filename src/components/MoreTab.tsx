@@ -193,7 +193,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       onClick: () => onNavigateSubScreen('savings')
     },
     accounts: {
-      label: 'Payment Accounts',
+      label: 'Accounts',
       desc: 'Cards, checking accounts, and spending limits',
       icon: CreditCard,
       color: 'var(--text-primary)',

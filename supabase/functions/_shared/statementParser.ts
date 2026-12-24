@@ -289,6 +289,33 @@ export function parseStatementWithRegex(
       minDue = parseAmount(oneCardBlock[2]);
       dueDate = normalizeDateString(oneCardBlock[3], fallbackIso);
     }
+  } else if (bankHint === 'axis') {
+    const axisSummary = combined.match(
+      /PAYMENT\s+SUMMARY[\s\S]{0,160}?\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+([0-9,]+\.\d{2})\s*(?:Dr|Cr)?\s+([0-9,]+\.\d{2})\s*(?:Dr|Cr)?/i
+    );
+    if (axisSummary) {
+      dueDate = normalizeDateString(axisSummary[1], fallbackIso);
+      statementDate = normalizeDateString(axisSummary[2], fallbackIso);
+      totalDue = parseAmount(axisSummary[3]);
+      minDue = parseAmount(axisSummary[4]);
+    }
+    const axisLimit = combined.match(
+      /\d{4,6}\*{4,8}\d{4}\s+([0-9,]+\.\d{2})\s+([0-9,]+\.\d{2})\s+([0-9,]+\.\d{2})/
+    );
+    if (axisLimit?.[1]) {
+      creditLimit = parseAmount(axisLimit[1]);
+    }
+    const axisCashback = combined.match(
+      /CASHBACK\s+DETAILS\s+Cashback\s+Earned\s+Cashback\s+Credited\s+([0-9,]+(?:\.\d{1,2})?)\s+([0-9,]+(?:\.\d{1,2})?)/i
+    );
+    if (axisCashback) {
+      const earned = parseAmount(axisCashback[1]);
+      const credited = parseAmount(axisCashback[2]);
+      if (credited > 0 || earned > 0) {
+        rewardsCredited = credited > 0 ? credited : earned;
+        rewardsUnit = 'Cashback';
+      }
+    }
   }
 
   const refDate = statementDate || normalizeDateString(undefined, fallbackIso);
@@ -323,7 +350,11 @@ export async function extractPdfText(
   password?: string
 ): Promise<string> {
   try {
+    const pdfWorkerUrl = 'npm:pdfjs-dist@4.10.38/legacy/build/pdf.worker.mjs';
     const pdfModuleUrl = 'npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs';
+    if (!(globalThis as Record<string, unknown>).pdfjsWorker) {
+      (globalThis as Record<string, unknown>).pdfjsWorker = await import(/* @vite-ignore */ pdfWorkerUrl);
+    }
     const pdfjsLib: any = await import(/* @vite-ignore */ pdfModuleUrl);
     const loadingTask = pdfjsLib.getDocument({
       data: pdfBytes.slice(0),
