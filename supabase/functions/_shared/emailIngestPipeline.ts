@@ -30,11 +30,11 @@ import {
   resolveCategoryRow,
 } from './autoTagger.ts';
 import {
-  extractPdfText,
   isStatementEmail,
   parseStatementWithGemini,
   parseStatementWithRegex,
 } from './statementParser.ts';
+import { extractPdfText } from './pdfExtractor.ts';
 
 function formatCurrencySymbol(currencyCode: string): string {
   switch (currencyCode.toUpperCase()) {

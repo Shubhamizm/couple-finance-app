@@ -84,8 +84,8 @@ function extractLabeledDate(combined: string, labels: string[], fallbackIso?: st
   return undefined;
 }
 
-function inferBankHint(from: string, combined: string): string | undefined {
-  const hay = `${from}\n${combined}`.toLowerCase();
+function matchBankInText(text: string): string | undefined {
+  const hay = text.toLowerCase();
   if (hay.includes('hdfc')) return 'hdfc';
   if (hay.includes('icici')) return 'icici';
   if (hay.includes('hsbc')) return 'hsbc';
@@ -99,6 +99,10 @@ function inferBankHint(from: string, combined: string): string | undefined {
   return undefined;
 }
 
+function inferBankHint(from: string, subject: string, combined = ''): string | undefined {
+  return matchBankInText(`${from}\n${subject}`) || (combined ? matchBankInText(combined) : undefined);
+}
+
 export function parseStatementWithRegex(
   from: string,
   subject: string,
@@ -107,7 +111,7 @@ export function parseStatementWithRegex(
 ): ParsedStatementSummary | null {
   const combined = `${subject}\n${text}`;
   const cardLast4 = extractCardLast4(combined);
-  const bankHint = inferBankHint(from, combined);
+  const bankHint = inferBankHint(from, subject, combined);
 
   let totalDue = extractLabeledAmount(combined, [
     'total amount due',
@@ -317,6 +321,31 @@ export function parseStatementWithRegex(
         rewardsUnit = 'Cashback';
       }
     }
+  } else if (bankHint === 'indusind') {
+    const indusPeriod = combined.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s+To\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    if (indusPeriod?.[2]) {
+      statementDate = normalizeDateString(indusPeriod[2], fallbackIso);
+    }
+    const indusLimits = combined.match(
+      /\b([0-9]{1,3}(?:,[0-9]{2,3})+\.\d{2})\s+([0-9]{1,3}(?:,[0-9]{2,3})+\.\d{2})\s+([0-9]{1,3}(?:,[0-9]{2,3})+\.\d{2})\s+([0-9]{1,3}(?:,[0-9]{2,3})+\.\d{2})\b/
+    );
+    if (indusLimits?.[1]) {
+      creditLimit = parseAmount(indusLimits[1]);
+    }
+    const indusEmailDue = combined.match(
+      /Total\s+Due:\s*(?:INR|Rs\.?|₹)?\s*([0-9,]*\.\d{2})\s*(?:DR|CR)?\s+Minimum\s+Due\s*(?:INR|Rs\.?|₹)?\s*([0-9,]*\.\d{2})/i
+    );
+    if (indusEmailDue) {
+      totalDue = parseAmount(indusEmailDue[1].startsWith('.') ? `0${indusEmailDue[1]}` : indusEmailDue[1]);
+      minDue = parseAmount(indusEmailDue[2].startsWith('.') ? `0${indusEmailDue[2]}` : indusEmailDue[2]);
+    }
+    const indusPdfTotals = combined.match(
+      /([0-9,]+\.\d{2})\s+DR\s+([0-9,]+\.\d{2})\s+([0-9,]+\.\d{2})\s+DR/i
+    );
+    if (indusPdfTotals) {
+      totalDue = parseAmount(indusPdfTotals[1]);
+      minDue = parseAmount(indusPdfTotals[2]);
+    }
   }
 
   const refDate = statementDate || normalizeDateString(undefined, fallbackIso);
@@ -344,44 +373,6 @@ export function parseStatementWithRegex(
     rewardsUnit,
     confidence: totalDue > 0 && dueDate && cardLast4 ? 'high' : totalDue > 0 || dueDate ? 'medium' : 'low',
   };
-}
-
-export async function extractPdfText(
-  pdfBytes: Uint8Array,
-  password?: string
-): Promise<string> {
-  try {
-    const pdfWorkerUrl = 'npm:pdfjs-dist@4.10.38/legacy/build/pdf.worker.mjs';
-    const pdfModuleUrl = 'npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs';
-    if (!(globalThis as Record<string, unknown>).pdfjsWorker) {
-      (globalThis as Record<string, unknown>).pdfjsWorker = await import(/* @vite-ignore */ pdfWorkerUrl);
-    }
-    const pdfjsLib: any = await import(/* @vite-ignore */ pdfModuleUrl);
-    const loadingTask = pdfjsLib.getDocument({
-      data: pdfBytes.slice(0),
-      password: password || undefined,
-      verbosity: 0,
-      useSystemFonts: true,
-      disableFontFace: true,
-      isEvalSupported: false,
-    });
-    const pdf = await loadingTask.promise;
-    const pagesToRead = Math.min(pdf.numPages || 1, 3);
-    const chunks: string[] = [];
-    for (let i = 1; i <= pagesToRead; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const pageText = (content.items || [])
-        .map((item: any) => (typeof item?.str === 'string' ? item.str : ''))
-        .filter(Boolean)
-        .join(' ');
-      if (pageText) chunks.push(pageText);
-    }
-    return chunks.join('\n');
-  } catch (err) {
-    console.warn('Statement PDF text extraction skipped:', (err as Error)?.message || err);
-    return '';
-  }
 }
 
 export async function parseStatementWithGemini(

@@ -534,7 +534,10 @@ export const resolveCardNetwork = (account: Pick<Account, 'name' | 'cardNetwork'
     lowerName.includes('ixigo') ||
     lowerName.includes('one card') ||
     lowerName.includes('onecard') ||
-    lowerName.includes('sbi cashback')
+    lowerName.includes('sbi cashback') ||
+    lowerName.includes('indusind') ||
+    lowerName.includes('indusland') ||
+    lowerName.includes('tiger')
   ) {
     return 'VISA';
   }

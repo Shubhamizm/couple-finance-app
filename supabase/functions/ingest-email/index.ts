@@ -10,6 +10,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import type { InboundAttachment, NormalizedInboundEmail } from '../_shared/types.ts';
 import { processNormalizedEmail } from '../_shared/emailIngestPipeline.ts';
+import { lastPdfExtractError } from '../_shared/pdfExtractor.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -268,7 +269,7 @@ Deno.serve(async (req) => {
         geminiApiKey: geminiApiKey || undefined,
         geminiModel: geminiModel || undefined,
       });
-      return new Response(JSON.stringify({ ok: true, replay: true, result }), {
+      return new Response(JSON.stringify({ ok: true, replay: true, result, lastPdfExtractError }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
