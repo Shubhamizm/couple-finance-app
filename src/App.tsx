@@ -5074,9 +5074,9 @@ const App: React.FC = () => {
                         return (
                         <div style={{ minWidth: '100%', width: '100%', flexShrink: 0, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
 
-                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
+                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden', borderRadius: '22px', background: 'var(--bg-card)', boxShadow: '0 2px 14px rgba(15, 23, 42, 0.045)' }}>
                             {/* Top Total Summary Header: Total outstanding + Overdue / Due / Unbilled */}
-                                <div style={{ background: 'var(--bg-well)' }}>
+                                <div style={{ background: 'var(--bg-card)' }}>
                                   <div
                                     onClick={() => {
                                       if (creditSummaryFilter !== 'all') {
@@ -5142,24 +5142,26 @@ const App: React.FC = () => {
                                             flexDirection: 'column',
                                             gap: '0.15rem',
                                             alignItems: col.align === 'right' ? 'flex-end' : 'flex-start',
-                                            padding: '0.32rem 0.45rem',
-                                            borderRadius: '10px',
-                                            background: isActive ? 'var(--bg-card)' : 'transparent',
-                                            border: isActive ? '1px solid var(--accent)' : '1px solid transparent',
+                                            padding: '0.4rem 0.55rem',
+                                            borderRadius: '12px',
+                                            background: isActive ? '#0f2544' : 'var(--bg-well)',
+                                            border: '1px solid transparent',
                                             cursor: 'pointer',
                                             textAlign: col.align,
+                                            transition: 'background 160ms ease',
                                           }}
                                         >
-                                          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}>
+                                          <span style={{ fontSize: '0.68rem', fontWeight: 600, color: isActive ? 'rgba(255,255,255,0.78)' : 'var(--text-muted)' }}>
                                             {col.label}
                                           </span>
                                           <span
                                             className="tabular"
                                             style={{
                                               fontSize: '0.9rem',
-                                              fontWeight: 700,
-                                              color:
-                                                col.id === 'overdue'
+                                              fontWeight: 800,
+                                              color: isActive
+                                                ? '#ffffff'
+                                                : col.id === 'overdue'
                                                   ? col.val > 0
                                                     ? 'var(--semantic-negative)'
                                                     : 'var(--text-muted)'
@@ -5264,19 +5266,21 @@ const App: React.FC = () => {
                                         </span>
                                         <span
                                           style={{
-                                            fontSize: '0.8rem',
+                                            fontSize: '0.78rem',
                                             color: 'var(--text-muted)',
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: '0.32rem',
-                                            flexWrap: 'wrap',
+                                            gap: '0.3rem',
+                                            whiteSpace: 'nowrap',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
                                           }}
                                         >
                                           {!isSolo && <span>{ownerLabel}</span>}
                                           {acc.last4 && (
                                             <>
                                               {!isSolo && <span>·</span>}
-                                              <span className="tabular">•••• {acc.last4}</span>
+                                              <span className="tabular">**{acc.last4}</span>
                                             </>
                                           )}
                                           {hasLimit && (
@@ -5293,26 +5297,11 @@ const App: React.FC = () => {
                                               </span>
                                             </>
                                           )}
-                                          {unpaidStmt && (
+                                          {acc.defaultForPayer && !hasLimit && (
                                             <>
-                                              <span>·</span>
-                                              <span className="tabular" style={{ color: 'var(--amber)', fontWeight: 700 }}>
-                                                Due {currency}{Math.round(unpaidStmt.totalDue).toLocaleString()}
-                                                {unpaidStmt.dueDate
-                                                  ? ` (${new Date(`${unpaidStmt.dueDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`
-                                                  : ''}
-                                              </span>
-                                            </>
-                                          )}
-                                          {acc.defaultForPayer && (
-                                            <>
-                                              {(!isSolo || acc.last4 || hasLimit) && <span>·</span>}
+                                              {(!isSolo || acc.last4) && <span>·</span>}
                                               <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-                                                {isSolo
-                                                  ? 'Default'
-                                                  : acc.defaultForPayer === currentUser
-                                                    ? 'Your default'
-                                                    : `${partnerName}'s default`}
+                                                {isSolo ? 'Default' : acc.defaultForPayer === currentUser ? 'Default' : `${partnerName}`}
                                               </span>
                                             </>
                                           )}
@@ -5321,13 +5310,23 @@ const App: React.FC = () => {
                                     </div>
 
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexShrink: 0 }}>
-                                      <FoldAmount
-                                        value={Math.round(spent)}
-                                        sign=""
-                                        overridePrecision={0}
-                                        fontSize="1.06rem"
-                                        color="var(--text-primary)"
-                                      />
+                                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
+                                        <FoldAmount
+                                          value={Math.round(spent)}
+                                          sign=""
+                                          overridePrecision={0}
+                                          fontSize="1.06rem"
+                                          color="var(--text-primary)"
+                                        />
+                                        {unpaidStmt && (
+                                          <span className="tabular" style={{ fontSize: '0.7rem', color: 'var(--amber)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                            Due {currency}{Math.round(unpaidStmt.totalDue).toLocaleString('en-IN')}
+                                            {unpaidStmt.dueDate
+                                              ? ` · ${new Date(`${unpaidStmt.dueDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
+                                              : ''}
+                                          </span>
+                                        )}
+                                      </div>
                                       <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} />
                                     </div>
                                   </div>
@@ -5353,10 +5352,10 @@ const App: React.FC = () => {
                                       </span>
                                       {reward.totalPoints > 0 && (
                                         <span className="tabular">
-                                          +{reward.totalPoints.toLocaleString()} {resolvedCfg.unitName}
+                                          +{reward.totalPoints.toLocaleString('en-IN')} {resolvedCfg.unitName}
                                           {resolvedCfg.pointValueInInr !== 1 && reward.totalValueInInr > 0 && (
                                             <span style={{ opacity: 0.85, fontWeight: 600 }}>
-                                              {' '}(~{currency}{reward.totalValueInInr.toLocaleString()})
+                                              {' '}(~{currency}{reward.totalValueInInr.toLocaleString('en-IN')})
                                             </span>
                                           )}
                                         </span>
@@ -5437,8 +5436,8 @@ const App: React.FC = () => {
 
                         return (
                         <div style={{ minWidth: '100%', width: '100%', flexShrink: 0, scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
-                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden' }}>
-                            <div style={{ background: 'var(--bg-well)' }}>
+                          <div className="fold-inner-card" style={{ padding: 0, overflow: 'hidden', borderRadius: '22px', background: 'var(--bg-card)', boxShadow: '0 2px 14px rgba(15, 23, 42, 0.045)' }}>
+                            <div style={{ background: 'var(--bg-card)' }}>
                               <div
                                 onClick={() => {
                                   if (bankSummaryFilter !== 'all') {
@@ -5461,7 +5460,6 @@ const App: React.FC = () => {
                                   </span>
                                   <span className="tabular" style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                                     {displayedBankAccounts.length} {displayedBankAccounts.length === 1 ? 'account' : 'accounts'}
-                                    {bankSummaryFilter !== 'all' && ` (${bankSummaryFilter})`}
                                     {totalBankTxCount > 0 && ` · ${totalBankTxCount} txs`}
                                   </span>
                                 </div>
@@ -5501,18 +5499,19 @@ const App: React.FC = () => {
                                         flexDirection: 'column',
                                         gap: '0.15rem',
                                         alignItems: col.align === 'right' ? 'flex-end' : 'flex-start',
-                                        padding: '0.32rem 0.45rem',
-                                        borderRadius: '10px',
-                                        background: isActive ? 'var(--bg-card)' : 'transparent',
-                                        border: isActive ? '1px solid var(--accent)' : '1px solid transparent',
+                                        padding: '0.4rem 0.55rem',
+                                        borderRadius: '12px',
+                                        background: isActive ? '#0f2544' : 'var(--bg-well)',
+                                        border: '1px solid transparent',
                                         cursor: 'pointer',
                                         textAlign: col.align,
+                                        transition: 'background 160ms ease',
                                       }}
                                     >
-                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: isActive ? 'var(--accent)' : 'var(--text-muted)' }}>
+                                      <span style={{ fontSize: '0.68rem', fontWeight: 600, color: isActive ? 'rgba(255,255,255,0.78)' : 'var(--text-muted)' }}>
                                         {col.label}
                                       </span>
-                                      <span className="tabular" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                      <span className="tabular" style={{ fontSize: '0.9rem', fontWeight: 800, color: isActive ? '#ffffff' : 'var(--text-primary)' }}>
                                         {currency}{Math.round(col.val).toLocaleString('en-IN')}
                                       </span>
                                     </button>

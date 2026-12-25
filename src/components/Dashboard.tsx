@@ -30,6 +30,7 @@ import {
 import { CashewDonutChart } from './CashewDonutChart';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
+import { CashFlowPage } from './CashFlowPage';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
@@ -94,6 +95,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const isSolo = profile?.status === 'solo';
   const hapticsEnabled = isHapticEnabled();
+  const [cashFlowOpen, setCashFlowOpen] = useState(false);
 
   const getCategoryColor = (catId: string) => {
     return categories.find(c => c.id === catId)?.color || '#6b7280';
@@ -554,6 +556,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
+      {cashFlowOpen && (
+        <CashFlowPage
+          open={cashFlowOpen}
+          initialScope={isSolo ? 'personal' : 'together'}
+          selectedMonth={selectedMonth}
+          onEditExpense={onEditExpense}
+          onClose={() => setCashFlowOpen(false)}
+        />
+      )}
+
       {(() => {
         const renderWidgetHeader = (
           icon: React.ReactNode,
@@ -918,10 +930,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 {renderWidgetHeader(
                   <ArrowUpDown size={15} />,
                   'Cash Flow',
-                  renderWidgetMoreBtn(() => onNavigate('ledger_trends'), 'Open Cash Flow Graph')
+                  renderWidgetMoreBtn(() => {
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    setCashFlowOpen(true);
+                  }, 'Open Cash Flow')
                 )}
 
-                <div className="fold-inner-card" style={{ padding: '1.05rem 1.05rem 0.95rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                <div
+                  className="fold-inner-card"
+                  onClick={() => {
+                    triggerNativeHaptic('light', hapticsEnabled);
+                    setCashFlowOpen(true);
+                  }}
+                  style={{ padding: '1.05rem 1.05rem 0.95rem 1.05rem', display: 'flex', flexDirection: 'column', gap: '0.9rem', cursor: 'pointer' }}
+                >
                   {/* Period Title + Share Pill */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                     <span style={{ fontFamily: 'var(--font-title)', fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -949,7 +971,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <div
                             key={acc.id}
                             title={`${acc.name}${txCount > 0 ? ` (${txCount})` : ''}`}
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               triggerNativeHaptic('light', hapticsEnabled);
                               onNavigate('accounts');
                             }}

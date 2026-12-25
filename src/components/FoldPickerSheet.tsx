@@ -111,14 +111,14 @@ const FoldPickerSheetBody: React.FC<FoldPickerSheetBodyProps> = ({
         data-fold-picker="true"
         className="bottom-sheet-backdrop show"
         onClick={onClose}
-        style={{ zIndex: 1200 }}
+        style={{ zIndex: 1400 }}
       />
       <div
         data-fold-picker="true"
         className="bottom-sheet-panel show"
         {...dragHandlers}
         style={{
-          zIndex: 1201,
+          zIndex: 1401,
           maxHeight: '82vh',
           display: 'flex',
           flexDirection: 'column',
