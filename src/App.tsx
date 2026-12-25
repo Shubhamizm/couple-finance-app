@@ -11,6 +11,8 @@ import { DatePickerSheet } from './components/DatePickerSheet';
 import { FoldSwitch } from './components/FoldSwitch';
 import { FoldAmount } from './components/FoldAmount';
 import { FoldWidget } from './components/FoldWidget';
+import { CashFlowPage } from './components/CashFlowPage';
+import type { CashFlowPeriodFilter } from './utils/cashFlowHelpers';
 import { FoldPickerSheet, type FoldPickerItem } from './components/FoldPickerSheet';
 import { HoneylyLogo } from './components/HoneylyLogo';
 import { buildFrequencyMap, getQuickPickSlice, sortByFrequency } from './utils/pickerHelpers';
@@ -343,8 +345,8 @@ const App: React.FC = () => {
     if (saved) {
       let parsed = JSON.parse(saved) as string[];
       let needsMigration = false;
-      if (parsed.includes('spentSavedStats') || parsed.includes('budgetAlerts')) {
-        parsed = parsed.filter(id => id !== 'spentSavedStats' && id !== 'budgetAlerts');
+      if (parsed.includes('spentSavedStats') || parsed.includes('budgetAlerts') || parsed.includes('donutBreakdown')) {
+        parsed = parsed.filter(id => id !== 'spentSavedStats' && id !== 'budgetAlerts' && id !== 'donutBreakdown');
         needsMigration = true;
       }
       if (localStorage.getItem('us_finance_fold_widgets_v2') !== 'true') {
@@ -1195,8 +1197,8 @@ const App: React.FC = () => {
   const [editingBucketId, setEditingBucketId] = useState<string | null>(null);
   const [isAddingMilestone, setIsAddingMilestone] = useState(false);
   const [openSettlementLedgerDirectly, setOpenSettlementLedgerDirectly] = useState<boolean>(false);
-  const [openLedgerTrendsDirectly, setOpenLedgerTrendsDirectly] = useState<boolean>(false);
-  const [openSpendingDetailDirectly, setOpenSpendingDetailDirectly] = useState<boolean>(false);
+  const [showCashFlowPage, setShowCashFlowPage] = useState<boolean>(false);
+  const [cashFlowInitialPeriod, setCashFlowInitialPeriod] = useState<CashFlowPeriodFilter | undefined>(undefined);
   const [budgetFormConfig, setBudgetFormConfig] = useState<{ category?: string; type?: 'shared' | 'personal'; limit?: string } | null>(null);
   const [budgetFormMonth, setBudgetFormMonth] = useState(() => getLocalDateString().substring(0, 7));
 
@@ -1679,43 +1681,18 @@ const App: React.FC = () => {
         setActiveTab('more');
         setActiveSubScreen('ledger');
       }
-      setOpenLedgerTrendsDirectly(false);
-      setOpenSpendingDetailDirectly(false);
       setOpenSettlementLedgerDirectly(true);
       return;
     }
 
-    if (screenName === 'ledger_trends' || screenName === 'trends') {
-      if (pinnedTabs.includes('ledger')) {
-        setActiveTab('ledger');
-        setActiveSubScreen(null);
-      } else {
-        setActiveTab('more');
-        setActiveSubScreen('ledger');
-      }
+    if (screenName === 'ledger_trends' || screenName === 'trends' || screenName === 'reports' || screenName === 'spending_detail') {
       setOpenSettlementLedgerDirectly(false);
-      setOpenSpendingDetailDirectly(false);
-      setOpenLedgerTrendsDirectly(true);
-      return;
-    }
-
-    if (screenName === 'reports' || screenName === 'spending_detail') {
-      if (pinnedTabs.includes('ledger')) {
-        setActiveTab('ledger');
-        setActiveSubScreen(null);
-      } else {
-        setActiveTab('more');
-        setActiveSubScreen('ledger');
-      }
-      setOpenSettlementLedgerDirectly(false);
-      setOpenLedgerTrendsDirectly(false);
-      setOpenSpendingDetailDirectly(true);
+      setCashFlowInitialPeriod(undefined);
+      setShowCashFlowPage(true);
       return;
     }
 
     setOpenSettlementLedgerDirectly(false);
-    setOpenLedgerTrendsDirectly(false);
-    setOpenSpendingDetailDirectly(false);
 
     if (screenName === 'subscriptions') {
       setRecViewMode('calendar');
@@ -8154,8 +8131,7 @@ const App: React.FC = () => {
                 selectedMonth={selectedMonth}
                 onSelectMonth={setSelectedMonth}
                 initialShowSettlementLedger={openSettlementLedgerDirectly}
-                initialShowSpendingDetail={openSpendingDetailDirectly}
-                initialMode={openLedgerTrendsDirectly ? 'trends' : undefined}
+                onOpenCashFlow={(period) => { setCashFlowInitialPeriod(period); setShowCashFlowPage(true); }}
               />
             )}
 
@@ -8268,11 +8244,7 @@ const App: React.FC = () => {
                     onNavigateSubScreen={handleNavigateToScreen}
                     onOpenSettings={() => setShowSettings(true)}
                     onOpenReports={() => {
-                      setActiveTab('ledger');
-                      setActiveSubScreen(null);
                       setOpenSettlementLedgerDirectly(false);
-                      setOpenLedgerTrendsDirectly(false);
-                      setOpenSpendingDetailDirectly(false);
                       setShowSettings(false);
                       setShowExpenseForm(false);
                       setShowAddRecForm(false);
@@ -8281,6 +8253,8 @@ const App: React.FC = () => {
                       setIsAddingBucket(false);
                       setIsAddingMilestone(false);
                       setIsAddingCategory(false);
+                      setCashFlowInitialPeriod(undefined);
+                      setShowCashFlowPage(true);
                     }}
                     onOpenSubscriptions={() => {
                       setRecViewMode('calendar');
@@ -8318,8 +8292,7 @@ const App: React.FC = () => {
                         selectedMonth={selectedMonth}
                         onSelectMonth={setSelectedMonth}
                         initialShowSettlementLedger={openSettlementLedgerDirectly}
-                        initialShowSpendingDetail={openSpendingDetailDirectly}
-                        initialMode={openLedgerTrendsDirectly ? 'trends' : undefined}
+                        onOpenCashFlow={(period) => { setCashFlowInitialPeriod(period); setShowCashFlowPage(true); }}
                       />
                     )}
                     {activeSubScreen === 'subscriptions' && (
@@ -10037,8 +10010,6 @@ const App: React.FC = () => {
               setActiveTab(tabId);
               setActiveSubScreen(null);
               setOpenSettlementLedgerDirectly(false);
-              setOpenLedgerTrendsDirectly(false);
-              setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
               setShowExpenseForm(false);
               setShowAddRecForm(false);
@@ -10079,8 +10050,6 @@ const App: React.FC = () => {
               setActiveTab('more');
               setActiveSubScreen(null);
               setOpenSettlementLedgerDirectly(false);
-              setOpenLedgerTrendsDirectly(false);
-              setOpenSpendingDetailDirectly(false);
               setShowSettings(false);
               setShowExpenseForm(false);
               setShowAddRecForm(false);
@@ -11078,6 +11047,19 @@ const App: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      {showCashFlowPage && (
+        <CashFlowPage
+          open={showCashFlowPage}
+          initialScope={isSolo ? 'personal' : 'together'}
+          initialPeriod={cashFlowInitialPeriod}
+          selectedMonth={selectedMonth}
+          onEditExpense={triggerEditExpense}
+          onClose={() => {
+            setShowCashFlowPage(false);
+            setCashFlowInitialPeriod(undefined);
+          }}
+        />
       )}
       <CustomDialog />
       <DatePickerSheet />

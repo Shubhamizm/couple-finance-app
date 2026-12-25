@@ -45,6 +45,7 @@ import { TransactionDetailSheet } from './TransactionDetailSheet';
 interface CashFlowPageProps {
   open: boolean;
   initialScope?: CashFlowScope;
+  initialPeriod?: CashFlowPeriodFilter;
   selectedMonth?: string;
   onEditExpense?: (id: string) => void;
   onClose: () => void;
@@ -182,6 +183,7 @@ const RingMetric: React.FC<{
 export const CashFlowPage: React.FC<CashFlowPageProps> = ({
   open,
   initialScope = 'together',
+  initialPeriod,
   selectedMonth,
   onEditExpense,
   onClose,
@@ -198,7 +200,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
 
   const [scope, setScope] = useState<CashFlowScope>(initialScope);
   const [period, setPeriod] = useState<CashFlowPeriodFilter>(() =>
-    createDefaultCashFlowPeriod(selectedMonth)
+    initialPeriod || createDefaultCashFlowPeriod(selectedMonth)
   );
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);

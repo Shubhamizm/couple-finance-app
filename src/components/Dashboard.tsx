@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp, CategoryIcon, getTagColor, resolveAccountIcon, isBrandIconKey } from '../context/AppContext';
 import { getLocalDateString, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from '../utils/dateHelpers';
 import { getRootCategoryId, isCategoryOrDescendant } from '../utils/categoryHelpers';
-import { CategoryDetailSheet } from './CategoryDetailSheet';
 import { 
   ChevronLeft,
   ChevronRight, 
@@ -24,13 +23,12 @@ import {
   Scale,
   FolderHeart,
   Receipt,
-  PieChart,
   PiggyBank
 } from 'lucide-react';
-import { CashewDonutChart } from './CashewDonutChart';
 import { CategoryProgressList } from './CategoryProgressList';
 import { FoldAmount } from './FoldAmount';
 import { CashFlowPage } from './CashFlowPage';
+import { createDefaultCashFlowPeriod } from '../utils/cashFlowHelpers';
 import { UI_TERMINOLOGY, getCurrencySymbol } from '../constants/appConfig';
 import { IOS_HAPTIC_SWITCH_ID, isHapticEnabled, triggerNativeHaptic } from '../utils/nativeHaptics';
 
@@ -62,7 +60,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     'monthlyHighlights',
     'topBuckets',
     'recentSharedExpenses',
-    'donutBreakdown',
     'labelsBreakdown',
     'savingsGoals',
     'upcomingRecurringBills'
@@ -97,9 +94,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const hapticsEnabled = isHapticEnabled();
   const [cashFlowOpen, setCashFlowOpen] = useState(false);
 
-  const getCategoryColor = (catId: string) => {
-    return categories.find(c => c.id === catId)?.color || '#6b7280';
-  };
   const getCategoryIcon = (catId: string, size = 16) => {
     const cat = categories.find(c => c.id === catId);
     return <CategoryIcon icon={cat?.icon || '🏷️'} size={size} color="var(--text-primary)" />;
@@ -287,8 +281,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const totalSpentBoth = spentA_clamped + spentB_clamped;
   const pctA = totalSpentBoth > 0 ? (spentA_clamped / totalSpentBoth) * 100 : 50;
   const pctB = totalSpentBoth > 0 ? (spentB_clamped / totalSpentBoth) * 100 : 50;
-
-  const [drillCategoryId, setDrillCategoryId] = useState<string | null>(null);
 
   const categorySpentMap: Record<string, number> = {};
   const categoryCountMap: Record<string, number> = {};
@@ -560,6 +552,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <CashFlowPage
           open={cashFlowOpen}
           initialScope={isSolo ? 'personal' : 'together'}
+          initialPeriod={createDefaultCashFlowPeriod(selectedMonth, 'month')}
           selectedMonth={selectedMonth}
           onEditExpense={onEditExpense}
           onClose={() => setCashFlowOpen(false)}
@@ -971,11 +964,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <div
                             key={acc.id}
                             title={`${acc.name}${txCount > 0 ? ` (${txCount})` : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              triggerNativeHaptic('light', hapticsEnabled);
-                              onNavigate('accounts');
-                            }}
                             style={{
                               position: 'relative',
                               width: '34px',
@@ -986,7 +974,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              cursor: 'pointer',
                               opacity: txCount > 0 ? 1 : 0.45,
                               transition: 'opacity 0.16s ease'
                             }}
@@ -1022,10 +1009,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       })}
                       {sortedAccs.length > 7 && (
                         <div
-                          onClick={() => {
-                            triggerNativeHaptic('light', hapticsEnabled);
-                            onNavigate('accounts');
-                          }}
                           style={{
                             height: '34px',
                             padding: '0 0.55rem',
@@ -1038,7 +1021,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             fontSize: '0.72rem',
                             fontWeight: 700,
                             color: 'var(--text-secondary)',
-                            cursor: 'pointer'
                           }}
                         >
                           +{sortedAccs.length - 7}
@@ -1050,10 +1032,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   {/* 2 Side-by-Side Metric Cards (Matched to Trends Saved / Outgoing Palette) */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                     <div
-                      onClick={() => {
-                        triggerNativeHaptic('light', hapticsEnabled);
-                        onNavigate('savings');
-                      }}
                       style={{
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
@@ -1062,7 +1040,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.28rem',
-                        cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
@@ -1083,10 +1060,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </div>
 
                     <div
-                      onClick={() => {
-                        triggerNativeHaptic('light', hapticsEnabled);
-                        onNavigate('ledger');
-                      }}
                       style={{
                         background: 'var(--bg-card)',
                         border: '1px solid var(--border-color)',
@@ -1095,7 +1068,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.28rem',
-                        cursor: 'pointer',
                         minWidth: 0
                       }}
                     >
@@ -1126,10 +1098,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         return (
                           <div
                             key={c.category}
-                            onClick={() => {
-                              triggerNativeHaptic('light', hapticsEnabled);
-                              onNavigate('ledger');
-                            }}
                             style={{
                               position: 'relative',
                               height: '38px',
@@ -1138,7 +1106,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
                               justifyContent: 'space-between',
                               padding: '0 0.25rem 0 0.78rem',
                               gap: '0.75rem',
-                              cursor: 'pointer'
                             }}
                           >
                             {/* Soft Fold Capsule Background Bar proportional to spend */}
@@ -1576,43 +1543,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             );
 
-          case 'donutBreakdown':
-            return (
-              <div key="donutBreakdown" className="fold-widget-frame">
-                {renderWidgetHeader(
-                  <PieChart size={15} />,
-                  'Spending Breakdown',
-                  renderWidgetMoreBtn(() => onNavigate('reports'), 'Open Analytics')
-                )}
-                <div className="fold-inner-card" style={{ padding: '1rem 0.9rem' }}>
-                  {totalOutgoing === 0 ? (
-                    <div style={{ padding: '2rem 0', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '1.75rem' }}>🍃</span>
-                      <span style={{ fontSize: '0.75rem' }}>No expenses recorded for this period</span>
-                    </div>
-                  ) : (
-                    <CashewDonutChart
-                      key={`${selectedMonth}-outgoing`}
-                      data={categoryData.map(item => ({
-                        id: item.category,
-                        category: getCategoryName(item.category),
-                        amount: item.amount,
-                        percentage: item.percentage,
-                        count: item.count,
-                        color: getCategoryColor(item.category),
-                        emoji: getCategoryIcon(item.category)
-                      }))}
-                      totalAmount={totalOutgoing}
-                      totalCount={monthExpenses.filter(e => !e.isSettlement).length}
-                      type="outgoing"
-                      cSign={cSign}
-                      onCategoryClick={(catId) => setDrillCategoryId(catId)}
-                    />
-                  )}
-                </div>
-              </div>
-            );
-
           case 'labelsBreakdown':
             return (
               <div key="labelsBreakdown" className="fold-widget-frame">
@@ -1839,13 +1769,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
       });
       })()}
-
-      <CategoryDetailSheet
-        categoryId={drillCategoryId}
-        expenses={monthExpenses}
-        titleSuffix={formatMonth(selectedMonth)}
-        onClose={() => setDrillCategoryId(null)}
-      />
     </div>
   );
 };

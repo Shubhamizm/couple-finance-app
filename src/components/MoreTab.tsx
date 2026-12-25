@@ -163,8 +163,8 @@ export const MoreTab: React.FC<MoreTabProps> = ({
       onClick: onOpenSettings
     },
     reports: {
-      label: 'All Spending Summary',
-      desc: 'Joint analytics breakdown and monthly cashflow',
+      label: 'Cash Flow',
+      desc: 'Incoming, outgoing, invested & category trends',
       icon: LineChart,
       color: 'var(--accent)',
       bg: 'var(--bg-card)',

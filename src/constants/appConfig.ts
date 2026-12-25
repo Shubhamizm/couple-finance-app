@@ -32,7 +32,6 @@ export const DASHBOARD_WIDGETS_CONFIG = [
   { id: 'spendingSplit', label: 'Shared Spending Split Gauge', desc: 'Visual bar showing the ratio of total shared expenses paid by each partner' },
   { id: 'topBuckets', label: `Top ${UI_TERMINOLOGY.bucketPlural} List`, desc: `List of top active spending ${UI_TERMINOLOGY.bucketPluralLower} sorted by amount spent` },
   { id: 'recentSharedExpenses', label: 'Recent Activity Feed', desc: 'Feed of the latest three shared transactions' },
-  { id: 'donutBreakdown', label: 'Category Spending Breakdown', desc: 'Interactive donut chart for incoming and outgoing cashflow' },
   { id: 'labelsBreakdown', label: 'Spending by Labels', desc: 'Breakdown of your spending by custom tags/labels' },
   { id: 'savingsGoals', label: 'Savings Goals Milestones', desc: 'Progress bars for shared savings targets' },
   { id: 'upcomingRecurringBills', label: 'Upcoming Recurring Obligations', desc: 'Obligations calendar for the current month' },

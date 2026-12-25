@@ -51,12 +51,26 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 export const toIsoDate = (d: Date) =>
   `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
-export const createDefaultCashFlowPeriod = (referenceMonth?: string): CashFlowPeriodFilter => {
+export const createDefaultCashFlowPeriod = (
+  referenceMonth?: string,
+  mode: CashFlowFilterMode = 'year'
+): CashFlowPeriodFilter => {
   const now = new Date();
   const year = referenceMonth
     ? parseInt(referenceMonth.split('-')[0], 10) || now.getFullYear()
     : now.getFullYear();
   const month = referenceMonth || `${year}-${pad2(now.getMonth() + 1)}`;
+  if (mode === 'month') {
+    const mNum = parseInt(month.split('-')[1], 10) || (now.getMonth() + 1);
+    const lastDay = new Date(year, mNum, 0).getDate();
+    return {
+      mode: 'month',
+      year,
+      month,
+      startDate: `${year}-${pad2(mNum)}-01`,
+      endDate: `${year}-${pad2(mNum)}-${pad2(lastDay)}`,
+    };
+  }
   return {
     mode: 'year',
     year,

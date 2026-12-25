@@ -19,6 +19,7 @@ import { useSwipeToDismiss } from '../utils/useSwipeToDismiss';
 import { getExpenseUserShareDetails } from '../utils/expenseSplitHelpers';
 import { getRootCategoryId } from '../utils/categoryHelpers';
 import { buildFrequencyMap, sortByFrequency } from '../utils/pickerHelpers';
+import { createDefaultCashFlowPeriod, type CashFlowPeriodFilter } from '../utils/cashFlowHelpers';
 import type { Expense, OwnershipType } from '../types';
 
 
@@ -30,8 +31,7 @@ interface LedgerProps {
   selectedMonth?: string;
   onSelectMonth?: (month: string) => void;
   initialShowSettlementLedger?: boolean;
-  initialShowSpendingDetail?: boolean;
-  initialMode?: 'current' | 'trends';
+  onOpenCashFlow?: (period?: CashFlowPeriodFilter) => void;
 }
 
 export const Ledger: React.FC<LedgerProps> = ({
@@ -42,8 +42,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   selectedMonth: propSelectedMonth,
   onSelectMonth: propOnSelectMonth,
   initialShowSettlementLedger,
-  initialShowSpendingDetail,
-  initialMode
+  onOpenCashFlow
 }) => {
   const {
     currentUser,
@@ -624,13 +623,7 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [settlePayer, setSettlePayer] = useState<'A' | 'B'>('A');
   const [settleDate, setSettleDate] = useState<string>(() => getLocalDateString());
   const [settleNotes, setSettleNotes] = useState<string>('Ledger balance settlement');
-  const [showSpendingDetail, setShowSpendingDetail] = useState<boolean>(!!initialShowSpendingDetail);
-
-  useEffect(() => {
-    if (initialShowSpendingDetail) {
-      setShowSpendingDetail(true);
-    }
-  }, [initialShowSpendingDetail]);
+  const [showSpendingDetail, setShowSpendingDetail] = useState<boolean>(false);
   const [spendingDetailType, setSpendingDetailType] = useState<'monthly' | 'yearly' | 'range'>('monthly');
   const [detailTab, setDetailTab] = useState<'all' | 'shared' | 'personal'>('all');
   const [drillCategoryContext, setDrillCategoryContext] = useState<{
@@ -644,14 +637,8 @@ export const Ledger: React.FC<LedgerProps> = ({
   const [previewReceiptTitle, setPreviewReceiptTitle] = useState<string>('');
   const [selectedLedgerYear, setSelectedLedgerYear] = useState<string>('');
 
-  // Redesigned Switcher and Trends states (Transactions | Trends -> Monthly / Yearly)
-  const [activeMode, setActiveMode] = useState<'current' | 'trends'>(initialMode || 'current');
-
-  useEffect(() => {
-    if (initialMode) {
-      setActiveMode(initialMode);
-    }
-  }, [initialMode]);
+  // Ledger focuses strictly on Transactions (Cash Flow trends live in CashFlowPage)
+  const [activeMode, setActiveMode] = useState<'current' | 'trends'>('current');
 
   useEffect(() => {
     if (activeMode === 'trends') {
@@ -2688,51 +2675,8 @@ export const Ledger: React.FC<LedgerProps> = ({
             const prevDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1;
             const nextDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0;
             return (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: activeMode === 'trends' ? '1.1rem' : '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
-                <div className="segment-tabs" style={{ marginBottom: 0, width: 'auto', flex: '0 1 auto' }}>
-                  <label
-                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                    role="button"
-                    tabIndex={0}
-                    className={`segment-tab ${activeMode === 'current' ? 'active' : ''}`}
-                    onClick={() => {
-                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                      setActiveMode('current');
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        triggerNativeHaptic('light', hapticsEnabled);
-                        setActiveMode('current');
-                      }
-                    }}
-                    style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
-                  >
-                    Transactions
-                  </label>
-                  <label
-                    htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                    role="button"
-                    tabIndex={0}
-                    className={`segment-tab ${activeMode === 'trends' ? 'active' : ''}`}
-                    onClick={() => {
-                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                      setActiveMode('trends');
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        triggerNativeHaptic('light', hapticsEnabled);
-                        setActiveMode('trends');
-                      }
-                    }}
-                    style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}
-                  >
-                    Trends
-                  </label>
-                </div>
-
-                {/* Date Selector Capsule next to tabs (tap center label to pick custom/yearly/all-time range) */}
+              <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
+                {/* Date Selector Capsule (tap center label to pick custom/yearly/all-time range) */}
                 {activeMode === 'current' && (
                   <div
                     style={{
@@ -3036,8 +2980,25 @@ export const Ledger: React.FC<LedgerProps> = ({
                         <div
                           onClick={() => {
                             triggerNativeHaptic('light');
-                            setShowSpendingDetail(true);
-                            setSpendingDetailType(isAllTime || isCustomDateRange ? 'range' : 'monthly');
+                            if (onOpenCashFlow) {
+                              if (isCustomDateRange) {
+                                const year = parseInt(startDate.split('-')[0], 10) || new Date().getFullYear();
+                                onOpenCashFlow({
+                                  mode: 'range',
+                                  year,
+                                  month: selectedMonth !== 'all' ? selectedMonth : startDate.slice(0, 7),
+                                  startDate,
+                                  endDate,
+                                });
+                              } else if (isAllTime || selectedMonth === 'all') {
+                                onOpenCashFlow(undefined);
+                              } else {
+                                onOpenCashFlow(createDefaultCashFlowPeriod(selectedMonth, 'month'));
+                              }
+                            } else {
+                              setShowSpendingDetail(true);
+                              setSpendingDetailType(isAllTime || isCustomDateRange ? 'range' : 'monthly');
+                            }
                           }}
                           style={{
                             display: 'flex',
