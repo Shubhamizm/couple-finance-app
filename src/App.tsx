@@ -31,7 +31,7 @@ const NotificationsDrawer = lazy(() => import('./components/NotificationsDrawer'
 const EmailIngestSettings = lazy(() => import('./components/EmailIngestSettings').then(m => ({ default: m.EmailIngestSettings })));
 const AuthScreen = lazy(() => import('./components/AuthOnboardingScreens').then(m => ({ default: m.AuthScreen })));
 const LinkingScreen = lazy(() => import('./components/AuthOnboardingScreens').then(m => ({ default: m.LinkingScreen })));
-import type { RecurringExpense, Account, CardRewardConfig } from './types';
+import type { RecurringExpense, Account, CardNetwork, CardRewardConfig } from './types';
 import { CARD_REWARD_PRESETS_LIST, getCardRewardPreset } from './utils/cardRewardPresets';
 import { calculateMonthlyAccountRewards, resolveRewardConfig } from './utils/cardRewardEngine';
 import { getParentCategories, getSubcategories } from './utils/categoryHelpers';
@@ -306,6 +306,8 @@ const App: React.FC = () => {
   const [accOwner, setAccOwner] = useState<'A' | 'B' | 'joint'>('A');
   const [accLimit, setAccLimit] = useState('');
   const [accLast4, setAccLast4] = useState('');
+  const [accCardNetwork, setAccCardNetwork] = useState<CardNetwork | ''>('');
+  const [accFormError, setAccFormError] = useState('');
   const [accStatementPdfPassword, setAccStatementPdfPassword] = useState('');
   const [showAccPdfPassword, setShowAccPdfPassword] = useState(false);
   const [accColor, setAccColor] = useState('#4f46e5');
@@ -4005,9 +4007,10 @@ const App: React.FC = () => {
     const handleSaveAccountForm = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!accName.trim()) {
-        await showAlert('Validation Error', 'Please enter a name for the account.');
+        setAccFormError('Please enter a name for this account.');
         return;
       }
+      setAccFormError('');
 
       const limitVal = parseFloat(accLimit.replace(/,/g, ''));
       const parsedLimit = isNaN(limitVal) || limitVal <= 0 ? undefined : limitVal;
@@ -4019,6 +4022,7 @@ const App: React.FC = () => {
         owner: isSolo ? 'A' : accOwner,
         limit: parsedLimit,
         last4: cleanLast4 || undefined,
+        cardNetwork: accType === 'credit' ? (accCardNetwork || undefined) : undefined,
         statementPdfPassword: accType === 'credit' ? (accStatementPdfPassword.trim() || undefined) : undefined,
         color: accColor,
         icon: accIcon,
@@ -4033,7 +4037,7 @@ const App: React.FC = () => {
         await addAccount(payload);
       }
 
-      await showAlert('Account Saved', `Account "${payload.name}" saved successfully!`);
+      triggerHaptic('success');
       setShowAccountForm(false);
       setEditingAccountId(null);
       setAccName('');
@@ -4041,6 +4045,8 @@ const App: React.FC = () => {
       setAccOwner('A');
       setAccLimit('');
       setAccLast4('');
+      setAccCardNetwork('');
+      setAccFormError('');
       setAccStatementPdfPassword('');
       setShowAccPdfPassword(false);
       setAccColor('#0a2d67');
@@ -4058,10 +4064,12 @@ const App: React.FC = () => {
       setAccOwner(currentUser);
       setAccLimit('');
       setAccLast4('');
+      setAccCardNetwork('');
+      setAccFormError('');
       setAccStatementPdfPassword('');
       setShowAccPdfPassword(false);
       setAccColor('#0a2d67');
-      setAccIcon('🏦');
+      setAccIcon(defaultType === 'credit' ? '💳' : defaultType === 'cash' ? '💵' : defaultType === 'upi' ? '📱' : '🏦');
       setAccDefaultForPayer(null);
       setAccEnableRewards(false);
       setAccRewardPreset('custom');
@@ -4074,8 +4082,10 @@ const App: React.FC = () => {
       setAccName(acc.name);
       setAccType(acc.type);
       setAccOwner(acc.owner);
-      setAccLimit(acc.limit ? acc.limit.toLocaleString() : '');
+      setAccLimit(acc.limit ? acc.limit.toLocaleString('en-IN') : '');
       setAccLast4(acc.last4 || '');
+      setAccCardNetwork(acc.cardNetwork || '');
+      setAccFormError('');
       setAccStatementPdfPassword(acc.statementPdfPassword || '');
       setShowAccPdfPassword(false);
       setAccColor(acc.color);
@@ -4260,7 +4270,44 @@ const App: React.FC = () => {
         )}
 
         {showAccountForm ? (
-          <form onSubmit={handleSaveAccountForm} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <form onSubmit={handleSaveAccountForm} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', paddingBottom: '4.5rem' }}>
+            {/* ── Quick-Add Card Templates (create mode, credit cards only) ── */}
+            {!isEditMode && accType === 'credit' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', paddingLeft: '0.2rem' }}>
+                  Quick fill from template
+                </span>
+                <div className="no-scrollbar" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
+                  {CARD_REWARD_PRESETS_LIST.map((preset) => {
+                    const isSelected = accRewardPreset === preset.id && accEnableRewards;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setAccRewardPreset(preset.id);
+                          setAccRewardConfig(preset.config);
+                          setAccEnableRewards(true);
+                          setAccName(preset.name);
+                          setAccFormError('');
+                          const detectedBank = getBankIconForName(preset.name);
+                          if (detectedBank) setAccIcon(detectedBank);
+                          else if (preset.icon) setAccIcon(preset.icon);
+                          if (preset.color) setAccColor(preset.color);
+                        }}
+                        className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
+                        style={{ flexShrink: 0, padding: '0.38rem 0.78rem', fontSize: '0.75rem' }}
+                      >
+                        <CategoryIcon icon={getBankIconForName(preset.name) || preset.icon} size={getBankIconForName(preset.name) ? 14 : 13} color="currentColor" />
+                        <span>{preset.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* ── Card 1: Account Name & Bank / Card Icon ── */}
             <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
               <div className="fold-form-row" style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', paddingTop: '0.85rem', paddingBottom: '0.85rem' }}>
@@ -4269,15 +4316,16 @@ const App: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, gap: '0.15rem' }}>
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
-                    Account Name
+                    {accType === 'credit' ? 'Card Name' : 'Account Name'}
                   </span>
                   <input
                     type="text"
-                    placeholder="e.g. HDFC Regalia, OneCard"
+                    placeholder={accType === 'credit' ? 'e.g. HDFC Regalia, OneCard' : 'e.g. HDFC Savings, Cash Wallet'}
                     value={accName}
                     onChange={(e) => {
                       const val = e.target.value;
                       setAccName(val);
+                      if (accFormError && val.trim()) setAccFormError('');
                       if (!editingAccountId && ['🏦', '💳', '💵', '📱', '🪙'].includes(accIcon)) {
                         const detected = getBankIconForName(val);
                         if (detected) setAccIcon(detected);
@@ -4294,8 +4342,12 @@ const App: React.FC = () => {
                       fontFamily: 'var(--font-title)',
                       color: 'var(--text-primary)',
                     }}
-                    required
                   />
+                  {accFormError && (
+                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--semantic-negative)' }}>
+                      {accFormError}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -4343,7 +4395,7 @@ const App: React.FC = () => {
               </div>
             </div>
 
-            {/* ── Card 2: Type, Owner & Monthly Limit ── */}
+            {/* ── Card 2: Type, Owner, Limit & Card Details ── */}
             <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
               {/* Type Row */}
               <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -4398,6 +4450,55 @@ const App: React.FC = () => {
                 </div>
               </div>
 
+              {/* Card Network Row (Credit Cards Only) */}
+              {accType === 'credit' && (
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<CreditCard size={16} />, 'Network')}
+                  <div
+                    className="no-scrollbar"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      gap: '0.35rem',
+                      overflowX: 'auto',
+                      justifyContent: 'flex-start',
+                      scrollbarWidth: 'none',
+                    }}
+                  >
+                    {(['', 'VISA', 'Mastercard', 'RuPay', 'Amex', 'Diners'] as const).map((net) => {
+                      const isSelected = accCardNetwork === net;
+                      return (
+                        <button
+                          key={net || 'auto'}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setAccCardNetwork(net);
+                          }}
+                          style={{
+                            flexShrink: 0,
+                            padding: '0.32rem 0.65rem',
+                            borderRadius: '9999px',
+                            border: 'none',
+                            background: isSelected ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                            color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                            fontSize: '0.73rem',
+                            fontWeight: isSelected ? 700 : 600,
+                            fontFamily: 'var(--font-sans)',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            transition: 'background 0.16s ease, color 0.16s ease',
+                          }}
+                        >
+                          {net || 'Auto'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Owner Row */}
               {!isSolo && (
                 <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
@@ -4447,9 +4548,9 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Monthly Spending Limit Row */}
+              {/* Credit Limit / Monthly Limit Row */}
               <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
-                {renderAccRowLabel(<Gauge size={16} />, 'Monthly limit')}
+                {renderAccRowLabel(<Gauge size={16} />, accType === 'credit' ? 'Credit limit' : 'Monthly limit')}
                 <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: '0.84rem', fontWeight: 600, color: accLimit ? 'var(--text-primary)' : 'var(--text-muted)' }}>
                     {currency}
@@ -4478,13 +4579,13 @@ const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Last 4 Digits Row (Optional, helpful for statements & auto-logging) */}
+              {/* Last 4 Digits Row */}
               {(accType === 'credit' || accType === 'debit') && (
                 <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
                   {renderAccRowLabel(<Hash size={16} />, 'Last 4 digits')}
-                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', flex: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: '0.84rem', fontWeight: 600, color: accLast4 ? 'var(--text-primary)' : 'var(--text-muted)', letterSpacing: '0.06em' }}>
-                      ••••
+                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.2rem', flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: accLast4 ? 'var(--text-primary)' : 'var(--text-muted)', letterSpacing: '0.02em' }}>
+                      **
                     </span>
                     <input
                       type="text"
@@ -4495,7 +4596,7 @@ const App: React.FC = () => {
                       value={accLast4}
                       onChange={(e) => setAccLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       style={{
-                        width: '52px',
+                        width: '48px',
                         background: 'none',
                         border: 'none',
                         outline: 'none',
@@ -4511,46 +4612,52 @@ const App: React.FC = () => {
                 </div>
               )}
 
-              {/* Statement PDF Password (Optional, for auto-unlocking & parsing credit card PDFs) */}
+              {/* Statement PDF Password (Credit Cards Only) */}
               {accType === 'credit' && (
-                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
-                  {renderAccRowLabel(<Lock size={16} />, 'Statement PDF Password')}
-                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem', flex: 1, minWidth: 0 }}>
-                    <input
-                      type={showAccPdfPassword ? 'text' : 'password'}
-                      placeholder="Optional"
-                      value={accStatementPdfPassword}
-                      onChange={(e) => setAccStatementPdfPassword(e.target.value)}
-                      style={{
-                        width: '120px',
-                        background: 'none',
-                        border: 'none',
-                        outline: 'none',
-                        padding: 0,
-                        textAlign: 'right',
-                        fontSize: '0.84rem',
-                        fontWeight: 600,
-                        fontFamily: 'var(--font-sans)',
-                        color: 'var(--text-primary)',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAccPdfPassword((v) => !v)}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: '0.15rem',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                      }}
-                      aria-label={showAccPdfPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showAccPdfPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
+                <div className="fold-form-row" style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                    {renderAccRowLabel(<Lock size={16} />, 'PDF password')}
+                    <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.35rem', flex: 1, minWidth: 0 }}>
+                      <input
+                        type={showAccPdfPassword ? 'text' : 'password'}
+                        placeholder="Optional"
+                        value={accStatementPdfPassword}
+                        onChange={(e) => setAccStatementPdfPassword(e.target.value)}
+                        style={{
+                          width: '100%',
+                          maxWidth: '150px',
+                          background: 'none',
+                          border: 'none',
+                          outline: 'none',
+                          padding: 0,
+                          textAlign: 'right',
+                          fontSize: '0.84rem',
+                          fontWeight: 600,
+                          fontFamily: 'var(--font-sans)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAccPdfPassword((v) => !v)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: '0.15rem',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                        aria-label={showAccPdfPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showAccPdfPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                    </div>
                   </div>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', paddingLeft: '1.6rem' }}>
+                    Used to auto-unlock emailed statements
+                  </span>
                 </div>
               )}
             </div>
@@ -4569,26 +4676,51 @@ const App: React.FC = () => {
                   />
                 </div>
               ) : (
-                (['A', 'B'] as const).map((payerKey) => {
-                  const checked = accDefaultForPayer === payerKey;
-                  const pName = payerKey === 'A' ? household.nameA : household.nameB;
-                  return (
-                    <div
-                      key={payerKey}
-                      className="fold-form-row"
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}
-                    >
-                      {renderAccRowLabel(<Star size={16} />, `Default for ${pName}`)}
-                      <FoldSwitch
-                        compact
-                        checked={checked}
-                        onChange={(nextChecked) => setAccDefaultForPayer(nextChecked ? payerKey : null)}
-                        ariaLabel={`Set as default card for ${pName}`}
-                        hapticEnabled={hapticFeedback}
-                      />
-                    </div>
-                  );
-                })
+                <div className="fold-form-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.65rem' }}>
+                  {renderAccRowLabel(<Star size={16} />, 'Default for')}
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      padding: '3px',
+                      borderRadius: '11px',
+                      background: 'var(--bg-well)',
+                      minWidth: 0,
+                    }}
+                  >
+                    {([null, 'A', 'B'] as const).map((payerKey) => {
+                      const isSelected = accDefaultForPayer === payerKey;
+                      const label = payerKey === null ? 'None' : payerKey === 'A' ? household.nameA : household.nameB;
+                      return (
+                        <button
+                          key={payerKey ?? 'none'}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setAccDefaultForPayer(payerKey);
+                          }}
+                          style={{
+                            padding: '0.32rem 0.64rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: isSelected ? 'var(--fold-navy-btn)' : 'transparent',
+                            color: isSelected ? 'var(--fold-navy-btn-text)' : 'var(--text-secondary)',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            fontFamily: 'var(--font-sans)',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            transition: 'background 0.16s ease, color 0.16s ease',
+                            boxShadow: isSelected ? '0 1px 2px rgba(10, 38, 91, 0.12)' : 'none',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
 
               {/* Card Reward Points & Cashback Settings (Credit Cards Only) */}
@@ -4621,7 +4753,7 @@ const App: React.FC = () => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid var(--fold-divider)', paddingTop: '0.75rem' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          Card Template
+                          Reward Template
                         </span>
                         <div className="no-scrollbar" style={{ display: 'flex', gap: '0.4rem', overflowX: 'auto', paddingBottom: '0.15rem', scrollbarWidth: 'none' }}>
                           {CARD_REWARD_PRESETS_LIST.map((preset) => {
@@ -4634,13 +4766,13 @@ const App: React.FC = () => {
                                   triggerHaptic('light');
                                   setAccRewardPreset(preset.id);
                                   setAccRewardConfig(preset.config);
-                                  if (!accName.trim() || CARD_REWARD_PRESETS_LIST.some(p => p.name === accName.trim())) {
-                                    setAccName(preset.name);
+                                  // Only fill name/icon/color when empty so edits aren't overwritten
+                                  if (!accName.trim()) setAccName(preset.name);
+                                  if (!isBrandIconKey(accIcon) && ['🏦', '💳', '💵', '📱', '🪙'].includes(accIcon)) {
+                                    const detectedBank = getBankIconForName(preset.name);
+                                    if (detectedBank) setAccIcon(detectedBank);
+                                    else if (preset.icon) setAccIcon(preset.icon);
                                   }
-                                  const detectedBank = getBankIconForName(preset.name);
-                                  if (detectedBank) setAccIcon(detectedBank);
-                                  else if (preset.icon) setAccIcon(preset.icon);
-                                  if (preset.color) setAccColor(preset.color);
                                 }}
                                 className={`fold-filter-pill ${isSelected ? 'active' : ''}`}
                                 style={{
@@ -4734,21 +4866,33 @@ const App: React.FC = () => {
               )}
             </div>
 
-            <button
-              type="submit"
-              className="fold-pill-navy"
+            {/* Sticky Bottom Submit Bar */}
+            <div
               style={{
-                width: '100%',
-                padding: '0.82rem 1rem',
-                fontSize: '0.88rem',
-                fontWeight: 700,
-                justifyContent: 'center',
-                gap: '0.4rem',
+                position: 'sticky',
+                bottom: 0,
+                padding: '0.65rem 0 calc(0.25rem + env(safe-area-inset-bottom, 0px))',
+                background: 'linear-gradient(to top, var(--bg-app) 72%, transparent)',
+                zIndex: 5,
               }}
             >
-              <Check size={15} />
-              <span>{isEditMode ? 'Save Changes' : 'Create Account'}</span>
-            </button>
+              <button
+                type="submit"
+                className="fold-pill-navy"
+                style={{
+                  width: '100%',
+                  padding: '0.84rem 1rem',
+                  fontSize: '0.9rem',
+                  fontWeight: 700,
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  boxShadow: '0 6px 18px rgba(10, 38, 91, 0.18)',
+                }}
+              >
+                <Check size={16} />
+                <span>{isEditMode ? 'Save Changes' : 'Create Account'}</span>
+              </button>
+            </div>
           </form>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>

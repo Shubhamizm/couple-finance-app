@@ -28,7 +28,7 @@ interface CashFlowChartProps {
   trailingHint?: { title: string; subtitle: string };
 }
 
-const COL_WIDTH = 60;
+const COL_WIDTH = 62;
 
 export const CashFlowChart: React.FC<CashFlowChartProps> = ({
   points,
@@ -53,7 +53,7 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
   const activeSeries = useMemo(() => series.filter((s) => s.visible), [series]);
 
   const effectiveHeight = cssHeight ? measuredHeight : height;
-  const labelBandH = showAxisSubLabel ? 46 : 32;
+  const labelBandH = showAxisSubLabel ? 48 : 38;
   const padTop = padTopOverride;
   const plotBottom = Math.max(80, effectiveHeight - labelBandH);
   const plotH = Math.max(60, plotBottom - padTop);
@@ -193,7 +193,7 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
             zIndex: 0,
           }}
         >
-          {[0.14, 0.35, 0.56, 0.78, 1].map((frac) => {
+          {[0.06, 0.295, 0.53, 0.765, 1].map((frac) => {
             const gy = padTop + plotH * frac;
             return (
               <line
@@ -202,9 +202,9 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                 y1={gy}
                 x2="100%"
                 y2={gy}
-                stroke="var(--fold-divider)"
-                strokeOpacity="0.82"
-                strokeWidth="1.25"
+                stroke="var(--fold-chart-grid)"
+                strokeOpacity="1"
+                strokeWidth="1.75"
               />
             );
           })}
@@ -323,10 +323,10 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                   x1={xForIndex(idx)}
                   y1={0}
                   x2={xForIndex(idx)}
-                  y2={plotBottom}
-                  stroke="var(--fold-divider)"
-                  strokeOpacity="0.82"
-                  strokeWidth="1.25"
+                  y2={plotBottom + 8}
+                  stroke="var(--fold-chart-grid)"
+                  strokeOpacity="1"
+                  strokeWidth="1.75"
                 />
               ))}
 
@@ -340,7 +340,7 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                     <polyline
                       fill="none"
                       stroke={s.color}
-                      strokeWidth="3"
+                      strokeWidth="3.8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       points={polylinePts}
@@ -354,10 +354,10 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                         key={`${s.key}-${pt.key}`}
                         cx={xForIndex(idx)}
                         cy={cy}
-                        r={isActive ? 5.6 : 4.8}
+                        r={isActive ? 7 : 6.4}
                         fill={isActive ? s.color : 'var(--bg-app)'}
                         stroke={s.color}
-                        strokeWidth="3"
+                        strokeWidth="3.6"
                       />
                     );
                   })}
@@ -372,18 +372,18 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                 <g key={`lbl-${pt.key}`}>
                   <text
                     x={x}
-                    y={plotBottom + 20}
+                    y={plotBottom + 26}
                     textAnchor="middle"
-                    fontSize="12"
-                    fill={isActive ? 'var(--text-primary)' : 'var(--text-muted)'}
-                    fontWeight={isActive ? '800' : '500'}
+                    fontSize="13.5"
+                    fill={isActive ? 'var(--text-primary)' : 'var(--text-secondary)'}
+                    fontWeight={isActive ? '700' : '500'}
                   >
                     {pt.label}
                   </text>
                   {showAxisSubLabel && pt.subLabel && (
                     <text
                       x={x}
-                      y={plotBottom + 34}
+                      y={plotBottom + 40}
                       textAnchor="middle"
                       fontSize="9.5"
                       fill="var(--text-muted)"
@@ -401,7 +401,7 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
               <g>
                 <text
                   x={xForIndex(points.length - 1) + COL_WIDTH * 1.45}
-                  y={plotBottom + 20}
+                  y={plotBottom + 26}
                   textAnchor="middle"
                   fontSize="11.5"
                   fill="var(--text-muted)"
@@ -412,7 +412,7 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
                 </text>
                 <text
                   x={xForIndex(points.length - 1) + COL_WIDTH * 1.45}
-                  y={plotBottom + 34}
+                  y={plotBottom + 40}
                   textAnchor="middle"
                   fontSize="9.5"
                   fill="var(--text-muted)"
@@ -429,13 +429,13 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
 
       {/* Stationary Center Vertical Crosshair Line + Anchor Dot */}
       <svg
-        width="16"
-        height={plotBottom + 6}
-        viewBox={`0 0 16 ${plotBottom + 6}`}
+        width="18"
+        height={plotBottom + 10}
+        viewBox={`0 0 18 ${plotBottom + 10}`}
         style={{
           position: 'absolute',
           left: '50%',
-          top: '-5px',
+          top: '-6px',
           transform: 'translateX(-50%)',
           pointerEvents: 'none',
           zIndex: 4,
@@ -443,21 +443,21 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({
         }}
       >
         <line
-          x1="8"
-          y1="6"
-          x2="8"
-          y2={plotBottom + 5}
-          stroke="var(--text-muted)"
-          strokeOpacity="0.72"
-          strokeWidth="1.6"
+          x1="9"
+          y1="7"
+          x2="9"
+          y2={plotBottom + 8}
+          stroke="var(--fold-chart-indicator)"
+          strokeOpacity="0.9"
+          strokeWidth="1.9"
         />
         <circle
-          cx="8"
-          cy="5"
-          r="5"
-          fill="#8c95aa"
-          stroke="var(--bg-app)"
-          strokeWidth="2.2"
+          cx="9"
+          cy="6"
+          r="5.6"
+          fill="var(--fold-chart-indicator)"
+          stroke="var(--bg-card)"
+          strokeWidth="2.6"
         />
       </svg>
     </div>

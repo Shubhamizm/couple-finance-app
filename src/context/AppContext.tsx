@@ -42,6 +42,7 @@ const isValidUUID = (str?: string): boolean => {
 const ITEM_ICON_STORAGE_KEY = 'us_finance_item_icons';
 const RECURRING_DATES_STORAGE_KEY = 'us_finance_recurring_dates';
 const ACCOUNT_LAST4_STORAGE_KEY = 'us_finance_account_last4';
+const ACCOUNT_NETWORK_STORAGE_KEY = 'us_finance_account_network';
 
 const readLocalStringMap = (storageKey: string): Record<string, string> => {
   try {
@@ -888,9 +889,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [cardStatements, setCardStatements] = useState<CardStatement[]>([]);
-  const seededAccountsRef = useRef<Set<string>>(new Set());
-  const seededCategoriesRef = useRef<Set<string>>(new Set());
-  const seededBucketsRef = useRef<Set<string>>(new Set());
 
   const inviteCode = profile?.invite_code || 'US-000000';
 
@@ -1113,14 +1111,76 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLoading(false);
   };
 
+  // Strictly for brand-new households created by RPCs — NEVER called from fetchHouseholdData.
+  const seedNewHouseholdDefaults = async (hId: string) => {
+    try {
+      const [catCheck, bckCheck, accCheck] = await Promise.all([
+        supabase.from('categories').select('id', { count: 'exact', head: true }).eq('household_id', hId),
+        supabase.from('buckets').select('id', { count: 'exact', head: true }).eq('household_id', hId),
+        supabase.from('accounts').select('id', { count: 'exact', head: true }).eq('household_id', hId),
+      ]);
+
+      if (!catCheck.error && catCheck.count === 0) {
+        const seedCategories = INITIAL_CATEGORIES.map(c => ({
+          household_id: hId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          is_archived: c.isArchived
+        }));
+        await supabase.from('categories').insert(seedCategories);
+      }
+
+      if (!bckCheck.error && bckCheck.count === 0) {
+        await supabase.from('buckets').insert({
+          id: hId,
+          household_id: hId,
+          name: 'General Space',
+          description: 'Main space for shared expenses',
+          color: '#d49527',
+          icon: '🍯',
+          type: 'shared',
+          default_ownership: 'ours',
+          default_split_method: 'equal',
+          status: 'active'
+        });
+      }
+
+      if (!accCheck.error && accCheck.count === 0) {
+        const seedPayload = INITIAL_ACCOUNTS.map(a => ({
+          household_id: hId,
+          name: a.name,
+          type: a.type,
+          owner: a.owner,
+          color: a.color,
+          icon: a.icon,
+          status: a.status,
+          default_for_payer: a.defaultForPayer,
+          reward_config: a.rewardConfig
+        }));
+        const { error: seedErr } = await supabase.from('accounts').insert(seedPayload);
+        if (seedErr) {
+          // Retry without reward_config if column does not exist yet on remote table
+          const plainSeed = seedPayload.map(({ reward_config, ...rest }) => rest);
+          await supabase.from('accounts').insert(plainSeed);
+        }
+      }
+    } catch (err) {
+      console.error('Error seeding defaults for new household:', err);
+    }
+  };
+
   const connectPartnerWithCode = async (code: string) => {
     setLoading(true);
     try {
-      const { error } = await supabase.rpc('link_partners', { entered_invite_code: code });
+      const { data, error } = await supabase.rpc('link_partners', { entered_invite_code: code });
       if (error) {
         alert(error.message);
         setLoading(false);
         return false;
+      }
+      if (data?.household_id) {
+        await seedNewHouseholdDefaults(data.household_id);
       }
       await reloadProfile();
       setLoading(false);
@@ -1135,11 +1195,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const startSoloMode = async () => {
     setLoading(true);
     try {
-      const { error } = await supabase.rpc('create_solo_household');
+      const { data, error } = await supabase.rpc('create_solo_household');
       if (error) {
         alert(error.message);
         setLoading(false);
         return false;
+      }
+      if (data?.household_id) {
+        await seedNewHouseholdDefaults(data.household_id);
       }
       await reloadProfile();
       setLoading(false);
@@ -1280,23 +1343,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
-      // 2. Categories
-      let cats = catsRes.data;
-      if (!catsRes.error && Array.isArray(catsRes.data) && catsRes.data.length === 0 && !seededCategoriesRef.current.has(hId)) {
-        seededCategoriesRef.current.add(hId);
-        const seedCategories = INITIAL_CATEGORIES.map(c => ({
-          household_id: hId,
-          name: c.name,
-          icon: c.icon,
-          color: c.color,
-          is_archived: c.isArchived
-        }));
-        const { data: newCats } = await supabase.from('categories').insert(seedCategories).select();
-        cats = newCats || [];
-      }
-
-      if (cats && cats.length > 0) {
-        setCategories(cats.map(c => ({
+      // 2. Categories (strictly read-only — never auto-seed during fetch/sync)
+      if (!catsRes.error && Array.isArray(catsRes.data) && catsRes.data.length > 0) {
+        setCategories(catsRes.data.map(c => ({
           id: c.id,
           name: c.name,
           icon: c.icon,
@@ -1306,27 +1355,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })));
       }
 
-      // 3. Buckets
-      let bcks = bcksRes.data;
-      if (!bcksRes.error && Array.isArray(bcksRes.data) && bcksRes.data.length === 0 && !seededBucketsRef.current.has(hId)) {
-        seededBucketsRef.current.add(hId);
-        const defaultSpace = {
-          id: hId,
-          household_id: hId,
-          name: 'General Space',
-          description: 'Main space for shared expenses',
-          color: '#d49527',
-          icon: '🍯',
-          type: 'shared',
-          default_ownership: 'ours',
-          default_split_method: 'equal',
-          status: 'active'
-        };
-        const { data: newBck } = await supabase.from('buckets').insert(defaultSpace).select();
-        bcks = newBck || [];
-      }
-
-      if (bcks) {
+      // 3. Buckets (strictly read-only — never auto-seed during fetch/sync)
+      if (!bcksRes.error && Array.isArray(bcksRes.data) && bcksRes.data.length > 0) {
         let userRole: 'A' | 'B' = 'A';
         const members = membersRes.data || [];
         if (members && members.length > 0) {
@@ -1337,7 +1367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         }
 
-        const mappedBuckets = bcks.map(b => ({
+        const mappedBuckets = bcksRes.data.map(b => ({
           id: b.id === hId ? 'b-1' : b.id,
           name: b.name,
           description: b.description || '',
@@ -1362,80 +1392,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBuckets(visibleBuckets);
       }
 
-      // 3.5. Accounts
-      let dbAccs = accsRes.data || [];
-
-      // Only seed INITIAL_ACCOUNTS when the query succeeded and the household genuinely has 0 accounts
-      if (!accsRes.error && Array.isArray(accsRes.data) && accsRes.data.length === 0 && !seededAccountsRef.current.has(hId)) {
-        seededAccountsRef.current.add(hId);
-        const seedPayload = INITIAL_ACCOUNTS.map(a => ({
-          household_id: hId,
-          name: a.name,
-          type: a.type,
-          owner: a.owner,
-          color: a.color,
-          icon: a.icon,
-          status: a.status,
-          default_for_payer: a.defaultForPayer,
-          reward_config: a.rewardConfig
-        }));
-        const { data: seeded, error: seedErr } = await supabase.from('accounts').insert(seedPayload).select();
-        if (!seedErr && seeded && seeded.length > 0) {
-          dbAccs = seeded;
-        } else {
-          // Retry without reward_config if column does not exist yet on remote table
-          const plainSeed = seedPayload.map(({ reward_config, ...rest }) => rest);
-          const { data: retrySeeded } = await supabase.from('accounts').insert(plainSeed).select();
-          dbAccs = (retrySeeded && retrySeeded.length > 0) ? retrySeeded : (INITIAL_ACCOUNTS as any);
-        }
-      }
-
-      const savedLocalAccounts: Account[] = (() => {
-        try {
-          const raw = localStorage.getItem('us_finance_accounts');
-          return raw ? JSON.parse(raw) : [];
-        } catch {
-          return [];
-        }
-      })();
-      const accountLast4Map = readLocalStringMap(ACCOUNT_LAST4_STORAGE_KEY);
-
-      const finalAccs: Account[] = (dbAccs && dbAccs.length > 0 ? dbAccs : INITIAL_ACCOUNTS).map((a: any) => {
-        let rewardConfig = a.reward_config;
-        if (typeof rewardConfig === 'string') {
+      // 3.5. Accounts (strictly read-only — never auto-seed or fall back to INITIAL_ACCOUNTS during fetch/sync)
+      if (!accsRes.error && Array.isArray(accsRes.data) && accsRes.data.length > 0) {
+        const savedLocalAccounts: Account[] = (() => {
           try {
-            rewardConfig = JSON.parse(rewardConfig);
-          } catch (err) {
-            console.error("Error parsing reward_config JSON:", err);
+            const raw = localStorage.getItem('us_finance_accounts');
+            return raw ? JSON.parse(raw) : [];
+          } catch {
+            return [];
           }
-        }
-        if (!rewardConfig) {
-          const localAcc = savedLocalAccounts.find(la => la.id === a.id);
-          if (localAcc?.rewardConfig) rewardConfig = localAcc.rewardConfig;
-        }
-        if (!rewardConfig && a.rewardConfig) {
-          rewardConfig = a.rewardConfig;
-        }
+        })();
+        const accountLast4Map = readLocalStringMap(ACCOUNT_LAST4_STORAGE_KEY);
+        const accountNetworkMap = readLocalStringMap(ACCOUNT_NETWORK_STORAGE_KEY);
 
-        const savedLocalLast4 = accountLast4Map[a.id] || savedLocalAccounts.find(la => la.id === a.id)?.last4;
+        const finalAccs: Account[] = accsRes.data.map((a: any) => {
+          let rewardConfig = a.reward_config;
+          if (typeof rewardConfig === 'string') {
+            try {
+              rewardConfig = JSON.parse(rewardConfig);
+            } catch (err) {
+              console.error("Error parsing reward_config JSON:", err);
+            }
+          }
+          if (!rewardConfig) {
+            const localAcc = savedLocalAccounts.find(la => la.id === a.id);
+            if (localAcc?.rewardConfig) rewardConfig = localAcc.rewardConfig;
+          }
+          if (!rewardConfig && a.rewardConfig) {
+            rewardConfig = a.rewardConfig;
+          }
 
-        return {
-          id: a.id,
-          name: a.name,
-          type: a.type as any,
-          owner: a.owner as any,
-          limit: a.limit_amount ? parseFloat(a.limit_amount) : (a.limit || undefined),
-          last4: a.last_4 || a.last4 || savedLocalLast4 || undefined,
-          color: a.color,
-          icon: a.icon,
-          status: a.status as any,
-          defaultForPayer: (a.default_for_payer !== undefined ? a.default_for_payer : a.defaultForPayer) as any,
-          rewardConfig: rewardConfig || undefined,
-          statementPdfPassword: a.statement_pdf_password || undefined,
-        };
-      });
+          const savedLocalLast4 = accountLast4Map[a.id] || savedLocalAccounts.find(la => la.id === a.id)?.last4;
+          const savedLocalNetwork = accountNetworkMap[a.id] || savedLocalAccounts.find(la => la.id === a.id)?.cardNetwork;
 
-      setAccounts(finalAccs);
+          return {
+            id: a.id,
+            name: a.name,
+            type: a.type as any,
+            owner: a.owner as any,
+            limit: a.limit_amount ? parseFloat(a.limit_amount) : (a.limit || undefined),
+            last4: a.last_4 || a.last4 || savedLocalLast4 || undefined,
+            cardNetwork: (a.card_network || savedLocalNetwork || undefined) as any,
+            color: a.color,
+            icon: a.icon,
+            status: a.status as any,
+            defaultForPayer: (a.default_for_payer !== undefined ? a.default_for_payer : a.defaultForPayer) as any,
+            rewardConfig: rewardConfig || undefined,
+            statementPdfPassword: a.statement_pdf_password || undefined,
+          };
+        });
+
+        setAccounts(finalAccs);
+      }
 
       if (stmtsRes?.data) {
         setCardStatements(
@@ -2988,6 +2996,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newId = generateUUID();
     const newAccount = { ...account, id: newId };
     writeLocalStringEntry(ACCOUNT_LAST4_STORAGE_KEY, newId, account.last4);
+    writeLocalStringEntry(ACCOUNT_NETWORK_STORAGE_KEY, newId, account.cardNetwork);
     
     if (profile?.household_id) {
       if (account.defaultForPayer) {
@@ -3061,6 +3070,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const editAccount = async (id: string, updated: Partial<Account>) => {
     if ('last4' in updated) {
       writeLocalStringEntry(ACCOUNT_LAST4_STORAGE_KEY, id, updated.last4 || undefined);
+    }
+    if ('cardNetwork' in updated) {
+      writeLocalStringEntry(ACCOUNT_NETWORK_STORAGE_KEY, id, updated.cardNetwork || undefined);
     }
     if (profile?.household_id) {
       if (updated.defaultForPayer) {

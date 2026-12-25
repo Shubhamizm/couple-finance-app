@@ -1097,10 +1097,10 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      padding: '0.1rem 0.2rem',
-                      fontSize: '0.76rem',
+                      padding: '0.1rem 0.25rem',
+                      fontSize: '0.78rem',
                       fontWeight: 700,
-                      color: 'var(--accent)',
+                      color: 'var(--fold-navy-btn)',
                       cursor: 'pointer',
                     }}
                   >
@@ -1110,33 +1110,71 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
               </div>
 
               {isEditingTags && (
-                <div style={{ marginTop: '0.55rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <div style={{ marginTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  {/* Active label chips (calm subtle tint, consistent # prefix) */}
+                  {activeTags.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      {activeTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => removeTagValue(tag)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.28rem',
+                            background: 'var(--fold-slate-btn)',
+                            color: 'var(--text-primary)',
+                            border: 'none',
+                            borderRadius: '999px',
+                            fontSize: '0.76rem',
+                            fontWeight: 600,
+                            padding: '0.28rem 0.62rem 0.28rem 0.7rem',
+                            cursor: 'pointer',
+                          }}
+                          title="Tap to remove label"
+                        >
+                          <span style={{ opacity: 0.55, fontWeight: 700 }}>#</span>
+                          <span>{tag}</span>
+                          <X size={12} style={{ color: 'var(--text-secondary)', marginLeft: '0.05rem' }} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Flat, borderless input matching Fold card language */}
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '0.45rem',
                       background: 'var(--bg-well)',
-                      border: '1px solid var(--border-color)',
+                      border: 'none',
                       borderRadius: '10px',
-                      padding: '0.38rem 0.65rem',
+                      height: '38px',
+                      padding: '0 0.7rem',
+                      boxSizing: 'border-box',
                     }}
                   >
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>#</span>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-muted)', lineHeight: 1 }}>#</span>
                     <input
                       type="text"
                       autoFocus
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
                       onKeyDown={handleTagInputKeyDown}
-                      placeholder="Type label & press Enter (e.g. zepto)"
+                      placeholder="Add a label"
                       style={{
                         flex: 1,
-                        background: 'none',
+                        height: '100%',
+                        background: 'transparent',
                         border: 'none',
+                        boxShadow: 'none',
                         outline: 'none',
+                        padding: 0,
+                        margin: 0,
                         color: 'var(--text-primary)',
-                        fontSize: '0.8rem',
+                        fontSize: '0.84rem',
                         fontWeight: 500,
                         fontFamily: 'var(--font-sans)',
                       }}
@@ -1168,51 +1206,37 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                     )}
                   </div>
 
-                  {activeTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                      {activeTags.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => removeTagValue(tag)}
-                          className="fold-tag-pill"
-                          style={{
-                            background: 'var(--fold-navy-btn)',
-                            color: 'var(--fold-navy-btn-text)',
-                            borderColor: 'var(--fold-navy-btn)',
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            padding: '3px 9px',
-                            cursor: 'pointer',
-                          }}
-                          title="Tap to remove label"
-                        >
-                          <span>#{tag}</span>
-                          <X size={11} style={{ color: 'var(--fold-navy-btn-text)' }} />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
+                  {/* Clean flush-left Recent suggestions block */}
                   {suggestedTags.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center', paddingTop: '0.1rem' }}>
-                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', marginRight: '0.1rem' }}>Recent</span>
-                      {suggestedTags.map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => addTagValue(tag)}
-                          className="fold-tag-pill"
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 600,
-                            padding: '2px 8px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          +{tag}
-                        </button>
-                      ))}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+                        Recent
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.38rem' }}>
+                        {suggestedTags.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => addTagValue(tag)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.18rem',
+                              background: 'transparent',
+                              border: '1px solid var(--border-color)',
+                              borderRadius: '999px',
+                              color: 'var(--text-secondary)',
+                              fontSize: '0.74rem',
+                              fontWeight: 600,
+                              padding: '0.24rem 0.65rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span style={{ opacity: 0.5 }}>#</span>
+                            <span>{tag}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Calendar,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -62,6 +63,15 @@ type DrillView =
       title: string;
       subtitle?: string;
     };
+
+type CashFlowSortOption = 'amount_desc' | 'amount_asc' | 'date_desc' | 'date_asc';
+
+const SORT_OPTIONS: { id: CashFlowSortOption; label: string; pillLabel: string }[] = [
+  { id: 'amount_desc', label: 'Amount: High to low', pillLabel: 'Sort' },
+  { id: 'amount_asc', label: 'Amount: Low to high', pillLabel: 'Amount ↑' },
+  { id: 'date_desc', label: 'Date: Newest first', pillLabel: 'Newest' },
+  { id: 'date_asc', label: 'Date: Oldest first', pillLabel: 'Oldest' },
+];
 
 const OVERVIEW_VIEW: DrillView = { kind: 'overview' };
 
@@ -233,7 +243,8 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
   const [stack, setStack] = useState<DrillView[]>([{ kind: 'overview' }]);
   const [navDir, setNavDir] = useState<'forward' | 'back' | 'none'>('none');
   const [detailTab, setDetailTab] = useState<'categories' | 'transactions' | 'labels'>('categories');
-  const [sortBy, setSortBy] = useState<'amount' | 'date'>('amount');
+  const [sortBy, setSortBy] = useState<CashFlowSortOption>('amount_desc');
+  const [sortOpen, setSortOpen] = useState(false);
   const [entityRange, setEntityRange] = useState<'monthly' | 'yearly'>('monthly');
   const [entityYear, setEntityYear] = useState<number>(() =>
     selectedMonth ? parseInt(selectedMonth.split('-')[0], 10) || new Date().getFullYear() : new Date().getFullYear()
@@ -303,10 +314,27 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
     [contributions]
   );
 
+  const earliestDate = useMemo(() => {
+    let min: string | undefined;
+    for (const e of expenses) {
+      if (!e.date) continue;
+      const d = e.date.slice(0, 10);
+      if (!min || d < min) min = d;
+    }
+    for (const g of savingsGoals) {
+      for (const c of g.contributions || []) {
+        if (!c.date) continue;
+        const d = c.date.slice(0, 10);
+        if (!min || d < min) min = d;
+      }
+    }
+    return min;
+  }, [expenses, savingsGoals]);
+
   const totalIncoming = useMemo(() => {
     const monthly = getMonthlyIncoming(household, scope, currentUser);
-    return monthly * getMonthSpanForPeriod(period);
-  }, [household, scope, currentUser, period]);
+    return monthly * getMonthSpanForPeriod(period, new Date(), earliestDate);
+  }, [household, scope, currentUser, period, earliestDate]);
 
   const categoryBuckets = useMemo(
     () => buildCategoryBuckets(outgoingExpenses, categories, scope, currentUser, household),
@@ -414,7 +442,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
     );
   }, [currentView, entityTransactions, categories, scope, currentUser, household]);
 
-  const groupTransactionsByDate = (txs: Expense[]) => {
+  const groupTransactionsByDate = (txs: Expense[], dir: 'asc' | 'desc' = 'desc') => {
     const map = new Map<string, Expense[]>();
     for (const tx of txs) {
       const k = (tx.date || '').slice(0, 10);
@@ -422,7 +450,9 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
       list.push(tx);
       map.set(k, list);
     }
-    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+    return Array.from(map.entries()).sort((a, b) =>
+      dir === 'asc' ? a[0].localeCompare(b[0]) : b[0].localeCompare(a[0])
+    );
   };
 
   const renderTxRow = (tx: Expense) => {
@@ -655,17 +685,94 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
 
   if (!open) return null;
 
-  const displayedOutgoingList = sortBy === 'amount'
-    ? [...outgoingExpenses].sort(
-        (a, b) =>
-          getExpenseEffectiveAmount(b, scope, currentUser, household) -
-          getExpenseEffectiveAmount(a, scope, currentUser, household)
-      )
-    : [...outgoingExpenses].sort((a, b) => b.date.localeCompare(a.date));
+  const isDateSort = sortBy === 'date_desc' || sortBy === 'date_asc';
+  const displayedOutgoingList = [...outgoingExpenses].sort((a, b) => {
+    if (sortBy === 'amount_desc') {
+      return (
+        getExpenseEffectiveAmount(b, scope, currentUser, household) -
+        getExpenseEffectiveAmount(a, scope, currentUser, household)
+      );
+    }
+    if (sortBy === 'amount_asc') {
+      return (
+        getExpenseEffectiveAmount(a, scope, currentUser, household) -
+        getExpenseEffectiveAmount(b, scope, currentUser, household)
+      );
+    }
+    if (sortBy === 'date_asc') {
+      return (a.date || '').localeCompare(b.date || '');
+    }
+    return (b.date || '').localeCompare(a.date || '');
+  });
 
-  const displayedBuckets = sortBy === 'amount'
-    ? categoryBuckets
-    : [...categoryBuckets].sort((a, b) => b.count - a.count);
+  const categoryDateBounds = (() => {
+    const map = new Map<string, { min: string; max: string }>();
+    for (const e of outgoingExpenses) {
+      const rootId = getRootCategoryId(e.category, categories);
+      const d = (e.date || '').slice(0, 10);
+      if (!d) continue;
+      const cur = map.get(rootId);
+      if (!cur) {
+        map.set(rootId, { min: d, max: d });
+      } else {
+        if (d < cur.min) cur.min = d;
+        if (d > cur.max) cur.max = d;
+      }
+    }
+    return map;
+  })();
+
+  const displayedBuckets = [...categoryBuckets].sort((a, b) => {
+    if (sortBy === 'amount_asc') return a.amount - b.amount;
+    if (sortBy === 'date_desc') {
+      const da = categoryDateBounds.get(a.id)?.max || '';
+      const db = categoryDateBounds.get(b.id)?.max || '';
+      return db.localeCompare(da) || b.amount - a.amount;
+    }
+    if (sortBy === 'date_asc') {
+      const da = categoryDateBounds.get(a.id)?.min || '9999-99-99';
+      const db = categoryDateBounds.get(b.id)?.min || '9999-99-99';
+      return da.localeCompare(db) || b.amount - a.amount;
+    }
+    return b.amount - a.amount;
+  });
+
+  const labelDateBounds = (() => {
+    const map = new Map<string, { min: string; max: string }>();
+    for (const e of outgoingExpenses) {
+      const d = (e.date || '').slice(0, 10);
+      if (!d) continue;
+      for (const rawTag of e.tags || []) {
+        const key = rawTag.trim().toLowerCase();
+        if (!key) continue;
+        const cur = map.get(key);
+        if (!cur) {
+          map.set(key, { min: d, max: d });
+        } else {
+          if (d < cur.min) cur.min = d;
+          if (d > cur.max) cur.max = d;
+        }
+      }
+    }
+    return map;
+  })();
+
+  const displayedLabelBuckets = [...labelBuckets].sort((a, b) => {
+    if (sortBy === 'amount_asc') return a.amount - b.amount;
+    if (sortBy === 'date_desc') {
+      const da = labelDateBounds.get(a.id.toLowerCase())?.max || '';
+      const db = labelDateBounds.get(b.id.toLowerCase())?.max || '';
+      return db.localeCompare(da) || b.amount - a.amount;
+    }
+    if (sortBy === 'date_asc') {
+      const da = labelDateBounds.get(a.id.toLowerCase())?.min || '9999-99-99';
+      const db = labelDateBounds.get(b.id.toLowerCase())?.min || '9999-99-99';
+      return da.localeCompare(db) || b.amount - a.amount;
+    }
+    return b.amount - a.amount;
+  });
+
+  const activeSortOption = SORT_OPTIONS.find((o) => o.id === sortBy) || SORT_OPTIONS[0];
 
   return createPortal(
     <div
@@ -766,7 +873,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
             type="button"
             onClick={() => {
               triggerNativeHaptic('light', isHapticEnabled());
-              setSortBy((prev) => (prev === 'amount' ? 'date' : 'amount'));
+              setSortOpen(true);
             }}
             style={{
               padding: '0.42rem 0.9rem',
@@ -778,9 +885,13 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
               fontWeight: 700,
               cursor: 'pointer',
               boxShadow: '0 2px 10px rgba(15, 23, 42, 0.06)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.28rem',
             }}
           >
-            {sortBy === 'amount' ? 'Sort' : 'Recent'}
+            <span>{activeSortOption.pillLabel}</span>
+            <ChevronDown size={14} strokeWidth={2.4} style={{ opacity: 0.7 }} />
           </button>
         ) : (
           <div style={{ width: '36px' }} />
@@ -1254,8 +1365,11 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                       </div>
                     )}
 
-                    {sortBy === 'date'
-                      ? groupTransactionsByDate(displayedOutgoingList).map(([dateKey, items]) => (
+                    {isDateSort
+                      ? groupTransactionsByDate(
+                          displayedOutgoingList,
+                          sortBy === 'date_asc' ? 'asc' : 'desc'
+                        ).map(([dateKey, items]) => (
                           <div key={dateKey} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 0.25rem' }}>
                               <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -1285,7 +1399,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                       paddingTop: '0.4rem',
                     }}
                   >
-                    {labelBuckets.map((b) => (
+                    {displayedLabelBuckets.map((b) => (
                       <RingMetric
                         key={b.id}
                         bucket={b}
@@ -1692,6 +1806,87 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
         </div>
       )}
 
+      {/* Sort Options Sheet */}
+      {sortOpen && (
+        <div
+          onClick={() => setSortOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1290,
+            background: 'rgba(15, 23, 42, 0.4)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '480px',
+              background: 'var(--bg-sheet)',
+              borderRadius: '24px 24px 0 0',
+              padding: '1rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px))',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.5rem',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 0.25rem 0.25rem' }}>
+              <span style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Sort by
+              </span>
+              <button
+                type="button"
+                onClick={() => setSortOpen(false)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
+              </button>
+            </div>
+            {SORT_OPTIONS.map((opt) => {
+              const selected = sortBy === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    triggerNativeHaptic('light', isHapticEnabled());
+                    setSortBy(opt.id);
+                    setSortOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.82rem 0.9rem',
+                    borderRadius: '14px',
+                    border: selected ? '1.5px solid #0f2544' : '1px solid var(--border-color)',
+                    background: selected ? 'var(--bg-well)' : 'var(--bg-card)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.9rem',
+                    fontWeight: selected ? 700 : 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{opt.label}</span>
+                  {selected && <Check size={16} strokeWidth={2.6} style={{ color: '#0f2544' }} />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Cash Flow Graph Modal (Fold v2.60 style with draggable bottom sheet) */}
       {graphOpen && (
         <div
@@ -1893,18 +2088,18 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
             </div>
 
             {/* Chart fills available space directly between KPI capsule and peek sheet */}
-            <div style={{ flex: 1, minHeight: 0, marginTop: '0', paddingBottom: '248px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+            <div style={{ flex: 1, minHeight: 0, marginTop: '0', paddingBottom: '214px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
               <CashFlowChart
                 points={graphPoints}
                 series={[
-                  { key: 'incoming', label: 'Incoming', color: '#22c55e', visible: visibleLines.incoming },
+                  { key: 'incoming', label: 'Incoming', color: '#1eb854', visible: visibleLines.incoming },
                   {
                     key: 'invested',
                     label: 'Invested',
-                    color: '#4396f7',
+                    color: '#3e93f2',
                     visible: !mergeOutAndInv && visibleLines.invested,
                   },
-                  { key: 'outgoing', label: 'Outgoing', color: '#f86b58', visible: visibleLines.outgoing },
+                  { key: 'outgoing', label: 'Outgoing', color: '#f26055', visible: visibleLines.outgoing },
                 ]}
                 selectedIndex={safeGraphIdx}
                 onSelectIndex={setGraphIndex}
@@ -1919,7 +2114,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
               const expandedH = graphSheetContainerRef.current?.parentElement?.clientHeight
                 ? graphSheetContainerRef.current.parentElement.clientHeight - 10
                 : 620;
-              const collapsedH = 240;
+              const collapsedH = 202;
               const baseH = graphSheetExpanded ? expandedH : collapsedH;
               const liveH = isDraggingSheet
                 ? Math.max(collapsedH - 28, Math.min(expandedH, baseH - graphSheetDragY))
@@ -1954,6 +2149,13 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                 }
               };
 
+              const collapseSheet = () => {
+                if (graphSheetScrollRef.current) {
+                  graphSheetScrollRef.current.scrollTop = 0;
+                }
+                setGraphSheetExpanded(false);
+              };
+
               const endSheetDrag = (e: React.PointerEvent<HTMLDivElement>, toggleOnTap = false) => {
                 if (!graphSheetDragStartRef.current) return;
                 const dy = e.clientY - graphSheetDragStartRef.current.y;
@@ -1964,7 +2166,11 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
 
                 if (!moved && toggleOnTap) {
                   triggerNativeHaptic('light', isHapticEnabled());
-                  setGraphSheetExpanded((prev) => !prev);
+                  if (graphSheetExpanded) {
+                    collapseSheet();
+                  } else {
+                    setGraphSheetExpanded(true);
+                  }
                   return;
                 }
 
@@ -1973,7 +2179,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                   setGraphSheetExpanded(true);
                 } else if (graphSheetExpanded && dy > 44) {
                   triggerNativeHaptic('light', isHapticEnabled());
-                  setGraphSheetExpanded(false);
+                  collapseSheet();
                 }
               };
 
@@ -1992,7 +2198,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                     right: `${insetPx}px`,
                     bottom: `${insetPx}px`,
                     zIndex: 10,
-                    height: isDraggingSheet ? `${liveH}px` : graphSheetExpanded ? 'calc(100% - 10px)' : '240px',
+                    height: isDraggingSheet ? `${liveH}px` : graphSheetExpanded ? 'calc(100% - 10px)' : '202px',
                     background: 'var(--bg-card)',
                     borderRadius: dragProgress > 0.8 ? '28px 28px 0 0' : '28px',
                     border: '1px solid var(--border-color)',
@@ -2059,6 +2265,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                     borderRadius: '18px',
                     background: 'var(--bg-well)',
                     overflow: 'hidden',
+                    flexShrink: 0,
                   }}
                 >
                   <div
@@ -2158,7 +2365,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                 </div>
 
                 {/* Variables Section */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.1rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.1rem', flexShrink: 0 }}>
                   <span
                     onClick={() => setGraphSheetExpanded((prev) => !prev)}
                     style={{

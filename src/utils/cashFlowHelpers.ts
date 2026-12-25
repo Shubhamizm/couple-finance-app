@@ -5,7 +5,18 @@ import { getExpenseUserShareDetails } from './expenseSplitHelpers';
 export type CashFlowScope = 'together' | 'personal';
 export type CashFlowType = 'outgoing' | 'incoming' | 'invested';
 export type CashFlowFilterMode = 'range' | 'month' | 'year';
-export type CashFlowPreset = 'this_week' | 'last_week' | 'this_month' | 'last_month';
+export type CashFlowPreset =
+  | 'this_week'
+  | 'last_week'
+  | 'this_month'
+  | 'last_month'
+  | 'this_quarter'
+  | 'last_quarter'
+  | 'this_year'
+  | 'last_year'
+  | 'this_fy'
+  | 'last_fy'
+  | 'all_time';
 
 export interface CashFlowPeriodFilter {
   mode: CashFlowFilterMode;
@@ -120,6 +131,79 @@ export const getPresetRange = (preset: CashFlowPreset, today = new Date()): { st
     };
   }
 
+  if (preset === 'this_quarter') {
+    const qStartMonth = Math.floor(m / 3) * 3;
+    const start = new Date(y, qStartMonth, 1);
+    const end = new Date(y, qStartMonth + 3, 0);
+    return {
+      startDate: toIsoDate(start),
+      endDate: toIsoDate(end),
+      year: y,
+      month: `${y}-${pad2(m + 1)}`,
+    };
+  }
+
+  if (preset === 'last_quarter') {
+    const qStartMonth = Math.floor(m / 3) * 3 - 3;
+    const start = new Date(y, qStartMonth, 1);
+    const end = new Date(y, qStartMonth + 3, 0);
+    return {
+      startDate: toIsoDate(start),
+      endDate: toIsoDate(end),
+      year: start.getFullYear(),
+      month: `${start.getFullYear()}-${pad2(start.getMonth() + 1)}`,
+    };
+  }
+
+  if (preset === 'this_year') {
+    return {
+      startDate: `${y}-01-01`,
+      endDate: `${y}-12-31`,
+      year: y,
+      month: `${y}-${pad2(m + 1)}`,
+    };
+  }
+
+  if (preset === 'last_year') {
+    const prevY = y - 1;
+    return {
+      startDate: `${prevY}-01-01`,
+      endDate: `${prevY}-12-31`,
+      year: prevY,
+      month: `${prevY}-12`,
+    };
+  }
+
+  if (preset === 'this_fy') {
+    // Indian Financial Year: April 1 to March 31
+    const fyStartYear = m >= 3 ? y : y - 1;
+    return {
+      startDate: `${fyStartYear}-04-01`,
+      endDate: `${fyStartYear + 1}-03-31`,
+      year: fyStartYear,
+      month: `${y}-${pad2(m + 1)}`,
+    };
+  }
+
+  if (preset === 'last_fy') {
+    const fyStartYear = (m >= 3 ? y : y - 1) - 1;
+    return {
+      startDate: `${fyStartYear}-04-01`,
+      endDate: `${fyStartYear + 1}-03-31`,
+      year: fyStartYear,
+      month: `${fyStartYear + 1}-03`,
+    };
+  }
+
+  if (preset === 'all_time') {
+    return {
+      startDate: '2000-01-01',
+      endDate: toIsoDate(today),
+      year: y,
+      month: `${y}-${pad2(m + 1)}`,
+    };
+  }
+
   // this_month
   const start = new Date(y, m, 1);
   const end = new Date(y, m + 1, 0);
@@ -165,13 +249,24 @@ export const formatPeriodLabel = (period: CashFlowPeriodFilter): string => {
   if (period.preset === 'last_week') return 'Last week';
   if (period.preset === 'this_month') return 'This month';
   if (period.preset === 'last_month') return 'Last month';
+  if (period.preset === 'this_quarter') return 'This quarter';
+  if (period.preset === 'last_quarter') return 'Last quarter';
+  if (period.preset === 'this_year') return String(period.year);
+  if (period.preset === 'last_year') return String(period.year);
+  if (period.preset === 'this_fy') return `FY ${String(period.year).slice(-2)}-${String(period.year + 1).slice(-2)}`;
+  if (period.preset === 'last_fy') return `FY ${String(period.year).slice(-2)}-${String(period.year + 1).slice(-2)}`;
+  if (period.preset === 'all_time') return 'All time';
   const s = new Date(`${period.startDate}T00:00:00`);
   const e = new Date(`${period.endDate}T00:00:00`);
   const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   return `${fmt(s)} – ${fmt(e)}`;
 };
 
-export const getMonthSpanForPeriod = (period: CashFlowPeriodFilter, today = new Date()): number => {
+export const getMonthSpanForPeriod = (
+  period: CashFlowPeriodFilter,
+  today = new Date(),
+  earliestDate?: string
+): number => {
   if (period.mode === 'month') return 1;
   if (period.mode === 'year') {
     if (period.year === today.getFullYear()) return today.getMonth() + 1;
@@ -179,8 +274,19 @@ export const getMonthSpanForPeriod = (period: CashFlowPeriodFilter, today = new 
     return 12;
   }
   const { startDate, endDate } = getPeriodBounds(period);
-  const s = new Date(`${startDate}T00:00:00`);
-  const e = new Date(`${endDate}T00:00:00`);
+  let effectiveStart = startDate;
+  if (period.preset === 'all_time' && earliestDate) {
+    effectiveStart = earliestDate.slice(0, 10);
+  }
+  const s = new Date(`${effectiveStart}T00:00:00`);
+  const rawEnd = new Date(`${endDate}T00:00:00`);
+  const clampToToday =
+    period.preset === 'this_year' ||
+    period.preset === 'this_fy' ||
+    period.preset === 'this_quarter' ||
+    period.preset === 'all_time';
+  const e = clampToToday && rawEnd > today ? today : rawEnd;
+  if (e < s) return 0;
   const diffDays = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1);
   if (diffDays <= 10) return diffDays / 30;
   const months = (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth()) + 1;

@@ -59,6 +59,8 @@ html.fold-theme.dark-mode {
   --border-color: #dddfe9;
   --fold-well-border: #d8dce8;
   --fold-divider: #dddfe9;
+  --fold-chart-grid: #ced5e1;
+  --fold-chart-indicator: #8b95a7;
   --fold-pill-bg: #f0f1f5;
   --fold-tray-bg: #c7cbdb;
   --fold-slate-btn: #d5dded;
@@ -129,6 +131,8 @@ html.fold-theme.dark-mode {
   --border-color: #192a3c;
   --fold-well-border: #162535;
   --fold-divider: #172738;
+  --fold-chart-grid: #223448;
+  --fold-chart-indicator: #7e92ad;
   --fold-pill-bg: #1b283b;
   --fold-tray-bg: #0c1724;
   --fold-slate-btn: #18293d;
@@ -200,6 +204,8 @@ html.fold-theme.dark-mode {
   --border-color: #24242a;
   --fold-well-border: #1e1e24;
   --fold-divider: #202026;
+  --fold-chart-grid: #2c2c35;
+  --fold-chart-indicator: #8a8a96;
   --fold-pill-bg: #1c1c22;
   --fold-tray-bg: #121216;
   --fold-slate-btn: #222229;

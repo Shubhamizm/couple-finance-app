@@ -25,6 +25,13 @@ const PRESET_OPTIONS: Array<{ id: CashFlowPreset; label: string }> = [
   { id: 'last_week', label: 'Last week' },
   { id: 'this_month', label: 'This month' },
   { id: 'last_month', label: 'Last month' },
+  { id: 'this_quarter', label: 'This quarter' },
+  { id: 'last_quarter', label: 'Last quarter' },
+  { id: 'this_year', label: 'This year' },
+  { id: 'last_year', label: 'Last year' },
+  { id: 'this_fy', label: 'This Financial Year' },
+  { id: 'last_fy', label: 'Last Financial Year' },
+  { id: 'all_time', label: 'All time' },
 ];
 
 export const CashFlowFilterSheet: React.FC<CashFlowFilterSheetProps> = ({
