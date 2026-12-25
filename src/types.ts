@@ -226,3 +226,5 @@ export interface CardStatement {
   rewardsCredited?: number;
   rewardsUnit?: string;
 }
+
+export type { NotificationPreferences } from './utils/notificationPreferences';

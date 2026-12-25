@@ -1107,7 +1107,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                         overflow: 'hidden',
                         borderRadius: '16px',
                         border: 'none',
-                        background: 'rgba(226, 232, 240, 0.52)',
+                        background: 'var(--fold-pill-bg)',
                         padding: '0.82rem 0.95rem',
                         display: 'flex',
                         alignItems: 'flex-end',
@@ -1257,7 +1257,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                             width: active ? '46px' : '0px',
                             height: '3px',
                             borderRadius: '999px',
-                            background: '#0f2544',
+                            background: 'var(--fold-navy-btn)',
                             transition: 'width 200ms cubic-bezier(0.22, 1, 0.36, 1)',
                           }}
                         />
@@ -1294,7 +1294,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                           overflow: 'hidden',
                           borderRadius: '16px',
                           border: 'none',
-                          background: 'rgba(226, 232, 240, 0.52)',
+                          background: 'var(--fold-pill-bg)',
                           padding: '0.88rem 0.98rem',
                           display: 'flex',
                           alignItems: 'flex-end',
@@ -1609,7 +1609,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                   style={{
                     padding: '0.52rem 1.25rem',
                     borderRadius: '15px',
-                    border: '4px solid #cfd6e3',
+                    border: '4px solid var(--fold-tray-bg)',
                     background: '#4396f7',
                     color: '#ffffff',
                     fontSize: '1.3rem',
@@ -1786,7 +1786,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                     justifyContent: 'space-between',
                     padding: '0.75rem 0.85rem',
                     borderRadius: '14px',
-                    border: selected ? '1.5px solid #0f2544' : '1px solid var(--border-color)',
+                    border: selected ? '1.5px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
                     background: selected ? 'var(--bg-well)' : 'var(--bg-card)',
                     color: 'var(--text-primary)',
                     cursor: 'pointer',
@@ -1796,7 +1796,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                     <CategoryIcon icon={icon} size={isBrandIconKey(icon) ? 18 : 16} color="var(--text-primary)" />
                     <span style={{ fontSize: '0.88rem', fontWeight: 700 }}>{acc.name}</span>
                   </div>
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: selected ? '#0f2544' : 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: selected ? 'var(--fold-navy-btn)' : 'var(--text-muted)' }}>
                     {selected ? 'Selected' : acc.last4 ? `**${acc.last4}` : ''}
                   </span>
                 </button>
@@ -1870,7 +1870,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                     justifyContent: 'space-between',
                     padding: '0.82rem 0.9rem',
                     borderRadius: '14px',
-                    border: selected ? '1.5px solid #0f2544' : '1px solid var(--border-color)',
+                    border: selected ? '1.5px solid var(--fold-navy-btn)' : '1px solid var(--border-color)',
                     background: selected ? 'var(--bg-well)' : 'var(--bg-card)',
                     color: 'var(--text-primary)',
                     fontSize: '0.9rem',
@@ -1879,7 +1879,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                   }}
                 >
                   <span>{opt.label}</span>
-                  {selected && <Check size={16} strokeWidth={2.6} style={{ color: '#0f2544' }} />}
+                  {selected && <Check size={16} strokeWidth={2.6} style={{ color: 'var(--fold-navy-btn)' }} />}
                 </button>
               );
             })}
@@ -1927,8 +1927,8 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                 height: '34px',
                 borderRadius: '999px',
                 border: 'none',
-                background: '#0f2544',
-                color: '#ffffff',
+                background: 'var(--fold-navy-btn)',
+                color: 'var(--fold-navy-btn-text)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2011,7 +2011,7 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                   gap: '0.48rem',
                   padding: '0.38rem',
                   borderRadius: '16px',
-                  background: 'rgba(203, 213, 225, 0.55)',
+                  background: 'var(--fold-tray-bg)',
                 }}
               >
                 {(
@@ -2293,8 +2293,8 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
                             border: 'none',
                             borderRadius: '10px',
                             padding: '0.42rem 0.9rem',
-                            background: graphRange === r ? '#0f2544' : 'var(--bg-card)',
-                            color: graphRange === r ? '#ffffff' : 'var(--text-primary)',
+                            background: graphRange === r ? 'var(--fold-navy-btn)' : 'var(--bg-card)',
+                            color: graphRange === r ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
                             fontSize: '0.84rem',
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -2457,6 +2457,8 @@ export const CashFlowPage: React.FC<CashFlowPageProps> = ({
         return (
           <TransactionDetailSheet
             expense={selectedTx}
+            prevExpense={hasPrev ? list[idx - 1] : null}
+            nextExpense={hasNext ? list[idx + 1] : null}
             positionLabel={idx >= 0 ? `${idx + 1} of ${list.length}` : undefined}
             hasPrev={hasPrev}
             hasNext={hasNext}

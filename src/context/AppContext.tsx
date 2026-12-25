@@ -31,8 +31,13 @@ import type {
   ActivityLogEntry,
   AppNotification,
   Account,
-  CardStatement
+  CardStatement,
+  NotificationPreferences
 } from '../types';
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  normalizeNotificationPreferences,
+} from '../utils/notificationPreferences';
 
 const isValidUUID = (str?: string): boolean => {
   if (!str) return false;
@@ -293,10 +298,13 @@ interface AppContextType {
   setJointGatingConfig: (val: any) => void;
   isPushSubscribed: boolean;
   loadingPush: boolean;
-  notificationPreferences: Record<string, boolean>;
+  notificationPreferences: NotificationPreferences;
   subscribeToPushNotifications: () => Promise<void>;
   unsubscribeFromPushNotifications: () => Promise<void>;
-  updateNotificationPreference: (type: string, value: boolean) => Promise<void>;
+  updateNotificationPreference: <K extends keyof NotificationPreferences>(
+    key: K,
+    value: NotificationPreferences[K]
+  ) => Promise<void>;
   refreshHouseholdData: () => Promise<void>;
 }
 
@@ -941,15 +949,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [isPushSubscribed, setIsPushSubscribed] = useState<boolean>(false);
   const [loadingPush, setLoadingPush] = useState<boolean>(false);
-  const [notificationPreferences, setNotificationPreferences] = useState<Record<string, boolean>>(() => {
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(() => {
     const saved = localStorage.getItem('us_finance_notification_preferences');
-    return saved ? JSON.parse(saved) : {
-      expense: true,
-      budget_alert: true,
-      savings: true,
-      recurring: true,
-      system: true
-    };
+    if (saved) {
+      try {
+        return normalizeNotificationPreferences(JSON.parse(saved));
+      } catch {
+        return DEFAULT_NOTIFICATION_PREFERENCES;
+      }
+    }
+    return DEFAULT_NOTIFICATION_PREFERENCES;
   });
 
   const setFocusGoalId = (val: string | null) => {
@@ -994,27 +1003,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSpaceArchiveRulesState(updated);
     localStorage.setItem('us_finance_space_archive_rules', JSON.stringify(updated));
   };
-  // Synchronize Service Worker subscription state on mount and fetch database preferences
+  // Synchronize profile & Service Worker notification preferences on mount
   useEffect(() => {
-    getPushSubscription().then(async (sub) => {
+    const syncPrefs = async () => {
+      const sub = await getPushSubscription();
       setIsPushSubscribed(!!sub);
-      if (sub && session?.user?.id) {
-        try {
+      if (!session?.user?.id) return;
+      try {
+        // 1. Prefer user-level profiles.notification_preferences (syncs across devices & crons)
+        const { data: profData } = await supabase
+          .from('profiles')
+          .select('notification_preferences')
+          .eq('id', session.user.id)
+          .single();
+        if (profData?.notification_preferences) {
+          const normalized = normalizeNotificationPreferences(profData.notification_preferences);
+          setNotificationPreferences(normalized);
+          localStorage.setItem('us_finance_notification_preferences', JSON.stringify(normalized));
+          return;
+        }
+        // 2. Fall back to device subscription preferences
+        if (sub) {
           const { data } = await supabase
             .from('push_subscriptions')
             .select('preferences')
             .eq('endpoint', sub.endpoint)
             .single();
-          if (data && data.preferences) {
-            setNotificationPreferences(data.preferences as Record<string, boolean>);
-            localStorage.setItem('us_finance_notification_preferences', JSON.stringify(data.preferences));
+          if (data?.preferences) {
+            const normalized = normalizeNotificationPreferences(data.preferences);
+            setNotificationPreferences(normalized);
+            localStorage.setItem('us_finance_notification_preferences', JSON.stringify(normalized));
           }
-        } catch (err) {
-          console.error('Error synchronizing push preferences on mount:', err);
         }
+      } catch (err) {
+        console.error('Error synchronizing notification preferences on mount:', err);
       }
-    });
-  }, [session]);
+    };
+    void syncPrefs();
+  }, [session?.user?.id]);
 
   const subscribeToPushNotifications = async () => {
     if (!session?.user?.id) return;
@@ -1047,15 +1073,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const updateNotificationPreference = async (type: string, value: boolean) => {
-    const newPrefs = { ...notificationPreferences, [type]: value };
+  const updateNotificationPreference = async <K extends keyof NotificationPreferences>(
+    key: K,
+    value: NotificationPreferences[K]
+  ) => {
+    const newPrefs: NotificationPreferences = { ...notificationPreferences, [key]: value };
     setNotificationPreferences(newPrefs);
     localStorage.setItem('us_finance_notification_preferences', JSON.stringify(newPrefs));
+    if (session?.user?.id) {
+      try {
+        await supabase
+          .from('profiles')
+          .update({ notification_preferences: newPrefs })
+          .eq('id', session.user.id);
+      } catch (err) {
+        console.error('Failed to sync notification preferences to profile:', err);
+      }
+    }
     if (isPushSubscribed) {
       try {
         await updatePushPreferences(newPrefs);
       } catch (err) {
-        console.error('Failed to sync preferences to Supabase:', err);
+        console.error('Failed to sync preferences to push subscription:', err);
       }
     }
   };

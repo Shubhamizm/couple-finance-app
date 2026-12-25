@@ -2605,41 +2605,161 @@ export const Ledger: React.FC<LedgerProps> = ({
                 </h2>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
-                {activeMode === 'current' && hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch('');
-                      setSelectedCategories(['All']);
-                      setSelectedBucketIds([]);
-                      setSelectedOwnerships(['all']);
-                      setSelectedPaidBys(['all']);
-                      setSelectedTags([]);
-                      setSelectedAccountIds([]);
-                      setNeedsSubcategoryOnly(false);
-                      setIsAllTime(false);
-                      const range = getMonthRange(selectedMonth);
-                      setStartDate(range.start);
-                      setEndDate(range.end);
-                      setTempStartDate(range.start);
-                      setTempEndDate(range.end);
-                    }}
-                    style={{
-                      background: 'var(--semantic-negative-bg)',
-                      border: '1px solid var(--semantic-negative-border)',
-                      color: 'var(--semantic-negative)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '0.32rem 0.72rem',
-                      borderRadius: 'var(--radius-full)',
-                      cursor: 'pointer',
-                      flexShrink: 0
-                    }}
-                  >
-                    Reset
-                  </button>
-                )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0, minWidth: 0 }}>
+                {/* Compact Period Capsule inline with Transactions header */}
+                {activeMode === 'current' && (() => {
+                  const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
+                  const prevDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1;
+                  const nextDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0;
+                  const monthLabelParts = formatMonth(selectedMonth).split(' ');
+                  const shortMonth = monthLabelParts[0] ? monthLabelParts[0].slice(0, 3) : selectedMonth;
+                  const shortYear = monthLabelParts[1] ? monthLabelParts[1].substring(2) : '';
+                  return (
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.1rem',
+                        background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-card)',
+                        height: '32px',
+                        padding: '0 0.42rem',
+                        borderRadius: '9999px',
+                        border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
+                        minWidth: 0,
+                      }}
+                    >
+                      <label
+                        htmlFor={!prevDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                        role="button"
+                        tabIndex={prevDisabled ? -1 : 0}
+                        aria-disabled={prevDisabled}
+                        onClick={() => {
+                          if (prevDisabled) return;
+                          triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                          if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) {
+                            const range = getMonthRange(selectedMonth);
+                            setStartDate(range.start);
+                            setEndDate(range.end);
+                            setTempStartDate(range.start);
+                            setTempEndDate(range.end);
+                            setIsAllTime(false);
+                          } else {
+                            handlePrevMonth();
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (!prevDisabled && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            triggerNativeHaptic('light', hapticsEnabled);
+                            handlePrevMonth();
+                          }
+                        }}
+                        style={{
+                          color: 'var(--text-primary)',
+                          cursor: prevDisabled ? 'default' : 'pointer',
+                          padding: '0.12rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          opacity: prevDisabled ? 0.3 : 1,
+                          touchAction: 'manipulation',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                        }}
+                        aria-label="Previous month"
+                      >
+                        <ChevronLeft size={14} />
+                      </label>
+                      <label
+                        htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                          setTempStartDate(startDate);
+                          setTempEndDate(endDate);
+                          setShowDatePicker(true);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            triggerNativeHaptic('light', hapticsEnabled);
+                            setTempStartDate(startDate);
+                            setTempEndDate(endDate);
+                            setShowDatePicker(true);
+                          }
+                        }}
+                        style={{
+                          padding: '0.1rem 0.16rem',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.18rem',
+                          fontSize: '0.73rem',
+                          fontWeight: 700,
+                          color: isNonMonthRange ? 'var(--accent)' : 'var(--text-primary)',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                          maxWidth: '120px',
+                          overflow: 'hidden',
+                          touchAction: 'manipulation',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                        }}
+                        title="Tap to pick date range, year, or all time"
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {isAllTime
+                            ? 'All Time'
+                            : isCustomDateRange
+                              ? `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`
+                              : `${shortMonth} '${shortYear}`}
+                        </span>
+                        <ChevronDown size={12} style={{ opacity: 0.7, flexShrink: 0 }} />
+                      </label>
+                      <label
+                        htmlFor={!nextDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
+                        role="button"
+                        tabIndex={nextDisabled ? -1 : 0}
+                        aria-disabled={nextDisabled}
+                        onClick={() => {
+                          if (nextDisabled) return;
+                          triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+                          if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0) {
+                            const range = getMonthRange(selectedMonth);
+                            setStartDate(range.start);
+                            setEndDate(range.end);
+                            setTempStartDate(range.start);
+                            setTempEndDate(range.end);
+                            setIsAllTime(false);
+                          } else {
+                            handleNextMonth();
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (!nextDisabled && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            triggerNativeHaptic('light', hapticsEnabled);
+                            handleNextMonth();
+                          }
+                        }}
+                        style={{
+                          color: 'var(--text-primary)',
+                          cursor: nextDisabled ? 'default' : 'pointer',
+                          padding: '0.12rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          opacity: nextDisabled ? 0.3 : 1,
+                          touchAction: 'manipulation',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                        }}
+                        aria-label="Next month"
+                      >
+                        <ChevronRight size={14} />
+                      </label>
+                    </div>
+                  );
+                })()}
 
                 {activeMode === 'current' && (
                   <button
@@ -2655,11 +2775,14 @@ export const Ledger: React.FC<LedgerProps> = ({
                     }}
                     className={isSelectionMode ? 'fold-pill-navy' : 'fold-pill-slate'}
                     style={{
-                      padding: '0.34rem 0.8rem',
+                      padding: '0.34rem 0.78rem',
                       fontSize: '0.74rem',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      flexShrink: 0
+                      flexShrink: 0,
+                      height: '32px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
                     }}
                   >
                     {isSelectionMode ? 'Done' : 'Select'}
@@ -2667,161 +2790,50 @@ export const Ledger: React.FC<LedgerProps> = ({
                 )}
               </div>
             </div>
+
+            {activeMode === 'current' && hasActiveFilters && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.45rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCategories(['All']);
+                    setSelectedBucketIds([]);
+                    setSelectedOwnerships(['all']);
+                    setSelectedPaidBys(['all']);
+                    setSelectedTags([]);
+                    setSelectedAccountIds([]);
+                    setNeedsSubcategoryOnly(false);
+                    setIsAllTime(false);
+                    const range = getMonthRange(selectedMonth);
+                    setStartDate(range.start);
+                    setEndDate(range.end);
+                    setTempStartDate(range.start);
+                    setTempEndDate(range.end);
+                  }}
+                  style={{
+                    background: 'var(--semantic-negative-bg)',
+                    border: '1px solid var(--semantic-negative-border)',
+                    color: 'var(--semantic-negative)',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '0.28rem 0.72rem',
+                    borderRadius: 'var(--radius-full)',
+                    cursor: 'pointer',
+                    flexShrink: 0
+                  }}
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Switcher Tabs & Period Capsule Container */}
-          {(() => {
+          {/* Trends Period Stepper (legacy guard — hidden in current mode) */}
+          {activeMode === 'trends' && (() => {
             const hapticsEnabled = localStorage.getItem('us_finance_haptic_feedback') !== 'false';
-            const prevDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1;
-            const nextDisabled = !isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0;
             return (
               <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', width: '100%', flexWrap: 'nowrap' }}>
-                {/* Date Selector Capsule (tap center label to pick custom/yearly/all-time range) */}
-                {activeMode === 'current' && (
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.15rem',
-                      background: isNonMonthRange ? 'var(--accent-light)' : 'var(--bg-card)',
-                      height: '32px',
-                      padding: '0 0.55rem',
-                      borderRadius: '9999px',
-                      border: `1px solid ${isNonMonthRange ? 'var(--accent-border)' : 'var(--border-color)'}`,
-                      minWidth: 0,
-                    }}
-                  >
-                    <label
-                      htmlFor={!prevDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                      role="button"
-                      tabIndex={prevDisabled ? -1 : 0}
-                      aria-disabled={prevDisabled}
-                      onClick={() => {
-                        if (prevDisabled) return;
-                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                        if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === uniqueMonths.length - 1) {
-                          const range = getMonthRange(selectedMonth);
-                          setStartDate(range.start);
-                          setEndDate(range.end);
-                          setTempStartDate(range.start);
-                          setTempEndDate(range.end);
-                          setIsAllTime(false);
-                        } else {
-                          handlePrevMonth();
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (!prevDisabled && (e.key === 'Enter' || e.key === ' ')) {
-                          e.preventDefault();
-                          triggerNativeHaptic('light', hapticsEnabled);
-                          handlePrevMonth();
-                        }
-                      }}
-                      style={{
-                        color: 'var(--text-primary)',
-                        cursor: prevDisabled ? 'default' : 'pointer',
-                        padding: '0.15rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        opacity: prevDisabled ? 0.3 : 1,
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                      }}
-                      aria-label="Previous month"
-                    >
-                      <ChevronLeft size={14} />
-                    </label>
-                    <label
-                      htmlFor={hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                        setTempStartDate(startDate);
-                        setTempEndDate(endDate);
-                        setShowDatePicker(true);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          triggerNativeHaptic('light', hapticsEnabled);
-                          setTempStartDate(startDate);
-                          setTempEndDate(endDate);
-                          setShowDatePicker(true);
-                        }
-                      }}
-                      style={{
-                        padding: '0.1rem 0.2rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.22rem',
-                        fontSize: '0.73rem',
-                        fontWeight: 700,
-                        color: isNonMonthRange ? 'var(--accent)' : 'var(--text-primary)',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                        maxWidth: '142px',
-                        overflow: 'hidden',
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                      }}
-                      title="Tap to pick date range, year, or all time"
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {isAllTime
-                          ? 'All Time'
-                          : isCustomDateRange
-                            ? `${formatDateCapsule(startDate)} – ${formatDateCapsule(endDate)}`
-                            : `${formatMonth(selectedMonth).split(' ')[0]} '${formatMonth(selectedMonth).split(' ')[1].substring(2)}`}
-                      </span>
-                      <ChevronDown size={12} style={{ opacity: 0.7, flexShrink: 0 }} />
-                    </label>
-                    <label
-                      htmlFor={!nextDisabled && hapticsEnabled ? IOS_HAPTIC_SWITCH_ID : undefined}
-                      role="button"
-                      tabIndex={nextDisabled ? -1 : 0}
-                      aria-disabled={nextDisabled}
-                      onClick={() => {
-                        if (nextDisabled) return;
-                        triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                        if (isNonMonthRange && uniqueMonths.indexOf(selectedMonth) === 0) {
-                          const range = getMonthRange(selectedMonth);
-                          setStartDate(range.start);
-                          setEndDate(range.end);
-                          setTempStartDate(range.start);
-                          setTempEndDate(range.end);
-                          setIsAllTime(false);
-                        } else {
-                          handleNextMonth();
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (!nextDisabled && (e.key === 'Enter' || e.key === ' ')) {
-                          e.preventDefault();
-                          triggerNativeHaptic('light', hapticsEnabled);
-                          handleNextMonth();
-                        }
-                      }}
-                      style={{
-                        color: 'var(--text-primary)',
-                        cursor: nextDisabled ? 'default' : 'pointer',
-                        padding: '0.15rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        opacity: nextDisabled ? 0.3 : 1,
-                        touchAction: 'manipulation',
-                        userSelect: 'none',
-                        WebkitUserSelect: 'none',
-                      }}
-                      aria-label="Next month"
-                    >
-                      <ChevronRight size={14} />
-                    </label>
-                  </div>
-                )}
 
                 {/* Trends Period Stepper Pill next to tabs */}
                 {activeMode === 'trends' && points.length > 0 && (() => {
@@ -5450,6 +5462,8 @@ export const Ledger: React.FC<LedgerProps> = ({
               return (
                 <TransactionDetailSheet
                   expense={detailExpense || null}
+                  prevExpense={hasPrev ? filteredExpenses[detailIndex - 1] : null}
+                  nextExpense={hasNext ? filteredExpenses[detailIndex + 1] : null}
                   onClose={() => setDetailExpenseId(null)}
                   hasPrev={hasPrev}
                   hasNext={hasNext}

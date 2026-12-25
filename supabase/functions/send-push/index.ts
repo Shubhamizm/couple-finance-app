@@ -77,10 +77,10 @@ serve(async (req) => {
 
     console.log(`Processing notification for user ${recipient_id} (household ${household_id}) of type: ${notificationType}`);
 
-    // Resolve 'A' or 'B' to the actual profile UUID in the household
+    // Resolve 'A' or 'B' to the actual profile UUID and preferences in the household
     const { data: members, error: mErr } = await supabase
       .from("profiles")
-      .select("id")
+      .select("id, notification_preferences")
       .eq("household_id", household_id);
 
     if (mErr) {
@@ -94,7 +94,9 @@ serve(async (req) => {
     // Sort members alphabetically: sorted[0] is 'A', sorted[1] is 'B'
     const sortedMembers = [...members].sort((x, y) => x.id.localeCompare(y.id));
     const recipientIndex = recipient_id === 'A' ? 0 : 1;
-    const targetUserUuid = sortedMembers[recipientIndex]?.id;
+    const targetMember = sortedMembers[recipientIndex];
+    const targetUserUuid = targetMember?.id;
+    const profilePrefs = (targetMember?.notification_preferences || {}) as Record<string, any>;
 
     if (!targetUserUuid) {
       console.log(`Recipient '${recipient_id}' not found in household ${household_id} (partner may not have joined yet). Skipping push.`);
@@ -128,9 +130,11 @@ serve(async (req) => {
     let skippedCount = 0;
 
     const pushPromises = subscriptions.map(async (sub) => {
-      // 1. Check user notification preferences for this alert type
-      const prefs = sub.preferences || {};
-      const isTypeEnabled = prefs[notificationType] !== false; // Default to true if not specified
+      // 1. Check user notification preferences (profiles.notification_preferences takes precedence over device prefs)
+      const devicePrefs = (sub.preferences || {}) as Record<string, any>;
+      const mergedPrefs: Record<string, any> = { ...devicePrefs, ...profilePrefs };
+      const prefKey = notificationType === 'goal' ? 'savings' : notificationType;
+      const isTypeEnabled = mergedPrefs[prefKey] !== false; // Default to true if not specified
 
       if (!isTypeEnabled) {
         console.log(`Push skipped for endpoint due to user preferences filtering out: ${notificationType}`);
@@ -157,7 +161,9 @@ serve(async (req) => {
               ? `/?editId=${record.meta.expenseId}`
               : record.meta?.accountId
                 ? `/?accountId=${record.meta.accountId}`
-                : '')
+                : record.meta?.recurringId
+                  ? '/?tab=subscriptions'
+                  : '')
           );
       const normalizedPushUrl = typeof rawMetaUrl === 'string' && rawMetaUrl.startsWith('/expense/new?')
         ? `/?${rawMetaUrl.slice('/expense/new?'.length)}`

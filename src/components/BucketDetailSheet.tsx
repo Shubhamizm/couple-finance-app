@@ -797,6 +797,8 @@ export const BucketDetailSheet: React.FC<BucketDetailSheetProps> = ({
               return (
                 <TransactionDetailSheet
                   expense={exp}
+                  prevExpense={hasPrev ? detailExpenses[idx - 1] : null}
+                  nextExpense={hasNext ? detailExpenses[idx + 1] : null}
                   onClose={() => setDetailExpenseId(null)}
                   hasPrev={hasPrev}
                   hasNext={hasNext}

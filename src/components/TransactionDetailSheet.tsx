@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronDown,
@@ -52,6 +52,8 @@ export const FoldReceiptIcon: React.FC<{ size?: number; style?: React.CSSPropert
 
 export interface TransactionDetailSheetProps {
   expense: Expense | null;
+  prevExpense?: Expense | null;
+  nextExpense?: Expense | null;
   onClose: () => void;
   hasPrev?: boolean;
   hasNext?: boolean;
@@ -69,6 +71,8 @@ export interface TransactionDetailSheetProps {
  */
 export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   expense,
+  prevExpense = null,
+  nextExpense = null,
   onClose,
   hasPrev = false,
   hasNext = false,
@@ -109,6 +113,78 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   const [titleDraft, setTitleDraft] = useState('');
   const [previewReceiptOpen, setPreviewReceiptOpen] = useState(false);
   const [isUpdatingReceipt, setIsUpdatingReceipt] = useState(false);
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
+  const [swipeTransition, setSwipeTransition] = useState<string>('none');
+  const [previewTopOffset, setPreviewTopOffset] = useState(0);
+  const [isSwipingOrAnimating, setIsSwipingOrAnimating] = useState(false);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pendingEnterDirRef = useRef<'next' | 'prev' | null>(null);
+  const navTimerRef = useRef<number | null>(null);
+  const isAnimatingNavRef = useRef(false);
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    locked: 'x' | 'y' | null;
+    active: boolean;
+  }>({ startX: 0, startY: 0, startTime: 0, locked: null, active: false });
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
+    };
+  }, []);
+
+  const SWIPE_GUTTER_PX = 16;
+
+  const getSlideDistance = () => {
+    const stageW = stageRef.current?.clientWidth;
+    if (stageW && stageW > 0) return stageW + SWIPE_GUTTER_PX;
+    const bodyW = scrollBodyRef.current?.clientWidth || window.innerWidth || 390;
+    return Math.max(240, bodyW - SWIPE_GUTTER_PX);
+  };
+
+  const triggerSlideNavigate = (dir: 'next' | 'prev', fast = false) => {
+    const canGo = dir === 'next' ? hasNext && !!onNext : hasPrev && !!onPrev;
+    if (!canGo || isAnimatingNavRef.current) return;
+    isAnimatingNavRef.current = true;
+
+    const slideDist = getSlideDistance();
+    const exitX = dir === 'next' ? -slideDist : slideDist;
+    const exitMs = fast ? 190 : 250;
+
+    if (!isSwipingOrAnimating) {
+      setPreviewTopOffset(scrollBodyRef.current?.scrollTop || 0);
+      setIsSwipingOrAnimating(true);
+    }
+
+    triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
+    pendingEnterDirRef.current = dir;
+    setSwipeTransition(`transform ${exitMs}ms cubic-bezier(0.22, 1, 0.36, 1)`);
+    setSwipeOffsetX(exitX);
+
+    if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
+    navTimerRef.current = window.setTimeout(() => {
+      navTimerRef.current = null;
+      if (dir === 'next') onNext?.();
+      else onPrev?.();
+    }, exitMs);
+  };
+
+  // Snap stage back to 0 synchronously before paint when switching transactions
+  // so the incoming preview card seamlessly becomes the active interactive card.
+  useLayoutEffect(() => {
+    if (pendingEnterDirRef.current) {
+      pendingEnterDirRef.current = null;
+      if (scrollBodyRef.current) scrollBodyRef.current.scrollTop = 0;
+    }
+    isAnimatingNavRef.current = false;
+    setSwipeTransition('none');
+    setSwipeOffsetX(0);
+    setPreviewTopOffset(0);
+    setIsSwipingOrAnimating(false);
+  }, [expense?.id]);
 
   // Reset inline editors cleanly when switching transactions with [< >] or closing
   useEffect(() => {
@@ -325,6 +401,467 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
     setIsEditingAmount(false);
   };
 
+  // Read-only mirror of the active transaction layout for real-time side-by-side swiping
+  const renderTransactionPreview = (previewExp: Expense) => {
+    const pCatObj = categories.find((c) => c.id === previewExp.category);
+    const pCatName = pCatObj?.name || 'Other';
+    const pCatIcon = pCatObj?.icon || '💳';
+    const pBucketObj = buckets.find((b) => b.id === previewExp.bucketId);
+    const pAccountObj = previewExp.accountId ? accounts.find((a) => a.id === previewExp.accountId) : null;
+    const pPayerName = previewExp.paidBy === currentUser ? 'You' : partnerName;
+    const { hasSplit: pHasSplit, userShare: pUserShare } = getExpenseUserShareDetails(
+      previewExp,
+      household,
+      currentUser,
+      isSolo,
+    );
+    const pSplitLabel = getExpenseSplitLabel(previewExp, currentUser, cSign);
+    const pTags = previewExp.tags || [];
+    const pMonthPrefix = (previewExp.date || '').slice(0, 7);
+    const pReward =
+      pAccountObj && pAccountObj.type === 'credit' && !previewExp.isSettlement && previewExp.amount > 0
+        ? calculateExpenseReward(
+            {
+              amount: previewExp.amount,
+              title: previewExp.title,
+              notes: previewExp.notes,
+              categoryId: previewExp.category,
+              categoryName: pCatName,
+              parentCategoryId: pCatObj?.parentId,
+              parentCategoryName: pCatObj?.parentId
+                ? categories.find((c) => c.id === pCatObj.parentId)?.name
+                : undefined,
+            },
+            pAccountObj,
+            expenses.filter(
+              (e) =>
+                e.id !== previewExp.id &&
+                e.accountId === pAccountObj.id &&
+                !e.isSettlement &&
+                (e.date || '').startsWith(pMonthPrefix) &&
+                (e.date || '') <= (previewExp.date || ''),
+            ),
+          )
+        : null;
+
+    return (
+      <div aria-hidden="true" style={{ pointerEvents: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>
+        {/* Hero Card */}
+        <div style={{ marginBottom: '0.8rem' }}>
+          <div className="fold-inner-card" style={{ overflow: 'hidden', fontFamily: 'var(--font-sans)' }}>
+            <div
+              style={{
+                padding: '1.6rem 1rem 1.35rem 1rem',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '0.7rem',
+              }}
+            >
+              <div style={{ padding: '0.1rem 0.35rem' }}>
+                <FoldAmount
+                  value={previewExp.amount}
+                  sign={previewExp.isSettlement ? (previewExp.paidBy === currentUser ? '-' : '+') : '-'}
+                  fontSize="2.35rem"
+                  color="var(--text-primary)"
+                />
+              </div>
+              {previewExp.originalCurrency &&
+                previewExp.originalCurrency !== (household.primaryCurrencyCode || 'INR') &&
+                previewExp.originalAmount !== undefined && (
+                  <div
+                    className="tabular"
+                    style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '-0.35rem' }}
+                  >
+                    Original:{' '}
+                    {formatMoney(previewExp.originalAmount, undefined, getCurrencySymbol(previewExp.originalCurrency))}
+                  </div>
+                )}
+
+              <div
+                className="fold-tag-pill"
+                style={{
+                  padding: previewExp.isSettlement ? '0.34rem 0.85rem' : '0.34rem 0.78rem 0.34rem 0.82rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <CategoryIcon
+                  icon={previewExp.isSettlement ? pCatIcon : resolveItemIcon(previewExp, pCatIcon)}
+                  size={14}
+                  color="var(--text-primary)"
+                />
+                <span>{previewExp.isSettlement ? 'Settlement' : pCatName}</span>
+                {!previewExp.isSettlement && (
+                  <ChevronDown size={12} style={{ color: 'var(--text-muted)', marginLeft: '0.05rem' }} />
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderTop: '1px solid var(--fold-divider)' }}>
+              <div style={{ padding: '0.78rem 0.95rem', borderRight: '1px solid var(--fold-divider)' }}>
+                <div
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>{pAccountObj ? 'From' : 'Paid By'}</span>
+                  {!previewExp.isSettlement && <ChevronDown size={11} style={{ opacity: 0.7 }} />}
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    marginTop: '0.2rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    minWidth: 0,
+                  }}
+                >
+                  {pAccountObj ? (
+                    <>
+                      {(() => {
+                        const resolvedAccIcon = resolveAccountIcon(pAccountObj, '💳');
+                        return (
+                          <CategoryIcon
+                            icon={resolvedAccIcon}
+                            size={isBrandIconKey(resolvedAccIcon) ? 16 : 14}
+                            color="var(--text-primary)"
+                          />
+                        );
+                      })()}
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {pAccountObj.name}
+                      </span>
+                    </>
+                  ) : (
+                    <span>{pPayerName}</span>
+                  )}
+                </div>
+                {pReward && pReward.points > 0 && (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.25rem',
+                      marginTop: '0.28rem',
+                      fontSize: '0.68rem',
+                      fontWeight: 600,
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <Sparkles size={11} />
+                    <span>
+                      +{Math.round(pReward.points).toLocaleString('en-IN')} {pReward.unitName}
+                      {pReward.valueInInr > 0 && Math.abs(pReward.valueInInr - pReward.points) >= 1
+                        ? ` (~${cSign}${Math.round(pReward.valueInInr).toLocaleString('en-IN')})`
+                        : ''}
+                      {pReward.ratePercent > 0 ? ` · ${pReward.ratePercent}%` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ padding: '0.78rem 0.95rem' }}>
+                <div
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>On</span>
+                  {!previewExp.isSettlement && <ChevronDown size={11} style={{ opacity: 0.7 }} />}
+                </div>
+                <div
+                  className="tabular"
+                  style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: '0.2rem' }}
+                >
+                  {formatDate(previewExp.date)}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.78rem 0.95rem' }}>
+              <div
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-muted)',
+                  marginBottom: '0.2rem',
+                }}
+              >
+                {previewExp.isSettlement ? 'Settlement' : 'Paid To'}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.55rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, flex: 1 }}>
+                  {!previewExp.isSettlement && (
+                    <Pencil size={14} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                  )}
+                  <span
+                    style={{
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {previewExp.title}
+                  </span>
+                </div>
+                {!previewExp.isSettlement && (
+                  <ChevronRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Metadata Card */}
+        <div style={{ marginBottom: '0.8rem' }}>
+          <div className="fold-inner-card" style={{ padding: '0 0.95rem', overflow: 'hidden', fontFamily: 'var(--font-sans)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.78rem 0', gap: '0.6rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                <Folder size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                <span>Space</span>
+              </span>
+              <span
+                style={{
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: 'var(--text-secondary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                }}
+              >
+                {pBucketObj ? (
+                  <>
+                    <CategoryIcon icon={pBucketObj.icon || '📂'} size={13} color="var(--text-secondary)" />
+                    <span>{pBucketObj.name}</span>
+                  </>
+                ) : (
+                  <span>General</span>
+                )}
+                {!previewExp.isSettlement && <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />}
+              </span>
+            </div>
+
+            {previewExp.isRecurring && (
+              <div
+                style={{
+                  borderTop: '1px solid var(--fold-divider)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '0.78rem 0',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <Repeat size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                  <span>Schedule</span>
+                </span>
+                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  {previewExp.recurringType === 'Subscription' ? 'Subscription' : 'Recurring Bill'}
+                </span>
+              </div>
+            )}
+
+            {!isSolo && (
+              <>
+                <div
+                  style={{
+                    borderTop: '1px solid var(--fold-divider)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: '0.75rem',
+                    padding: '0.78rem 0',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                    <Scale size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                    <span>Split</span>
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="tabular" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {previewExp.isSettlement
+                          ? `${pPayerName} · Direct Settlement`
+                          : `${pPayerName} paid · ${pSplitLabel}`}
+                      </div>
+                      {!previewExp.isSettlement && pHasSplit && (
+                        <div className="tabular" style={{ fontSize: '0.71rem', fontWeight: 600, color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                          You: {formatMoney(pUserShare)} · {partnerName}: {formatMoney(Math.max(0, previewExp.amount - pUserShare))}
+                        </div>
+                      )}
+                    </div>
+                    {!previewExp.isSettlement && <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+                  </div>
+                </div>
+
+                {!previewExp.isSettlement && (
+                  <div
+                    style={{
+                      borderTop: '1px solid var(--fold-divider)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.75rem',
+                      padding: '0.78rem 0',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                      <Users size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                      <span>Type</span>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      <span>
+                        {previewExp.ownership === 'ours'
+                          ? 'Ours (Shared)'
+                          : previewExp.ownership === 'mine'
+                            ? 'Mine (Personal)'
+                            : `Gift for ${partnerName}`}
+                      </span>
+                      <ChevronRight size={14} style={{ color: 'var(--text-muted)' }} />
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.78rem 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
+                  <Tag size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+                  <span>Labels</span>
+                </span>
+                <div style={{ display: 'flex', gap: '0.32rem', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
+                  {pTags.length > 0 ? (
+                    pTags.map((tag) => (
+                      <span key={tag} className="fold-tag-pill" style={{ fontSize: '0.72rem', fontWeight: 600, padding: '3px 9px' }}>
+                        #{tag}
+                      </span>
+                    ))
+                  ) : (
+                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                      Add labels
+                    </span>
+                  )}
+                  <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Notes + Receipt Card */}
+        <div
+          className="fold-inner-card"
+          style={{
+            padding: '0.9rem 1rem',
+            marginBottom: '0.85rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+            fontFamily: 'var(--font-sans)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.38rem',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <StickyNote size={13} style={{ opacity: 0.78 }} />
+              <span>Notes</span>
+            </span>
+
+            {previewExp.receipt ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--accent)',
+                }}
+              >
+                <FoldReceiptIcon size={14} />
+                <span>View Receipt</span>
+              </span>
+            ) : !previewExp.isSettlement ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.32rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <FoldReceiptIcon size={14} />
+                <span>Add Receipt</span>
+              </span>
+            ) : null}
+          </div>
+
+          {previewExp.notes ? (
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-primary)', lineHeight: 1.48, whiteSpace: 'pre-wrap' }}>
+              {previewExp.notes}
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 500, lineHeight: 1.45 }}>
+              Something about this transaction you would like to recall later?
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const content = (
     <>
       <div
@@ -402,15 +939,13 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   aria-disabled={!hasPrev}
                   onClick={() => {
                     if (hasPrev && onPrev) {
-                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                      onPrev();
+                      triggerSlideNavigate('prev');
                     }
                   }}
                   onKeyDown={(e) => {
                     if ((e.key === 'Enter' || e.key === ' ') && hasPrev && onPrev) {
                       e.preventDefault();
-                      triggerNativeHaptic('light', hapticsEnabled);
-                      onPrev();
+                      triggerSlideNavigate('prev');
                     }
                   }}
                   className="fold-circle-close-btn"
@@ -434,15 +969,13 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                   aria-disabled={!hasNext}
                   onClick={() => {
                     if (hasNext && onNext) {
-                      triggerNativeHaptic('light', hapticsEnabled, { skipIosSwitch: true });
-                      onNext();
+                      triggerSlideNavigate('next');
                     }
                   }}
                   onKeyDown={(e) => {
                     if ((e.key === 'Enter' || e.key === ' ') && hasNext && onNext) {
                       e.preventDefault();
-                      triggerNativeHaptic('light', hapticsEnabled);
-                      onNext();
+                      triggerSlideNavigate('next');
                     }
                   }}
                   className="fold-circle-close-btn"
@@ -464,15 +997,156 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Body */}
+        {/* Scrollable Body (1:1 velocity-aware horizontal swipe for prev/next transaction) */}
         <div
+          ref={scrollBodyRef}
+          onTouchStart={(e) => {
+            if (isAnimatingNavRef.current) return;
+            if ((!hasPrev || !onPrev) && (!hasNext || !onNext)) return;
+            if (
+              pickerMode ||
+              splitSheetOpen ||
+              isEditingAmount ||
+              isEditingTags ||
+              isEditingNotes ||
+              isEditingTitle ||
+              previewReceiptOpen
+            ) {
+              return;
+            }
+            const target = e.target as HTMLElement | null;
+            if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+            const touch = e.touches[0];
+            if (!touch || touch.clientX < 30) return; // preserve iOS left-edge swipe back
+            if (navTimerRef.current !== null) {
+              window.clearTimeout(navTimerRef.current);
+              navTimerRef.current = null;
+            }
+            swipeRef.current = {
+              startX: touch.clientX,
+              startY: touch.clientY,
+              startTime: Date.now(),
+              locked: null,
+              active: true,
+            };
+          }}
+          onTouchMove={(e) => {
+            const st = swipeRef.current;
+            if (!st.active) return;
+            const touch = e.touches[0];
+            if (!touch) return;
+            const dx = touch.clientX - st.startX;
+            const dy = touch.clientY - st.startY;
+            if (!st.locked) {
+              if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+              if (Math.abs(dy) >= Math.abs(dx) * 0.85) {
+                st.locked = 'y';
+                st.active = false;
+                return;
+              }
+              if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+                st.locked = 'x';
+                setSwipeTransition('none');
+              } else {
+                return;
+              }
+            }
+            if (st.locked === 'x') {
+              const canMove = (dx > 0 && hasPrev && !!onPrev) || (dx < 0 && hasNext && !!onNext);
+              if (!isSwipingOrAnimating) {
+                setPreviewTopOffset(scrollBodyRef.current?.scrollTop || 0);
+                setIsSwipingOrAnimating(true);
+              }
+              // 1:1 tracking with finger when navigation is available; rubber-band at bounds
+              const nextOffset = canMove ? dx : dx * 0.2;
+              setSwipeOffsetX(nextOffset);
+            }
+          }}
+          onTouchEnd={(e) => {
+            const st = swipeRef.current;
+            if (!st.active || st.locked !== 'x') {
+              swipeRef.current = { startX: 0, startY: 0, startTime: 0, locked: null, active: false };
+              return;
+            }
+            const touch = e.changedTouches[0];
+            const dx = touch ? touch.clientX - st.startX : 0;
+            const dt = Math.max(16, Date.now() - st.startTime);
+            const velocity = dx / dt; // px per ms
+            const slideDist = getSlideDistance();
+            const distThreshold = slideDist * 0.26;
+            const isFastFlick = Math.abs(velocity) > 0.45 && Math.abs(dx) > 28;
+            swipeRef.current = { startX: 0, startY: 0, startTime: 0, locked: null, active: false };
+
+            if ((dx < -distThreshold || (velocity < -0.45 && isFastFlick)) && hasNext && onNext) {
+              triggerSlideNavigate('next', isFastFlick);
+            } else if ((dx > distThreshold || (velocity > 0.45 && isFastFlick)) && hasPrev && onPrev) {
+              triggerSlideNavigate('prev', isFastFlick);
+            } else {
+              // Smooth spring-back when swipe is short/slow or at ends
+              setSwipeTransition('transform 240ms cubic-bezier(0.22, 1, 0.36, 1)');
+              setSwipeOffsetX(0);
+              if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
+              navTimerRef.current = window.setTimeout(() => {
+                navTimerRef.current = null;
+                setIsSwipingOrAnimating(false);
+                setPreviewTopOffset(0);
+              }, 245);
+            }
+          }}
+          onTouchCancel={() => {
+            swipeRef.current = { startX: 0, startY: 0, startTime: 0, locked: null, active: false };
+            setSwipeTransition('transform 240ms cubic-bezier(0.22, 1, 0.36, 1)');
+            setSwipeOffsetX(0);
+            if (navTimerRef.current !== null) window.clearTimeout(navTimerRef.current);
+            navTimerRef.current = window.setTimeout(() => {
+              navTimerRef.current = null;
+              setIsSwipingOrAnimating(false);
+              setPreviewTopOffset(0);
+            }, 245);
+          }}
           style={{
             flex: 1,
-            overflowY: 'auto',
+            overflowY: isSwipingOrAnimating ? 'hidden' : 'auto',
+            overflowX: 'hidden',
             WebkitOverflowScrolling: 'touch',
             padding: '0.35rem 1rem 1.5rem',
           }}
         >
+        <div
+          ref={stageRef}
+          style={{
+            position: 'relative',
+            transform: `translateX(${swipeOffsetX}px)`,
+            transition: swipeTransition,
+            willChange: 'transform',
+          }}
+        >
+          {isSwipingOrAnimating && prevExpense && (
+            <div
+              style={{
+                position: 'absolute',
+                top: `${previewTopOffset}px`,
+                left: `calc(-100% - ${SWIPE_GUTTER_PX}px)`,
+                width: '100%',
+                pointerEvents: 'none',
+              }}
+            >
+              {renderTransactionPreview(prevExpense)}
+            </div>
+          )}
+          {isSwipingOrAnimating && nextExpense && (
+            <div
+              style={{
+                position: 'absolute',
+                top: `${previewTopOffset}px`,
+                left: `calc(100% + ${SWIPE_GUTTER_PX}px)`,
+                width: '100%',
+                pointerEvents: 'none',
+              }}
+            >
+              {renderTransactionPreview(nextExpense)}
+            </div>
+          )}
 
         {/* Fold Read-First Hero Card (Amount + Category -> FROM | ON -> PAID TO) */}
         <div style={{ marginBottom: '0.8rem' }}>
@@ -535,7 +1209,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                       fontWeight: 800,
                       padding: '0.25rem 0.5rem',
                       borderRadius: '12px',
-                      border: '1.5px solid #0f2544',
+                      border: '1.5px solid var(--fold-navy-btn)',
                       background: 'var(--bg-well)',
                       color: 'var(--text-primary)',
                       outline: 'none',
@@ -1039,57 +1713,56 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
 
             {/* Inline Labels Row */}
             <div style={{ borderTop: '1px solid var(--fold-divider)', padding: '0.78rem 0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
+              <div
+                onClick={
+                  !isEditingTags
+                    ? () => {
+                        triggerNativeHaptic('light', hapticsEnabled);
+                        setIsEditingTags(true);
+                      }
+                    : undefined
+                }
+                role={!isEditingTags ? 'button' : undefined}
+                tabIndex={!isEditingTags ? 0 : undefined}
+                onKeyDown={
+                  !isEditingTags
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          triggerNativeHaptic('light', hapticsEnabled);
+                          setIsEditingTags(true);
+                        }
+                      }
+                    : undefined
+                }
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  cursor: !isEditingTags ? 'pointer' : 'default',
+                }}
+              >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.58rem', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0 }}>
                   <Tag size={16} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
                   <span>Labels</span>
                 </span>
 
                 {!isEditingTags ? (
-                  activeTags.length > 0 ? (
-                    <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
-                      {activeTags.map((tag) => (
+                  <div style={{ display: 'flex', gap: '0.32rem', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
+                    {activeTags.length > 0 ? (
+                      activeTags.map((tag) => (
                         <span key={tag} className="fold-tag-pill" style={{ fontSize: '0.72rem', fontWeight: 600, padding: '3px 9px' }}>
                           #{tag}
                         </span>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerNativeHaptic('light', hapticsEnabled);
-                          setIsEditingTags(true);
-                        }}
-                        className="fold-pill-slate"
-                        style={{
-                          padding: '3px 8px',
-                          fontSize: '0.7rem',
-                          gap: '0.2rem',
-                        }}
-                      >
-                        <Plus size={11} />
-                        <span>Edit</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerNativeHaptic('light');
-                        setIsEditingTags(true);
-                      }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        fontSize: '0.76rem',
-                        fontWeight: 600,
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      + Add labels
-                    </button>
-                  )
+                      ))
+                    ) : (
+                      <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        Add labels
+                      </span>
+                    )}
+                    <ChevronRight size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -1434,6 +2107,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
               </div>
             </div>
           )}
+        </div>
         </div>
         </div>
 

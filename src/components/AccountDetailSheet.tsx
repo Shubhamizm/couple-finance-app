@@ -957,6 +957,8 @@ export const AccountDetailSheet: React.FC<AccountDetailSheetProps> = ({
 
       <TransactionDetailSheet
         expense={detailExpense}
+        prevExpense={detailIdx > 0 ? drawerExpenses[detailIdx - 1] : null}
+        nextExpense={detailIdx >= 0 && detailIdx < drawerExpenses.length - 1 ? drawerExpenses[detailIdx + 1] : null}
         onClose={() => setDetailExpenseId(null)}
         hasPrev={detailIdx > 0}
         hasNext={detailIdx >= 0 && detailIdx < drawerExpenses.length - 1}

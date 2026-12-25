@@ -107,6 +107,7 @@ import { EMOJI_CATEGORIES, EMOJI_LIST_WITH_TAGS, OTT_BRAND_ICONS } from './const
 import { CURATED_COLORS, DASHBOARD_WIDGETS_CONFIG, tabMetadata, UI_TERMINOLOGY, AVAILABLE_CURRENCIES } from './constants/appConfig';
 import { getLocalDateString, getNextRecurringDueInfo, isPersonalRecurring, isRecurringDueInMonth, isRecurringPaidForMonth, isRecurringVisibleToUser } from './utils/dateHelpers';
 import { formatNumberString, handleNumberInputChange } from './utils/numberHelpers';
+import { REMINDER_DAY_OPTIONS, formatReminderDayLabel, toggleReminderDay } from './utils/notificationPreferences';
 
 // WebAuthn buffer conversion helpers
 const bufferToBase64 = (buf: ArrayBuffer): string => {
@@ -1946,61 +1947,81 @@ const App: React.FC = () => {
                     <FoldAmount value={Math.round(groupTotal)} sign="" overridePrecision={0} fontSize="0.96rem" color="var(--text-primary)" />
                   </div>
 
-                  <div className="fold-inner-card" style={{ overflow: 'hidden' }}>
-                    {showPartnerSplitStrip && (
-                      <div style={{
+                  {showPartnerSplitStrip && (
+                    <div
+                      className="fold-inner-card"
+                      style={{
                         background: 'var(--bg-well)',
                         padding: '0.78rem 1rem',
-                        borderBottom: '1px solid var(--fold-divider)',
+                        borderRadius: '16px',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.45rem',
+                      }}
+                    >
+                      <div style={{
+                        height: '4px',
+                        borderRadius: '9999px',
+                        background: 'var(--fold-tray-bg)',
+                        overflow: 'hidden',
+                        width: '100%',
                       }}>
                         <div style={{
-                          height: '4px',
+                          width: `${groupPctA}%`,
+                          height: '100%',
+                          background: 'var(--fold-navy-btn)',
                           borderRadius: '9999px',
-                          background: 'var(--fold-tray-bg)',
-                          overflow: 'hidden',
-                          width: '100%',
-                        }}>
-                          <div style={{
-                            width: `${groupPctA}%`,
-                            height: '100%',
-                            background: 'var(--accent)',
-                            borderRadius: '9999px',
-                            transition: 'width 0.3s ease',
-                          }} />
-                        </div>
-                        <div className="tabular" style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.6rem',
-                          fontSize: '0.78rem',
-                          color: 'var(--text-secondary)',
-                        }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
-                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent)', flexShrink: 0 }} />
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {household.nameA} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareA).toLocaleString()}</strong>{' '}
-                              <span style={{ color: 'var(--text-muted)' }}>({groupPctA}%)</span>
-                            </span>
-                          </span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {household.nameB} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareB).toLocaleString()}</strong>{' '}
-                              <span style={{ color: 'var(--text-muted)' }}>({groupPctB}%)</span>
-                            </span>
-                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
-                          </span>
-                        </div>
+                          transition: 'width 0.3s ease',
+                        }} />
                       </div>
-                    )}
-                    {items.map((re, idx) => {
+                      <div className="tabular" style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.6rem',
+                        fontSize: '0.78rem',
+                        color: 'var(--text-secondary)',
+                      }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
+                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--fold-navy-btn)', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {household.nameA} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareA).toLocaleString('en-IN')}</strong>{' '}
+                            <span style={{ color: 'var(--text-muted)' }}>({groupPctA}%)</span>
+                          </span>
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {household.nameB} <strong style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{currency}{Math.round(groupShareB).toLocaleString('en-IN')}</strong>{' '}
+                            <span style={{ color: 'var(--text-muted)' }}>({groupPctB}%)</span>
+                          </span>
+                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--text-muted)', flexShrink: 0 }} />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Fold Passbook-style individual card per recurring item */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.68rem' }}>
+                    {items.map((re) => {
                       const dueInfo = getNextRecurringDueInfo(re, expenses, now);
+                      const catName = categories.find(c => c.id === re.category)?.name || 'Recurring';
                       const catIcon = categories.find(c => c.id === re.category)?.icon;
                       const resolved = resolveItemIcon(re, catIcon);
                       const payerLabel = re.paidBy === currentUser ? 'You' : (re.paidBy === 'A' ? household.nameA : household.nameB);
+                      const linkedAcc = re.accountId ? accounts.find(a => a.id === re.accountId) : undefined;
+                      const linkedAccIcon = linkedAcc ? resolveAccountIcon(linkedAcc) : null;
+                      const isOverdue = re.isActive && dueInfo.daysUntil < 0;
+                      const isDueSoon = re.isActive && dueInfo.daysUntil >= 0 && dueInfo.daysUntil <= 2;
+                      const statusColor = !re.isActive
+                        ? 'var(--text-muted)'
+                        : isOverdue
+                          ? 'var(--semantic-negative)'
+                          : isDueSoon
+                            ? 'var(--fold-navy-btn)'
+                            : 'var(--text-muted)';
+                      const nextDateStr = dueInfo.dueDate
+                        ? dueInfo.dueDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+                        : `Day ${re.dueDateDay}`;
 
                       return (
                         <div
@@ -2010,51 +2031,133 @@ const App: React.FC = () => {
                             setSelectedDetailRec(re);
                           }}
                           style={{
-                            borderTop: idx > 0 ? '1px solid var(--fold-divider)' : 'none',
-                            padding: '0.92rem 1rem',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-color)',
+                            borderRadius: '20px',
+                            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
+                            padding: '0.95rem 1rem 0.78rem',
                             display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '0.8rem',
+                            flexDirection: 'column',
+                            gap: '0.72rem',
                             cursor: 'pointer',
-                            opacity: re.isActive ? 1 : 0.7,
+                            opacity: re.isActive ? 1 : 0.72,
+                            transition: 'transform 0.14s ease',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0, flex: 1 }}>
-                            <div className="fold-icon-squircle" style={{ width: '42px', height: '42px', flexShrink: 0 }}>
-                              {resolved && (isBrandIconKey(resolved) || re.icon)
-                                ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 23 : 19} color="var(--text-primary)" />
-                                : getCategoryIcon(re.category, 19, 'var(--text-primary)')}
+                          {/* Top Row: Brand Squircle + Title/Category | Amount + Countdown */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.78rem', minWidth: 0, flex: 1 }}>
+                              <div className="fold-icon-squircle" style={{ width: '44px', height: '44px', borderRadius: '14px', flexShrink: 0 }}>
+                                {resolved && (isBrandIconKey(resolved) || re.icon)
+                                  ? <CategoryIcon icon={resolved} size={isBrandIconKey(resolved) ? 24 : 20} color="var(--text-primary)" />
+                                  : getCategoryIcon(re.category, 20, 'var(--text-primary)')}
+                              </div>
+
+                              <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
+                                <span style={{
+                                  fontFamily: 'var(--font-title)',
+                                  fontSize: '0.98rem',
+                                  fontWeight: 700,
+                                  letterSpacing: '-0.01em',
+                                  color: 'var(--text-primary)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}>
+                                  {re.title}
+                                </span>
+                                <span style={{
+                                  fontSize: '0.76rem',
+                                  color: 'var(--text-muted)',
+                                  fontWeight: 500,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}>
+                                  {catName}
+                                </span>
+                              </div>
                             </div>
 
-                            <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
-                              <span style={{
-                                fontFamily: 'var(--font-title)',
-                                fontSize: '0.96rem',
-                                fontWeight: 600,
-                                color: 'var(--text-primary)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {re.title}
-                              </span>
-                              <span className="tabular" style={{
-                                fontSize: '0.8rem',
-                                color: 'var(--text-muted)',
-                                fontWeight: 500,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {currency}{re.amount.toLocaleString()}
-                                {re.isActive ? ` · ${formatCountdown(dueInfo.daysUntil)}` : ' · Paused'}
-                                {!isSolo ? (isPersonalRecurring(re) ? ' · Personal' : ` · ${payerLabel}`) : ''}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.14rem', flexShrink: 0 }}>
+                              <FoldAmount value={Math.round(re.amount)} sign="" overridePrecision={0} fontSize="1.14rem" color="var(--text-primary)" />
+                              <span
+                                className="tabular"
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: isOverdue || isDueSoon ? 700 : 600,
+                                  color: statusColor,
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {re.isActive ? formatCountdown(dueInfo.daysUntil) : 'Paused'}
                               </span>
                             </div>
                           </div>
 
-                          <ChevronRight size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                          {/* Passbook Footer Strip: Ownership/Account | Next Date + Chevron */}
+                          <div style={{
+                            borderTop: '1px solid var(--fold-divider)',
+                            paddingTop: '0.58rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.5rem',
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0, flex: 1 }}>
+                              {!isSolo && (
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    padding: '0.18rem 0.55rem',
+                                    borderRadius: '999px',
+                                    background: 'var(--bg-well)',
+                                    color: 'var(--text-secondary)',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 600,
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {isPersonalRecurring(re) ? 'Personal' : payerLabel}
+                                </span>
+                              )}
+                              {linkedAcc && (
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.28rem',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 500,
+                                    color: 'var(--text-muted)',
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {linkedAccIcon && (
+                                    <CategoryIcon
+                                      icon={linkedAccIcon}
+                                      size={isBrandIconKey(linkedAccIcon) ? 14 : 12}
+                                      color="var(--text-secondary)"
+                                    />
+                                  )}
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {linkedAcc.name}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0, color: 'var(--text-muted)' }}>
+                              <span className="tabular" style={{ fontSize: '0.73rem', fontWeight: 600 }}>
+                                {re.isActive ? `Next: ${nextDateStr}` : `Day ${re.dueDateDay}`}
+                              </span>
+                              <ChevronRight size={14} />
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
@@ -8167,13 +8270,122 @@ const App: React.FC = () => {
                             )
                           ])}
 
-                          {isPushSubscribed && renderSettingsSection("Preferences", [
+                          {renderSettingsSection("Reminders", [
+                            <div
+                              key="pref-statement-due"
+                              style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.85rem 1rem' }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                                  <CreditCard size={18} style={{ color: 'var(--fold-navy-btn)', flexShrink: 0 }} />
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                      Credit Card Statement Due
+                                    </span>
+                                    <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                                      Remind card owner before statement due date
+                                    </span>
+                                  </div>
+                                </div>
+                                {renderToggle(notificationPreferences.statement_due, () => {
+                                  triggerHaptic('light');
+                                  updateNotificationPreference('statement_due', !notificationPreferences.statement_due);
+                                })}
+                              </div>
+                              {notificationPreferences.statement_due && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', paddingLeft: '1.9rem' }}>
+                                  {REMINDER_DAY_OPTIONS.map((day) => {
+                                    const active = notificationPreferences.statement_days_before.includes(day);
+                                    const isOnly = active && notificationPreferences.statement_days_before.length === 1;
+                                    return (
+                                      <button
+                                        key={day}
+                                        type="button"
+                                        onClick={() => {
+                                          triggerHaptic(isOnly ? 'warning' : 'light');
+                                          const next = toggleReminderDay(notificationPreferences.statement_days_before, day);
+                                          updateNotificationPreference('statement_days_before', next);
+                                        }}
+                                        style={{
+                                          padding: '0.32rem 0.72rem',
+                                          borderRadius: '999px',
+                                          border: 'none',
+                                          background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                          color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                          fontSize: '0.75rem',
+                                          fontWeight: active ? 700 : 600,
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        {formatReminderDayLabel(day)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>,
+                            <div
+                              key="pref-recurring"
+                              style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', padding: '0.85rem 1rem' }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                                  <RotateCcw size={18} style={{ color: 'var(--fold-navy-btn)', flexShrink: 0 }} />
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', minWidth: 0 }}>
+                                    <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                      Recurring Bills
+                                    </span>
+                                    <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                                      Remind payer before upcoming bills &amp; subscriptions
+                                    </span>
+                                  </div>
+                                </div>
+                                {renderToggle(notificationPreferences.recurring, () => {
+                                  triggerHaptic('light');
+                                  updateNotificationPreference('recurring', !notificationPreferences.recurring);
+                                })}
+                              </div>
+                              {notificationPreferences.recurring && (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', paddingLeft: '1.9rem' }}>
+                                  {REMINDER_DAY_OPTIONS.map((day) => {
+                                    const active = notificationPreferences.recurring_days_before.includes(day);
+                                    const isOnly = active && notificationPreferences.recurring_days_before.length === 1;
+                                    return (
+                                      <button
+                                        key={day}
+                                        type="button"
+                                        onClick={() => {
+                                          triggerHaptic(isOnly ? 'warning' : 'light');
+                                          const next = toggleReminderDay(notificationPreferences.recurring_days_before, day);
+                                          updateNotificationPreference('recurring_days_before', next);
+                                        }}
+                                        style={{
+                                          padding: '0.32rem 0.72rem',
+                                          borderRadius: '999px',
+                                          border: 'none',
+                                          background: active ? 'var(--fold-navy-btn)' : 'var(--fold-slate-btn)',
+                                          color: active ? 'var(--fold-navy-btn-text)' : 'var(--text-primary)',
+                                          fontSize: '0.75rem',
+                                          fontWeight: active ? 700 : 600,
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        {formatReminderDayLabel(day)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          ])}
+
+                          {renderSettingsSection("Activity & Alerts", [
                             renderSettingsRow(
                               <Receipt size={18} style={{ color: 'var(--primary)' }} />,
                               isSolo ? "Expenses & Bills" : "Shared Expenses",
-                              renderToggle(notificationPreferences?.expense !== false, () => {
+                              renderToggle(notificationPreferences.expense, () => {
                                 triggerHaptic('light');
-                                updateNotificationPreference('expense', !(notificationPreferences?.expense !== false));
+                                updateNotificationPreference('expense', !notificationPreferences.expense);
                               }),
                               undefined,
                               isSolo
@@ -8181,28 +8393,42 @@ const App: React.FC = () => {
                                 : "Notify when partner adds/updates transactions"
                             ),
                             renderSettingsRow(
+                              <Wallet size={18} style={{ color: 'var(--primary)' }} />,
+                              "Budget Alerts",
+                              renderToggle(notificationPreferences.budget_alert, () => {
+                                triggerHaptic('light');
+                                updateNotificationPreference('budget_alert', !notificationPreferences.budget_alert);
+                              }),
+                              undefined,
+                              "Notify when budgets are close to or over limit"
+                            ),
+                            renderSettingsRow(
                               <PiggyBank size={18} style={{ color: 'var(--primary)' }} />,
                               "Savings Goals",
-                              renderToggle(notificationPreferences?.goal !== false, () => {
+                              renderToggle(notificationPreferences.savings, () => {
                                 triggerHaptic('light');
-                                updateNotificationPreference('goal', !(notificationPreferences?.goal !== false));
+                                updateNotificationPreference('savings', !notificationPreferences.savings);
                               }),
                               undefined,
                               "Notify when savings milestones are reached"
                             ),
                             renderSettingsRow(
-                              <Bell size={18} style={{ color: 'var(--primary)' }} />,
-                              "General Activity",
-                              renderToggle(notificationPreferences?.activity !== false, () => {
+                              <Mail size={18} style={{ color: 'var(--primary)' }} />,
+                              "Email & System Updates",
+                              renderToggle(notificationPreferences.system, () => {
                                 triggerHaptic('light');
-                                updateNotificationPreference('activity', !(notificationPreferences?.activity !== false));
+                                updateNotificationPreference('system', !notificationPreferences.system);
                               }),
                               undefined,
-                              isSolo
-                                ? "Notify for budget alerts and account activity"
-                                : "Notify when budgets are updated or partner logs in"
+                              "Auto-parsed statements, receipts, and account notices"
                             )
                           ])}
+
+                          {!isPushSubscribed && (
+                            <p style={{ margin: '0.25rem 0.5rem 0', fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                              Preferences are synced to your account and apply across all your subscribed devices and in-app alerts.
+                            </p>
+                          )}
                         </div>
                       )}
 

@@ -1,18 +1,16 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import {
+  diffDaysUtc,
+  getTodayIst,
+  matchReminderBucket,
+  normalizePrefs,
+  resolveHouseholdMemberByRole,
+} from '../_shared/reminderHelpers.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
-
-const REMINDER_DAYS = [5, 2, 0];
-
-function diffDaysUtc(targetYmd: string, todayYmd: string): number {
-  const target = Date.parse(`${targetYmd}T00:00:00Z`);
-  const today = Date.parse(`${todayYmd}T00:00:00Z`);
-  if (!Number.isFinite(target) || !Number.isFinite(today)) return 999;
-  return Math.round((target - today) / (1000 * 60 * 60 * 24));
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -27,7 +25,7 @@ Deno.serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    const todayYmd = new Date().toISOString().slice(0, 10);
+    const todayYmd = getTodayIst();
 
     const { data: statements, error } = await supabase
       .from('card_statements')
@@ -37,25 +35,60 @@ Deno.serve(async (req) => {
 
     if (error) throw error;
 
-    let sentCount = 0;
-    for (const stmt of statements || []) {
-      const dueYmd = String(stmt.due_date).slice(0, 10);
-      const daysLeft = diffDaysUtc(dueYmd, todayYmd);
-      const matchedBucket = REMINDER_DAYS.find((d) => d === daysLeft);
-      if (matchedBucket === undefined) continue;
-      if (stmt.last_reminded_days !== null && stmt.last_reminded_days <= matchedBucket) continue;
+    // Cache household members & accounts to avoid redundant roundtrips
+    const membersCache = new Map<string, Array<{ id: string; notification_preferences: unknown }>>();
+    const accountCache = new Map<string, { name: string; owner: string | null }>();
 
-      const { data: acc } = await supabase
+    const getMembers = async (hId: string) => {
+      if (membersCache.has(hId)) return membersCache.get(hId)!;
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, notification_preferences')
+        .eq('household_id', hId);
+      const list = data || [];
+      membersCache.set(hId, list);
+      return list;
+    };
+
+    const getAccount = async (accId: string) => {
+      if (accountCache.has(accId)) return accountCache.get(accId)!;
+      const { data } = await supabase
         .from('accounts')
         .select('name, owner')
-        .eq('id', stmt.account_id)
+        .eq('id', accId)
         .single();
+      const val = { name: data?.name || 'Credit Card', owner: data?.owner || 'A' };
+      accountCache.set(accId, val);
+      return val;
+    };
 
+    let sentCount = 0;
+    let skippedByPrefs = 0;
+
+    for (const stmt of statements || []) {
       const remaining = Math.max(0, (Number(stmt.total_due) || 0) - (Number(stmt.paid_amount) || 0));
       if (remaining <= 0) continue;
 
-      const recipientRole = acc?.owner === 'B' ? 'B' : 'A';
-      const cardName = acc?.name || 'Credit Card';
+      const acc = await getAccount(stmt.account_id);
+      const recipientRole: 'A' | 'B' = acc.owner === 'B' ? 'B' : 'A';
+      const members = await getMembers(stmt.household_id);
+      const recipientProfile = resolveHouseholdMemberByRole(members, recipientRole);
+      const prefs = normalizePrefs(recipientProfile?.notification_preferences);
+
+      if (!prefs.statement_due) {
+        skippedByPrefs++;
+        continue;
+      }
+
+      const dueYmd = String(stmt.due_date).slice(0, 10);
+      const daysLeft = diffDaysUtc(dueYmd, todayYmd);
+      const matchedBucket = matchReminderBucket(
+        daysLeft,
+        prefs.statement_days_before,
+        stmt.last_reminded_days
+      );
+      if (matchedBucket === null) continue;
+
       const duePhrase =
         daysLeft === 0
           ? 'is due today'
@@ -65,13 +98,14 @@ Deno.serve(async (req) => {
         household_id: stmt.household_id,
         recipient_id: recipientRole,
         sender_id: 'system',
-        title: `Bill Due: ${cardName}`,
+        title: `Bill Due: ${acc.name}`,
         message: `₹${Math.round(remaining).toLocaleString('en-IN')} ${duePhrase}.`,
-        type: 'system',
+        type: 'statement_due',
         meta: {
           accountId: stmt.account_id,
           statementId: stmt.id,
           statementMonth: stmt.statement_month,
+          daysBefore: matchedBucket,
         },
         status: 'unread',
       });
@@ -84,10 +118,16 @@ Deno.serve(async (req) => {
       sentCount++;
     }
 
-    return new Response(JSON.stringify({ ok: true, checked: (statements || []).length, remindersSent: sentCount }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        todayIst: todayYmd,
+        checked: (statements || []).length,
+        remindersSent: sentCount,
+        skippedByPrefs,
+      }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
   } catch (err) {
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),

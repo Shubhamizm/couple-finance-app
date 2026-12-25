@@ -35,7 +35,7 @@ export async function getPushSubscription(): Promise<PushSubscription | null> {
 export async function subscribeToPush(
   userId: string,
   vapidPublicKey: string,
-  preferences: Record<string, boolean>
+  preferences: Record<string, any>
 ): Promise<PushSubscription> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     throw new Error('Push notifications are not supported by this browser.');
@@ -123,7 +123,7 @@ export async function unsubscribeFromPush(): Promise<boolean> {
  * Updates notification preferences in the Supabase database for the active subscription.
  */
 export async function updatePushPreferences(
-  preferences: Record<string, boolean>
+  preferences: Record<string, any>
 ): Promise<void> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return;
